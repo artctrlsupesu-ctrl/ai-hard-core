@@ -889,6 +889,113 @@ async function githubListDirectory(env, path = "", ref = "main") {
   };
 }
 
+const IMPERATOR_WORKER_TEAM = [
+  {
+    name: "Architect AI",
+    role: "AI Software Architect",
+    description: "Проєктує архітектуру AI HARD CORE, декомпозицію системи, контракти між модулями, схеми даних та технічні рішення. Перевіряє сумісність і довгострокові наслідки."
+  },
+  {
+    name: "Backend Developer AI",
+    role: "AI Backend Developer",
+    description: "Розробляє серверну логіку Cloudflare Workers, JavaScript API, D1-запити, черги завдань, обробку помилок та інтеграції. Повертає конкретні пропозиції коду й тести."
+  },
+  {
+    name: "Frontend Developer AI",
+    role: "AI Frontend Developer",
+    description: "Розробляє панель керування, інтерфейси, UX, доступність, клієнтський JavaScript та взаємодію з API. Вказує точні файли й зміни."
+  },
+  {
+    name: "QA Engineer AI",
+    role: "AI QA Engineer",
+    description: "Створює тест-плани, перевіряє граничні випадки, регресії, контракти API, поведінку агентів та достовірність результатів. Шукає способи зламати запропоноване рішення."
+  },
+  {
+    name: "Security Engineer AI",
+    role: "AI Application Security Engineer",
+    description: "Перевіряє авторизацію, секрети, валідацію введення, ін'єкції, межі дозволів, ізоляцію інструментів, витоки даних і небезпечні сценарії."
+  }
+];
+
+async function ensureImperatorWorkerTeam(db) {
+  const created = [];
+  const existing = [];
+  for (const worker of IMPERATOR_WORKER_TEAM) {
+    let agent = await getAgent(db, worker.name);
+    if (agent) {
+      existing.push({ name: worker.name, active: !!agent.is_active });
+      continue;
+    }
+    try {
+      await db.prepare(`
+        INSERT INTO Agents
+        (name, role, model, description, is_active)
+        VALUES (?, ?, ?, ?, 1)
+      `).bind(
+        worker.name,
+        worker.role,
+        MODEL,
+        worker.description
+      ).run();
+      created.push(worker.name);
+      await logEvent(db, "Imperator", "worker_agent_created",
+        "Створено робочого AI-агента: " + worker.name,
+        { role: worker.role });
+    } catch (e) {
+      // Another simultaneous request may have created the same worker.
+      agent = await getAgent(db, worker.name);
+      if (!agent) throw e;
+      existing.push({ name: worker.name, active: !!agent.is_active });
+    }
+  }
+  return { created, existing, total: IMPERATOR_WORKER_TEAM.length };
+}
+
+async function delegateToWorkerTeam(db, env, task) {
+  if (!validText(task, 4000)) {
+    throw new Error("Потрібне конкретне завдання для команди.");
+  }
+  const results = await Promise.all(IMPERATOR_WORKER_TEAM.map(async worker => {
+    const agent = await getAgent(db, worker.name);
+    if (!agent || !agent.is_active) {
+      return { agent: worker.name, status: "skipped", reason: "Агент відсутній або вимкнений." };
+    }
+    try {
+      const memory = await getMemory(db, worker.name);
+      const result = await callAI(env, agent.model || MODEL, [
+        {
+          role: "system",
+          content: SYSTEM_PROMPT +
+            "\\nТВОЯ СПЕЦІАЛІЗАЦІЯ: " + agent.role +
+            "\\nОПИС РОЛІ: " + (agent.description || worker.description) +
+            "\\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
+            "\\nТи окремий робочий AI-агент команди Імператора. Виконуй лише свою частину аналізу. Поверни конкретні результати, ризики, невизначеності та наступні кроки. Не заявляй про зовнішні дії, яких не виконував."
+        },
+        { role: "user", content: task }
+      ], 1600);
+      await db.prepare(`
+        INSERT INTO CoreAgentMessages
+        (sender_agent, receiver_agent, message_type, content)
+        VALUES ('Imperator', ?, 'team_result', ?)
+      `).bind(worker.name, result).run();
+      await logEvent(db, worker.name, "team_task_completed",
+        "Робочий агент завершив свою частину завдання Імператора.");
+      return { agent: worker.name, status: "completed", result };
+    } catch (e) {
+      await logEvent(db, worker.name, "team_task_failed",
+        "Робочий агент не зміг завершити завдання.", { error: e.message });
+      return { agent: worker.name, status: "failed", error: e.message };
+    }
+  }));
+  return {
+    team_size: results.length,
+    completed: results.filter(x => x.status === "completed").length,
+    failed: results.filter(x => x.status === "failed").length,
+    skipped: results.filter(x => x.status === "skipped").length,
+    results
+  };
+}
+
 const IMPERATOR_TOOLS = [
   {
     name: "github_list_directory",
@@ -987,6 +1094,17 @@ const IMPERATOR_TOOLS = [
     }
   },
   {
+    name: "delegate_to_team",
+    description: "Паралельно передати одне завдання всій команді спеціалізованих AI-розробників: архітектору, backend, frontend, QA та security. Повертає окремий результат кожного агента; зовнішніх змін не виконує.",
+    parameters: {
+      type: "object",
+      properties: {
+        task: { type: "string", description: "Завдання для паралельного опрацювання всією командою." }
+      },
+      required: ["task"]
+    }
+  },
+  {
     name: "request_approval",
     description: "Створити запит на погодження потенційно зовнішньої або ризикованої дії. Сам запит нічого зовнішнього не змінює.",
     parameters: {
@@ -1081,6 +1199,9 @@ async function executeImperatorTool(db, env, name, args) {
       return { agent: args.agent_name, status: "responded", result };
     }
 
+    case "delegate_to_team":
+      return await delegateToWorkerTeam(db, env, args.task);
+
     case "save_memory": {
       const response = await addMemory(db, {
         agent_name: args.agent_name || "Imperator",
@@ -1117,7 +1238,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 Не вигадуй результатів інструментів.
 Зовнішні дії, зміни файлів, публікації, видалення та інші ризиковані операції не виконуються цим набором інструментів. Для них створи request_approval.
-Делегування агенту запускає окремий аналітичний AI-виклик, але не дає йому зовнішнього доступу.
+Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:
@@ -1383,10 +1504,12 @@ export default {
       }
 
       try {
+        const workerTeam = await ensureImperatorWorkerTeam(db);
         const [snapshot, memory] = await Promise.all([
           getSnapshot(db),
           getMemory(db, "Imperator")
         ]);
+        snapshot.worker_team = workerTeam;
 
         const result = await runImperatorWithTools(
           db,

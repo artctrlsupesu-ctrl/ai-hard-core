@@ -773,6 +773,453 @@ async function reviewApproval(db, id, body) {
   });
 }
 
+
+// --------------------------------------------------
+// IMPERATOR TOOL ENGINE
+// --------------------------------------------------
+
+const GITHUB_REPOSITORY = "artctrlsupesu-ctrl/ai-hard-core";
+const GITHUB_API = "https://api.github.com";
+
+async function githubReadFile(env, path, ref = "main") {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+  }
+  if (!validText(path, 500) || path.startsWith("/") ||
+      path.split("/").some(part => !part || part === "." || part === "..")) {
+    return { success: false, error: "Invalid repository file path." };
+  }
+  if (!validText(ref, 100) || !/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+    return { success: false, error: "Invalid Git reference." };
+  }
+
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const url = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/contents/" + encodedPath + "?ref=" + encodeURIComponent(ref);
+  const response = await fetch(url, {
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + env.GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28"
+    }
+  });
+
+  if (!response.ok) {
+    return {
+      success: false,
+      status: response.status,
+      error: response.status === 404
+        ? "File not found or repository access denied."
+        : "GitHub API request failed."
+    };
+  }
+
+  const file = await response.json();
+  if (file.type !== "file" || typeof file.content !== "string") {
+    return { success: false, error: "The requested path is not a regular file." };
+  }
+
+  const binary = atob(file.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  const content = new TextDecoder().decode(bytes);
+  return {
+    success: true,
+    repository: GITHUB_REPOSITORY,
+    path: file.path,
+    ref,
+    sha: file.sha,
+    size: file.size,
+    content: content.slice(0, 12000),
+    truncated: content.length > 12000
+  };
+}
+
+async function githubListDirectory(env, path = "", ref = "main") {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+  }
+  if (typeof path !== "string" || path.length > 500 || path.startsWith("/") ||
+      path.split("/").some(part => part === "." || part === "..")) {
+    return { success: false, error: "Invalid repository directory path." };
+  }
+  if (!validText(ref, 100) || !/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+    return { success: false, error: "Invalid Git reference." };
+  }
+
+  const suffix = path
+    ? "/contents/" + path.split("/").filter(Boolean).map(encodeURIComponent).join("/")
+    : "/contents";
+  const response = await fetch(
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + suffix + "?ref=" + encodeURIComponent(ref),
+    {
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + env.GITHUB_TOKEN,
+        "X-GitHub-Api-Version": "2022-11-28"
+      }
+    }
+  );
+
+  if (!response.ok) {
+    return {
+      success: false,
+      status: response.status,
+      error: response.status === 404
+        ? "Directory not found or repository access denied."
+        : "GitHub API request failed."
+    };
+  }
+
+  const entries = await response.json();
+  if (!Array.isArray(entries)) {
+    return { success: false, error: "The requested path is not a directory." };
+  }
+
+  return {
+    success: true,
+    repository: GITHUB_REPOSITORY,
+    path,
+    ref,
+    entries: entries.slice(0, 100).map(entry => ({
+      name: entry.name,
+      path: entry.path,
+      type: entry.type,
+      size: entry.size
+    }))
+  };
+}
+
+const IMPERATOR_TOOLS = [
+  {
+    name: "github_list_directory",
+    description: "Переглянути файли й папки у власному репозиторії AI HARD CORE на GitHub. Інструмент лише читає дані.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Шлях до папки; порожній рядок означає корінь." },
+        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+      },
+      required: []
+    }
+  },
+  {
+    name: "github_read_file",
+    description: "Прочитати файл із власного репозиторію AI HARD CORE на GitHub. Інструмент лише читає дані.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Шлях до файлу в репозиторії." },
+        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+      },
+      required: ["path"]
+    }
+  },
+  {
+    name: "get_system_status",
+    description: "Отримати фактичний стан D1, таблиць і зареєстрованих агентів.",
+    parameters: { type: "object", properties: {}, required: [] }
+  },
+  {
+    name: "list_agents",
+    description: "Отримати список агентів, їхні ролі та активність.",
+    parameters: { type: "object", properties: {}, required: [] }
+  },
+  {
+    name: "list_tasks",
+    description: "Переглянути останні завдання системи.",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", description: "Кількість завдань від 1 до 30." }
+      },
+      required: []
+    }
+  },
+  {
+    name: "create_task",
+    description: "Створити внутрішнє завдання для активного агента. Це запис у D1, не зовнішня дія.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Коротка назва завдання." },
+        description: { type: "string", description: "Повний опис завдання." },
+        assigned_agent: { type: "string", description: "Ім'я активного агента; за замовчуванням Imperator." },
+        priority: { type: "integer", description: "Пріоритет від 1 до 5." }
+      },
+      required: ["title"]
+    }
+  },
+  {
+    name: "run_task",
+    description: "Запустити наявне внутрішнє завдання через призначеного агента. Агент виконує AI-аналітику; це не зовнішнє виконання у сторонніх сервісах.",
+    parameters: {
+      type: "object",
+      properties: {
+        task_id: { type: "integer", description: "ID завдання з CoreTasks." }
+      },
+      required: ["task_id"]
+    }
+  },
+  {
+    name: "delegate_to_agent",
+    description: "Передати аналітичне доручення активному агенту: запустити окремий AI-виклик з його роллю та пам'яттю, зберегти відповідь у журналі повідомлень і повернути результат.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string", description: "Точне ім'я активного агента." },
+        task: { type: "string", description: "Конкретне доручення агенту." }
+      },
+      required: ["agent_name", "task"]
+    }
+  },
+  {
+    name: "save_memory",
+    description: "Зберегти підтверджений факт або рішення у довготривалу пам'ять агента.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string" },
+        title: { type: "string" },
+        content: { type: "string" },
+        importance: { type: "integer", description: "Від 1 до 5." }
+      },
+      required: ["title", "content"]
+    }
+  },
+  {
+    name: "request_approval",
+    description: "Створити запит на погодження потенційно зовнішньої або ризикованої дії. Сам запит нічого зовнішнього не змінює.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string" },
+        action_type: { type: "string" },
+        target_file: { type: "string" },
+        proposed_changes: { type: "string" },
+        task_id: { type: "integer" }
+      },
+      required: ["agent_name", "action_type", "proposed_changes"]
+    }
+  }
+].map(tool => ({
+  type: "function",
+  function: tool
+}));
+
+async function executeImperatorTool(db, env, name, args) {
+  switch (name) {
+    case "github_list_directory":
+      return await githubListDirectory(env, args.path || "", args.ref || "main");
+
+    case "github_read_file":
+      return await githubReadFile(env, args.path, args.ref || "main");
+
+    case "get_system_status":
+      return await getSnapshot(db);
+
+    case "list_agents": {
+      const result = await db.prepare(
+        "SELECT id, name, role, model, description, is_active FROM Agents ORDER BY id LIMIT 100"
+      ).all();
+      return { agents: result.results || [] };
+    }
+
+    case "list_tasks": {
+      const limit = Math.max(1, Math.min(30, Number(args.limit) || 10));
+      const result = await db.prepare(
+        "SELECT id, title, description, assigned_agent, status, priority, result, created_at, updated_at FROM CoreTasks ORDER BY id DESC LIMIT ?"
+      ).bind(limit).all();
+      return { tasks: result.results || [] };
+    }
+
+    case "create_task": {
+      const response = await createTask(db, {
+        title: args.title,
+        description: args.description || "",
+        assigned_agent: args.assigned_agent || "Imperator",
+        priority: args.priority
+      });
+      return await response.json();
+    }
+
+    case "run_task": {
+      const taskId = Number(args.task_id);
+      if (!Number.isInteger(taskId) || taskId <= 0) {
+        throw new Error("Потрібен коректний task_id.");
+      }
+      const response = await runTask(db, env, taskId);
+      return await response.json();
+    }
+
+    case "delegate_to_agent": {
+      if (!validText(args.agent_name, 100) || !validText(args.task, 4000)) {
+        throw new Error("Потрібні agent_name і task.");
+      }
+      const agent = await getAgent(db, args.agent_name);
+      if (!agent || !agent.is_active) {
+        throw new Error("Агент не знайдений або неактивний.");
+      }
+      const memory = await getMemory(db, args.agent_name);
+      const result = await callAI(env, agent.model || MODEL, [
+        {
+          role: "system",
+          content: SYSTEM_PROMPT + "\nТВОЯ РОЛЬ:\n" + agent.role +
+            "\nСПЕЦІАЛІЗАЦІЯ:\n" + (agent.description || "Не вказано.") +
+            "\nТВОЯ ПАМ'ЯТЬ:\n" + JSON.stringify(memory) +
+            "\nТи виконуєш доручення Імператора. Поверни результат і невизначеності. Не заявляй про зовнішні дії."
+        },
+        { role: "user", content: args.task }
+      ]);
+      const saved = await db.prepare(`
+        INSERT INTO CoreAgentMessages
+        (sender_agent, receiver_agent, message_type, content)
+        VALUES ('Imperator', ?, 'delegation_result', ?)
+      `).bind(args.agent_name, result).run();
+      await logEvent(db, args.agent_name, "delegation_completed",
+        "Агент завершив аналітичне доручення Імператора.",
+        { message_id: saved.meta?.last_row_id });
+      return { agent: args.agent_name, status: "responded", result };
+    }
+
+    case "save_memory": {
+      const response = await addMemory(db, {
+        agent_name: args.agent_name || "Imperator",
+        memory_type: "imperator_tool",
+        title: args.title,
+        content: args.content,
+        importance: args.importance
+      });
+      return await response.json();
+    }
+
+    case "request_approval": {
+      const response = await createApproval(db, {
+        agent_name: args.agent_name || "Imperator",
+        action_type: args.action_type,
+        target_file: args.target_file || null,
+        proposed_changes: args.proposed_changes,
+        task_id: args.task_id
+      });
+      return await response.json();
+    }
+
+    default:
+      throw new Error("Інструмент не дозволений: " + name);
+  }
+}
+
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+  const messages = [
+    {
+      role: "system",
+      content: SYSTEM_PROMPT + `
+ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
+Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
+Не вигадуй результатів інструментів.
+Зовнішні дії, зміни файлів, публікації, видалення та інші ризиковані операції не виконуються цим набором інструментів. Для них створи request_approval.
+Делегування агенту запускає окремий аналітичний AI-виклик, але не дає йому зовнішнього доступу.
+АКТУАЛЬНИЙ СТАН:
+${JSON.stringify(snapshot)}
+ПАМ'ЯТЬ ІМПЕРАТОРА:
+${JSON.stringify(memory)}
+`
+    },
+    { role: "user", content: userMessage }
+  ];
+
+  const maxRounds = 6;
+  let toolCallsMade = 0;
+
+  for (let round = 0; round < maxRounds; round++) {
+    const response = await env.Imperator.run(MODEL, {
+      messages,
+      tools: IMPERATOR_TOOLS,
+      tool_choice: "auto",
+      parallel_tool_calls: false,
+      chat_template_kwargs: { enable_thinking: false },
+      max_completion_tokens: 2048
+    });
+
+    const choiceMessage = response?.choices?.[0]?.message;
+    const returnedCalls = response?.tool_calls || choiceMessage?.tool_calls || [];
+
+    if (!Array.isArray(returnedCalls) || returnedCalls.length === 0) {
+      const answer = extractAnswer(response);
+      if (!answer) throw new Error("Імператор повернув порожню відповідь.");
+      return { answer, tool_calls_made: toolCallsMade };
+    }
+
+    // Нормалізуємо і стандартний OpenAI tool_calls, і формат
+    // Workers AI з верхньорівневими { name, arguments }.
+    const toolCalls = returnedCalls.map((call, index) => {
+      const rawArgs = call?.function?.arguments ?? call?.arguments ?? {};
+      const argsText = typeof rawArgs === "string"
+        ? rawArgs
+        : JSON.stringify(rawArgs);
+      return {
+        id: call?.id || ("imperator-call-" + round + "-" + index),
+        type: "function",
+        function: {
+          name: call?.function?.name || call?.name,
+          arguments: argsText || "{}"
+        }
+      };
+    });
+
+    messages.push({
+      ...(choiceMessage || { role: "assistant", content: null }),
+      role: "assistant",
+      tool_calls: toolCalls
+    });
+
+    for (const call of toolCalls) {
+      if (toolCallsMade >= 8) {
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: JSON.stringify({ error: "Досягнуто ліміт 8 викликів інструментів." })
+        });
+        break;
+      }
+
+      const functionName = call.function.name;
+      let args;
+      try {
+        args = JSON.parse(call.function.arguments || "{}");
+      } catch {
+        args = {};
+      }
+
+      let toolResult;
+      try {
+        toolResult = await executeImperatorTool(db, env, functionName, args || {});
+      } catch (e) {
+        toolResult = { error: e.message || "Tool execution failed." };
+      }
+
+      toolCallsMade++;
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: JSON.stringify(toolResult)
+      });
+    }
+  }
+
+  const finalResponse = await env.Imperator.run(MODEL, {
+    messages: [
+      ...messages,
+      { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }
+    ],
+    tool_choice: "none",
+    chat_template_kwargs: { enable_thinking: false },
+    max_completion_tokens: 2048
+  });
+  const answer = extractAnswer(finalResponse);
+  if (!answer) throw new Error("Імператор не сформував підсумкову відповідь.");
+  return { answer, tool_calls_made: toolCallsMade, limit_reached: true };
+}
+
 // --------------------------------------------------
 // PANEL
 // --------------------------------------------------
@@ -905,9 +1352,7 @@ export default {
         checks: {
           database: snapshot.database_connected,
           workers_ai: workersAI
-        },
-        tables: snapshot.tables,
-        errors: snapshot.errors
+        }
       }, ready ? 200 : 503);
     }
 
@@ -943,32 +1388,23 @@ export default {
           getMemory(db, "Imperator")
         ]);
 
-        const answer = await callAI(env, MODEL, [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT + `
-АКТУАЛЬНИЙ СТАН СИСТЕМИ:
-${JSON.stringify(snapshot)}
-
-ПАМ'ЯТЬ ІМПЕРАТОРА:
-${JSON.stringify(memory)}
-
-Використовуй фактичні дані.
-Не стверджуй, що функція працює лише тому, що таблиця існує.
-`
-          },
-          {
-            role: "user",
-            content: body.message
-          }
-        ]);
+        const result = await runImperatorWithTools(
+          db,
+          env,
+          body.message,
+          snapshot,
+          memory
+        );
 
         await logEvent(
           db,
           "Imperator",
           "chat",
           body.message,
-          { answer }
+          {
+            answer: result.answer,
+            tool_calls_made: result.tool_calls_made
+          }
         );
 
         return json({
@@ -977,7 +1413,8 @@ ${JSON.stringify(memory)}
           agent: "Imperator",
           model: MODEL,
           snapshot_collected: true,
-          answer
+          tool_calls_made: result.tool_calls_made,
+          answer: result.answer
         });
       } catch (e) {
         console.error("Chat error:", e);

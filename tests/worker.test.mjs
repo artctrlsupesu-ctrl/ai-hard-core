@@ -418,3 +418,133 @@ test("GitHub tools fail closed when the Worker secret is absent", async () => {
   assert.equal(body.answer, "Інтеграція ще не налаштована.");
 });
 
+
+
+test("Imperator provisions five specialized workers and delegates to them in parallel", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  const agents = new Map([["Imperator", {
+    id: 1, name: "Imperator", role: "Coordinator",
+    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+  }]]);
+  let teamMessages = 0;
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      if (this.sql.includes("FROM Agents WHERE name")) {
+        return agents.get(this.values[0]) || null;
+      }
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [...agents.values()] };
+      }
+      if (this.sql.includes("CoreAgentCapabilities") ||
+          this.sql.includes("CoreAgentLinks") ||
+          this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) {
+        return { results: [] };
+      }
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() {
+      if (this.sql.includes("INSERT INTO Agents")) {
+        const [name, role, model, description] = this.values;
+        agents.set(name, {
+          id: agents.size + 1, name, role, model, description, is_active: 1
+        });
+      }
+      if (this.sql.includes("INSERT INTO CoreAgentMessages")) teamMessages++;
+      return { meta: { changes: 1, last_row_id: 1 } };
+    }
+  }
+
+  const db = { prepare: sql => new MockStatement(sql) };
+  let workerCalls = 0;
+  let coordinatorCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+        const systemMessage = options.messages?.[0]?.content || "";
+        if (options.tool_choice === "auto") {
+          coordinatorCalls++;
+          assert.ok(options.tools.some(
+            tool => tool.function?.name === "delegate_to_team"
+          ));
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-team",
+                  type: "function",
+                  function: {
+                    name: "delegate_to_team",
+                    arguments: JSON.stringify({ task: "Проаналізуйте архітектуру нового Task Engine." })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        if (systemMessage.includes("ТВОЯ СПЕЦІАЛІЗАЦІЯ")) {
+          workerCalls++;
+          return {
+            choices: [{
+              message: { role: "assistant", content: "Окремий висновок робочого агента." }
+            }]
+          };
+        }
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Команда завершила аналіз." }
+          }]
+        };
+      }
+    }
+  };
+
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Залучи команду розробників." })
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.answer, "Команда завершила аналіз.");
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(coordinatorCalls, 1);
+  assert.equal(workerCalls, 5);
+  assert.equal(teamMessages, 5);
+  assert.equal(agents.size, 6);
+  for (const name of [
+    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "QA Engineer AI", "Security Engineer AI"
+  ]) {
+    assert.equal(agents.has(name), true, name);
+  }
+});

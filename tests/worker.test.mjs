@@ -703,3 +703,77 @@ test("rejected GitHub approval never performs an external request", async () => 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("approved GitHub pull request action creates a PR from a feature branch", async () => {
+  const approval = {
+    id: 9,
+    agent_name: "Imperator",
+    action_type: "github_create_pull_request",
+    proposed_changes: JSON.stringify({
+      head: "imperator/feature-work",
+      base: "main",
+      title: "Implement approved feature",
+      body: "Automated changes reviewed and approved."
+    }),
+    status: "pending"
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT * FROM CoreApprovals")) return { ...approval };
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE CoreApprovals")) {
+            if (sql.includes("SET status = ?, reviewed_at")) approval.status = this.values[0];
+            if (sql.includes("SET status = 'execution_failed'")) approval.status = "execution_failed";
+          }
+          return { meta: { changes: 1, last_row_id: 1 } };
+        }
+      };
+    }
+  };
+
+  const originalFetch = globalThis.fetch;
+  let requestDetails;
+  globalThis.fetch = async (url, options = {}) => {
+    requestDetails = { url: String(url), method: options.method, body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      number: 42,
+      html_url: "https://github.com/artctrlsupesu-ctrl/ai-hard-core/pull/42"
+    }), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/approvals/9/review", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ status: "approved" })
+      }),
+      {
+        CORE_ACCESS_KEY: "correct-key",
+        GITHUB_TOKEN: "test-token",
+        Allcore_Baza_dannih: db
+      }
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.execution.executed, true);
+    assert.equal(body.execution.pull_request_number, 42);
+    assert.equal(requestDetails.method, "POST");
+    assert.match(requestDetails.url, /\/pulls$/);
+    assert.equal(requestDetails.body.head, "imperator/feature-work");
+    assert.equal(requestDetails.body.base, "main");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

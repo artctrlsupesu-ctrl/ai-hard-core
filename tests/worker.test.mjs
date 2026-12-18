@@ -262,7 +262,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
       path: "README.md",
       sha: "abc123",
       size: 14,
-      content: Buffer.from("# Imperator\n").toString("base64")
+      content: Buffer.from("# Імператор\n").toString("base64")
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" }
@@ -301,7 +301,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
         assert.ok(toolMessage);
         const toolResult = JSON.parse(toolMessage.content);
         assert.equal(toolResult.success, true);
-        assert.equal(toolResult.content, "# Imperator\n");
+        assert.equal(toolResult.content, "# Імператор\n");
         return {
           choices: [{
             message: { role: "assistant", content: "Файл прочитано." }

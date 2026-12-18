@@ -35,3 +35,5 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 - Arena is local single-player with simulated bot cells; network multiplayer and global leaderboard are not implemented yet.
 - Telegram chat requires the Worker update and the two Telegram secrets above to be deployed.
 - No production deployment, PR merge, or BotFather configuration is performed by this repository change.
+
+<!-- Cloudflare Pages deployment trigger: 2026-12-19 -->

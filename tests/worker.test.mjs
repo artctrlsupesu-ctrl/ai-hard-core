@@ -74,3 +74,50 @@ test("protected API rejects an incorrect bearer token", async () => {
   const body = await response.json();
   assert.equal(body.error, "Unauthorized.");
 });
+
+test("public health response does not expose internal table names or record counts", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/health"),
+    {}
+  );
+
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.status, "degraded");
+  assert.deepEqual(body.checks, { database: false, workers_ai: false });
+  assert.equal("tables" in body, false);
+  assert.equal("errors" in body, false);
+});
+
+test("all operational API routes require the bearer key before accessing D1", async () => {
+  const routes = [
+    ["GET", "/api/agents"],
+    ["POST", "/api/agents"],
+    ["GET", "/api/tasks"],
+    ["POST", "/api/tasks"],
+    ["POST", "/api/tasks/1/run"],
+    ["GET", "/api/messages"],
+    ["POST", "/api/messages"],
+    ["GET", "/api/memory"],
+    ["POST", "/api/memory"],
+    ["GET", "/api/approvals"],
+    ["POST", "/api/approvals"],
+    ["POST", "/api/approvals/1/review"]
+  ];
+
+  for (const [method, path] of routes) {
+    const response = await worker.fetch(
+      new Request("https://worker.test" + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "POST" ? "{}" : undefined
+      }),
+      { CORE_ACCESS_KEY: "correct-key" }
+    );
+
+    assert.equal(response.status, 401, method + " " + path);
+    const body = await response.json();
+    assert.equal(body.error, "Unauthorized.", method + " " + path);
+  }
+});
+

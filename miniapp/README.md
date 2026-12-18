@@ -36,4 +36,6 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 - Telegram chat requires the Worker update and the two Telegram secrets above to be deployed.
 - No production deployment, PR merge, or BotFather configuration is performed by this repository change.
 
-<!-- Cloudflare Pages deployment trigger: 2026-12-19 -->
+<!-- Cloudflare Pages production deployment trigger: 2026-12-19 -->
+
+Release source: `feat/void-space-miniapp`. The app is a local single-player Agar.io-style game; network multiplayer is not enabled.

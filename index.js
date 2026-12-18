@@ -4,7 +4,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Telegram-Init-Data"
 };
 
 const TABLES = [
@@ -1565,6 +1565,53 @@ ${JSON.stringify(memory)}
   return { answer, tool_calls_made: toolCallsMade, limit_reached: true };
 }
 
+// TELEGRAM MINI APP AUTH
+async function validateTelegramWebApp(initData, env) {
+  if (typeof initData !== "string" || !initData || initData.length > 8192 ||
+      !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_ALLOWED_USER_ID) {
+    return { ok: false, reason: "Telegram authentication is not configured." };
+  }
+  try {
+    const params = new URLSearchParams(initData);
+    const receivedHash = params.get("hash");
+    const authDate = Number(params.get("auth_date"));
+    const userRaw = params.get("user");
+    if (!receivedHash || !/^[a-f0-9]{64}$/i.test(receivedHash) ||
+        !Number.isFinite(authDate) || !userRaw) {
+      return { ok: false, reason: "Invalid Telegram init data." };
+    }
+    const now = Math.floor(Date.now() / 1000);
+    if (authDate > now + 300 || now - authDate > 86400) {
+      return { ok: false, reason: "Telegram session expired. Reopen the Mini App." };
+    }
+    const checkString = [...params.entries()]
+      .filter(([key]) => key !== "hash")
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => key + "=" + value)
+      .join("\n");
+    const encoder = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(env.TELEGRAM_BOT_TOKEN));
+    const signingKey = await crypto.subtle.importKey("raw", secret,
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
+    const calculatedHash = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+    let mismatch = calculatedHash.length ^ receivedHash.length;
+    for (let i = 0; i < Math.min(calculatedHash.length, receivedHash.length); i++) {
+      mismatch |= calculatedHash.charCodeAt(i) ^ receivedHash.toLowerCase().charCodeAt(i);
+    }
+    if (mismatch !== 0) return { ok: false, reason: "Telegram signature is invalid." };
+    const user = JSON.parse(userRaw);
+    if (String(user.id) !== String(env.TELEGRAM_ALLOWED_USER_ID)) {
+      return { ok: false, reason: "This Mini App is private." };
+    }
+    return { ok: true, user };
+  } catch {
+    return { ok: false, reason: "Could not validate Telegram session." };
+  }
+}
+
 // --------------------------------------------------
 // PANEL
 // --------------------------------------------------
@@ -1699,6 +1746,38 @@ export default {
           workers_ai: workersAI
         }
       }, ready ? 200 : 503);
+    }
+
+    // Private Telegram Mini App chat; initData is verified server-side.
+    if (path === "/telegram/chat" && method === "POST") {
+      const body = await readBody(request);
+      if (!body || !validText(body.message, 4000)) {
+        return error("Message is required (maximum 4000 characters).");
+      }
+      const telegramAuth = await validateTelegramWebApp(
+        request.headers.get("X-Telegram-Init-Data") || "", env
+      );
+      if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("D1 database binding is missing.", 503);
+      try {
+        const [snapshot, memory] = await Promise.all([
+          getSnapshot(db), getMemory(db, "Imperator")
+        ]);
+        const result = await runImperatorWithTools(db, env, body.message, snapshot, memory);
+        await logEvent(db, "Imperator", "telegram_chat", body.message, {
+          telegram_user_id: telegramAuth.user.id,
+          answer: result.answer,
+          tool_calls_made: result.tool_calls_made
+        });
+        return json({
+          success: true, system: "AI HARD CORE", agent: "Imperator",
+          tool_calls_made: result.tool_calls_made, answer: result.answer
+        });
+      } catch (e) {
+        console.error("Telegram chat error:", e);
+        return error(e.message, 502);
+      }
     }
 
     // Усі API-запити захищені ключем.

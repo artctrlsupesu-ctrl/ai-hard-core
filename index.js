@@ -776,7 +776,7 @@ async function reviewApproval(db, id, body, env) {
     });
   }
 
-  if (!["github_create_branch", "github_upsert_file"].includes(approval.action_type)) {
+  if (!["github_create_branch", "github_upsert_file", "github_create_pull_request"].includes(approval.action_type)) {
     return json({
       success: true,
       approval_id: id,
@@ -900,8 +900,7 @@ function validGitHubBranch(value) {
     !value.startsWith("/") &&
     !value.endsWith("/") &&
     !value.includes("..") &&
-    !value.includes("//") &&
-    true;
+    !value.includes("//");
 }
 
 function validGitHubPath(value) {
@@ -984,6 +983,31 @@ async function executeApprovedGitHubAction(env, approval) {
       branch: branchName,
       base_ref: baseRef,
       commit_sha: created.data?.object?.sha || base.data?.object?.sha
+    };
+  }
+
+  if (approval.action_type === "github_create_pull_request") {
+    const { head, base, title, body } = payload;
+    const baseBranch = base || "main";
+    if (!validGitHubBranch(head) || ["main", "master"].includes(head) ||
+        !validGitHubBranch(baseBranch) || !validText(title, 200) ||
+        (body !== undefined && (typeof body !== "string" || body.length > 10000))) {
+      return { success: false, error: "Invalid pull request head, base, title, or body." };
+    }
+    const created = await githubApiRequest(
+      env,
+      GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/pulls",
+      "POST",
+      { title, head, base: baseBranch, body: body || "" }
+    );
+    if (!created.success) return created;
+    return {
+      success: true,
+      action: approval.action_type,
+      pull_request_number: created.data?.number || null,
+      url: created.data?.html_url || null,
+      head,
+      base: baseBranch
     };
   }
 
@@ -1431,7 +1455,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 Не вигадуй результатів інструментів.
-Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником.
+Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
 Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}

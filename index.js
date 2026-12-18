@@ -815,6 +815,17 @@ const IMPERATOR_TOOLS = [
     }
   },
   {
+    name: "run_task",
+    description: "Запустити наявне внутрішнє завдання через призначеного агента. Агент виконує AI-аналітику; це не зовнішнє виконання у сторонніх сервісах.",
+    parameters: {
+      type: "object",
+      properties: {
+        task_id: { type: "integer", description: "ID завдання з CoreTasks." }
+      },
+      required: ["task_id"]
+    }
+  },
+  {
     name: "delegate_to_agent",
     description: "Передати аналітичне доручення активному агенту: запустити окремий AI-виклик з його роллю та пам'яттю, зберегти відповідь у журналі повідомлень і повернути результат.",
     parameters: {
@@ -884,6 +895,15 @@ async function executeImperatorTool(db, env, name, args) {
         assigned_agent: args.assigned_agent || "Imperator",
         priority: args.priority
       });
+      return await response.json();
+    }
+
+    case "run_task": {
+      const taskId = Number(args.task_id);
+      if (!Number.isInteger(taskId) || taskId <= 0) {
+        throw new Error("Потрібен коректний task_id.");
+      }
+      const response = await runTask(db, env, taskId);
       return await response.json();
     }
 

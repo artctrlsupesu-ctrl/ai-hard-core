@@ -1199,8 +1199,11 @@ async function executeImperatorTool(db, env, name, args) {
       return { agent: args.agent_name, status: "responded", result };
     }
 
-    case "delegate_to_team":
-      return await delegateToWorkerTeam(db, env, args.task);
+    case "delegate_to_team": {
+      const provisioning = await ensureImperatorWorkerTeam(db);
+      const result = await delegateToWorkerTeam(db, env, args.task);
+      return { ...result, team_provisioning: provisioning };
+    }
 
     case "save_memory": {
       const response = await addMemory(db, {
@@ -1504,12 +1507,10 @@ export default {
       }
 
       try {
-        const workerTeam = await ensureImperatorWorkerTeam(db);
         const [snapshot, memory] = await Promise.all([
           getSnapshot(db),
           getMemory(db, "Imperator")
         ]);
-        snapshot.worker_team = workerTeam;
 
         const result = await runImperatorWithTools(
           db,

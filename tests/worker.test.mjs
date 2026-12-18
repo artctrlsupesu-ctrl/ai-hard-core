@@ -481,7 +481,7 @@ test("Imperator provisions five specialized workers and delegates to them in par
       async run(model, options) {
         assert.equal(model, "@cf/zai-org/glm-4.7-flash");
         const systemMessage = options.messages?.[0]?.content || "";
-        if (options.tool_choice === "auto") {
+        if (options.tool_choice === "auto" && coordinatorCalls === 0) {
           coordinatorCalls++;
           assert.ok(options.tools.some(
             tool => tool.function?.name === "delegate_to_team"

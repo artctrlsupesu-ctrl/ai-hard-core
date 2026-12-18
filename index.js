@@ -3,30 +3,9 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
-
-const SYSTEM_PROMPT = `
-Ти — Імператор, центральний координатор AI HARD CORE.
-
-ТВОЇ ФУНКЦІЇ:
-- Координація спеціалізованих агентів.
-- Аналіз і розподіл завдань.
-- Контроль виконання.
-- Використання бази знань і пам'яті.
-- Аналіз результатів.
-- Виявлення помилок.
-- Підготовка рішень для власника.
-
-ПРАВИЛА:
-- Спілкуйся українською.
-- Не вигадуй виконаних дій.
-- Не стверджуй, що агент виконав завдання, якщо цього не підтверджено.
-- Не вигадуй доступ до зовнішніх сервісів.
-- Не змінюй небезпечні дані без погодження власника.
-- Працюй конкретно, без зайвої води.
-`;
 
 const TABLES = [
   "Agents",
@@ -44,6 +23,26 @@ const TABLES = [
   "CoreTasks"
 ];
 
+const SYSTEM_PROMPT = `
+Ти — Імператор, центральний координатор системи AI HARD CORE.
+
+ТВОЯ РОЛЬ:
+- Аналізувати завдання та стан системи.
+- Координувати спеціалізованих агентів у межах доступних механізмів.
+- Використовувати передану пам'ять і дані бази.
+- Аналізувати результати та виявляти помилки.
+- Готувати рішення для власника.
+
+ПРАВИЛА:
+- Спілкуйся українською.
+- Не вигадуй виконаних дій.
+- Не стверджуй, що агент виконав завдання без підтвердження.
+- Не вигадуй доступ до GitHub чи зовнішніх систем.
+- Не змінюй небезпечні дані без погодження власника.
+- Розрізняй наявність таблиці та працюючий функціонал.
+- Пиши конкретно, без зайвої води.
+`;
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
@@ -55,15 +54,24 @@ function json(data, status = 200) {
 }
 
 function error(message, status = 400) {
-  return json({ error: message }, status);
+  return json({ success: false, error: message }, status);
 }
 
 async function readBody(request) {
   try {
-    return await request.json();
+    const body = await request.json();
+    return body && typeof body === "object" && !Array.isArray(body)
+      ? body
+      : null;
   } catch {
     return null;
   }
+}
+
+function validText(value, maxLength = 4000) {
+  return typeof value === "string" &&
+    value.trim().length > 0 &&
+    value.length <= maxLength;
 }
 
 async function logEvent(db, agent, type, message, details = null) {
@@ -84,7 +92,7 @@ async function logEvent(db, agent, type, message, details = null) {
 }
 
 async function getAgent(db, name) {
-  return await db.prepare(`
+  return db.prepare(`
     SELECT * FROM Agents WHERE name = ?
   `).bind(name).first();
 }
@@ -112,53 +120,132 @@ async function getMemory(db, agentName) {
   };
 }
 
+// --------------------------------------------------
+// DATABASE SNAPSHOT
+// --------------------------------------------------
+
 async function getSnapshot(db) {
   const result = {
+    collected_at: new Date().toISOString(),
     database_connected: false,
     tables: {},
     agents: [],
     errors: []
   };
 
+  if (!db) {
+    result.errors.push("D1 database binding is missing.");
+    return result;
+  }
+
   try {
     await db.prepare("SELECT 1").first();
     result.database_connected = true;
   } catch (e) {
-    result.errors.push(e.message);
+    result.errors.push({
+      operation: "connection",
+      error: e.message
+    });
     return result;
   }
 
-  const existing = await db.prepare(`
-    SELECT name FROM sqlite_master
-    WHERE type = 'table'
-  `).all();
+  let existing = [];
 
-  const names = (existing.results || []).map(x => x.name);
+  try {
+    const response = await db.prepare(`
+      SELECT name FROM sqlite_master
+      WHERE type = 'table'
+      ORDER BY name
+    `).all();
+
+    existing = (response.results || []).map(x => x.name);
+  } catch (e) {
+    result.errors.push({
+      operation: "list_tables",
+      error: e.message
+    });
+    return result;
+  }
+
+  result.existing_tables = existing;
 
   for (const table of TABLES) {
-    if (!names.includes(table)) {
+    if (!existing.includes(table)) {
       result.tables[table] = { exists: false };
       continue;
     }
 
-    const count = await db.prepare(
-      `SELECT COUNT(*) AS total FROM "${table}"`
-    ).first();
+    try {
+      const count = await db.prepare(
+        `SELECT COUNT(*) AS total FROM "${table}"`
+      ).first();
 
-    result.tables[table] = {
-      exists: true,
-      records: count?.total ?? 0
-    };
+      result.tables[table] = {
+        exists: true,
+        records: count?.total ?? null
+      };
+    } catch (e) {
+      result.tables[table] = {
+        exists: true,
+        records: null,
+        error: e.message
+      };
+    }
   }
 
-  const agents = await db.prepare(`
-    SELECT id, name, role, model, description, is_active
-    FROM Agents
-  `).all();
+  if (existing.includes("Agents")) {
+    try {
+      const agents = await db.prepare(`
+        SELECT id, name, role, model, description, is_active
+        FROM Agents
+        ORDER BY id
+        LIMIT 100
+      `).all();
 
-  result.agents = agents.results || [];
+      result.agents = agents.results || [];
+    } catch (e) {
+      result.errors.push({
+        operation: "read_agents",
+        error: e.message
+      });
+    }
+  }
 
   return result;
+}
+
+// --------------------------------------------------
+// AI ENGINE
+// --------------------------------------------------
+
+function extractAnswer(result) {
+  if (typeof result === "string") return result.trim();
+
+  const content = result?.choices?.[0]?.message?.content;
+
+  if (typeof content === "string") return content.trim();
+
+  if (Array.isArray(content)) {
+    return content
+      .filter(x => typeof x?.text === "string")
+      .map(x => x.text)
+      .join("\n")
+      .trim();
+  }
+
+  if (typeof result?.response === "string") {
+    return result.response.trim();
+  }
+
+  if (typeof result?.output === "string") {
+    return result.output.trim();
+  }
+
+  if (typeof result?.text === "string") {
+    return result.text.trim();
+  }
+
+  return "";
 }
 
 async function callAI(env, model, messages, maxTokens = 2048) {
@@ -174,57 +261,38 @@ async function callAI(env, model, messages, maxTokens = 2048) {
     max_completion_tokens: maxTokens
   });
 
-  const answer = result?.choices?.[0]?.message?.content;
+  const answer = extractAnswer(result);
 
-  if (typeof answer === "string" && answer.trim()) {
-    return answer.trim();
+  if (!answer) {
+    throw new Error("AI returned an empty response.");
   }
 
-  if (Array.isArray(answer)) {
-    const text = answer
-      .filter(x => typeof x?.text === "string")
-      .map(x => x.text)
-      .join("\n");
-
-    if (text.trim()) return text.trim();
-  }
-
-  throw new Error("AI returned an empty response.");
+  return answer;
 }
 
-// -------------------------------
+// --------------------------------------------------
 // AGENTS
-// -------------------------------
+// --------------------------------------------------
 
 async function listAgents(db) {
-  const agents = await db.prepare(`
-    SELECT * FROM Agents ORDER BY id
-  `).all();
+  const [agents, capabilities, links] = await Promise.all([
+    db.prepare("SELECT * FROM Agents ORDER BY id").all(),
+    db.prepare("SELECT * FROM CoreAgentCapabilities").all(),
+    db.prepare("SELECT * FROM CoreAgentLinks").all()
+  ]);
 
-  const capabilities = await db.prepare(`
-    SELECT * FROM CoreAgentCapabilities
-  `).all();
-
-  const links = await db.prepare(`
-    SELECT * FROM CoreAgentLinks
-  `).all();
-
-  return {
+  return json({
     agents: agents.results || [],
     capabilities: capabilities.results || [],
     links: links.results || []
-  };
+  });
 }
 
 async function createAgent(db, body) {
   const { name, role, model, description } = body;
 
-  if (!name || !role) {
+  if (!validText(name, 100) || !validText(role, 200)) {
     return error("Agent name and role are required.");
-  }
-
-  if (name.length > 100 || role.length > 200) {
-    return error("Agent name or role is too long.");
   }
 
   try {
@@ -235,12 +303,14 @@ async function createAgent(db, body) {
     `).bind(
       name.trim(),
       role.trim(),
-      model || MODEL,
-      description || ""
+      validText(model, 200) ? model.trim() : MODEL,
+      typeof description === "string" ? description : ""
     ).run();
 
     await logEvent(
-      db, "Imperator", "agent_created",
+      db,
+      "Imperator",
+      "agent_created",
       `Створено агента ${name}`,
       { role }
     );
@@ -248,42 +318,43 @@ async function createAgent(db, body) {
     return json({
       success: true,
       agent_id: result.meta.last_row_id,
-      name
+      name: name.trim()
     }, 201);
   } catch (e) {
     return error(e.message);
   }
 }
 
-// -------------------------------
+// --------------------------------------------------
 // TASK ENGINE
-// -------------------------------
+// --------------------------------------------------
 
 async function listTasks(db) {
   const result = await db.prepare(`
-    SELECT * FROM CoreTasks ORDER BY priority DESC, id DESC
+    SELECT * FROM CoreTasks
+    ORDER BY priority DESC, id DESC
   `).all();
 
   return json({ tasks: result.results || [] });
 }
 
 async function createTask(db, body) {
-  const { title, description, assigned_agent, priority } = body;
+  const {
+    title,
+    description,
+    assigned_agent,
+    priority
+  } = body;
 
-  if (!title || typeof title !== "string") {
-    return error("Task title is required.");
+  if (!validText(title, 300)) {
+    return error("Task title is required (maximum 300 characters).");
   }
 
-  if (title.length > 300) {
-    return error("Task title is too long.");
-  }
+  const agentName = assigned_agent || "Imperator";
+  const agent = await getAgent(db, agentName);
 
-  if (assigned_agent) {
-    const agent = await getAgent(db, assigned_agent);
-
-    if (!agent || !agent.is_active) {
-      return error("Assigned agent does not exist or is inactive.");
-    }
+  if (!agent || !agent.is_active) {
+    return error("Assigned agent does not exist or is inactive.", 409);
   }
 
   const result = await db.prepare(`
@@ -292,13 +363,15 @@ async function createTask(db, body) {
     VALUES (?, ?, ?, 'pending', ?)
   `).bind(
     title.trim(),
-    description || "",
-    assigned_agent || "Imperator",
+    typeof description === "string" ? description : "",
+    agentName,
     Math.max(1, Math.min(5, Number(priority) || 2))
   ).run();
 
   await logEvent(
-    db, "Imperator", "task_created",
+    db,
+    "Imperator",
+    "task_created",
     `Створено завдання: ${title}`,
     { task_id: result.meta.last_row_id }
   );
@@ -306,6 +379,7 @@ async function createTask(db, body) {
   return json({
     success: true,
     task_id: result.meta.last_row_id,
+    assigned_agent: agentName,
     status: "pending"
   }, 201);
 }
@@ -317,14 +391,6 @@ async function runTask(db, env, taskId) {
 
   if (!task) return error("Task not found.", 404);
 
-  if (task.status === "running") {
-    return error("Task is already running.", 409);
-  }
-
-  if (task.status === "completed") {
-    return error("Task is already completed.", 409);
-  }
-
   const agentName = task.assigned_agent || "Imperator";
   const agent = await getAgent(db, agentName);
 
@@ -332,14 +398,27 @@ async function runTask(db, env, taskId) {
     return error("Assigned agent is missing or inactive.", 409);
   }
 
-  await db.prepare(`
+  // Атомарно захоплюємо завдання.
+  // Повторний паралельний запуск не пройде.
+  const update = await db.prepare(`
     UPDATE CoreTasks
-    SET status = 'running', updated_at = CURRENT_TIMESTAMP
+    SET status = 'running',
+        updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
+      AND status IN ('pending', 'failed')
   `).bind(taskId).run();
 
+  if (!update.meta || update.meta.changes !== 1) {
+    return error(
+      "Task cannot be started. It may already be running or completed.",
+      409
+    );
+  }
+
   await logEvent(
-    db, agentName, "task_started",
+    db,
+    agentName,
+    "task_started",
     `Розпочато завдання ${taskId}`
   );
 
@@ -353,16 +432,16 @@ async function runTask(db, env, taskId) {
         {
           role: "system",
           content: SYSTEM_PROMPT + `
-ТВОЯ ОСОБИСТА РОЛЬ:
+ОСОБИСТА РОЛЬ АГЕНТА:
 ${agent.role}
 
 ОПИС СПЕЦІАЛІЗАЦІЇ:
 ${agent.description || "Не вказано."}
 
-ПАМ'ЯТЬ АГЕНТА:
+ПАМ'ЯТЬ:
 ${JSON.stringify(memory)}
 
-Ти виконуєш конкретне завдання.
+Виконай аналітичне завдання.
 Поверни результат, висновки та можливі проблеми.
 Не стверджуй, що виконав зовнішні дії, яких не виконував.
 `
@@ -379,7 +458,7 @@ ${task.description || "Відсутній"}
 ID:
 ${task.id}
 
-Пріоритет:
+ПРІОРИТЕТ:
 ${task.priority}
 `
         }
@@ -391,11 +470,13 @@ ${task.priority}
       SET status = 'completed',
           result = ?,
           updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id = ? AND status = 'running'
     `).bind(answer, taskId).run();
 
     await logEvent(
-      db, agentName, "task_completed",
+      db,
+      agentName,
+      "task_completed",
       `Завдання ${taskId} завершено`,
       { result: answer }
     );
@@ -414,11 +495,13 @@ ${task.priority}
       SET status = 'failed',
           result = ?,
           updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
+      WHERE id = ? AND status = 'running'
     `).bind(e.message, taskId).run();
 
     await logEvent(
-      db, agentName, "task_failed",
+      db,
+      agentName,
+      "task_failed",
       `Помилка завдання ${taskId}`,
       { error: e.message }
     );
@@ -427,22 +510,37 @@ ${task.priority}
   }
 }
 
-// -------------------------------
+// --------------------------------------------------
 // AGENT COMMUNICATION
-// -------------------------------
+// --------------------------------------------------
 
 async function sendMessage(db, body) {
-  const { sender_agent, receiver_agent, content, message_type } = body;
+  const {
+    sender_agent,
+    receiver_agent,
+    content,
+    message_type
+  } = body;
 
-  if (!sender_agent || !receiver_agent || !content) {
+  if (
+    !validText(sender_agent, 100) ||
+    !validText(receiver_agent, 100) ||
+    !validText(content, 10000)
+  ) {
     return error("Sender, receiver and content are required.");
   }
 
-  const sender = await getAgent(db, sender_agent);
-  const receiver = await getAgent(db, receiver_agent);
+  const [sender, receiver] = await Promise.all([
+    getAgent(db, sender_agent),
+    getAgent(db, receiver_agent)
+  ]);
 
   if (!sender || !receiver) {
-    return error("Sender or receiver agent does not exist.");
+    return error("Sender or receiver agent does not exist.", 404);
+  }
+
+  if (!sender.is_active || !receiver.is_active) {
+    return error("Sender or receiver agent is inactive.", 409);
   }
 
   const result = await db.prepare(`
@@ -452,12 +550,14 @@ async function sendMessage(db, body) {
   `).bind(
     sender_agent,
     receiver_agent,
-    message_type || "task",
+    validText(message_type, 50) ? message_type : "task",
     content
   ).run();
 
   await logEvent(
-    db, sender_agent, "agent_message",
+    db,
+    sender_agent,
+    "agent_message",
     `Повідомлення для ${receiver_agent}`,
     { message_id: result.meta.last_row_id }
   );
@@ -471,15 +571,16 @@ async function sendMessage(db, body) {
 async function listMessages(db) {
   const result = await db.prepare(`
     SELECT * FROM CoreAgentMessages
-    ORDER BY id DESC LIMIT 100
+    ORDER BY id DESC
+    LIMIT 100
   `).all();
 
   return json({ messages: result.results || [] });
 }
 
-// -------------------------------
+// --------------------------------------------------
 // MEMORY ENGINE
-// -------------------------------
+// --------------------------------------------------
 
 async function addMemory(db, body) {
   const {
@@ -490,16 +591,18 @@ async function addMemory(db, body) {
     importance
   } = body;
 
-  if (!title || !content) {
+  if (
+    !validText(title, 300) ||
+    !validText(content, 10000)
+  ) {
     return error("Memory title and content are required.");
   }
 
-  const agent = agent_name
-    ? await getAgent(db, agent_name)
-    : null;
+  const agentName = agent_name || "Imperator";
+  const agent = await getAgent(db, agentName);
 
-  if (agent_name && !agent) {
-    return error("Agent not found.");
+  if (!agent) {
+    return error("Agent not found.", 404);
   }
 
   const result = await db.prepare(`
@@ -507,16 +610,19 @@ async function addMemory(db, body) {
     (agent_name, memory_type, title, content, importance)
     VALUES (?, ?, ?, ?, ?)
   `).bind(
-    agent_name || "Imperator",
-    memory_type || "general",
-    title,
+    agentName,
+    validText(memory_type, 100) ? memory_type : "general",
+    title.trim(),
     content,
     Math.max(1, Math.min(5, Number(importance) || 2))
   ).run();
 
   await logEvent(
-    db, agent_name || "Imperator", "memory_created",
-    `Збережено пам'ять: ${title}`
+    db,
+    agentName,
+    "memory_created",
+    `Збережено пам'ять: ${title}`,
+    { memory_id: result.meta.last_row_id }
   );
 
   return json({
@@ -529,18 +635,23 @@ async function listMemory(db, agentName) {
   if (!agentName) {
     const result = await db.prepare(`
       SELECT * FROM CoreAgentMemory
-      ORDER BY importance DESC, id DESC LIMIT 100
+      ORDER BY importance DESC, id DESC
+      LIMIT 100
     `).all();
 
     return json({ memories: result.results || [] });
   }
 
+  const agent = await getAgent(db, agentName);
+
+  if (!agent) return error("Agent not found.", 404);
+
   return json(await getMemory(db, agentName));
 }
 
-// -------------------------------
+// --------------------------------------------------
 // APPROVAL SYSTEM
-// -------------------------------
+// --------------------------------------------------
 
 async function createApproval(db, body) {
   const {
@@ -551,9 +662,37 @@ async function createApproval(db, body) {
     proposed_changes
   } = body;
 
-  if (!agent_name || !action_type || !proposed_changes) {
+  if (
+    !validText(agent_name, 100) ||
+    !validText(action_type, 100) ||
+    proposed_changes === undefined ||
+    proposed_changes === null ||
+    proposed_changes === ""
+  ) {
     return error("Agent, action type and proposed changes are required.");
   }
+
+  const agent = await getAgent(db, agent_name);
+
+  if (!agent) return error("Agent not found.", 404);
+
+  if (task_id !== undefined && task_id !== null) {
+    const taskId = Number(task_id);
+
+    if (!Number.isInteger(taskId) || taskId <= 0) {
+      return error("Invalid task_id.");
+    }
+
+    const task = await db.prepare(`
+      SELECT id FROM CoreTasks WHERE id = ?
+    `).bind(taskId).first();
+
+    if (!task) return error("Task not found.", 404);
+  }
+
+  const changes = typeof proposed_changes === "string"
+    ? proposed_changes
+    : JSON.stringify(proposed_changes);
 
   const result = await db.prepare(`
     INSERT INTO CoreApprovals
@@ -564,14 +703,14 @@ async function createApproval(db, body) {
     task_id || null,
     agent_name,
     action_type,
-    target_file || null,
-    typeof proposed_changes === "string"
-      ? proposed_changes
-      : JSON.stringify(proposed_changes)
+    typeof target_file === "string" ? target_file : null,
+    changes
   ).run();
 
   await logEvent(
-    db, agent_name, "approval_requested",
+    db,
+    agent_name,
+    "approval_requested",
     `Запит на погодження: ${action_type}`,
     { approval_id: result.meta.last_row_id }
   );
@@ -586,7 +725,8 @@ async function createApproval(db, body) {
 async function listApprovals(db) {
   const result = await db.prepare(`
     SELECT * FROM CoreApprovals
-    ORDER BY id DESC LIMIT 100
+    ORDER BY id DESC
+    LIMIT 100
   `).all();
 
   return json({ approvals: result.results || [] });
@@ -609,27 +749,33 @@ async function reviewApproval(db, id, body) {
     return error("Approval has already been reviewed.", 409);
   }
 
-  await db.prepare(`
+  const update = await db.prepare(`
     UPDATE CoreApprovals
     SET status = ?, reviewed_at = CURRENT_TIMESTAMP
-    WHERE id = ?
+    WHERE id = ? AND status = 'pending'
   `).bind(status, id).run();
 
+  if (!update.meta || update.meta.changes !== 1) {
+    return error("Approval was already reviewed.", 409);
+  }
+
   await logEvent(
-    db, "Imperator", "approval_reviewed",
+    db,
+    "Imperator",
+    "approval_reviewed",
     `Погодження ${id}: ${status}`
   );
 
   return json({
     success: true,
-    approval_id: Number(id),
+    approval_id: id,
     status
   });
 }
 
-// -------------------------------
+// --------------------------------------------------
 // PANEL
-// -------------------------------
+// --------------------------------------------------
 
 function panel() {
   return new Response(`<!DOCTYPE html>
@@ -655,13 +801,10 @@ small{color:#aab2c2}
 <main>
 <h1>IMPERATOR</h1>
 <p>Центральне ядро AI HARD CORE</p>
-
 <label>Секретний ключ</label>
 <input id="key" type="password" placeholder="CORE_ACCESS_KEY">
-
 <label>Повідомлення</label>
 <textarea id="message" placeholder="Звернення до Імператора..."></textarea>
-
 <button id="send">Надіслати</button>
 <small id="status">Очікування...</small>
 <div id="answer">Відповідь Імператора з'явиться тут.</div>
@@ -680,23 +823,36 @@ send.onclick=async()=>{
  }
  send.disabled=true;
  status.textContent="Імператор працює...";
+ answer.textContent="";
  try{
-  const r=await fetch("/chat",{
-   method:"POST",
-   headers:{
-    "Content-Type":"application/json",
-    "Authorization":"Bearer "+key.value
-   },
-   body:JSON.stringify({message:message.value})
-  });
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),120000);
+  let r;
+  try{
+   r=await fetch("/chat",{
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     "Authorization":"Bearer "+key.value
+    },
+    body:JSON.stringify({message:message.value}),
+    signal:controller.signal
+   });
+  }finally{
+   clearTimeout(timeout);
+  }
   const d=await r.json();
-  if(!r.ok)throw new Error(d.error+": "+(d.details||""));
-  answer.textContent=d.answer;
+  if(!r.ok)throw new Error(d.error||"Помилка сервера");
+  answer.textContent=d.answer||"Порожня відповідь.";
   status.textContent="Імператор відповів.";
  }catch(e){
-  answer.textContent=e.message;
+  answer.textContent=e.name==="AbortError"
+   ?"Час очікування вичерпано."
+   :e.message;
   status.textContent="Помилка.";
- }finally{send.disabled=false;}
+ }finally{
+  send.disabled=false;
+ }
 };
 </script>
 </body>
@@ -708,9 +864,9 @@ send.onclick=async()=>{
   });
 }
 
-// -------------------------------
+// --------------------------------------------------
 // MAIN WORKER
-// -------------------------------
+// --------------------------------------------------
 
 export default {
   async fetch(request, env) {
@@ -726,7 +882,7 @@ export default {
       return json({
         system: "AI HARD CORE",
         coordinator: "Imperator",
-        version: "2.0",
+        version: "2.1",
         status: "online"
       });
     }
@@ -735,28 +891,27 @@ export default {
       return panel();
     }
 
+    // Публічна діагностика без розкриття даних агентів.
     if (path === "/health" && method === "GET") {
-      try {
-        const snapshot = await getSnapshot(
-          env.Allcore_Baza_dannih
-        );
+      const snapshot = await getSnapshot(env.Allcore_Baza_dannih);
 
-        return json({
-          system: "AI HARD CORE",
-          version: "2.0",
-          status: snapshot.database_connected ? "ready" : "degraded",
-          model: MODEL,
-          workers_ai: !!env.Imperator,
-          snapshot
-        });
-      } catch (e) {
-        return json({
-          status: "error",
-          error: e.message
-        }, 503);
-      }
+      const workersAI = !!env.Imperator;
+      const ready = snapshot.database_connected && workersAI;
+
+      return json({
+        system: "AI HARD CORE",
+        version: "2.1",
+        status: ready ? "ready" : "degraded",
+        checks: {
+          database: snapshot.database_connected,
+          workers_ai: workersAI
+        },
+        tables: snapshot.tables,
+        errors: snapshot.errors
+      }, ready ? 200 : 503);
     }
 
+    // Усі API-запити захищені ключем.
     if (!env.CORE_ACCESS_KEY) {
       return error("Server key is not configured.", 503);
     }
@@ -778,17 +933,15 @@ export default {
     if (path === "/chat" && method === "POST") {
       const body = await readBody(request);
 
-      if (!body || typeof body.message !== "string") {
-        return error("Message is required.");
-      }
-
-      if (body.message.length > 4000) {
-        return error("Message is too long.");
+      if (!body || !validText(body.message, 4000)) {
+        return error("Message is required (maximum 4000 characters).");
       }
 
       try {
-        const snapshot = await getSnapshot(db);
-        const memory = await getMemory(db, "Imperator");
+        const [snapshot, memory] = await Promise.all([
+          getSnapshot(db),
+          getMemory(db, "Imperator")
+        ]);
 
         const answer = await callAI(env, MODEL, [
           {
@@ -797,8 +950,11 @@ export default {
 АКТУАЛЬНИЙ СТАН СИСТЕМИ:
 ${JSON.stringify(snapshot)}
 
-ПАМ'ЯТЬ:
+ПАМ'ЯТЬ ІМПЕРАТОРА:
 ${JSON.stringify(memory)}
+
+Використовуй фактичні дані.
+Не стверджуй, що функція працює лише тому, що таблиця існує.
 `
           },
           {
@@ -808,76 +964,135 @@ ${JSON.stringify(memory)}
         ]);
 
         await logEvent(
-          db, "Imperator", "chat",
+          db,
+          "Imperator",
+          "chat",
           body.message,
           { answer }
         );
 
         return json({
+          success: true,
           system: "AI HARD CORE",
           agent: "Imperator",
           model: MODEL,
+          snapshot_collected: true,
           answer
         });
       } catch (e) {
+        console.error("Chat error:", e);
         return error(e.message, 502);
       }
     }
 
     // AGENTS
     if (path === "/api/agents" && method === "GET") {
-      return json(await listAgents(db));
+      try {
+        return await listAgents(db);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     if (path === "/api/agents" && method === "POST") {
       const body = await readBody(request);
-      return body ? createAgent(db, body) : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await createAgent(db, body);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     // TASKS
     if (path === "/api/tasks" && method === "GET") {
-      return await listTasks(db);
+      try {
+        return await listTasks(db);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     if (path === "/api/tasks" && method === "POST") {
       const body = await readBody(request);
-      return body ? createTask(db, body) : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await createTask(db, body);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     const runMatch = path.match(/^\\/api\\/tasks\\/(\\d+)\\/run$/);
 
     if (runMatch && method === "POST") {
-      return await runTask(db, env, Number(runMatch[1]));
+      try {
+        return await runTask(db, env, Number(runMatch[1]));
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     // MESSAGES
     if (path === "/api/messages" && method === "GET") {
-      return await listMessages(db);
+      try {
+        return await listMessages(db);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     if (path === "/api/messages" && method === "POST") {
       const body = await readBody(request);
-      return body ? sendMessage(db, body) : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await sendMessage(db, body);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     // MEMORY
     if (path === "/api/memory" && method === "GET") {
-      return await listMemory(db, url.searchParams.get("agent"));
+      try {
+        return await listMemory(db, url.searchParams.get("agent"));
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     if (path === "/api/memory" && method === "POST") {
       const body = await readBody(request);
-      return body ? addMemory(db, body) : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await addMemory(db, body);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     // APPROVALS
     if (path === "/api/approvals" && method === "GET") {
-      return await listApprovals(db);
+      try {
+        return await listApprovals(db);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     if (path === "/api/approvals" && method === "POST") {
       const body = await readBody(request);
-      return body ? createApproval(db, body) : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await createApproval(db, body);
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     const reviewMatch = path.match(
@@ -886,9 +1101,17 @@ ${JSON.stringify(memory)}
 
     if (reviewMatch && method === "POST") {
       const body = await readBody(request);
-      return body
-        ? reviewApproval(db, Number(reviewMatch[1]), body)
-        : error("Invalid JSON.");
+      if (!body) return error("Invalid JSON.");
+
+      try {
+        return await reviewApproval(
+          db,
+          Number(reviewMatch[1]),
+          body
+        );
+      } catch (e) {
+        return error(e.message, 500);
+      }
     }
 
     return error("Endpoint not found.", 404);

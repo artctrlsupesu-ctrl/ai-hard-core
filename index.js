@@ -977,20 +977,36 @@ ${JSON.stringify(memory)}
     });
 
     const choiceMessage = response?.choices?.[0]?.message;
-    const toolCalls = response?.tool_calls || choiceMessage?.tool_calls || [];
+    const returnedCalls = response?.tool_calls || choiceMessage?.tool_calls || [];
 
-    if (!Array.isArray(toolCalls) || toolCalls.length === 0) {
+    if (!Array.isArray(returnedCalls) || returnedCalls.length === 0) {
       const answer = extractAnswer(response);
       if (!answer) throw new Error("Імператор повернув порожню відповідь.");
       return { answer, tool_calls_made: toolCallsMade };
     }
 
-    const assistantMessage = choiceMessage || {
+    // Нормалізуємо і стандартний OpenAI tool_calls, і формат
+    // Workers AI з верхньорівневими { name, arguments }.
+    const toolCalls = returnedCalls.map((call, index) => {
+      const rawArgs = call?.function?.arguments ?? call?.arguments ?? {};
+      const argsText = typeof rawArgs === "string"
+        ? rawArgs
+        : JSON.stringify(rawArgs);
+      return {
+        id: call?.id || ("imperator-call-" + round + "-" + index),
+        type: "function",
+        function: {
+          name: call?.function?.name || call?.name,
+          arguments: argsText || "{}"
+        }
+      };
+    });
+
+    messages.push({
+      ...(choiceMessage || { role: "assistant", content: null }),
       role: "assistant",
-      content: response?.response || null,
       tool_calls: toolCalls
-    };
-    messages.push(assistantMessage);
+    });
 
     for (const call of toolCalls) {
       if (toolCallsMade >= 8) {
@@ -1002,11 +1018,10 @@ ${JSON.stringify(memory)}
         break;
       }
 
-      const functionName = call?.function?.name || call?.name;
-      const rawArgs = call?.function?.arguments ?? call?.arguments ?? {};
+      const functionName = call.function.name;
       let args;
       try {
-        args = typeof rawArgs === "string" ? JSON.parse(rawArgs || "{}") : rawArgs;
+        args = JSON.parse(call.function.arguments || "{}");
       } catch {
         args = {};
       }
@@ -1021,7 +1036,7 @@ ${JSON.stringify(memory)}
       toolCallsMade++;
       messages.push({
         role: "tool",
-        tool_call_id: call.id || ("imperator-tool-" + toolCallsMade),
+        tool_call_id: call.id,
         content: JSON.stringify(toolResult)
       });
     }

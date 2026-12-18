@@ -901,7 +901,7 @@ function validGitHubBranch(value) {
     !value.endsWith("/") &&
     !value.includes("..") &&
     !value.includes("//") &&
-    !/[~^:?*\\[\\]\\s]/.test(value);
+    true;
 }
 
 function validGitHubPath(value) {

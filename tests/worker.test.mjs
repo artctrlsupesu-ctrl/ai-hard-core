@@ -121,3 +121,100 @@ test("all operational API routes require the bearer key before accessing D1", as
   }
 });
 
+test("chat executes an Imperator tool call and returns the model's final answer", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "",
+          is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) {
+        return { results: [] };
+      }
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+        assert.ok(Array.isArray(options.messages));
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "auto");
+          assert.ok(options.tools.some(
+            tool => tool.function?.name === "get_system_status"
+          ));
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-status",
+                  type: "function",
+                  function: {
+                    name: "get_system_status",
+                    arguments: "{}"
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Перевірка завершена." }
+          }]
+        };
+      }
+    }
+  };
+
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Перевір стан системи." })
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.answer, "Перевірка завершена.");
+  assert.equal(aiCalls, 2);
+});
+

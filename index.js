@@ -778,7 +778,140 @@ async function reviewApproval(db, id, body) {
 // IMPERATOR TOOL ENGINE
 // --------------------------------------------------
 
+const GITHUB_REPOSITORY = "artctrlsupesu-ctrl/ai-hard-core";
+const GITHUB_API = "https://api.github.com";
+
+async function githubReadFile(env, path, ref = "main") {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+  }
+  if (!validText(path, 500) || path.startsWith("/") ||
+      path.split("/").some(part => !part || part === "." || part === "..")) {
+    return { success: false, error: "Invalid repository file path." };
+  }
+  if (!validText(ref, 100) || !/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+    return { success: false, error: "Invalid Git reference." };
+  }
+
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const url = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/contents/" + encodedPath + "?ref=" + encodeURIComponent(ref);
+  const response = await fetch(url, {
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + env.GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28"
+    }
+  });
+
+  if (!response.ok) {
+    return {
+      success: false,
+      status: response.status,
+      error: response.status === 404
+        ? "File not found or repository access denied."
+        : "GitHub API request failed."
+    };
+  }
+
+  const file = await response.json();
+  if (file.type !== "file" || typeof file.content !== "string") {
+    return { success: false, error: "The requested path is not a regular file." };
+  }
+
+  const content = atob(file.content.replace(/\\s/g, ""));
+  return {
+    success: true,
+    repository: GITHUB_REPOSITORY,
+    path: file.path,
+    ref,
+    sha: file.sha,
+    size: file.size,
+    content: content.slice(0, 12000),
+    truncated: content.length > 12000
+  };
+}
+
+async function githubListDirectory(env, path = "", ref = "main") {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+  }
+  if (typeof path !== "string" || path.length > 500 || path.startsWith("/") ||
+      path.split("/").some(part => part === "." || part === "..")) {
+    return { success: false, error: "Invalid repository directory path." };
+  }
+  if (!validText(ref, 100) || !/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+    return { success: false, error: "Invalid Git reference." };
+  }
+
+  const suffix = path
+    ? "/contents/" + path.split("/").filter(Boolean).map(encodeURIComponent).join("/")
+    : "/contents";
+  const response = await fetch(
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + suffix + "?ref=" + encodeURIComponent(ref),
+    {
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + env.GITHUB_TOKEN,
+        "X-GitHub-Api-Version": "2022-11-28"
+      }
+    }
+  );
+
+  if (!response.ok) {
+    return {
+      success: false,
+      status: response.status,
+      error: response.status === 404
+        ? "Directory not found or repository access denied."
+        : "GitHub API request failed."
+    };
+  }
+
+  const entries = await response.json();
+  if (!Array.isArray(entries)) {
+    return { success: false, error: "The requested path is not a directory." };
+  }
+
+  return {
+    success: true,
+    repository: GITHUB_REPOSITORY,
+    path,
+    ref,
+    entries: entries.slice(0, 100).map(entry => ({
+      name: entry.name,
+      path: entry.path,
+      type: entry.type,
+      size: entry.size
+    }))
+  };
+}
+
 const IMPERATOR_TOOLS = [
+  {
+    name: "github_list_directory",
+    description: "Переглянути файли й папки у власному репозиторії AI HARD CORE на GitHub. Інструмент лише читає дані.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Шлях до папки; порожній рядок означає корінь." },
+        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+      },
+      required: []
+    }
+  },
+  {
+    name: "github_read_file",
+    description: "Прочитати файл із власного репозиторію AI HARD CORE на GitHub. Інструмент лише читає дані.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Шлях до файлу в репозиторії." },
+        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+      },
+      required: ["path"]
+    }
+  },
   {
     name: "get_system_status",
     description: "Отримати фактичний стан D1, таблиць і зареєстрованих агентів.",
@@ -873,6 +1006,12 @@ const IMPERATOR_TOOLS = [
 
 async function executeImperatorTool(db, env, name, args) {
   switch (name) {
+    case "github_list_directory":
+      return await githubListDirectory(env, args.path || "", args.ref || "main");
+
+    case "github_read_file":
+      return await githubReadFile(env, args.path, args.ref || "main");
+
     case "get_system_status":
       return await getSnapshot(db);
 

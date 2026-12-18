@@ -218,3 +218,203 @@ test("chat executes an Imperator tool call and returns the model's final answer"
   assert.equal(aiCalls, 2);
 });
 
+test("Imperator can read a GitHub file through the read-only tool", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "",
+          is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const db = { prepare: sql => new MockStatement(sql) };
+  const originalFetch = globalThis.fetch;
+  let githubRequest;
+  globalThis.fetch = async (url, options) => {
+    githubRequest = { url: String(url), options };
+    return new Response(JSON.stringify({
+      type: "file",
+      path: "README.md",
+      sha: "abc123",
+      size: 14,
+      content: Buffer.from("# Imperator\\n").toString("base64")
+    }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "github-test-token",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-read-file",
+                  type: "function",
+                  function: {
+                    name: "github_read_file",
+                    arguments: JSON.stringify({ path: "README.md", ref: "main" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "call-read-file"
+        );
+        assert.ok(toolMessage);
+        const toolResult = JSON.parse(toolMessage.content);
+        assert.equal(toolResult.success, true);
+        assert.equal(toolResult.content, "# Imperator\\n");
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Файл прочитано." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Прочитай README на GitHub." })
+      }),
+      env
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.answer, "Файл прочитано.");
+    assert.match(githubRequest.url, /repos\\/artctrlsupesu-ctrl\\/ai-hard-core\\/contents\\/README.md/);
+    assert.equal(
+      githubRequest.options.headers.Authorization,
+      "Bearer github-test-token"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub tools fail closed when the Worker secret is absent", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) return {
+          choices: [{
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{
+                id: "call-no-token",
+                type: "function",
+                function: {
+                  name: "github_read_file",
+                  arguments: JSON.stringify({ path: "index.js" })
+                }
+              }]
+            }
+          }]
+        };
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "call-no-token"
+        );
+        const toolResult = JSON.parse(toolMessage.content);
+        assert.equal(toolResult.success, false);
+        assert.match(toolResult.error, /GITHUB_TOKEN/);
+        return { choices: [{ message: { role: "assistant", content: "Інтеграція ще не налаштована." } }] };
+      }
+    }
+  };
+
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Прочитай файл index.js." })
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.answer, "Інтеграція ще не налаштована.");
+});
+

@@ -795,7 +795,13 @@ async function reviewApproval(db, id, body, env) {
     `Почато виконання погодженої дії ${id}: ${approval.action_type}`
   );
 
-  const execution = await executeApprovedGitHubAction(env, approval);
+  let execution;
+  try {
+    execution = await executeApprovedGitHubAction(env, approval);
+  } catch (e) {
+    execution = { success: false, error: "GitHub API request failed." };
+    console.error("Approved GitHub action failed:", e?.message || "unknown error");
+  }
   if (!execution.success) {
     await db.prepare(`
       UPDATE CoreApprovals

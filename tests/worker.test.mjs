@@ -548,3 +548,158 @@ test("Imperator provisions five specialized workers and delegates to them in par
     assert.equal(agents.has(name), true, name);
   }
 });
+
+
+test("approved GitHub branch actions execute once after owner approval", async () => {
+  const approval = {
+    id: 7,
+    agent_name: "Imperator",
+    action_type: "github_create_branch",
+    proposed_changes: JSON.stringify({
+      branch_name: "imperator/approval-test",
+      base_ref: "main"
+    }),
+    status: "pending"
+  };
+  const events = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT * FROM CoreApprovals")) return { ...approval };
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE CoreApprovals")) {
+            if (sql.includes("SET status = ?, reviewed_at")) {
+              if (approval.status !== "pending") return { meta: { changes: 0 } };
+              approval.status = this.values[0];
+            } else if (sql.includes("SET status = 'execution_failed'")) {
+              approval.status = "execution_failed";
+            }
+          }
+          if (sql.includes("INSERT INTO CoreLogs")) events.push(this.values);
+          return { meta: { changes: 1, last_row_id: events.length } };
+        }
+      };
+      return statement;
+    }
+  };
+
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), method: options.method || "GET" });
+    if ((options.method || "GET") === "GET") {
+      return new Response(JSON.stringify({
+        object: { sha: "base-commit-sha" }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify({
+      ref: "refs/heads/imperator/approval-test",
+      object: { sha: "created-commit-sha" }
+    }), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const request = () => new Request(
+      "https://worker.test/api/approvals/7/review",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ status: "approved" })
+      }
+    );
+    const env = {
+      CORE_ACCESS_KEY: "correct-key",
+      GITHUB_TOKEN: "test-token",
+      Allcore_Baza_dannih: db
+    };
+
+    const response = await worker.fetch(request(), env);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.status, "approved");
+    assert.equal(body.execution.executed, true);
+    assert.equal(body.execution.branch, "imperator/approval-test");
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].method, "GET");
+    assert.equal(requests[1].method, "POST");
+    assert.equal(approval.status, "approved");
+
+    const repeated = await worker.fetch(request(), env);
+    assert.equal(repeated.status, 409);
+    assert.equal(requests.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("rejected GitHub approval never performs an external request", async () => {
+  const approval = {
+    id: 8,
+    agent_name: "Imperator",
+    action_type: "github_create_branch",
+    proposed_changes: JSON.stringify({
+      branch_name: "imperator/rejected-test",
+      base_ref: "main"
+    }),
+    status: "pending"
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT * FROM CoreApprovals")) return { ...approval };
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE CoreApprovals")) approval.status = this.values[0];
+          return { meta: { changes: 1, last_row_id: 1 } };
+        }
+      };
+    }
+  };
+
+  const originalFetch = globalThis.fetch;
+  let fetchCalled = false;
+  globalThis.fetch = async () => {
+    fetchCalled = true;
+    throw new Error("Rejected action must not call GitHub.");
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/approvals/8/review", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ status: "rejected" })
+      }),
+      {
+        CORE_ACCESS_KEY: "correct-key",
+        GITHUB_TOKEN: "test-token",
+        Allcore_Baza_dannih: db
+      }
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "rejected");
+    assert.equal(body.execution.executed, false);
+    assert.equal(fetchCalled, false);
+    assert.equal(approval.status, "rejected");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -1025,7 +1025,7 @@ ${JSON.stringify(memory)}
       }
     }
 
-    const runMatch = path.match(/^\\/api\\/tasks\\/(\\d+)\\/run$/);
+    const runMatch = path.match(/^\/api\/tasks\/(\d+)\/run$/);
 
     if (runMatch && method === "POST") {
       try {
@@ -1096,7 +1096,7 @@ ${JSON.stringify(memory)}
     }
 
     const reviewMatch = path.match(
-      /^\\/api\\/approvals\\/(\\d+)\\/review$/
+      /^\/api\/approvals\/(\d+)\/review$/
     );
 
     if (reviewMatch && method === "POST") {

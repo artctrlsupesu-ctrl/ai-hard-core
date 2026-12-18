@@ -1211,9 +1211,7 @@ export default {
         checks: {
           database: snapshot.database_connected,
           workers_ai: workersAI
-        },
-        tables: snapshot.tables,
-        errors: snapshot.errors
+        }
       }, ready ? 200 : 503);
     }
 

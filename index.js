@@ -819,7 +819,9 @@ async function githubReadFile(env, path, ref = "main") {
     return { success: false, error: "The requested path is not a regular file." };
   }
 
-  const content = atob(file.content.replace(/\s/g, ""));
+  const binary = atob(file.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  const content = new TextDecoder().decode(bytes);
   return {
     success: true,
     repository: GITHUB_REPOSITORY,

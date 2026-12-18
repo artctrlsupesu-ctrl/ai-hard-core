@@ -262,7 +262,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
       path: "README.md",
       sha: "abc123",
       size: 14,
-      content: Buffer.from("# Imperator\\n").toString("base64")
+      content: Buffer.from("# Imperator\n").toString("base64")
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" }
@@ -301,7 +301,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
         assert.ok(toolMessage);
         const toolResult = JSON.parse(toolMessage.content);
         assert.equal(toolResult.success, true);
-        assert.equal(toolResult.content, "# Imperator\\n");
+        assert.equal(toolResult.content, "# Imperator\n");
         return {
           choices: [{
             message: { role: "assistant", content: "Файл прочитано." }
@@ -328,7 +328,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
     const body = await response.json();
     assert.equal(body.tool_calls_made, 1);
     assert.equal(body.answer, "Файл прочитано.");
-    assert.match(githubRequest.url, /repos\\/artctrlsupesu-ctrl\\/ai-hard-core\\/contents\\/README.md/);
+    assert.ok(githubRequest.url.includes("/repos/artctrlsupesu-ctrl/ai-hard-core/contents/README.md"));
     assert.equal(
       githubRequest.options.headers.Authorization,
       "Bearer github-test-token"

@@ -1590,9 +1590,9 @@ async function validateTelegramWebApp(initData, env) {
       .map(([key, value]) => key + "=" + value)
       .join("\n");
     const encoder = new TextEncoder();
-    const baseKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"),
+    const baseKey = await crypto.subtle.importKey("raw", encoder.encode(env.TELEGRAM_BOT_TOKEN),
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(env.TELEGRAM_BOT_TOKEN));
+    const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode("WebAppData"));
     const signingKey = await crypto.subtle.importKey("raw", secret,
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));

@@ -732,7 +732,7 @@ async function listApprovals(db) {
   return json({ approvals: result.results || [] });
 }
 
-async function reviewApproval(db, id, body) {
+async function reviewApproval(db, id, body, env) {
   const status = body.status;
 
   if (!["approved", "rejected"].includes(status)) {
@@ -749,6 +749,7 @@ async function reviewApproval(db, id, body) {
     return error("Approval has already been reviewed.", 409);
   }
 
+  // Claim the approval atomically before any external side effect.
   const update = await db.prepare(`
     UPDATE CoreApprovals
     SET status = ?, reviewed_at = CURRENT_TIMESTAMP
@@ -766,10 +767,69 @@ async function reviewApproval(db, id, body) {
     `Погодження ${id}: ${status}`
   );
 
+  if (status === "rejected") {
+    return json({
+      success: true,
+      approval_id: id,
+      status,
+      execution: { executed: false, reason: "The owner rejected this action." }
+    });
+  }
+
+  if (!["github_create_branch", "github_upsert_file"].includes(approval.action_type)) {
+    return json({
+      success: true,
+      approval_id: id,
+      status,
+      execution: {
+        executed: false,
+        reason: "Approval recorded; no executor is registered for this action type."
+      }
+    });
+  }
+
+  await logEvent(
+    db,
+    "Imperator",
+    "approved_action_started",
+    `Почато виконання погодженої дії ${id}: ${approval.action_type}`
+  );
+
+  const execution = await executeApprovedGitHubAction(env, approval);
+  if (!execution.success) {
+    await db.prepare(`
+      UPDATE CoreApprovals
+      SET status = 'execution_failed'
+      WHERE id = ? AND status = 'approved'
+    `).bind(id).run();
+    await logEvent(
+      db,
+      "Imperator",
+      "approved_action_failed",
+      `Не вдалося виконати погоджену дію ${id}`,
+      { action_type: approval.action_type, error: execution.error }
+    );
+    return json({
+      success: false,
+      approval_id: id,
+      status: "execution_failed",
+      execution
+    }, 502);
+  }
+
+  await logEvent(
+    db,
+    "Imperator",
+    "approved_action_completed",
+    `Успішно виконано погоджену дію ${id}`,
+    execution
+  );
+
   return json({
     success: true,
     approval_id: id,
-    status
+    status: "approved",
+    execution: { executed: true, ...execution }
   });
 }
 
@@ -832,6 +892,137 @@ async function githubReadFile(env, path, ref = "main") {
     content: content.slice(0, 12000),
     truncated: content.length > 12000
   };
+}
+
+function validGitHubBranch(value) {
+  return validText(value, 200) &&
+    /^[A-Za-z0-9._/-]+$/.test(value) &&
+    !value.startsWith("/") &&
+    !value.endsWith("/") &&
+    !value.includes("..") &&
+    !value.includes("//") &&
+    !/[~^:?*\\[\\]\\s]/.test(value);
+}
+
+function validGitHubPath(value) {
+  return validText(value, 500) &&
+    !value.startsWith("/") &&
+    value.split("/").every(part => part && part !== "." && part !== "..");
+}
+
+function encodeBase64Utf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+async function githubApiRequest(env, url, method = "GET", body = null) {
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+  }
+  const response = await fetch(url, {
+    method,
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + env.GITHUB_TOKEN,
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  let data = null;
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    return {
+      success: false,
+      status: response.status,
+      error: response.status === 404
+        ? "GitHub resource not found or access denied."
+        : response.status === 409 || response.status === 422
+          ? "GitHub rejected the change, possibly because the branch or file state changed."
+          : "GitHub API request failed."
+    };
+  }
+  return { success: true, data };
+}
+
+async function executeApprovedGitHubAction(env, approval) {
+  let payload;
+  try {
+    payload = JSON.parse(approval.proposed_changes);
+  } catch {
+    return { success: false, error: "Approved GitHub action payload must be valid JSON." };
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { success: false, error: "Approved GitHub action payload must be an object." };
+  }
+
+  if (approval.action_type === "github_create_branch") {
+    const branchName = payload.branch_name;
+    const baseRef = payload.base_ref || "main";
+    if (!validGitHubBranch(branchName) || ["main", "master"].includes(branchName) ||
+        !validGitHubBranch(baseRef)) {
+      return { success: false, error: "Invalid source or destination branch." };
+    }
+    const baseUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/git/ref/heads/" +
+      baseRef.split("/").map(encodeURIComponent).join("/");
+    const base = await githubApiRequest(env, baseUrl);
+    if (!base.success) return base;
+    const created = await githubApiRequest(
+      env,
+      GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/git/refs",
+      "POST",
+      { ref: "refs/heads/" + branchName, sha: base.data?.object?.sha }
+    );
+    if (!created.success) return created;
+    return {
+      success: true,
+      action: approval.action_type,
+      branch: branchName,
+      base_ref: baseRef,
+      commit_sha: created.data?.object?.sha || base.data?.object?.sha
+    };
+  }
+
+  if (approval.action_type === "github_upsert_file") {
+    const { branch: targetBranch, path, content, message } = payload;
+    if (!validGitHubBranch(targetBranch) || ["main", "master"].includes(targetBranch) ||
+        !validGitHubPath(path) || typeof content !== "string" ||
+        content.length > 40000 || !validText(message, 200)) {
+      return { success: false, error: "Invalid branch, file path, content, or commit message." };
+    }
+    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+    const fileUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+      "/contents/" + encodedPath + "?ref=" + encodeURIComponent(targetBranch);
+    const current = await githubApiRequest(env, fileUrl);
+    if (!current.success && current.status !== 404) return current;
+    const body = {
+      message,
+      content: encodeBase64Utf8(content),
+      branch: targetBranch,
+      ...(current.success && current.data?.sha ? { sha: current.data.sha } : {})
+    };
+    const updated = await githubApiRequest(
+      env,
+      GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/contents/" + encodedPath,
+      "PUT",
+      body
+    );
+    if (!updated.success) return updated;
+    return {
+      success: true,
+      action: approval.action_type,
+      branch: targetBranch,
+      path,
+      commit_sha: updated.data?.commit?.sha || null,
+      content_sha: updated.data?.content?.sha || null
+    };
+  }
+
+  return { success: false, error: "No executor is registered for this approved action type." };
 }
 
 async function githubListDirectory(env, path = "", ref = "main") {
@@ -1240,7 +1431,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 Не вигадуй результатів інструментів.
-Зовнішні дії, зміни файлів, публікації, видалення та інші ризиковані операції не виконуються цим набором інструментів. Для них створи request_approval.
+Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником.
 Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
@@ -1668,7 +1859,8 @@ export default {
         return await reviewApproval(
           db,
           Number(reviewMatch[1]),
-          body
+          body,
+          env
         );
       } catch (e) {
         return error(e.message, 500);

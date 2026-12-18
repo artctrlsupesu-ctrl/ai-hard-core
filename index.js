@@ -866,7 +866,10 @@ const IMPERATOR_TOOLS = [
       required: ["agent_name", "action_type", "proposed_changes"]
     }
   }
-];
+].map(tool => ({
+  type: "function",
+  function: tool
+}));
 
 async function executeImperatorTool(db, env, name, args) {
   switch (name) {

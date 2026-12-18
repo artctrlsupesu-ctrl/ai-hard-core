@@ -773,6 +773,274 @@ async function reviewApproval(db, id, body) {
   });
 }
 
+
+// --------------------------------------------------
+// IMPERATOR TOOL ENGINE
+// --------------------------------------------------
+
+const IMPERATOR_TOOLS = [
+  {
+    name: "get_system_status",
+    description: "Отримати фактичний стан D1, таблиць і зареєстрованих агентів.",
+    parameters: { type: "object", properties: {}, required: [] }
+  },
+  {
+    name: "list_agents",
+    description: "Отримати список агентів, їхні ролі та активність.",
+    parameters: { type: "object", properties: {}, required: [] }
+  },
+  {
+    name: "list_tasks",
+    description: "Переглянути останні завдання системи.",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", description: "Кількість завдань від 1 до 30." }
+      },
+      required: []
+    }
+  },
+  {
+    name: "create_task",
+    description: "Створити внутрішнє завдання для активного агента. Це запис у D1, не зовнішня дія.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Коротка назва завдання." },
+        description: { type: "string", description: "Повний опис завдання." },
+        assigned_agent: { type: "string", description: "Ім'я активного агента; за замовчуванням Imperator." },
+        priority: { type: "integer", description: "Пріоритет від 1 до 5." }
+      },
+      required: ["title"]
+    }
+  },
+  {
+    name: "delegate_to_agent",
+    description: "Передати аналітичне доручення активному агенту: запустити окремий AI-виклик з його роллю та пам'яттю, зберегти відповідь у журналі повідомлень і повернути результат.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string", description: "Точне ім'я активного агента." },
+        task: { type: "string", description: "Конкретне доручення агенту." }
+      },
+      required: ["agent_name", "task"]
+    }
+  },
+  {
+    name: "save_memory",
+    description: "Зберегти підтверджений факт або рішення у довготривалу пам'ять агента.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string" },
+        title: { type: "string" },
+        content: { type: "string" },
+        importance: { type: "integer", description: "Від 1 до 5." }
+      },
+      required: ["title", "content"]
+    }
+  },
+  {
+    name: "request_approval",
+    description: "Створити запит на погодження потенційно зовнішньої або ризикованої дії. Сам запит нічого зовнішнього не змінює.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string" },
+        action_type: { type: "string" },
+        target_file: { type: "string" },
+        proposed_changes: { type: "string" },
+        task_id: { type: "integer" }
+      },
+      required: ["agent_name", "action_type", "proposed_changes"]
+    }
+  }
+];
+
+async function executeImperatorTool(db, env, name, args) {
+  switch (name) {
+    case "get_system_status":
+      return await getSnapshot(db);
+
+    case "list_agents": {
+      const result = await db.prepare(
+        "SELECT id, name, role, model, description, is_active FROM Agents ORDER BY id LIMIT 100"
+      ).all();
+      return { agents: result.results || [] };
+    }
+
+    case "list_tasks": {
+      const limit = Math.max(1, Math.min(30, Number(args.limit) || 10));
+      const result = await db.prepare(
+        "SELECT id, title, description, assigned_agent, status, priority, result, created_at, updated_at FROM CoreTasks ORDER BY id DESC LIMIT ?"
+      ).bind(limit).all();
+      return { tasks: result.results || [] };
+    }
+
+    case "create_task": {
+      const response = await createTask(db, {
+        title: args.title,
+        description: args.description || "",
+        assigned_agent: args.assigned_agent || "Imperator",
+        priority: args.priority
+      });
+      return await response.json();
+    }
+
+    case "delegate_to_agent": {
+      if (!validText(args.agent_name, 100) || !validText(args.task, 4000)) {
+        throw new Error("Потрібні agent_name і task.");
+      }
+      const agent = await getAgent(db, args.agent_name);
+      if (!agent || !agent.is_active) {
+        throw new Error("Агент не знайдений або неактивний.");
+      }
+      const memory = await getMemory(db, args.agent_name);
+      const result = await callAI(env, agent.model || MODEL, [
+        {
+          role: "system",
+          content: SYSTEM_PROMPT + "\nТВОЯ РОЛЬ:\n" + agent.role +
+            "\nСПЕЦІАЛІЗАЦІЯ:\n" + (agent.description || "Не вказано.") +
+            "\nТВОЯ ПАМ'ЯТЬ:\n" + JSON.stringify(memory) +
+            "\nТи виконуєш доручення Імператора. Поверни результат і невизначеності. Не заявляй про зовнішні дії."
+        },
+        { role: "user", content: args.task }
+      ]);
+      const saved = await db.prepare(`
+        INSERT INTO CoreAgentMessages
+        (sender_agent, receiver_agent, message_type, content)
+        VALUES ('Imperator', ?, 'delegation_result', ?)
+      `).bind(args.agent_name, result).run();
+      await logEvent(db, args.agent_name, "delegation_completed",
+        "Агент завершив аналітичне доручення Імператора.",
+        { message_id: saved.meta?.last_row_id });
+      return { agent: args.agent_name, status: "responded", result };
+    }
+
+    case "save_memory": {
+      const response = await addMemory(db, {
+        agent_name: args.agent_name || "Imperator",
+        memory_type: "imperator_tool",
+        title: args.title,
+        content: args.content,
+        importance: args.importance
+      });
+      return await response.json();
+    }
+
+    case "request_approval": {
+      const response = await createApproval(db, {
+        agent_name: args.agent_name || "Imperator",
+        action_type: args.action_type,
+        target_file: args.target_file || null,
+        proposed_changes: args.proposed_changes,
+        task_id: args.task_id
+      });
+      return await response.json();
+    }
+
+    default:
+      throw new Error("Інструмент не дозволений: " + name);
+  }
+}
+
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+  const messages = [
+    {
+      role: "system",
+      content: SYSTEM_PROMPT + `
+ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
+Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
+Не вигадуй результатів інструментів.
+Зовнішні дії, зміни файлів, публікації, видалення та інші ризиковані операції не виконуються цим набором інструментів. Для них створи request_approval.
+Делегування агенту запускає окремий аналітичний AI-виклик, але не дає йому зовнішнього доступу.
+АКТУАЛЬНИЙ СТАН:
+${JSON.stringify(snapshot)}
+ПАМ'ЯТЬ ІМПЕРАТОРА:
+${JSON.stringify(memory)}
+`
+    },
+    { role: "user", content: userMessage }
+  ];
+
+  const maxRounds = 6;
+  let toolCallsMade = 0;
+
+  for (let round = 0; round < maxRounds; round++) {
+    const response = await env.Imperator.run(MODEL, {
+      messages,
+      tools: IMPERATOR_TOOLS,
+      tool_choice: "auto",
+      parallel_tool_calls: false,
+      chat_template_kwargs: { enable_thinking: false },
+      max_completion_tokens: 2048
+    });
+
+    const choiceMessage = response?.choices?.[0]?.message;
+    const toolCalls = response?.tool_calls || choiceMessage?.tool_calls || [];
+
+    if (!Array.isArray(toolCalls) || toolCalls.length === 0) {
+      const answer = extractAnswer(response);
+      if (!answer) throw new Error("Імператор повернув порожню відповідь.");
+      return { answer, tool_calls_made: toolCallsMade };
+    }
+
+    const assistantMessage = choiceMessage || {
+      role: "assistant",
+      content: response?.response || null,
+      tool_calls: toolCalls
+    };
+    messages.push(assistantMessage);
+
+    for (const call of toolCalls) {
+      if (toolCallsMade >= 8) {
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: JSON.stringify({ error: "Досягнуто ліміт 8 викликів інструментів." })
+        });
+        break;
+      }
+
+      const functionName = call?.function?.name || call?.name;
+      const rawArgs = call?.function?.arguments ?? call?.arguments ?? {};
+      let args;
+      try {
+        args = typeof rawArgs === "string" ? JSON.parse(rawArgs || "{}") : rawArgs;
+      } catch {
+        args = {};
+      }
+
+      let toolResult;
+      try {
+        toolResult = await executeImperatorTool(db, env, functionName, args || {});
+      } catch (e) {
+        toolResult = { error: e.message || "Tool execution failed." };
+      }
+
+      toolCallsMade++;
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id || ("imperator-tool-" + toolCallsMade),
+        content: JSON.stringify(toolResult)
+      });
+    }
+  }
+
+  const finalResponse = await env.Imperator.run(MODEL, {
+    messages: [
+      ...messages,
+      { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }
+    ],
+    tool_choice: "none",
+    chat_template_kwargs: { enable_thinking: false },
+    max_completion_tokens: 2048
+  });
+  const answer = extractAnswer(finalResponse);
+  if (!answer) throw new Error("Імператор не сформував підсумкову відповідь.");
+  return { answer, tool_calls_made: toolCallsMade, limit_reached: true };
+}
+
 // --------------------------------------------------
 // PANEL
 // --------------------------------------------------
@@ -943,32 +1211,23 @@ export default {
           getMemory(db, "Imperator")
         ]);
 
-        const answer = await callAI(env, MODEL, [
-          {
-            role: "system",
-            content: SYSTEM_PROMPT + `
-АКТУАЛЬНИЙ СТАН СИСТЕМИ:
-${JSON.stringify(snapshot)}
-
-ПАМ'ЯТЬ ІМПЕРАТОРА:
-${JSON.stringify(memory)}
-
-Використовуй фактичні дані.
-Не стверджуй, що функція працює лише тому, що таблиця існує.
-`
-          },
-          {
-            role: "user",
-            content: body.message
-          }
-        ]);
+        const result = await runImperatorWithTools(
+          db,
+          env,
+          body.message,
+          snapshot,
+          memory
+        );
 
         await logEvent(
           db,
           "Imperator",
           "chat",
           body.message,
-          { answer }
+          {
+            answer: result.answer,
+            tool_calls_made: result.tool_calls_made
+          }
         );
 
         return json({
@@ -977,7 +1236,8 @@ ${JSON.stringify(memory)}
           agent: "Imperator",
           model: MODEL,
           snapshot_collected: true,
-          answer
+          tool_calls_made: result.tool_calls_made,
+          answer: result.answer
         });
       } catch (e) {
         console.error("Chat error:", e);

@@ -382,7 +382,7 @@ export class GameRoom {
     let gained = 0;
     for (let i = pellets.length - 1; i >= 0; i--) {
       const pellet = pellets[i];
-      if (Math.hypot(player.x - pellet.x, player.y - pellet.y) <= radius + pellet.r) {
+      if (Math.hypot(player.x - pellet.x, player.y - pellet.y) <= radius + pellet.r + 3) {
         pellets.splice(i, 1);
         gained++;
       }

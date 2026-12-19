@@ -482,7 +482,7 @@ async function runTask(db, env, taskId) {
     const execution = await runImperatorWithTools(
       db,
       env,
-      task.title + "\\n" + (task.description || ""),
+      task.title + "\n" + (task.description || ""),
       snapshot,
       memory,
       executionContext
@@ -1882,7 +1882,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory, exe
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:
 ${JSON.stringify(memory)}
-${executionContext ? "\\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\\n" + executionContext : ""}
+${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n" + executionContext : ""}
 `
     },
     { role: "user", content: userMessage }

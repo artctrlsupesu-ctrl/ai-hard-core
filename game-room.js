@@ -64,16 +64,23 @@ export class GameRoom {
     this.ctx = ctx;
     this.env = env;
     this.pellets = null;
+    this.pelletsPromise = null;
+    this.profileTableReady = false;
   }
 
   async getPellets() {
     if (this.pellets) return this.pellets;
-    this.pellets = await this.ctx.storage.get("pellets");
-    if (!Array.isArray(this.pellets) || !this.pellets.length) {
-      this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1));
-      await this.ctx.storage.put("pellets", this.pellets);
+    if (!this.pelletsPromise) {
+      this.pelletsPromise = (async () => {
+        this.pellets = await this.ctx.storage.get("pellets");
+        if (!Array.isArray(this.pellets) || !this.pellets.length) {
+          this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1));
+          await this.ctx.storage.put("pellets", this.pellets);
+        }
+        return this.pellets;
+      })();
     }
-    return this.pellets;
+    return await this.pelletsPromise;
   }
 
   getPlayers() {
@@ -85,17 +92,20 @@ export class GameRoom {
   async recordPelletRewards(player, count) {
     const db = this.env.Allcore_Baza_dannih;
     if (!db || count <= 0) return;
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
-        user_id TEXT PRIMARY KEY,
-        display_name TEXT NOT NULL DEFAULT 'Pilot',
-        xp INTEGER NOT NULL DEFAULT 0,
-        coins INTEGER NOT NULL DEFAULT 0,
-        pellets_collected INTEGER NOT NULL DEFAULT 0,
-        mass_gained REAL NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
+    if (!this.profileTableReady) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0,
+          coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `).run();
+      this.profileTableReady = true;
+    }
     await db.prepare(`
       INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
       VALUES (?, ?, ?, ?, ?, ?)

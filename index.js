@@ -2232,7 +2232,8 @@ ${JSON.stringify(memory)}
         "agents містить перелік спеціалістів, обраних власником.",
         proposalMode
           ? "РЕЖИМ ФАНТОМНОЇ ПРОПОЗИЦІЇ: підготуй завершений варіант із файлами, логікою, ризиками та тестами; не змінюй нічого й не викликай github_apply_patch, request_approval, create_task, run_task або save_memory. Дозволені лише читання та read-only аналіз. Створи чіткий попередній варіант і заверши точним маркером [[VOID_PROPOSAL_READY]] на окремому рядку."
-          : "РЕЖИМ ЗАТВЕРДЖЕНОЇ РЕАЛІЗАЦІЇ: виконуй лише обсяг змін, прямо затверджений власником у попередній пропозиції. Якщо затвердження або пропозиція неясні, не змінюй нічого й уточни."
+          : "РЕЖИМ ЗАТВЕРДЖЕНОЇ РЕАЛІЗАЦІЇ: виконуй лише обсяг змін, прямо затверджений власником у попередній пропозиції. Якщо затвердження або пропозиція неясні, не змінюй нічого й уточни. Після успішних перевірок визначай нову версію за фактичною історією версій і чинним форматом у проєкті; не вигадуй нумерацію. Оновлюй версійну позначку лише разом із затвердженою зміною.";
+
       ].join("\n")
     },
     { role: "user", content: userMessage }
@@ -2257,7 +2258,8 @@ ${JSON.stringify(memory)}
   // In the Command Channel, explicit resume/continue commands are operational
   // instructions: the coordinator must inspect current state before replying.
   const resumeCommand = /(?:віднов|продовж|понови|повернись\s+до)/iu.test(userMessage);
-  const requiresVerifiedToolUse = statusQuestion || resumeCommand ||
+  const approvalCommand = /(?:затверджую|погоджую|схвалюю)\s+(?:останню\s+)?(?:фантомну|попередню)?\s*(?:версію|пропозицію|реалізацію)?/iu.test(userMessage);
+  const requiresVerifiedToolUse = statusQuestion || resumeCommand || approvalCommand ||
     (operationalAction && (explicitExternalTarget || operationalTarget));
   let requireToolChoice = requiresVerifiedToolUse;
 

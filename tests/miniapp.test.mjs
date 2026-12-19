@@ -49,7 +49,9 @@ test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
 });
 
 test("Game exit control is pinned to the top and does not overlap bottom controls", () => {
-  assert.ok(html.includes(".gameback{position:absolute;z-index:8;top:calc(68px + env(safe-area-inset-top));left:12px"));\n  assert.ok(html.includes(".roundclock{position:absolute;z-index:3;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%)"));\n  assert.ok((html.match(/class="back" data-home/g) || []).length >= 4, "Expected Back controls on the home-level screens.");
+  assert.ok(html.includes(".gameback{position:absolute;z-index:8;top:calc(68px + env(safe-area-inset-top));left:12px"));
+  assert.ok(html.includes(".roundclock{position:absolute;z-index:3;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%)"));
+  assert.ok((html.match(/class="back" data-home/g) || []).length >= 4, "Expected Back controls on the home-level screens.");
   assert.match(html, /id="exitGame">← НАЗАД/);
   assert.match(html, /id="roundClock"/);
   assert.match(html, /roundEndsAt-Date\.now\(\)/);

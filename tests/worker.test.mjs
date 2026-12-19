@@ -133,7 +133,7 @@ test("Imperator owner check and chat enforce the configured Telegram owner ID", 
     env
   );
   assert.equal(deniedChat.status, 403);
-  assert.equal((await deniedChat.json()).error, "Imperator access is owner-only.");
+  assert.equal((await deniedChat.json()).error, "Imperator access is not granted for this Telegram account.");
 });
 
 test("GameRoom module loads and exposes the Durable Object class", () => {

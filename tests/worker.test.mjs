@@ -1599,3 +1599,120 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Telegram deployment setup verifies a real Imperator tool call against D1 and Workers AI", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "",
+          is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  const telegramCalls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    telegramCalls.push({ url: String(url), options });
+    if (String(url).endsWith("/getWebhookInfo")) {
+      return new Response(JSON.stringify({ ok: true, result: { url: "" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (String(url).endsWith("/setWebhook")) {
+      return new Response(JSON.stringify({ ok: true, result: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected Telegram API method: " + url);
+  };
+
+  try {
+    let aiCalls = 0;
+    const env = {
+      CosmosAsterionBot: "configured-bot-token",
+      CORE_ACCESS_KEY: "core-test-key",
+      Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+      Imperator: {
+        async run(model, options) {
+          aiCalls++;
+          assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+          if (aiCalls === 1) {
+            assert.equal(options.tool_choice, "auto");
+            return {
+              choices: [{
+                message: {
+                  role: "assistant",
+                  content: null,
+                  tool_calls: [{
+                    id: "smoke-status",
+                    type: "function",
+                    function: {
+                      name: "get_system_status",
+                      arguments: "{}"
+                    }
+                  }]
+                }
+              }]
+            };
+          }
+          assert.ok(options.messages.some(message =>
+            message.role === "tool" && message.tool_call_id === "smoke-status"
+          ));
+          return {
+            choices: [{
+              message: { role: "assistant", content: "Стан системи перевірено." }
+            }]
+          };
+        }
+      }
+    };
+
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verify_imperator: true })
+      }),
+      env
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.checks.database, true);
+    assert.equal(body.checks.imperator_tool_call, true);
+    assert.equal(body.checks.tool_calls_made, 1);
+    assert.equal(aiCalls, 2);
+    assert.equal(telegramCalls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

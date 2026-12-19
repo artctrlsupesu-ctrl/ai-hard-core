@@ -42,8 +42,8 @@ jobs:
         env:
           WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
         run: |
-          curl --fail-with-body --silent --show-error --request POST "$WORKER_URL/telegram/setup" --output telegram-setup.json
-          node -e 'const d=require("./telegram-setup.json"); if (!d.success || !d.configured) { console.error(d); process.exit(1); } console.log("Telegram webhook configured:", d.webhook_url);'
+          curl --fail-with-body --silent --show-error --request POST --header "Content-Type: application/json" --data '{"verify_imperator":true}' "$WORKER_URL/telegram/setup" --output telegram-setup.json
+          node -e 'const d=require("./telegram-setup.json"); if (!d.success || !d.configured || d.checks?.imperator_tool_call !== true) { console.error(d); process.exit(1); } console.log("Telegram webhook configured:", d.webhook_url); console.log("Imperator live tool-call test passed:", d.checks.tool_calls_made, "tool call(s)");'
 
       - name: Verify Telegram Bot API
         env:

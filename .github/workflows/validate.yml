@@ -8,12 +8,16 @@ on:
       - feat/imperator-ai-worker-team
       - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
+      - feat/void-game-expansion
+      - feat/imperator-task-tool-execution
   pull_request:
     branches:
       - main
       - feat/imperator-ai-worker-team
       - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
+      - feat/void-game-expansion
+      - feat/imperator-task-tool-execution
 
 permissions:
   contents: read

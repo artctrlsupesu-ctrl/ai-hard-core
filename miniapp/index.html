@@ -93,8 +93,8 @@ async function loadLeaderboard(){
 }
 const log=$('#chatlog'),status=$('#chatstatus');
 function appendInlineMarkdown(parent,text){
- const normalized=String(text).replace(/\\\\([\\\\*_#|\-])/g,'$1');
- const parts=normalized.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*)/g);
+ const normalized=String(text).replace(/\\([\\*_#|\-])/g,'$1');
+ const parts=normalized.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
  for(const part of parts){
   if(part.startsWith('**')&&part.endsWith('**')){const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);parent.append(strong);}
   else if(part.startsWith('*')&&part.endsWith('*')){const em=document.createElement('em');em.textContent=part.slice(1,-1);parent.append(em);}
@@ -102,27 +102,27 @@ function appendInlineMarkdown(parent,text){
  }
 }
 function renderMarkdown(target,source){
- const lines=String(source||'').replace(/\\r/g,'').split('\\n');let i=0;
+ const lines=String(source||'').replace(/\r/g,'').split('\n');let i=0;
  while(i<lines.length){
   const line=lines[i];
   if(!line.trim()){i++;continue;}
-  if(/^\\s*[-*_]{3,}\\s*$/.test(line)){target.append(document.createElement('hr'));i++;continue;}
-  if(/^\\s*\\|.*\\|\\s*$/.test(line)&&i+1<lines.length&&/^\\s*\\|?\\s*:?-{3,}/.test(lines[i+1])){
+  if(/^\s*[-*_]{3,}\s*$/.test(line)){target.append(document.createElement('hr'));i++;continue;}
+  if(/^\s*\|.*\|\s*$/.test(line)&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
    const rows=[line];i+=2;
-   while(i<lines.length&&/^\\s*\\|.*\\|\\s*$/.test(lines[i]))rows.push(lines[i++]);
+   while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))rows.push(lines[i++]);
    const table=document.createElement('table');table.style.cssText='border-collapse:collapse;width:100%;font-size:12px;margin:8px 0;display:block;overflow-x:auto';
-   rows.forEach((row,index)=>{const tr=document.createElement('tr');row.trim().replace(/^\\|/,'').replace(/\\|$/,'').split('|').forEach(cell=>{const el=document.createElement(index===0?'th':'td');el.style.cssText='border:1px solid #345274;padding:7px;text-align:left;vertical-align:top';appendInlineMarkdown(el,cell.trim());tr.append(el);});table.append(tr);});
+   rows.forEach((row,index)=>{const tr=document.createElement('tr');row.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').forEach(cell=>{const el=document.createElement(index===0?'th':'td');el.style.cssText='border:1px solid #345274;padding:7px;text-align:left;vertical-align:top';appendInlineMarkdown(el,cell.trim());tr.append(el);});table.append(tr);});
    target.append(table);continue;
   }
-  const heading=line.match(/^\\s{0,3}(#{1,4})\\s+(.+)$/);
+  const heading=line.match(/^\s{0,3}(#{1,4})\s+(.+)$/);
   if(heading){const h=document.createElement('div');h.style.cssText='font-weight:800;margin:9px 0 5px;color:#a9eaff';appendInlineMarkdown(h,heading[2]);target.append(h);i++;continue;}
-  if(/^\\s*[-*]\\s+/.test(line)){
+  if(/^\s*[-*]\s+/.test(line)){
    const ul=document.createElement('ul');ul.style.cssText='margin:5px 0;padding-left:20px';
-   while(i<lines.length&&/^\\s*[-*]\\s+/.test(lines[i])){const li=document.createElement('li');li.style.margin='3px 0';appendInlineMarkdown(li,lines[i++].replace(/^\\s*[-*]\\s+/,''));ul.append(li);}target.append(ul);continue;
+   while(i<lines.length&&/^\s*[-*]\s+/.test(lines[i])){const li=document.createElement('li');li.style.margin='3px 0';appendInlineMarkdown(li,lines[i++].replace(/^\s*[-*]\s+/,''));ul.append(li);}target.append(ul);continue;
   }
-  if(/^\\s*\\d+[.)]\\s+/.test(line)){
+  if(/^\s*\d+[.)]\s+/.test(line)){
    const ol=document.createElement('ol');ol.style.cssText='margin:5px 0;padding-left:22px';
-   while(i<lines.length&&/^\\s*\\d+[.)]\\s+/.test(lines[i])){const li=document.createElement('li');li.style.margin='3px 0';appendInlineMarkdown(li,lines[i++].replace(/^\\s*\\d+[.)]\\s+/,''));ol.append(li);}target.append(ol);continue;
+   while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){const li=document.createElement('li');li.style.margin='3px 0';appendInlineMarkdown(li,lines[i++].replace(/^\s*\d+[.)]\s+/,''));ol.append(li);}target.append(ol);continue;
   }
   const p=document.createElement('p');p.style.cssText='margin:5px 0';appendInlineMarkdown(p,line);target.append(p);i++;
  }

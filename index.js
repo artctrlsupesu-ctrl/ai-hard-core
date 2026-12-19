@@ -1200,14 +1200,15 @@ async function executeApprovedGitHubAction(env, approval) {
 
 async function githubApplyPatch(env, args) {
   const baseBranch = "feat/imperator-ai-worker-team";
-  const allowedPath = args.path === "index.js" ||
-    args.path === "game-room.js" ||
-    args.path === "miniapp/index.html" ||
-    (args.path.startsWith("tests/") && args.path.endsWith(".mjs"));
+  const path = typeof args?.path === "string" ? args.path : "";
+  const allowedPath = path === "index.js" ||
+    path === "game-room.js" ||
+    path === "miniapp/index.html" ||
+    (path.startsWith("tests/") && path.endsWith(".mjs"));
   if (!env.GITHUB_TOKEN) {
     return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
   }
-  if (!allowedPath || !validGitHubPath(args.path)) {
+  if (!allowedPath || !validGitHubPath(path)) {
     return { success: false, error: "This path is outside the automatic patch allowlist." };
   }
   if (!["small", "medium"].includes(args.severity)) {
@@ -1745,7 +1746,9 @@ const IMPERATOR_SPECIALIST_TOOLS = [
         type: "object",
         properties: {
           path: { type: "string" },
-          ref: { type: "string" }
+          ref: { type: "string" },
+          start_line: { type: "integer" },
+          end_line: { type: "integer" }
         },
         required: ["path"]
       }

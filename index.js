@@ -2361,6 +2361,14 @@ async function handleTelegramWebhook(request, env) {
   }
 }
 
+// Imperator access is owner-controlled; delegates are explicit Telegram numeric IDs.
+function hasImperatorAccess(user, env) {
+  const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "");
+  const delegates = String(env.IMPERATOR_DELEGATE_IDS || "").split(",").map(x => x.trim()).filter(Boolean);
+  const id = String(user?.id || "");
+  return !!id && (id === ownerId || delegates.includes(id));
+}
+
 // TELEGRAM MINI APP AUTH
 async function validateTelegramWebApp(initData, env) {
   // Support the existing Production secret name without requiring the owner
@@ -2753,7 +2761,7 @@ export default {
       if (!auth.ok) return error(auth.reason, 401);
       const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       const isOwner = !!ownerId && String(auth.user?.id) === String(ownerId);
-      return json({ success: true, is_owner: isOwner });
+      return json({ success: true, is_owner: isOwner, imperator_access: hasImperatorAccess(auth.user, env) });
     }
 
     // Private Telegram Mini App chat; initData is verified server-side.

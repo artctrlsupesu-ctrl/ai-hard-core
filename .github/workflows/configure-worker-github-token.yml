@@ -36,6 +36,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      - name: Wait for Worker 2.2 deployment
+        shell: bash
+        run: |
+          version=""
+          for attempt in $(seq 1 18); do
+            version="$(curl --silent --show-error "https://ai-hard-core.artctrlsupesu.workers.dev/" | jq -r '.version // empty' || true)"
+            if [ "$version" = "2.2" ]; then
+              echo "Worker version 2.2 is live."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Worker 2.2 is not deployed. Check the Cloudflare API token permissions."
+          exit 1
+
       - name: Verify the Worker accepts CORE_ACCESS_KEY
         run: |
           curl --fail --silent --show-error \

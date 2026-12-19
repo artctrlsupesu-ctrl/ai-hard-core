@@ -32,6 +32,11 @@ Confirm these bindings/secrets in the intended production Worker:
 
 Never record secret values in this file or in Git.
 
+## Security hardening applied
+
+- Telegram webhook management routes (`/telegram/status` and `/telegram/setup`) require the `Authorization: Bearer CORE_ACCESS_KEY` header. The webhook receiver remains protected by Telegram's secret-token header.
+- Public health output reports whether Telegram, owner identity, and multiplayer configuration are present without returning secret values. Core health and full release readiness are separate signals.
+
 ## Pre-release checks
 
 1. Review PR #7 and confirm the head branch is `feat/void-game-expansion`.

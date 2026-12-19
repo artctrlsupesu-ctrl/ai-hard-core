@@ -520,6 +520,7 @@ test("Imperator provisions five specialized workers and delegates to them in par
 
   const db = { prepare: sql => new MockStatement(sql) };
   let workerCalls = 0;
+  const workerTasks = [];
   let coordinatorCalls = 0;
   const env = {
     CORE_ACCESS_KEY: "correct-key",
@@ -543,7 +544,10 @@ test("Imperator provisions five specialized workers and delegates to them in par
                   type: "function",
                   function: {
                     name: "delegate_to_team",
-                    arguments: JSON.stringify({ task: "Проаналізуйте архітектуру нового Task Engine." })
+                    arguments: JSON.stringify({
+                      task: "Проаналізуйте архітектуру нового Task Engine.",
+                      evidence_context: "Перевірений факт: index.js містить Task Engine."
+                    })
                   }
                 }]
               }
@@ -552,6 +556,7 @@ test("Imperator provisions five specialized workers and delegates to them in par
         }
         if (systemMessage.includes("ТВОЯ СПЕЦІАЛІЗАЦІЯ")) {
           workerCalls++;
+          workerTasks.push(options.messages?.[1]?.content || "");
           return {
             choices: [{
               message: { role: "assistant", content: "Окремий висновок робочого агента." }
@@ -586,6 +591,13 @@ test("Imperator provisions five specialized workers and delegates to them in par
   assert.equal(body.tool_calls_made, 1);
   assert.equal(coordinatorCalls, 1);
   assert.equal(workerCalls, 5);
+  assert.equal(workerTasks.length, 5);
+  assert.ok(workerTasks.every(task => task.includes("Перевірений факт: index.js")));
+  for (const focus of [
+    "Архітектура:", "Backend:", "Frontend та UX:", "QA:", "Security:"
+  ]) {
+    assert.equal(workerTasks.filter(task => task.includes(focus)).length, 1, focus);
+  }
   assert.equal(teamMessages, 5);
   assert.equal(agents.size, 6);
   for (const name of [

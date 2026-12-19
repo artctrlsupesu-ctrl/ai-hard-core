@@ -1494,6 +1494,18 @@ const IMPERATOR_TOOLS = [
     }
   },
   {
+    name: "manage_imperator_access",
+    description: "Керування списком Telegram ID, яким власник надав доступ до Імператора. Доступно лише власнику. Використовуй для явних прохань додати, видалити або показати список дозволених користувачів.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["grant", "revoke", "list"] },
+        user_id: { type: "string", description: "Числовий Telegram user ID. Не потрібен для list." }
+      },
+      required: ["action"]
+    }
+  },
+  {
     name: "request_approval",
     description: "Створити запит на погодження потенційно зовнішньої або ризикованої дії. Сам запит нічого зовнішнього не змінює.",
     parameters: {
@@ -1669,7 +1681,24 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   };
 }
 
-async function executeImperatorTool(db, env, name, args) {
+async function ensureImperatorAccessTable(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ImperatorAccess (
+    telegram_user_id TEXT PRIMARY KEY,
+    granted_by TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
+async function hasImperatorAccess(db, telegramUserId, ownerId) {
+  if (!telegramUserId) return false;
+  if (ownerId && String(telegramUserId) === String(ownerId)) return true;
+  await ensureImperatorAccessTable(db);
+  const row = await db.prepare("SELECT telegram_user_id FROM ImperatorAccess WHERE telegram_user_id = ?")
+    .bind(String(telegramUserId)).first();
+  return !!row;
+}
+
+async function executeImperatorTool(db, env, name, args, actor = null) {
   switch (name) {
     case "github_list_directory":
       return await githubListDirectory(env, args.path || "", args.ref || "feat/imperator-ai-worker-team");
@@ -1815,6 +1844,29 @@ async function executeImperatorTool(db, env, name, args) {
       };
     }
 
+    case "manage_imperator_access": {
+      if (!actor?.isOwner) throw new Error("Керувати доступом до Імператора може лише власник.");
+      await ensureImperatorAccessTable(db);
+      const action = String(args.action || "");
+      if (action === "list") {
+        const result = await db.prepare("SELECT telegram_user_id, granted_by, created_at FROM ImperatorAccess ORDER BY created_at DESC LIMIT 100").all();
+        return { success: true, action, users: result.results || [] };
+      }
+      const userId = String(args.user_id || "").trim();
+      if (!/^[0-9]{1,24}$/.test(userId)) throw new Error("Потрібен коректний числовий Telegram user ID.");
+      if (userId === String(env.IMPERATOR_OWNER_TELEGRAM_ID || "")) throw new Error("ID власника не можна змінювати через список делегованого доступу.");
+      if (action === "grant") {
+        await db.prepare("INSERT INTO ImperatorAccess (telegram_user_id, granted_by) VALUES (?, ?) ON CONFLICT(telegram_user_id) DO NOTHING")
+          .bind(userId, String(actor.telegramUserId)).run();
+        return { success: true, action, user_id: userId, access: true };
+      }
+      if (action === "revoke") {
+        const result = await db.prepare("DELETE FROM ImperatorAccess WHERE telegram_user_id = ?").bind(userId).run();
+        return { success: true, action, user_id: userId, access: false, removed: Number(result.meta?.changes || 0) > 0 };
+      }
+      throw new Error("Дія має бути grant, revoke або list.");
+    }
+
     case "request_approval": {
       const response = await createApproval(db, {
         agent_name: args.agent_name || "Imperator",
@@ -1874,7 +1926,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "", modelOverride = MODEL) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "", modelOverride = MODEL, actor = null) {
   const messages = [
     {
       role: "system",
@@ -2013,7 +2065,7 @@ ${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n"
             if (typeof functionName !== "string" || !functionName) {
               throw new Error("Модель не вказала назву інструмента.");
             }
-            toolResult = await executeImperatorTool(db, env, functionName, args);
+            toolResult = await executeImperatorTool(db, env, functionName, args, actor);
           } catch (e) {
             toolResult = { success: false, error: e.message || "Tool execution failed." };
           }
@@ -2288,16 +2340,13 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, command: "help" });
     }
 
-    // Ordinary bot users may use public commands, but the AI command channel
-    // is private to the configured owner (the Mini App enforces the same rule).
-    if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
-        String(message.from?.id || "") !== String(env.IMPERATOR_OWNER_TELEGRAM_ID)) {
-      await sendTelegramText(env, chatId,
-        "Командний канал Імператора доступний лише власнику. Ігрові можливості залишаються доступними у Mini App.");
-      return json({ ok: true, ignored: true, reason: "owner_only" });
-    }
-
     const db = env.Allcore_Baza_dannih;
+    const isOwner = !!env.IMPERATOR_OWNER_TELEGRAM_ID && String(message.from?.id || "") === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
+    if (!db || !(await hasImperatorAccess(db, message.from?.id, env.IMPERATOR_OWNER_TELEGRAM_ID))) {
+      await sendTelegramText(env, chatId,
+        "Командний канал Імператора доступний лише власнику та користувачам, яким він надав доступ.");
+      return json({ ok: true, ignored: true, reason: "imperator_access_denied" });
+    }
     if (!db) {
       await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");
       return json({ ok: true, degraded: true });
@@ -2307,7 +2356,7 @@ async function handleTelegramWebhook(request, env) {
       getSnapshot(db),
       getMemory(db, "Imperator")
     ]);
-    const result = await runImperatorWithTools(db, env, text, snapshot, memory);
+    const result = await runImperatorWithTools(db, env, text, snapshot, memory, "", MODEL, { telegramUserId: String(message.from?.id), isOwner });
     await logEvent(db, "Imperator", "telegram_bot_message", text, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
@@ -2660,7 +2709,20 @@ export default {
       if (!auth.ok) return error(auth.reason, 401);
       const owner = !!env.IMPERATOR_OWNER_TELEGRAM_ID &&
         String(auth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
-      return json({ success: true, is_owner: owner, imperator_access: owner });
+      const db = env.Allcore_Baza_dannih;
+      const access = db ? await hasImperatorAccess(db, auth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID) : owner;
+      return json({ success: true, is_owner: owner, imperator_access: access });
+    }
+
+    if (path === "/telegram/access-check" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("D1 database binding is missing.", 503);
+      const owner = !!env.IMPERATOR_OWNER_TELEGRAM_ID && String(auth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
+      const access = await hasImperatorAccess(db, auth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID);
+      return json({ success: true, is_owner: owner, imperator_access: access });
     }
 
     // VOID real-time room ticket and authenticated WebSocket connection.
@@ -2787,17 +2849,17 @@ export default {
       const initData = request.headers.get("X-Telegram-Init-Data") || body.initData || "";
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
-      if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
-          String(telegramAuth.user?.id) !== String(env.IMPERATOR_OWNER_TELEGRAM_ID)) {
-        return error("Imperator access is owner-only.", 403);
-      }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
+      const isOwner = !!env.IMPERATOR_OWNER_TELEGRAM_ID && String(telegramAuth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
+      if (!(await hasImperatorAccess(db, telegramAuth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID))) {
+        return error("Imperator access is not granted for this Telegram account.", 403);
+      }
       try {
         const [snapshot, memory] = await Promise.all([
           getSnapshot(db), getMemory(db, "Imperator")
         ]);
-        const result = await runImperatorWithTools(db, env, body.message, snapshot, memory);
+        const result = await runImperatorWithTools(db, env, body.message, snapshot, memory, "", MODEL, { telegramUserId: String(telegramAuth.user?.id), isOwner });
         const answerMetadata = detectFileMetadata(
           new TextEncoder().encode(result.answer),
           "response.txt"

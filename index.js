@@ -1,3 +1,5 @@
+import { createGameTicket, GameRoom } from "./game-room.js";
+export { GameRoom };
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 
@@ -464,70 +466,71 @@ async function runTask(db, env, taskId) {
   );
 
   try {
-    const memory = await getMemory(db, agentName);
+    const [memory, snapshot] = await Promise.all([
+      getMemory(db, agentName),
+      getSnapshot(db)
+    ]);
 
-    const answer = await callAI(
+    const executionContext = `
+ЗАВДАННЯ ВИКОНУЄ АГЕНТ: ${agentName}
+РОЛЬ АГЕНТА: ${agent.role}
+СПЕЦІАЛІЗАЦІЯ: ${agent.description || "Не вказано."}
+ПРІОРИТЕТ: ${task.priority}
+ПАМ'ЯТЬ АГЕНТА: ${JSON.stringify(memory)}
+Працюй у межах своєї ролі. Використовуй доступні інструменти для перевірки фактів.
+Зовнішні зміни не виконуй напряму: для них створи запит погодження власником.
+Не заявляй про дію, якщо інструмент її не підтвердив.
+`;
+    const execution = await runImperatorWithTools(
+      db,
       env,
-      agent.model || MODEL,
-      [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT + `
-ОСОБИСТА РОЛЬ АГЕНТА:
-${agent.role}
-
-ОПИС СПЕЦІАЛІЗАЦІЇ:
-${agent.description || "Не вказано."}
-
-ПАМ'ЯТЬ:
-${JSON.stringify(memory)}
-
-Виконай аналітичне завдання.
-Поверни результат, висновки та можливі проблеми.
-Не стверджуй, що виконав зовнішні дії, яких не виконував.
-`
-        },
-        {
-          role: "user",
-          content: `
-ЗАВДАННЯ:
-${task.title}
-
-ОПИС:
-${task.description || "Відсутній"}
-
-ID:
-${task.id}
-
-ПРІОРИТЕТ:
-${task.priority}
-`
-        }
-      ]
+      task.title + "\n" + (task.description || ""),
+      snapshot,
+      memory,
+      executionContext,
+      agent.model || MODEL
     );
+    const answer = execution.answer;
+    const completionType = execution.tool_calls_made > 0
+      ? "tool_assisted_analysis"
+      : "ai_analysis_only";
+    const taskStatus = ["partial_or_failed", "not_verified", "limit_reached"]
+      .includes(execution.tool_execution_status)
+      ? "analysis_partial"
+      : "analysis_completed";
 
     await db.prepare(`
       UPDATE CoreTasks
-      SET status = 'analysis_completed',
+      SET status = ?,
           result = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'running'
-    `).bind(answer, taskId).run();
+    `).bind(taskStatus, answer, taskId).run();
 
     await logEvent(
       db,
       agentName,
-      "task_analysis_completed",
-      `Аналітичне завдання ${taskId} завершено; зовнішні зміни не виконувалися.`,
-      { result: answer, completion_type: "ai_analysis_only" }
+      taskStatus === "analysis_partial" ? "task_analysis_partial" : "task_analysis_completed",
+      `Завдання ${taskId} завершилося аналітичним звітом.`,
+      {
+        result: answer,
+        completion_type: completionType,
+        tool_execution_status: execution.tool_execution_status,
+        tool_calls_made: execution.tool_calls_made,
+        agent_runs_made: execution.agent_runs_made,
+        external_actions_performed: false
+      }
     );
 
     return json({
       success: true,
       task_id: taskId,
       agent: agentName,
-      status: "analysis_completed",
-      completion_type: "ai_analysis_only",
+      status: taskStatus,
+      completion_type: completionType,
+      tool_execution_status: execution.tool_execution_status,
+      tool_calls_made: execution.tool_calls_made,
+      agent_runs_made: execution.agent_runs_made,
       external_actions_performed: false,
       result: answer
     });
@@ -1871,7 +1874,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "", modelOverride = MODEL) {
   const messages = [
     {
       role: "system",
@@ -1886,6 +1889,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:
 ${JSON.stringify(memory)}
+${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n" + executionContext : ""}
 `
     },
     { role: "user", content: userMessage }
@@ -1910,7 +1914,7 @@ ${JSON.stringify(memory)}
   let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(MODEL, {
+    const response = await env.Imperator.run(modelOverride, {
       messages,
       tools: IMPERATOR_TOOLS,
       tool_choice: requireToolChoice ? "required" : "auto",
@@ -2041,7 +2045,7 @@ ${JSON.stringify(memory)}
     requireToolChoice = false;
   }
 
-  const finalResponse = await env.Imperator.run(MODEL, {
+  const finalResponse = await env.Imperator.run(modelOverride, {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }
@@ -2282,6 +2286,15 @@ async function handleTelegramWebhook(request, env) {
       await sendTelegramText(env, chatId,
         "Просто напиши, що потрібно зробити. Для перевірки системи напиши: «Перевір стан системи». Для роботи з кодом — опиши репозиторій, файл і бажаний результат.");
       return json({ ok: true, command: "help" });
+    }
+
+    // Ordinary bot users may use public commands, but the AI command channel
+    // is private to the configured owner (the Mini App enforces the same rule).
+    if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
+        String(message.from?.id || "") !== String(env.IMPERATOR_OWNER_TELEGRAM_ID)) {
+      await sendTelegramText(env, chatId,
+        "Командний канал Імператора доступний лише власнику. Ігрові можливості залишаються доступними у Mini App.");
+      return json({ ok: true, ignored: true, reason: "owner_only" });
     }
 
     const db = env.Allcore_Baza_dannih;
@@ -2617,6 +2630,13 @@ export default {
 
       const workersAI = !!env.Imperator;
       const ready = snapshot.database_connected && workersAI;
+      // Report optional integrations independently: a healthy core must not
+      // be mistaken for a fully configured Telegram + multiplayer release.
+      const capabilities = {
+        telegram_bot: !!(env.TELEGRAM_BOT_TOKEN || env.CosmosAsterionBot),
+        owner_identity: !!env.IMPERATOR_OWNER_TELEGRAM_ID,
+        multiplayer: !!(env.GAME_ROOMS && env.CORE_ACCESS_KEY)
+      };
 
       return json({
         system: "AI HARD CORE",
@@ -2625,16 +2645,129 @@ export default {
         checks: {
           database: snapshot.database_connected,
           workers_ai: workersAI
-        }
+        },
+        capabilities,
+        release_readiness: ready && Object.values(capabilities).every(Boolean)
+          ? "configured"
+          : "incomplete"
       }, ready ? 200 : 503);
     }
 
-    // Telegram Bot API status and webhook lifecycle.
-    if (path === "/telegram/status" && method === "GET") {
-      return await telegramStatus(env);
+    // Owner identity check for hiding the private Imperator controls.
+    if (path === "/telegram/owner-check" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const owner = !!env.IMPERATOR_OWNER_TELEGRAM_ID &&
+        String(auth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
+      return json({ success: true, is_owner: owner, imperator_access: owner });
     }
 
-    if (path === "/telegram/setup" && method === "POST") {
+    // VOID real-time room ticket and authenticated WebSocket connection.
+    if (path === "/game/room-ticket" && method === "POST") {
+      const body = await readBody(request);
+      if (!body || typeof body.room !== "string" || !/^[a-z0-9-]{1,32}$/.test(body.room)) {
+        return error("A valid room name is required.");
+      }
+      const telegramAuth = await validateTelegramWebApp(body.initData || "", env);
+      if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
+      if (!env.GAME_ROOMS || !env.CORE_ACCESS_KEY) {
+        return error("Multiplayer service is not configured.", 503);
+      }
+      const user = telegramAuth.user || {};
+      const ticket = await createGameTicket({
+        user_id: String(user.id),
+        name: user.first_name || user.username || "Pilot",
+        room: body.room,
+        exp: Date.now() + 60000
+      }, env.CORE_ACCESS_KEY);
+      return json({ success: true, ticket, room: body.room, expires_in: 60 });
+    }
+
+    if (path === "/game/room-connect" && method === "GET") {
+      if (!env.GAME_ROOMS) return error("Multiplayer service is not configured.", 503);
+      const room = url.searchParams.get("room") || "";
+      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room.", 400);
+      const ticket = url.searchParams.get("ticket") || "";
+      if (!ticket || ticket.length > 2048) return error("A valid room ticket is required.", 401);
+      const id = env.GAME_ROOMS.idFromName(room);
+      const stub = env.GAME_ROOMS.get(id);
+      const target = new URL("https://game-room.internal/connect");
+      target.searchParams.set("room", room);
+      target.searchParams.set("ticket", ticket);
+      return stub.fetch(new Request(target.toString(), {
+        headers: { Upgrade: "websocket" }
+      }));
+    }
+
+    if (path === "/game/profile" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player profile database is unavailable.", 503);
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0,
+          coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `).run();
+      const profile = await db.prepare(`
+        SELECT display_name, xp, coins, pellets_collected, mass_gained
+        FROM VoidPlayerProfiles WHERE user_id = ?
+      `).bind(String(auth.user?.id || "")).first();
+      return json({
+        success: true,
+        profile: profile || {
+          display_name: auth.user?.first_name || "Pilot",
+          xp: 0,
+          coins: 0,
+          pellets_collected: 0,
+          mass_gained: 0
+        }
+      });
+    }
+
+    if (path === "/game/leaderboard" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player profile database is unavailable.", 503);
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0,
+          coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `).run();
+      const result = await db.prepare(`
+        SELECT display_name, xp, coins, pellets_collected
+        FROM VoidPlayerProfiles
+        ORDER BY xp DESC, coins DESC, pellets_collected DESC
+        LIMIT 20
+      `).all();
+      return json({ success: true, leaders: result.results || [] });
+    }
+
+    // Telegram operations expose bot/webhook metadata and can change the
+    // bot's webhook destination. Require the server bearer key for both.
+    if ((path === "/telegram/status" && method === "GET") ||
+        (path === "/telegram/setup" && method === "POST")) {
+      if (!env.CORE_ACCESS_KEY) return error("Server key is not configured.", 503);
+      if (request.headers.get("Authorization") !== "Bearer " + env.CORE_ACCESS_KEY) {
+        return error("Unauthorized.", 401);
+      }
+      if (path === "/telegram/status") return await telegramStatus(env);
       return await configureTelegramWebhook(request, env);
     }
 
@@ -2654,6 +2787,10 @@ export default {
       const initData = request.headers.get("X-Telegram-Init-Data") || body.initData || "";
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
+      if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
+          String(telegramAuth.user?.id) !== String(env.IMPERATOR_OWNER_TELEGRAM_ID)) {
+        return error("Imperator access is owner-only.", 403);
+      }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
       try {

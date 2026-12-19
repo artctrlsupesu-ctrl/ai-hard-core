@@ -2,10 +2,180 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
-const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
+// Node 22 test runner compatibility with the Web APIs provided by Cloudflare Workers.
+globalThis.btoa ??= value => Buffer.from(value, "binary").toString("base64");
+globalThis.atob ??= value => Buffer.from(value, "base64").toString("binary");
+
+const gameRoomSource = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
+const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
+const source = (await readFile(new URL("../index.js", import.meta.url), "utf8"))
+  .replace('"./game-room.js"', JSON.stringify(gameRoomUrl));
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const { default: worker } = await import(moduleUrl);
+const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUrl);
+const miniappSource = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
+const inlineScripts = [...miniappSource.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+
+async function makeTelegramInitData(botToken, user) {
+  const params = new URLSearchParams({
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    user: JSON.stringify(user)
+  });
+  const encoder = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw", encoder.encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(botToken));
+  const signingKey = await crypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const checkString = [...params.entries()]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\n");
+  const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
+  const hash = [...new Uint8Array(digest)]
+    .map(byte => byte.toString(16).padStart(2, "0")).join("");
+  params.set("hash", hash);
+  return params.toString();
+}
+
+test("VOID Mini App inline JavaScript parses", () => {
+  assert.ok(inlineScripts.length > 0, "Mini App must contain its application script");
+  assert.doesNotThrow(() => new vm.Script(inlineScripts.at(-1)));
+});
+
+test("VOID player profile requires valid Telegram WebApp authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: "" })
+    }),
+    { Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 401);
+});
+
+test("VOID leaderboard requires Telegram WebApp authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: "" })
+    }),
+    { Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 401);
+});
+
+test("VOID room tickets reject invalid room names before issuing credentials", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/room-ticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room: "../private", initData: "invalid" })
+    }),
+    { CORE_ACCESS_KEY: "test-secret" }
+  );
+  assert.equal(response.status, 400);
+});
+
+test("Imperator owner check and chat enforce the configured Telegram owner ID", async () => {
+  const botToken = "owner-check-test-bot-token";
+  const ownerId = 987654321;
+  const ownerInitData = await makeTelegramInitData(botToken, {
+    id: ownerId, first_name: "Owner"
+  });
+  const otherInitData = await makeTelegramInitData(botToken, {
+    id: 123456789, first_name: "Player"
+  });
+  const env = {
+    CosmosAsterionBot: botToken,
+    IMPERATOR_OWNER_TELEGRAM_ID: String(ownerId),
+    Allcore_Baza_dannih: {},
+    Imperator: {
+      async run() { throw new Error("Non-owner must not reach Workers AI."); }
+    }
+  };
+
+  const ownerCheck = await worker.fetch(
+    new Request("https://worker.test/telegram/owner-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: ownerInitData })
+    }),
+    env
+  );
+  assert.equal(ownerCheck.status, 200);
+  assert.equal((await ownerCheck.json()).is_owner, true);
+
+  const playerCheck = await worker.fetch(
+    new Request("https://worker.test/telegram/owner-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: otherInitData })
+    }),
+    env
+  );
+  assert.equal(playerCheck.status, 200);
+  assert.equal((await playerCheck.json()).is_owner, false);
+
+  const deniedChat = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Show Imperator", initData: otherInitData })
+    }),
+    env
+  );
+  assert.equal(deniedChat.status, 403);
+  assert.equal((await deniedChat.json()).error, "Imperator access is owner-only.");
+});
+
+test("GameRoom module loads and exposes the Durable Object class", () => {
+  assert.equal(typeof GameRoom, "function");
+});
+
+test("GameRoom serializes concurrent room mutations in arrival order", async () => {
+  const room = new GameRoom({}, {});
+  const order = [];
+  let active = 0;
+  let maxActive = 0;
+  const task = label => room.runSerial(async () => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    order.push(label + ":start");
+    await new Promise(resolve => setTimeout(resolve, 5));
+    order.push(label + ":end");
+    active--;
+  });
+  await Promise.all([task("a"), task("b"), task("c")]);
+  assert.deepEqual(order, [
+    "a:start", "a:end",
+    "b:start", "b:end",
+    "c:start", "c:end"
+  ]);
+  assert.equal(maxActive, 1);
+});
+
+test("game tickets verify for the matching room and identity", async () => {
+  const payload = { user_id: "12345678", name: "Pilot", room: "sector-1", exp: Date.now() + 60000 };
+  const ticket = await createGameTicket(payload, "test-secret");
+  assert.deepEqual(await verifyGameTicket(ticket, "test-secret"), payload);
+});
+
+test("game tickets reject tampering, wrong secrets, and expired tickets", async () => {
+  const payload = { user_id: "12345", name: "Pilot", room: "sector-1", exp: Date.now() - 1 };
+  const expired = await createGameTicket(payload, "test-secret");
+  assert.equal(await verifyGameTicket(expired, "test-secret"), null);
+  const valid = await createGameTicket({ ...payload, exp: Date.now() + 60000 }, "test-secret");
+  assert.equal(await verifyGameTicket(valid + "x", "test-secret"), null);
+  assert.equal(await verifyGameTicket(valid, "wrong-secret"), null);
+});
 
 test("GET / returns the Worker identity and online status", async () => {
   const response = await worker.fetch(
@@ -127,6 +297,12 @@ test("public health response does not expose internal table names or record coun
   const body = await response.json();
   assert.equal(body.status, "degraded");
   assert.deepEqual(body.checks, { database: false, workers_ai: false });
+  assert.deepEqual(body.capabilities, {
+    telegram_bot: false,
+    owner_identity: false,
+    multiplayer: false
+  });
+  assert.equal(body.release_readiness, "incomplete");
   assert.equal("tables" in body, false);
   assert.equal("errors" in body, false);
 });
@@ -1566,6 +1742,31 @@ test("approved GitHub file update writes only the exact reviewed file version", 
 });
 
 
+test("Telegram webhook management endpoints reject unauthenticated callers before contacting Telegram", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("Telegram API must not be contacted.");
+  };
+  try {
+    const env = { CosmosAsterionBot: "configured-bot-token", CORE_ACCESS_KEY: "core-test-key" };
+    const setup = await worker.fetch(
+      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      env
+    );
+    const status = await worker.fetch(
+      new Request("https://worker.test/telegram/status"),
+      env
+    );
+    assert.equal(setup.status, 401);
+    assert.equal(status.status, 401);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Telegram webhook setup uses the existing bot token alias and a derived secret", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -1588,7 +1789,10 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
 
   try {
     const response = await worker.fetch(
-      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      new Request("https://worker.test/telegram/setup", {
+        method: "POST",
+        headers: { "Authorization": "Bearer core-test-key" }
+      }),
       {
         CosmosAsterionBot: "configured-bot-token",
         CORE_ACCESS_KEY: "core-test-key"
@@ -1685,6 +1889,53 @@ test("Telegram bot answers /start through the Bot API", async () => {
 });
 
 
+test("Telegram bot refuses non-owner chat messages before accessing D1 or Workers AI", async () => {
+  const originalFetch = globalThis.fetch;
+  let sentPayload;
+  let aiCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.match(String(url), /\/sendMessage$/);
+    sentPayload = JSON.parse(options.body);
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), {
+      status: 200, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 123,
+          message: {
+            message_id: 1, from: { id: 999 }, chat: { id: 999, type: "private" },
+            text: "Виконай адміністративне завдання"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        IMPERATOR_OWNER_TELEGRAM_ID: "7",
+        Allcore_Baza_dannih: { prepare() { throw new Error("D1 must not be accessed."); } },
+        Imperator: { async run() { aiCalls++; throw new Error("AI must not be called."); } }
+      }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ignored, true);
+    assert.equal(body.reason, "owner_only");
+    assert.equal(aiCalls, 0);
+    assert.equal(sentPayload.chat_id, 999);
+    assert.match(sentPayload.text, /лише власнику/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Telegram bot forwards ordinary text to Imperator and sends the AI answer", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
@@ -1738,6 +1989,7 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
     const env = {
       CosmosAsterionBot: "configured-bot-token",
       TELEGRAM_WEBHOOK_SECRET: "test-secret",
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
       Allcore_Baza_dannih: db,
       Imperator: {
         async run(model, options) {
@@ -1885,7 +2137,10 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
     const response = await worker.fetch(
       new Request("https://worker.test/telegram/setup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer core-test-key"
+        },
         body: JSON.stringify({ verify_imperator: true })
       }),
       env
@@ -1905,63 +2160,126 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
 });
 
 
-test("run_task records AI analysis separately from verified external completion", async () => {
+test("run_task uses verified tools and keeps external writes behind approval", async () => {
   const task = {
-    id: 71, title: "Перевірити архітектуру", description: "Лише аналіз",
+    id: 71, title: "Перевірити код у GitHub",
+    description: "Прочитай README.md та зроби висновок.",
     assigned_agent: "Imperator", priority: 3, status: "pending"
   };
   const agent = {
     id: 1, name: "Imperator", role: "Coordinator",
-    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+    model: "@cf/zai-org/glm-4.7-flash", description: "Перевірка системи.", is_active: 1
   };
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
   const taskStatuses = [];
   class MockStatement {
     constructor(sql) { this.sql = sql; this.values = []; }
     bind(...values) { this.values = values; return this; }
     async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (this.sql.includes("FROM CoreTasks")) return { ...task };
       if (this.sql.includes("FROM Agents")) return agent;
       throw new Error("Unexpected first query: " + this.sql);
     }
     async all() {
-      if (this.sql.includes("FROM CoreMemory") ||
-          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [agent] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
       throw new Error("Unexpected all query: " + this.sql);
     }
     async run() {
       if (this.sql.includes("UPDATE CoreTasks")) {
-        const status = this.sql.includes("status = 'analysis_completed'")
-          ? "analysis_completed"
-          : this.sql.includes("status = 'running'") ? "running" : "unknown";
+        const status = this.sql.includes("SET status = ?")
+          ? this.values[0] || "unknown"
+          : "running";
         taskStatuses.push(status);
       }
       return { meta: { changes: 1, last_row_id: 1 } };
     }
   }
+  const originalFetch = globalThis.fetch;
+  let aiCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.ok(String(url).includes("/contents/README.md?ref=main"));
+    assert.equal(options.headers.Authorization, "Bearer github-test-token");
+    return new Response(JSON.stringify({
+      type: "file",
+      path: "README.md",
+      sha: "verified-readme-sha",
+      size: 20,
+      content: Buffer.from("# Verified README\\n").toString("base64")
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
   const env = {
     CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "github-test-token",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
-      async run() {
+      async run(model, options) {
+        aiCalls++;
+        assert.equal(model, agent.model);
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "required");
+          assert.ok(options.tools.some(tool => tool.function.name === "github_read_file"));
+          assert.ok(options.messages[0].content.includes("РОЛЬ АГЕНТА: Coordinator"));
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "task-readme",
+                  type: "function",
+                  function: {
+                    name: "github_read_file",
+                    arguments: JSON.stringify({ path: "README.md", ref: "main" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const resultMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "task-readme"
+        );
+        assert.ok(resultMessage);
+        const result = JSON.parse(resultMessage.content);
+        assert.equal(result.success, true);
+        assert.equal(result.sha, "verified-readme-sha");
+        assert.equal(result.content, "# Verified README\\n");
         return {
-          choices: [{ message: { role: "assistant", content: "Аналіз готовий; код не змінювався." } }]
+          choices: [{ message: { role: "assistant", content: "README перевірено через GitHub." } }]
         };
       }
     }
   };
-  const response = await worker.fetch(
-    new Request("https://worker.test/api/tasks/71/run", {
-      method: "POST",
-      headers: { Authorization: "Bearer correct-key" }
-    }),
-    env
-  );
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.status, "analysis_completed");
-  assert.equal(body.completion_type, "ai_analysis_only");
-  assert.equal(body.external_actions_performed, false);
-  assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/tasks/71/run", {
+        method: "POST",
+        headers: { Authorization: "Bearer correct-key" }
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "analysis_completed");
+    assert.equal(body.completion_type, "tool_assisted_analysis");
+    assert.equal(body.tool_execution_status, "tools_executed");
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.external_actions_performed, false);
+    assert.equal(body.result, "README перевірено через GitHub.");
+    assert.equal(aiCalls, 2);
+    assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("five specialists can independently read GitHub files with read-only tools", async () => {

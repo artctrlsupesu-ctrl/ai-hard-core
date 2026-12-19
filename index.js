@@ -991,6 +991,7 @@ const GITHUB_API = "https://api.github.com";
 function githubReadHeaders(env) {
   const headers = {
     "Accept": "application/vnd.github+json",
+    "User-Agent": "AI-HARD-CORE-Imperator",
     "X-GitHub-Api-Version": "2022-11-28"
   };
   if (env.GITHUB_TOKEN) {
@@ -1113,6 +1114,7 @@ async function githubApiRequest(env, url, method = "GET", body = null) {
     headers: {
       "Accept": "application/vnd.github+json",
       "Authorization": "Bearer " + env.GITHUB_TOKEN,
+      "User-Agent": "AI-HARD-CORE-Imperator",
       "X-GitHub-Api-Version": "2022-11-28",
       ...(body ? { "Content-Type": "application/json" } : {})
     },

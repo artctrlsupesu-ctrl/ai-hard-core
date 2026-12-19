@@ -1,6 +1,9 @@
 name: Deploy Imperator Worker
 
 on:
+  push:
+    branches:
+      - feature/void-1.0.4-performance
   workflow_dispatch:
 
 permissions:
@@ -12,14 +15,14 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/void-1.0.4-performance'
     name: Validate and deploy ai-hard-core to Cloudflare Production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the reviewed combined release branch
         uses: actions/checkout@v4
         with:
-          ref: feat/void-game-expansion
+          ref: feature/void-1.0.4-performance
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -27,7 +30,7 @@ jobs:
           node-version: 22
 
       - name: Run Worker and game regression tests
-        run: node --test tests/worker.test.mjs
+        run: node --test
 
       - name: Validate Wrangler production bundle
         run: npx --yes wrangler@4 deploy --dry-run

@@ -1,4 +1,4 @@
-import { createGameTicket, GameRoom } from "./game-room.js";
+import { createGameTicket, GameRoom } from "./game-room-1.0.5.js";
 export { GameRoom };
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -2336,7 +2336,7 @@ async function handleTelegramWebhook(request, env) {
 
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
-      const gameUrl = env.VOID_MINI_APP_URL || "https://void-agario.pages.dev";
+      const gameUrl = "https://feature-void-1-0-5.void-agario.pages.dev";
       await sendTelegramText(env, chatId,
         "Вітаю у VOID та AI HARD CORE! Я — Імператор AI HARD CORE.\n\nНатисни кнопку нижче, щоб відкрити космічну арену. Українська мова встановлена за замовчуванням; англійську можна вибрати в налаштуваннях.\n\nКомандний канал Імператора залишається приватним і доступний лише власнику.",
         message.chat.type === "private"

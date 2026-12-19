@@ -1,5 +1,25 @@
 # VOID game changelog
 
+## 1.0.5 — Unified solo and multiplayer balance
+- Applied the same size-scaled mass upkeep curve in server-authoritative multiplayer: 500 mass loses 1/s, 1,000 loses 4/s, and 10,000 loses 50/s; the 32-mass starter reserve is protected.
+- Matched multiplayer pellet gain to 1.2 mass and reduced the shared pellet field to 220.
+- Matched booster prices, durations, and pulse limit to Solo; purchases and effects are validated server-side.
+- Matched starting credits and the one-credit-per-five-pellets reward rate across Solo and multiplayer.
+- Added server-authoritative magnet, harvest, surge, shield, phase, and pulse effects, plus player-eating and defensive interactions.
+- Preserved the frozen original `game-room.js`; the 1.0.5 Worker imports a separate `game-room-1.0.5.js` release file.
+- Updated the Telegram launch target to the 1.0.5 Pages preview.
+
+
+## 1.0.4 — Mobile performance pass
+- Capped canvas rendering density at 1.5× device pixel ratio to reduce GPU fill and memory pressure on phones.
+- Reduced solo arena pellets from 620 to 320 and bots from 12 to 6.
+- Recalculated bot pellet targets every 10 simulation frames instead of scanning the full pellet set every frame.
+- Limited pellet and grid drawing to the visible camera area and removed per-pellet canvas glow filters.
+- Paused starfield drawing while the game is active; the background remains available in menus.
+- Pointed the Telegram `/start` fallback to the 1.0.4 branch preview so bot testing opens the optimized build.
+- Preserved gameplay rules, mass progression, controls, and the frozen 1.0.0 baseline.
+
+
 ## 1.0.3 — Public Telegram launch entry
 - Added a public `/start` experience with a dedicated **🚀 ГРАТИ У VOID** Telegram Mini App button for private chats.
 - The game URL is configurable with the Worker `VOID_MINI_APP_URL` environment variable; it falls back to the existing public Pages address.

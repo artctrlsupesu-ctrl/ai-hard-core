@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createPhantomEnvironment, createPhantomD1, createTelegramInitData, installPhantomTelegramApi, PHANTOM } from "./fixtures.mjs";
 
-const gameRoomSource = await readFile(new URL("../../game-room.js", import.meta.url), "utf8");
+const gameRoomSource = await readFile(new URL("../../game-room-1.0.5.js", import.meta.url), "utf8");
 const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
 const workerSource = (await readFile(new URL("../../index.js", import.meta.url), "utf8"))
-  .replace('"./game-room.js"', JSON.stringify(gameRoomUrl));
+  .replace('"./game-room-1.0.5.js"', JSON.stringify(gameRoomUrl));
 const workerUrl = "data:text/javascript;base64," + Buffer.from(workerSource).toString("base64");
 const { default: worker } = await import(workerUrl);
 const { verifyGameTicket } = await import(gameRoomUrl);

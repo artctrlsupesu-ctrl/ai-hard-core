@@ -1,29 +1,27 @@
 # VOID game versioning policy
 
-This policy applies to every future change to the VOID game in this repository.
+This policy applies to every game change, feature, function, balance adjustment, and release artifact in the VOID repository.
 
 ## Frozen baseline
 - **VOID 1.0.0 is immutable.** Never edit, overwrite, or repurpose its source snapshot.
-- New development always happens in a separate versioned branch and release copy.
+- Every distinct completed change receives its own increment and immutable versioned source/release record.
 
 ## Version sequence
-Use three numeric components: `MAJOR.MINOR.PATCH`.
+Use the format `vMAJOR.MINOR.PATCH`, with the PATCH component always written using three digits.
 
-1. Start from `1.0.1`, then advance the final component for every distinct game change: `1.0.2`, `1.0.3` … `1.0.9`.
-2. After `1.0.9`, advance the middle component and reset the final component: `1.1.0`.
-3. Continue `1.1.1` … `1.1.9`, then `1.2.0`, and repeat.
-4. Never reuse a version number. Never replace an earlier version's source or history.
+1. Start with `v1.0.001`; each distinct change increments PATCH by exactly one: `v1.0.002`, `v1.0.003`, …, `v1.0.999`.
+2. After `v1.0.999`, increment MINOR and reset PATCH to `001`: `v1.1.001`.
+3. Continue `v1.1.002` … `v1.1.999`, then `v1.2.001`, and repeat.
+4. Never skip, reuse, or silently renumber a version. Never overwrite an earlier version's source.
+5. The three-digit PATCH format is mandatory in source metadata, release files, changelog headings, branch names, and release records.
 
 ## Branch and release discipline
-- Development branch names use `feature/void-X.Y.Z`.
-- Every release increment has a corresponding commit/PR and a changelog entry.
+- Development branches use `feature/void-X.Y.ZZZ`, for example `feature/void-1.0.006`.
+- Each increment gets a commit and changelog entry.
 - Keep the frozen `1.0.0` baseline independently verifiable.
-- A tested branch preview is not a production release. Do not update the Telegram bot, production Worker, or production Pages URL without explicit release approval and successful validation.
+- A branch preview is not a production release. Deploy to Telegram only after tests pass and both the Pages frontend and Worker backend deploy successfully.
 
-## Current development
-- Frozen baseline: `1.0.0`
-- Previous work increment: `1.0.1`
-- Previous increment: `1.0.2`
-- Previous increment: `1.0.3`
-- Previous increment: `1.0.4`
-- Current increment: `1.0.5`
+## Current sequence
+- Frozen baseline: `v1.0.000` (historical label `1.0.0`)
+- Historical increments: `1.0.1` through `1.0.5` (retained as originally published)
+- Current normalized increment: `v1.0.006`

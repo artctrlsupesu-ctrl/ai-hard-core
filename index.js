@@ -2750,12 +2750,15 @@ export default {
       return json({ success: true, leaders: result.results || [] });
     }
 
-    // Telegram Bot API status and webhook lifecycle.
-    if (path === "/telegram/status" && method === "GET") {
-      return await telegramStatus(env);
-    }
-
-    if (path === "/telegram/setup" && method === "POST") {
+    // Telegram operations expose bot/webhook metadata and can change the
+    // bot's webhook destination. Require the server bearer key for both.
+    if ((path === "/telegram/status" && method === "GET") ||
+        (path === "/telegram/setup" && method === "POST")) {
+      if (!env.CORE_ACCESS_KEY) return error("Server key is not configured.", 503);
+      if (request.headers.get("Authorization") !== "Bearer " + env.CORE_ACCESS_KEY) {
+        return error("Unauthorized.", 401);
+      }
+      if (path === "/telegram/status") return await telegramStatus(env);
       return await configureTelegramWebhook(request, env);
     }
 

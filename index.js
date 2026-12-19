@@ -2677,15 +2677,30 @@ async function handleTelegramWebhook(request, env) {
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Вітаю. Я — Імператор AI HARD CORE.\n\nНадішли мені завдання звичайним повідомленням. Я проаналізую його, за потреби залучу спеціалізованих агентів і використаю доступні інструменти. Якщо дія потребуватиме окремого погодження — повідомлю про це.");
-      return json({ ok: true, command: "start" });
+        "🚀 Вітаю у VOID — космічній грі Asterion!\n\nНатисни «ГРАТИ У VOID» або введи /play чи /game. Запуск гри працює незалежно від AI-лімітів Імператора.\n\nДля звернення до AI-команди використовуй /imperator.",
+        { inline_keyboard: [[{
+          text: "🚀 ГРАТИ У VOID",
+          web_app: { url: VOID_MINI_APP_URL }
+        }]] }
+      );
+      return json({ ok: true, command: "start", launch_button: true });
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Напиши «Плей» або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
+        "🚀 ГРА: /play або /game — відкрити VOID.\n🤖 AI: /imperator — режим Імператора; звичайні повідомлення доступні лише власнику й авторизованим делегатам.");
       return json({ ok: true, command: "help" });
     }
-    if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(text)) {
+    if (/^\/imperator(?:@\w+)?(?:\s|$)/i.test(text)) {
+      if (!hasImperatorAccess({ id: message.from?.id }, env)) {
+        await sendTelegramText(env, chatId,
+          "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+        return json({ ok: true, command: "imperator", processed: false, reason: "unauthorized_user" });
+      }
+      await sendTelegramText(env, chatId,
+        "🤖 Режим Імператора активний. Надішли окремим повідомленням завдання для AI-аналізу. Запуск гри: /play.");
+      return json({ ok: true, command: "imperator" });
+    }
+    if (/^(?:play|\/play(?:@\w+)?|\/game(?:@\w+)?|плей|грати|почати гру)$/iu.test(text)) {
       await sendTelegramText(env, chatId,
         "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
         { inline_keyboard: [[{

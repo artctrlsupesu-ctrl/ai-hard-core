@@ -99,10 +99,10 @@
 <script>
 (()=>{'use strict';
 const API_BASE='https://ai-hard-core.artctrlsupesu.workers.dev';
-const $=s=>document.querySelector(s), screens=[...document.querySelectorAll('.screen')];let tg=window.Telegram?.WebApp||null;
+const $=s=>document.querySelector(s), screens=[...document.querySelectorAll('.screen')];let tg=window.Telegram?.WebApp||null,telegramAttached=false;
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
-function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg)return;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
+function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
 const show=id=>{if(id==='dev'&&!imperatorOwner){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='rating')loadLeaderboard();if(id==='inventory'||id==='shop')loadEconomy();};

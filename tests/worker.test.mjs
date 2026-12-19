@@ -1869,6 +1869,7 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
               }]
             };
           }
+          assert.equal(options.tool_choice, "auto");
           assert.ok(options.messages.some(message =>
             message.role === "tool" && message.tool_call_id === "smoke-status"
           ));
@@ -2021,7 +2022,7 @@ test("five specialists can independently read GitHub files with read-only tools"
           const focus = userTask.split("ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:")[1]?.trim().split("\n")[0] || system;
           const calls = specialistCalls.get(focus) || 0;
           specialistCalls.set(focus, calls + 1);
-          assert.equal(options.tool_choice, "required");
+          assert.equal(options.tool_choice, calls === 0 ? "required" : "auto");
           assert.deepEqual(
             options.tools.map(tool => tool.function.name).sort(),
             ["github_list_directory", "github_read_file"]

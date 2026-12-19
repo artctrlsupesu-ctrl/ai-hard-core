@@ -105,7 +105,7 @@ test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work
   assert.match(script, /length:6/);
   assert.match(script, /b\.targetAt-=dt/);
   assert.match(script, /b\.targetAt=10/);
-  assert.match(script, /if\(pellets\.length<300\)pellets\.push/);
+  assert.match(script, /if\(pellets\.length<220\)pellets\.push/);
   assert.match(script, /if\(p\.x<viewL\|\|p\.x>viewR\|\|p\.y<viewT\|\|p\.y>viewB\)continue/);
   assert.doesNotMatch(script, /ctx\.shadowBlur=8;ctx\.beginPath\(\);ctx\.arc\(p\.x,p\.y/);
   assert.match(script, /if\(starOn&&!gameOn\)/);
@@ -141,7 +141,7 @@ test("VOID 1.1 applies continuous mass upkeep, lowers pellet gain and limits sta
 test("VOID 1.1 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
   assert.match(html, /id="gameActionToggle"/);
   assert.match(html, /id="gameActionMenu" hidden/);
-  assert.match(html, /gameActionToggle\.onclick/);
+  assert.match(script, /actionToggle\.onclick/);
   assert.match(html, /id="splitBtn"/);
   assert.match(html, /id="boostBtn"/);
   assert.match(html, /id="boosterSlots"/);

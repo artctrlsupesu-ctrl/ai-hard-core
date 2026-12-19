@@ -1,0 +1,60 @@
+name: Publish VOID 1.0.0 to Cloudflare Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: void-v1-production-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Validate and publish frozen VOID 1.0.0
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout frozen VOID 1.0.0 baseline
+        uses: actions/checkout@v4
+        with:
+          ref: release/void-v1.0.0-baseline
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run release regression tests
+        run: node --test tests/worker.test.mjs
+
+      - name: Check Cloudflare Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN repository secret is missing."
+            exit 1
+          fi
+
+          STATUS=$(curl --silent --show-error --output "$RUNNER_TEMP/pages-project.json" \
+            --write-out "%{http_code}" \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/void-agario")
+
+          if [ "$STATUS" = "200" ]; then
+            echo "Cloudflare Pages project void-agario exists."
+          elif [ "$STATUS" = "404" ]; then
+            echo "Cloudflare Pages project not found; creating it."
+            npx --yes wrangler@4 pages project create void-agario --production-branch feat/void-space-miniapp
+          else
+            echo "::error::Cloudflare Pages project lookup failed with HTTP $STATUS. Check the API token's Pages permissions and account scope."
+            exit 1
+          fi
+
+      - name: Publish frozen VOID 1.0.0
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+        run: npx --yes wrangler@4 pages deploy miniapp --project-name void-agario --branch feat/void-space-miniapp

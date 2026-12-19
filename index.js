@@ -2711,6 +2711,32 @@ export default {
       });
     }
 
+    if (path === "/game/leaderboard" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player profile database is unavailable.", 503);
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0,
+          coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `).run();
+      const result = await db.prepare(`
+        SELECT display_name, xp, coins, pellets_collected
+        FROM VoidPlayerProfiles
+        ORDER BY xp DESC, coins DESC, pellets_collected DESC
+        LIMIT 20
+      `).all();
+      return json({ success: true, leaders: result.results || [] });
+    }
+
     // Telegram Bot API status and webhook lifecycle.
     if (path === "/telegram/status" && method === "GET") {
       return await telegramStatus(env);

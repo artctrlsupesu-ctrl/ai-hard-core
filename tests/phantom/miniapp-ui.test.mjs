@@ -120,7 +120,7 @@ test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposi
   assert.match(workerSource, /Командний канал Імператора залишається приватним/);
 });
 
-test("VOID 1.1 mass upkeep scales with cell size and preserves the starter reserve", () => {
+test("VOID 1.0.5 mass upkeep scales with cell size and preserves the starter reserve", () => {
   assert.equal(mechanics.massDecayRate(32), 0);
   assert.equal(mechanics.massDecayRate(500), 1);
   assert.equal(mechanics.massDecayRate(1000), 4);
@@ -131,14 +131,14 @@ test("VOID 1.1 mass upkeep scales with cell size and preserves the starter reser
   assert.equal(mechanics.decayMass(32, 60), 32);
 });
 
-test("VOID 1.1 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
+test("VOID 1.0.5 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
   assert.match(html, /GM\.decayMass\(totalMass,dt\/60\)/);
   assert.match(mechanicsSource, /const PELLET_MASS=1\.2/);
   assert.match(script, /length:220/);
   assert.match(script, /if\(pellets\.length<220\)pellets\.push/);
 });
 
-test("VOID 1.1 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
+test("VOID 1.0.5 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
   assert.match(html, /id="gameActionToggle"/);
   assert.match(html, /id="gameActionMenu" hidden/);
   assert.match(script, /actionToggle\.onclick/);
@@ -150,7 +150,7 @@ test("VOID 1.1 groups split, dash, boosters, fullscreen, rotation and exit in on
   assert.doesNotMatch(html, /class="game-top-actions"/);
 });
 
-test("VOID 1.1 booster costs and active windows are raised and pulse collection is capped", () => {
+test("VOID 1.0.5 booster costs and active windows are raised and pulse collection is capped", () => {
   assert.match(script, /magnet:18,shield:24,surge:22,harvest:28,pulse:35,phase:30/);
   assert.match(script, /magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500/);
   assert.match(script, /gained<8/);

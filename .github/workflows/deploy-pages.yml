@@ -72,11 +72,11 @@ jobs:
             https://void-agario.pages.dev/ -o /tmp/void-production.html
           grep -q "room-ticket" /tmp/void-production.html
           grep -q "guest-ticket" /tmp/void-production.html
-          content_type="$(curl --silent --show-error --head https://void-agario.pages.dev/ | tr -d "\r" | awk "BEGIN{IGNORECASE=1} /^content-type:/{print tolower(\$2); exit}")"
-          if [ "$content_type" != "text/html;" ]; then
-            echo "::error::Unexpected Pages content type: $content_type"
-            exit 1
-          fi
+          content_type="$(curl --silent --show-error --head https://void-agario.pages.dev/ | tr -d "\r" | grep -i "^content-type:" | tail -n 1 | cut -d " " -f 2- | tr "[:upper:]" "[:lower:]" | xargs)"
+          case "$content_type" in
+            text/html*) ;;
+            *) echo "::error::Unexpected Pages content type: $content_type"; exit 1 ;;
+          esac
           grep -q "telegram/chat" /tmp/void-production.html
           grep -q "game/leaderboard" /tmp/void-production.html
           echo "VOID production site serves the current Telegram-integrated game client."

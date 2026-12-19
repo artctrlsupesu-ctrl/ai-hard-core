@@ -2621,6 +2621,13 @@ export default {
 
       const workersAI = !!env.Imperator;
       const ready = snapshot.database_connected && workersAI;
+      // Report optional integrations independently: a healthy core must not
+      // be mistaken for a fully configured Telegram + multiplayer release.
+      const capabilities = {
+        telegram_bot: !!(env.TELEGRAM_BOT_TOKEN || env.CosmosAsterionBot),
+        owner_identity: !!env.IMPERATOR_OWNER_TELEGRAM_ID,
+        multiplayer: !!(env.GAME_ROOMS && env.CORE_ACCESS_KEY)
+      };
 
       return json({
         system: "AI HARD CORE",
@@ -2629,7 +2636,11 @@ export default {
         checks: {
           database: snapshot.database_connected,
           workers_ai: workersAI
-        }
+        },
+        capabilities,
+        release_readiness: ready && Object.values(capabilities).every(Boolean)
+          ? "configured"
+          : "incomplete"
       }, ready ? 200 : 503);
     }
 

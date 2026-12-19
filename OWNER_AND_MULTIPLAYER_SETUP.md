@@ -29,3 +29,29 @@ Before production deployment:
 - confirm a second Telegram account does not see it;
 - confirm a non-owner POST to `/telegram/chat` receives HTTP 403;
 - complete multiplayer client integration and test two real Telegram accounts.
+
+
+## Owner secret setup helper
+
+A GitHub Actions workflow named **Configure Imperator Owner** is included at
+`.github/workflows/configure-imperator-owner.yml`. Run it manually with the
+numeric Telegram ID in the `owner_telegram_id` input. It validates the value
+and writes it to Cloudflare as `IMPERATOR_OWNER_TELEGRAM_ID`; the ID is not
+committed to source code. The workflow requires the existing GitHub Actions
+secret `CLOUDFLARE_API_TOKEN`.
+
+## VOID multiplayer and rewards
+
+The Mini App now has separate Solo and Multiplayer entry paths. Multiplayer
+uses Telegram-authenticated, short-lived room tickets and a Durable Object
+WebSocket room. The server computes movement from direction inputs, handles
+pellet collisions, and calculates mass; clients do not submit pellet IDs or
+mass rewards. Rooms support up to 32 connected players.
+
+Server-earned pellets add 1 XP and 2 coins per pellet to the D1-backed
+`VoidPlayerProfiles` record. The Mini App reads the authenticated profile and
+updates the reward display as the server reports new rewards.
+
+This is a multiplayer foundation, not a production release. Before enabling it,
+run CI, deploy the Durable Object migration, configure the owner secret, and
+test two separate Telegram accounts in the same room.

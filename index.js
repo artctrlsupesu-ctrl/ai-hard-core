@@ -2342,14 +2342,14 @@ async function handleTelegramWebhook(request, env) {
 
     const db = env.Allcore_Baza_dannih;
     const isOwner = !!env.IMPERATOR_OWNER_TELEGRAM_ID && String(message.from?.id || "") === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
-    if (!db || !(await hasImperatorAccess(db, message.from?.id, env.IMPERATOR_OWNER_TELEGRAM_ID))) {
-      await sendTelegramText(env, chatId,
-        "Командний канал Імператора доступний лише власнику та користувачам, яким він надав доступ.");
-      return json({ ok: true, ignored: true, reason: "imperator_access_denied" });
-    }
     if (!db) {
       await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");
       return json({ ok: true, degraded: true });
+    }
+    if (!(await hasImperatorAccess(db, message.from?.id, env.IMPERATOR_OWNER_TELEGRAM_ID))) {
+      await sendTelegramText(env, chatId,
+        "Командний канал Імператора доступний лише власнику та користувачам, яким він надав доступ.");
+      return json({ ok: true, ignored: true, reason: "imperator_access_denied" });
     }
 
     const [snapshot, memory] = await Promise.all([

@@ -167,3 +167,45 @@ test("PHANTOM: a task stranded in running state is not silently re-executed", as
   assert.equal(db.task.status, "running");
   assert.equal(env.__phantom.aiCalls.length, 0);
 });
+
+
+test("PHANTOM: replayed Telegram update never runs Imperator twice", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    const env = createPhantomEnvironment();
+    const payload = {
+      update_id: 555001,
+      message: {
+        message_id: 1,
+        from: { id: Number(PHANTOM.ownerTelegramId) },
+        chat: { id: Number(PHANTOM.ownerTelegramId), type: "private" },
+        text: "Підготуй короткий звіт про стан системи."
+      }
+    };
+    const makeRequest = () => request("/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": PHANTOM.webhookSecret
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const first = await worker.fetch(makeRequest(), env);
+    const firstBody = await first.json();
+    assert.equal(first.status, 200);
+    assert.equal(firstBody.processed, true);
+    assert.equal(env.__phantom.aiCalls.length, 1);
+
+    const replay = await worker.fetch(makeRequest(), env);
+    const replayBody = await replay.json();
+    assert.equal(replay.status, 200);
+    assert.equal(replayBody.duplicate, true);
+    assert.equal(replayBody.replayed_response, true);
+    assert.equal(env.__phantom.aiCalls.length, 1);
+    assert.equal(telegram.calls.filter(call => call.method === "sendMessage").length, 2);
+    assert.equal(env.__phantom.db.processedUpdates.get(555001).status, "completed");
+  } finally {
+    telegram.restore();
+  }
+});

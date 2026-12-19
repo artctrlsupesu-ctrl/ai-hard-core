@@ -336,3 +336,19 @@ test("PHANTOM: non-owner Mini App cannot invoke Imperator even with valid Telegr
   assert.match((await response.json()).error, /owner-only/i);
   assert.equal(env.__phantom.aiCalls.length, 0);
 });
+
+
+test("PHANTOM: outbound network is blocked unless it targets the fake Telegram API", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    await assert.rejects(
+      globalThis.fetch("https://example.com/should-never-be-reached"),
+      /Phantom Lab blocked outbound network request/
+    );
+    const response = await globalThis.fetch("https://api.telegram.org/bot123456:PHANTOM_BOT_TOKEN/getMe");
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).ok, true);
+  } finally {
+    telegram.restore();
+  }
+});

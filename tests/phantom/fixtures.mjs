@@ -28,9 +28,9 @@ export function createPhantomD1(options = {}) {
     bind(...values) { this.values = values; return this; }
     async first() {
       calls.push({ kind: "first", sql: this.sql, values: this.values });
-      if (/SELECT\\s+1/i.test(this.sql)) return { ok: 1 };
-      if (/COUNT\\(\\*\\)/i.test(this.sql)) return { total: 0 };
-      if (/FROM\\s+VoidPlayerProfiles/i.test(this.sql)) return null;
+      if (/SELECT\s+1/i.test(this.sql)) return { ok: 1 };
+      if (/COUNT\(\*\\)/i.test(this.sql)) return { total: 0 };
+      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
       throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
     }
     async all() {
@@ -38,11 +38,11 @@ export function createPhantomD1(options = {}) {
       if (/sqlite_master/i.test(this.sql)) {
         return { results: tables.map(name => ({ name })) };
       }
-      if (/FROM\\s+Agents/i.test(this.sql)) return { results: agents };
-      if (/FROM\\s+(CoreMemory|CoreAgentMemory)/i.test(this.sql)) return { results: [] };
-      if (/FROM\\s+CoreAgentCapabilities/i.test(this.sql) ||
-          /FROM\\s+CoreAgentLinks/i.test(this.sql)) return { results: [] };
-      if (/FROM\\s+VoidPlayerProfiles/i.test(this.sql)) return { results: [] };
+      if (/FROM\s+Agents/i.test(this.sql)) return { results: agents };
+      if (/FROM\s+(CoreMemory|CoreAgentMemory)/i.test(this.sql)) return { results: [] };
+      if (/FROM\s+CoreAgentCapabilities/i.test(this.sql) ||
+          /FROM\s+CoreAgentLinks/i.test(this.sql)) return { results: [] };
+      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return { results: [] };
       throw new Error("Phantom D1 received an unsupported all() query: " + this.sql);
     }
     async run() {
@@ -123,7 +123,7 @@ export async function createTelegramInitData(botToken, user, now = Math.floor(Da
   const checkString = [...params.entries()]
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => key + "=" + value)
-    .join("\\n");
+    .join("\n");
   const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
   params.set("hash", [...new Uint8Array(digest)]
     .map(byte => byte.toString(16).padStart(2, "0")).join(""));

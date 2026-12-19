@@ -257,6 +257,10 @@ test("chat executes an Imperator tool call and returns the model's final answer"
   assert.equal(body.success, true);
   assert.equal(body.tool_calls_made, 1);
   assert.equal(body.answer, "Перевірка завершена.");
+  assert.equal(body.answer_metadata.filetype, "text");
+  assert.equal(body.answer_metadata.mime_type, "text/plain");
+  assert.equal(body.answer_metadata.charset, "utf-8");
+  assert.equal(body.answer_metadata.locale, "uk");
   assert.equal(aiCalls, 2);
 });
 

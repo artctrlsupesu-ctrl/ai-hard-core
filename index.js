@@ -54,6 +54,15 @@ const SYSTEM_PROMPT = `
 - Аналізувати результати та виявляти помилки.
 - Готувати рішення для власника.
 
+МОВА ТА ЯКІСТЬ ВІДПОВІДЕЙ:
+- Пиши нормативною сучасною українською мовою, грамотно узгоджуй відмінки, роди й числа.
+- Не використовуй російські слова, кальки, суржик або російський синтаксис.
+- Вживай природні українські технічні терміни: «гілка», «запит на злиття», «розгортання», «ключ доступу», «облікові дані», «підлеглий агент».
+- Назви Imperator та AI HARD CORE у звичайному тексті відмінюй граматично; у коді, API, ідентифікаторах і назвах таблиць зберігай точне написання.
+- Не перекладай і не змінюй назви змінних, API-маршрутів, таблиць, команд і назв моделей.
+- Перед відправленням перечитай відповідь і виправ орфографію, пунктуацію, русизми та незграбні конструкції.
+- Відповідай стисло, структуровано й конкретно; не приховуй невизначеність за впевненим тоном.
+
 ПРАВИЛА:
 - Спілкуйся українською.
 - Не вигадуй виконаних дій, доступів, файлів, результатів або стану сервісів.
@@ -309,15 +318,16 @@ function extractAnswer(result) {
   return "";
 }
 
-async function callAI(env, model, messages, maxTokens = 2048) {
+async function callAI(env, model, messages, maxTokens = 4096) {
   if (!env.Imperator) {
     throw new Error("Workers AI binding Imperator is missing.");
   }
 
   const result = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages,
+    reasoning_effort: "high",
     chat_template_kwargs: {
-      enable_thinking: false
+      enable_thinking: true
     },
     max_completion_tokens: maxTokens
   });
@@ -925,7 +935,7 @@ function githubAccessMode(env) {
   return env.GITHUB_TOKEN ? "authenticated" : "public_unauthenticated";
 }
 
-async function githubReadFile(env, path, ref = "main") {
+async function githubReadFile(env, path, ref = "main", startLine = null, endLine = null) {
   if (!validText(path, 500) || path.startsWith("/") ||
       path.split("/").some(part => !part || part === "." || part === "..")) {
     return { success: false, error: "Invalid repository file path." };
@@ -968,6 +978,21 @@ async function githubReadFile(env, path, ref = "main") {
   const binary = atob(file.content.replace(/\s/g, ""));
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   const content = new TextDecoder().decode(bytes);
+  const allLines = content.split("\n");
+  let selectedContent = content;
+  let lineStart = 1;
+  let lineEnd = allLines.length;
+  if (startLine !== null || endLine !== null) {
+    lineStart = Number(startLine || 1);
+    lineEnd = Number(endLine || Math.min(allLines.length, lineStart + 199));
+    if (!Number.isInteger(lineStart) || !Number.isInteger(lineEnd) ||
+        lineStart < 1 || lineEnd < lineStart || lineEnd - lineStart > 299 ||
+        lineStart > allLines.length) {
+      return { success: false, error: "Invalid line range; request at most 300 lines." };
+    }
+    selectedContent = allLines.slice(lineStart - 1, lineEnd).join("\n");
+    lineEnd = Math.min(lineEnd, allLines.length);
+  }
   return {
     success: true,
     repository: GITHUB_REPOSITORY,
@@ -976,8 +1001,10 @@ async function githubReadFile(env, path, ref = "main") {
     ref,
     sha: file.sha,
     size: file.size,
-    content: content.slice(0, 12000),
-    truncated: content.length > 12000
+    line_start: lineStart,
+    line_end: lineEnd,
+    content: selectedContent.slice(0, 20000),
+    truncated: selectedContent.length > 20000
   };
 }
 
@@ -1171,6 +1198,115 @@ async function executeApprovedGitHubAction(env, approval) {
   return { success: false, error: "No executor is registered for this approved action type." };
 }
 
+async function githubApplyPatch(env, args) {
+  const baseBranch = "feat/imperator-ai-worker-team";
+  const allowedPath = args.path === "index.js" ||
+    args.path === "game-room.js" ||
+    args.path === "miniapp/index.html" ||
+    (args.path.startsWith("tests/") && args.path.endsWith(".mjs"));
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
+  }
+  if (!allowedPath || !validGitHubPath(args.path)) {
+    return { success: false, error: "This path is outside the automatic patch allowlist." };
+  }
+  if (!["small", "medium"].includes(args.severity)) {
+    return { success: false, error: "Only small or medium fixes can use automatic patching." };
+  }
+  if (!validText(args.expected_sha, 100) || !validText(args.title, 200) ||
+      typeof args.body !== "string" || args.body.length > 10000 ||
+      !Array.isArray(args.replacements) || args.replacements.length < 1 ||
+      args.replacements.length > 8) {
+    return { success: false, error: "Invalid patch metadata or replacement list." };
+  }
+
+  const encodedPath = args.path.split("/").map(encodeURIComponent).join("/");
+  const fileUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/contents/" + encodedPath + "?ref=" + encodeURIComponent(baseBranch);
+  const current = await githubApiRequest(env, fileUrl);
+  if (!current.success) return current;
+  if (current.data?.sha !== args.expected_sha) {
+    return { success: false, failure_class: "stale_file", error: "The source file changed after it was reviewed. Read it again before patching." };
+  }
+  if (typeof current.data?.content !== "string") {
+    return { success: false, error: "GitHub did not return a text file." };
+  }
+
+  const binary = atob(current.data.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  let content = new TextDecoder().decode(bytes);
+  for (let index = 0; index < args.replacements.length; index++) {
+    const item = args.replacements[index];
+    if (!item || !validText(item.old_string, 12000) ||
+        typeof item.new_string !== "string" || item.new_string.length > 12000) {
+      return { success: false, error: "Each replacement requires a non-empty old_string and a bounded new_string." };
+    }
+    const first = content.indexOf(item.old_string);
+    if (first < 0 || content.indexOf(item.old_string, first + item.old_string.length) !== -1) {
+      return { success: false, error: "Replacement " + (index + 1) + " must match exactly once; no commit was made." };
+    }
+    content = content.slice(0, first) + item.new_string +
+      content.slice(first + item.old_string.length);
+  }
+  if (content.length > 180000) {
+    return { success: false, error: "Patched file exceeds the 180 KB safety limit." };
+  }
+
+  const baseRefUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/git/ref/heads/" + baseBranch.split("/").map(encodeURIComponent).join("/");
+  const baseRef = await githubApiRequest(env, baseRefUrl);
+  if (!baseRef.success) return baseRef;
+  const branch = "fix/imperator-auto-" + Date.now();
+  const createdBranch = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/git/refs",
+    "POST",
+    { ref: "refs/heads/" + branch, sha: baseRef.data?.object?.sha }
+  );
+  if (!createdBranch.success) return createdBranch;
+
+  const updated = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/contents/" + encodedPath,
+    "PUT",
+    {
+      message: "fix: " + args.title.slice(0, 150),
+      content: encodeBase64Utf8(content),
+      branch,
+      sha: current.data.sha
+    }
+  );
+  if (!updated.success) {
+    return { ...updated, branch_created: branch, commit_created: false };
+  }
+
+  const pr = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/pulls",
+    "POST",
+    {
+      title: args.title,
+      head: branch,
+      base: baseBranch,
+      body: args.body + "\n\nАвтоматичний патч Імператора. Перевірки CI мають пройти до злиття. Цей інструмент не зливає PR."
+    }
+  );
+  if (!pr.success) {
+    return { ...pr, branch, commit_sha: updated.data?.commit?.sha || null, pull_request_created: false };
+  }
+  return {
+    success: true,
+    action: "github_apply_patch",
+    severity: args.severity,
+    branch,
+    path: args.path,
+    commit_sha: updated.data?.commit?.sha || null,
+    pull_request_number: pr.data?.number || null,
+    pull_request_url: pr.data?.html_url || null,
+    merged: false
+  };
+}
+
 async function githubListDirectory(env, path = "", ref = "main") {
   if (typeof path !== "string" || path.length > 500 || path.startsWith("/") ||
       path.split("/").some(part => part === "." || part === "..")) {
@@ -1233,6 +1369,12 @@ const IMPERATOR_WORKER_TEAM = [
     role: "AI Software Architect",
     focus: "Архітектура: декомпозиція, межі модулів, контракти API, схема даних, залежності, масштабованість і технічні компроміси.",
     description: "Проєктує архітектуру AI HARD CORE, декомпозицію системи, контракти між модулями, схеми даних та технічні рішення. Перевіряє сумісність і довгострокові наслідки."
+  },
+  {
+    name: "Programmer AI",
+    role: "AI Software Engineer",
+    focus: "Програмування: пошук і відтворення дефектів, аналіз змін, точкові виправлення JavaScript та клієнтського коду, сумісність і регресійні тести.",
+    description: "Спеціалізований програміст Імператора. Перевіряє пов'язані файли й тести, пропонує мінімальні точні патчі для малих і середніх дефектів, виявляє побічні ефекти. Не заявляє про запис або запуск тестів без фактичного підтвердження."
   },
   {
     name: "Backend Developer AI",
@@ -1417,7 +1559,9 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до файлу в репозиторії." },
-        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." },
+        start_line: { type: "integer", description: "Необов'язковий перший рядок фрагмента." },
+        end_line: { type: "integer", description: "Необов'язковий останній рядок фрагмента." }
       },
       required: ["path"]
     }
@@ -1529,6 +1673,33 @@ const IMPERATOR_TOOLS = [
     }
   },
   {
+    name: "github_apply_patch",
+    description: "Автоматично застосувати невеликий або середній точковий патч до дозволеного файлу, створити окрему fix-гілку й Pull Request до feat/imperator-ai-worker-team. НІКОЛИ не змінює main і не зливає PR. Перед викликом обов'язково прочитай актуальний файл і передай його точний sha як expected_sha. Заборонено для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних і міграційних змін.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Дозволений шлях: index.js, game-room.js, miniapp/index.html або файл tests/*.mjs." },
+        expected_sha: { type: "string", description: "Точний SHA файлу, отриманий із github_read_file." },
+        severity: { type: "string", enum: ["small", "medium"], description: "Оцінка масштабу виправлення. Критичні зміни відхиляються." },
+        replacements: {
+          type: "array",
+          description: "Від 1 до 8 точних замін. Кожен old_string має зустрічатися у файлі рівно один раз.",
+          items: {
+            type: "object",
+            properties: {
+              old_string: { type: "string" },
+              new_string: { type: "string" }
+            },
+            required: ["old_string", "new_string"]
+          }
+        },
+        title: { type: "string", description: "Короткий заголовок Pull Request." },
+        body: { type: "string", description: "Пояснення дефекту, виправлення та перевірок." }
+      },
+      required: ["path", "expected_sha", "severity", "replacements", "title", "body"]
+    }
+  },
+  {
     name: "request_approval",
     description: "Створити запит на погодження потенційно зовнішньої або ризикованої дії. Сам запит нічого зовнішнього не змінює.",
     parameters: {
@@ -1595,8 +1766,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       tools: IMPERATOR_SPECIALIST_TOOLS,
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
       parallel_tool_calls: false,
-      chat_template_kwargs: { enable_thinking: false },
-      max_completion_tokens: 1800
+      reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+      max_completion_tokens: 3072
     });
     const choiceMessage = response?.choices?.[0]?.message;
     const topLevelCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];
@@ -1651,7 +1823,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
             result = await githubReadFile(
               env,
               args.path,
-              args.ref || "feat/imperator-ai-worker-team"
+              args.ref || "feat/imperator-ai-worker-team",
+              args.start_line,
+              args.end_line
             );
             if (result.success) {
               filesReviewed.push({
@@ -1689,8 +1863,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
     ],
     tool_choice: "none",
-    chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: 1800
+    reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+    max_completion_tokens: 3072
   });
   const answer = extractAnswer(finalResponse);
   if (!answer) throw new Error("Спеціаліст не сформував підсумковий звіт.");
@@ -1710,7 +1885,13 @@ async function executeImperatorTool(db, env, name, args) {
       return await githubListDirectory(env, args.path || "", args.ref || "feat/imperator-ai-worker-team");
 
     case "github_read_file":
-      return await githubReadFile(env, args.path, args.ref || "feat/imperator-ai-worker-team");
+      return await githubReadFile(
+        env,
+        args.path,
+        args.ref || "feat/imperator-ai-worker-team",
+        args.start_line,
+        args.end_line
+      );
 
     case "github_diagnostics": {
       const ref = args.ref || "feat/imperator-ai-worker-team";
@@ -1769,6 +1950,9 @@ async function executeImperatorTool(db, env, name, args) {
         checked_at: new Date().toISOString()
       };
     }
+
+    case "github_apply_patch":
+      return await githubApplyPatch(env, args);
 
     case "get_system_status":
       return await getSnapshot(db);
@@ -1968,8 +2152,9 @@ ${JSON.stringify(memory)}
       tools: IMPERATOR_TOOLS,
       tool_choice: requireToolChoice ? "required" : "auto",
       parallel_tool_calls: false,
-      chat_template_kwargs: { enable_thinking: false },
-      max_completion_tokens: 2048
+      reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+      max_completion_tokens: 4096
     });
 
     const choiceMessage = response?.choices?.[0]?.message;
@@ -2100,8 +2285,9 @@ ${JSON.stringify(memory)}
       { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }
     ],
     tool_choice: "none",
-    chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: 2048
+    reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+    max_completion_tokens: 4096
   });
   const answer = extractAnswer(finalResponse);
   if (!answer) throw new Error("Імператор не сформував підсумкову відповідь.");
@@ -2334,10 +2520,10 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Напиши Play або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
+        "Напиши «Плей» або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
       return json({ ok: true, command: "help" });
     }
-    if (/^(?:play|\/play(?:@\w+)?|грати|почати гру)$/iu.test(text)) {
+    if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(text)) {
       await sendTelegramText(env, chatId,
         "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
         { inline_keyboard: [[{
@@ -2346,6 +2532,13 @@ async function handleTelegramWebhook(request, env) {
         }]] }
       );
       return json({ ok: true, command: "play", mini_app_url: VOID_MINI_APP_URL });
+    }
+
+    const senderId = message.from?.id;
+    if (!hasImperatorAccess({ id: senderId }, env)) {
+      await sendTelegramText(env, chatId,
+        "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+      return json({ ok: true, processed: false, reason: "unauthorized_user" });
     }
 
     const db = env.Allcore_Baza_dannih;

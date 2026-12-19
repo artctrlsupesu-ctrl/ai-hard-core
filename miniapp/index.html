@@ -157,7 +157,7 @@ function moveJoystick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2
 gc.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||!gameOn)return;joystick.active=true;joystick.pointerId=e.pointerId;placeFloatingJoystick(e);try{gc.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);});
 gc.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 gc.addEventListener('pointerup',releaseJoystick);gc.addEventListener('pointercancel',releaseJoystick);
-function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';joy.style.display='none';}
+function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;mouse.active=false;knob.style.transform='translate(0,0)';joy.style.display='none';}
 joy.addEventListener('pointerdown',e=>{e.preventDefault();joystick.active=true;joystick.pointerId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
@@ -184,7 +184,7 @@ function loop(now){
  if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:dirX,dy:dirY,boost}));lastMoveSent=now;}}
  else{
   const cells=[player,...fragments];
-  for(const c of cells){const speed=GM.speedForMass(c.mass,boost)*(boosterState.surge?1.18:1);c.x+=dirX*speed*dt+(c.vx||0)*dt;c.y+=dirY*speed*dt+(c.vy||0)*dt;c.vx=(c.vx||0)*Math.pow(.88,dt);c.vy=(c.vy||0)*Math.pow(.88,dt);c.x=Math.max(c.r,Math.min(world.w-c.r,c.x));c.y=Math.max(c.r,Math.min(world.h-c.r,c.y));}
+  for(const c of cells){const speed=GM.speedForMass(c.mass,boost)*(boosterState.surge?1.18:1);c.x+=dirX*speed*dt+(c.vx||0)*dt;c.y+=dirY*speed*dt+(c.vy||0)*dt;c.vx=(c.vx||0)*Math.pow(.88,dt);c.vy=(c.vy||0)*Math.pow(.88,dt);c.x=Math.max(c.r,Math.min(world.w-c.r,c.x));c.y=Math.max(c.r,Math.min(world.h-c.r,c.y));if(c!==player&&c.mergeAt<=nowTime){c.x+=(player.x-c.x)*.018*dt;c.y+=(player.y-c.y)*.018*dt;}}
  }
  if(!multiplayer){
   for(const b of bots){

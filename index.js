@@ -1484,7 +1484,7 @@ ${JSON.stringify(memory)}
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк(?:а|и|у|ою)?)/iu.test(userMessage);
   const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск)/iu.test(userMessage);
   const operationalAction = /(перевір|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|переглянь|відкрий)/iu.test(userMessage);
-  const requiresVerifiedToolUse = explicitExternalTarget || (operationalTarget && operationalAction);
+  const requiresVerifiedToolUse = operationalAction && (explicitExternalTarget || operationalTarget);
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {

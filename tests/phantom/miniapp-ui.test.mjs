@@ -114,7 +114,7 @@ test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work
 test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposing Imperator", () => {
   assert.match(workerSource, /async function sendTelegramText\(env, chatId, text, replyMarkup = null\)/);
   assert.match(workerSource, /reply_markup: replyMarkup/);
-  assert.match(workerSource, /VOID_MINI_APP_URL/);
+  assert.match(workerSource, /const gameUrl = "https:\/\/feature-void-1-0-4-performan\.void-agario\.pages\.dev"/);
   assert.match(workerSource, /web_app: \{ url: gameUrl \}/);
   assert.match(workerSource, /message\.chat\.type === "private"/);
   assert.match(workerSource, /Командний канал Імператора залишається приватним/);

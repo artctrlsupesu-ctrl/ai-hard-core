@@ -1037,17 +1037,25 @@ async function executeApprovedGitHubAction(env, approval) {
   }
 
   if (approval.action_type === "github_upsert_file") {
-    const { branch: targetBranch, path, content, message } = payload;
+    const { branch: targetBranch, path, content, message, expected_sha: expectedSha } = payload;
     if (!validGitHubBranch(targetBranch) || ["main", "master"].includes(targetBranch) ||
         !validGitHubPath(path) || typeof content !== "string" ||
-        content.length > 40000 || !validText(message, 200)) {
-      return { success: false, error: "Invalid branch, file path, content, or commit message." };
+        content.length > 40000 || !validText(message, 200) ||
+        !Object.prototype.hasOwnProperty.call(payload, "expected_sha") ||
+        (expectedSha !== null && !validText(expectedSha, 100))) {
+      return { success: false, error: "Invalid branch, file path, content, commit message, or missing expected_sha." };
     }
     const encodedPath = path.split("/").map(encodeURIComponent).join("/");
     const fileUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
       "/contents/" + encodedPath + "?ref=" + encodeURIComponent(targetBranch);
     const current = await githubApiRequest(env, fileUrl);
     if (!current.success && current.status !== 404) return current;
+    if (current.success && (expectedSha === null || current.data?.sha !== expectedSha)) {
+      return { success: false, error: "The target file changed after approval was requested. Re-read it and create a new approval." };
+    }
+    if (!current.success && expectedSha !== null) {
+      return { success: false, error: "The approved target file no longer exists. Re-read the branch and create a new approval." };
+    }
     const body = {
       message,
       content: encodeBase64Utf8(content),
@@ -1483,7 +1491,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 Не вигадуй результатів інструментів.
-Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
+Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Перед погодженням зміни файлу ОБОВ'ЯЗКОВО прочитай його через github_read_file: для наявного файлу передай його точний sha у expected_sha; для нового файлу передай expected_sha:null. Якщо стан файлу не перевірений, не створюй запит на запис. Після погодження запис дозволено лише якщо GitHub показує той самий стан файлу, який було перевірено. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
 Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}

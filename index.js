@@ -1806,7 +1806,7 @@ function detectFileMetadata(bytes,fileName,options={}) {
   else if (startsWithBytes(b,[0x25,0x50,0x44,0x46,0x2d])) {filetype="pdf";mimeType="application/pdf";binary=true;}
   else if (startsWithBytes(b,[0x50,0x4b,0x03,0x04])||startsWithBytes(b,[0x50,0x4b,0x05,0x06])||startsWithBytes(b,[0x50,0x4b,0x07,0x08])) {filetype="zip";mimeType="application/zip";binary=true;}
   else if (startsWithBytes(b,[0x1f,0x8b])) {filetype="gzip";mimeType="application/gzip";binary=true;}
-  else if (startsWithBytes(b,[0x49,0x44,0x33])||(b[0]===0xff&&(b[1]&0xe0)===0xe0)) {filetype="mp3";mimeType="audio/mpeg";binary=true;}
+  else if (startsWithBytes(b,[0x49,0x44,0x33])||(b[0]===0xff&&b[1]!==0xfe&&(b[1]&0xe0)===0xe0)) {filetype="mp3";mimeType="audio/mpeg";binary=true;}
   else if (startsWithBytes(b,[0x52,0x49,0x46,0x46])&&startsWithBytes(b,[0x57,0x41,0x56,0x45],8)) {filetype="wav";mimeType="audio/wav";binary=true;}
   else if (startsWithBytes(b,[0x4f,0x67,0x67,0x53])) {filetype="ogg";mimeType="application/ogg";binary=true;}
   else if (startsWithBytes(b,[0x77,0x4f,0x46,0x46])) {filetype="woff";mimeType="font/woff";binary=true;}

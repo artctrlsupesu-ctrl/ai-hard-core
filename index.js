@@ -1,7 +1,7 @@
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
+const VOID_MINI_APP_URL = "https://524d3c47.void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().

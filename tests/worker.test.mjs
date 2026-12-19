@@ -1927,10 +1927,10 @@ test("Telegram bot refuses non-owner chat messages before accessing D1 or Worker
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.ignored, true);
-    assert.equal(body.reason, "owner_only");
+    assert.equal(body.reason, "imperator_access_denied");
     assert.equal(aiCalls, 0);
     assert.equal(sentPayload.chat_id, 999);
-    assert.match(sentPayload.text, /лише власнику/);
+    assert.match(sentPayload.text, /лише власнику та користувачам/);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -420,7 +420,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
   }
 });
 
-test("public read-only GitHub tools work without a Worker token", async () => {
+test("private GitHub read-only tools authenticate with the configured Worker token", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -469,6 +469,7 @@ test("public read-only GitHub tools work without a Worker token", async () => {
   let aiCalls = 0;
   const env = {
     CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "private-repo-test-token",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
       async run(model, options) {
@@ -489,7 +490,7 @@ test("public read-only GitHub tools work without a Worker token", async () => {
           );
           const fileResult = JSON.parse(fileMessage.content);
           assert.equal(fileResult.success, true);
-          assert.equal(fileResult.access_mode, "public_unauthenticated");
+          assert.equal(fileResult.access_mode, "authenticated");
           assert.equal(fileResult.content, "export default 1;");
           return {
             choices: [{ message: { role: "assistant", content: null, tool_calls: [{
@@ -507,7 +508,7 @@ test("public read-only GitHub tools work without a Worker token", async () => {
         );
         const directoryResult = JSON.parse(directoryMessage.content);
         assert.equal(directoryResult.success, true);
-        assert.equal(directoryResult.access_mode, "public_unauthenticated");
+        assert.equal(directoryResult.access_mode, "authenticated");
         assert.equal(directoryResult.entries[0].path, "index.js");
         return { choices: [{ message: { role: "assistant", content: "Публічний репозиторій прочитано." } }] };
       }
@@ -532,7 +533,7 @@ test("public read-only GitHub tools work without a Worker token", async () => {
     assert.equal(body.tool_execution_status, "tools_executed");
     assert.equal(body.answer, "Публічний репозиторій прочитано.");
     assert.equal(requests.length, 2);
-    assert.ok(requests.every(request => !request.headers.Authorization));
+    assert.ok(requests.every(request => request.headers.Authorization === "Bearer private-repo-test-token"));
     assert.ok(requests.every(request => request.headers.Accept === "application/vnd.github+json"));
   } finally {
     globalThis.fetch = originalFetch;
@@ -1912,7 +1913,7 @@ test("run_task records AI analysis separately from verified external completion"
   };
   const agent = {
     id: 1, name: "Imperator", role: "Coordinator",
-    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+    model: "Workers AI or task", description: "", is_active: 1
   };
   const taskStatuses = [];
   class MockStatement {
@@ -1942,7 +1943,8 @@ test("run_task records AI analysis separately from verified external completion"
     CORE_ACCESS_KEY: "correct-key",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
-      async run() {
+      async run(model) {
+        assert.equal(model, "@cf/zai-org/glm-4.7-flash");
         return {
           choices: [{ message: { role: "assistant", content: "Аналіз готовий; код не змінювався." } }]
         };
@@ -2249,6 +2251,99 @@ test("GitHub diagnostics preserve safe 403 evidence without exposing the token",
     assert.equal(body.tool_calls_made, 1);
     assert.equal(body.tool_execution_status, "partial_or_failed");
     assert.equal(githubCalls, 1);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("private GitHub file reads fail clearly without a Worker token and never make anonymous requests", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("A private repository must never be queried anonymously.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return { choices: [{ message: {
+            role: "assistant", content: null,
+            tool_calls: [{
+              id: "private-read-without-token",
+              type: "function",
+              function: {
+                name: "github_read_file",
+                arguments: JSON.stringify({ path: "index.js", ref: "feat/imperator-ai-worker-team" })
+              }
+            }]
+          } }] };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "private-read-without-token"
+        );
+        assert.ok(toolMessage);
+        const result = JSON.parse(toolMessage.content);
+        assert.equal(result.success, false);
+        assert.equal(result.failure_class, "missing_token");
+        assert.equal(result.access_mode, "token_missing");
+        assert.match(result.error, /GITHUB_TOKEN/);
+        return { choices: [{ message: {
+          role: "assistant", content: "GitHub read blocked: missing Worker token."
+        } }] };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Прочитай index.js у приватному GitHub." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 0);
     assert.equal(aiCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;

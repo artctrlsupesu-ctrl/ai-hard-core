@@ -1443,7 +1443,7 @@ test("Telegram webhook refuses an invalid secret before processing updates", asy
 
   assert.equal(response.status, 401);
   const body = await response.json();
-  assert.equal(body.ok, false);
+  assert.equal(body.success, false);
   assert.equal(body.error, "Unauthorized Telegram webhook.");
 });
 

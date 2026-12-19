@@ -35,6 +35,18 @@ test("VOID player profile requires valid Telegram WebApp authentication", async 
   assert.equal(response.status, 401);
 });
 
+test("VOID leaderboard requires Telegram WebApp authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: "" })
+    }),
+    { Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 401);
+});
+
 test("VOID room tickets reject invalid room names before issuing credentials", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/game/room-ticket", {

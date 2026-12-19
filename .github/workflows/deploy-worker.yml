@@ -52,18 +52,29 @@ jobs:
         run: |
           curl --fail-with-body --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$WORKER_URL/health"
 
-      - name: Configure Telegram webhook
+      - name: Configure Telegram webhook and capture diagnostics
         env:
           WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
         run: |
-          curl --fail-with-body --silent --show-error --request POST --header "Content-Type: application/json" --data '{"verify_imperator":true}' "$WORKER_URL/telegram/setup" --output telegram-setup.json
-          node -e 'const d=require("./telegram-setup.json"); if (!d.success || !d.configured || d.checks?.imperator_tool_call !== true) { console.error(d); process.exit(1); } console.log("Telegram webhook configured:", d.webhook_url); console.log("Imperator live tool-call test passed:", d.checks.tool_calls_made, "tool call(s)");'
+          set +e
+          http_status=$(curl --silent --show-error --request POST --header "Content-Type: application/json" --data '{"verify_imperator":true}' --output telegram-setup.json --write-out "%{http_code}" "$WORKER_URL/telegram/setup")
+          curl_exit=$?
+          set -e
+          echo "Telegram setup HTTP status: $http_status (curl exit: $curl_exit)"
+          cat telegram-setup.json || true
+          echo "$http_status" > telegram-setup-http-status.txt
 
       - name: Verify Telegram Bot API
+        if: always()
         env:
           WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
         run: |
           curl --fail-with-body --silent --show-error "$WORKER_URL/telegram/status" --output telegram-status.json
+          cat telegram-status.json
           node -e 'const d=require("./telegram-status.json"); const expected=process.env.WORKER_URL+"/telegram/webhook"; if (!d.success || !d.bot?.username || d.webhook?.url !== expected) { console.error(d); process.exit(1); } console.log("Telegram bot online:", "@"+d.bot.username); console.log("Webhook:", d.webhook.url);'
 
+      - name: Validate Telegram setup and Imperator smoke test
+        if: always()
+        run: |
+          node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("telegram-setup.json","utf8")); const status=Number(fs.readFileSync("telegram-setup-http-status.txt","utf8")); if (status >= 400 || !d.success || !d.configured || d.checks?.imperator_tool_call !== true) { console.error("Telegram setup or Imperator smoke test failed:", d); process.exit(1); } console.log("Telegram webhook configured:", d.webhook_url); console.log("Imperator live tool-call test passed:", d.checks.tool_calls_made, "tool call(s).");'
 # [controlled-production-deploy] Deploy public GitHub reads and resume-command enforcement.

@@ -492,19 +492,23 @@ async function runTask(db, env, taskId) {
     const completionType = execution.tool_calls_made > 0
       ? "tool_assisted_analysis"
       : "ai_analysis_only";
+    const taskStatus = ["partial_or_failed", "not_verified", "limit_reached"]
+      .includes(execution.tool_execution_status)
+      ? "analysis_partial"
+      : "analysis_completed";
 
     await db.prepare(`
       UPDATE CoreTasks
-      SET status = 'analysis_completed',
+      SET status = ?,
           result = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'running'
-    `).bind(answer, taskId).run();
+    `).bind(taskStatus, answer, taskId).run();
 
     await logEvent(
       db,
       agentName,
-      "task_analysis_completed",
+      taskStatus === "analysis_partial" ? "task_analysis_partial" : "task_analysis_completed",
       `Завдання ${taskId} завершилося аналітичним звітом.`,
       {
         result: answer,
@@ -520,7 +524,7 @@ async function runTask(db, env, taskId) {
       success: true,
       task_id: taskId,
       agent: agentName,
-      status: "analysis_completed",
+      status: taskStatus,
       completion_type: completionType,
       tool_execution_status: execution.tool_execution_status,
       tool_calls_made: execution.tool_calls_made,

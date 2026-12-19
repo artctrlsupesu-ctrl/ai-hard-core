@@ -163,7 +163,7 @@ test("all operational API routes require the bearer key before accessing D1", as
   }
 });
 
-test("chat executes an Imperator tool call and returns the model's final answer", async () => {
+test("status and Imperator self-improvement requests force tool use", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -261,6 +261,24 @@ test("chat executes an Imperator tool call and returns the model's final answer"
   assert.equal(body.answer_metadata.mime_type, "text/plain");
   assert.equal(body.answer_metadata.charset, "utf-8");
   assert.equal(body.answer_metadata.locale, "uk");
+  assert.equal(aiCalls, 2);
+
+  aiCalls = 0;
+  const improvementResponse = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Дороби Імператора повноцінно." })
+    }),
+    env
+  );
+  assert.equal(improvementResponse.status, 200);
+  const improvementBody = await improvementResponse.json();
+  assert.equal(improvementBody.tool_calls_made, 1);
+  assert.equal(improvementBody.answer, "Перевірка завершена.");
   assert.equal(aiCalls, 2);
 });
 

@@ -23,7 +23,7 @@ export async function createGameTicket(payload, secret) {
   return encoded + "." + base64UrlEncode(new Uint8Array(signature));
 }
 
-async function verifyGameTicket(ticket, secret) {
+export async function verifyGameTicket(ticket, secret) {
   if (!secret || typeof ticket !== "string" || ticket.length > 2048) return null;
   const parts = ticket.split(".");
   if (parts.length !== 2) return null;

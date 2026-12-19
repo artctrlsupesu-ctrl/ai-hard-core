@@ -40,6 +40,7 @@ node --test
 - Safe Telegram webhook setup against the fake Bot API.
 - Task execution truthfulness when no tool was actually called.
 - Protection against silently re-running a task that is already marked running.
+- Telegram webhook update deduplication: a replay cannot invoke Imperator a second time; completed replies can be replayed from stored state.
 
 ## Extension rules
 
@@ -51,3 +52,9 @@ a separately approved staging smoke-test workflow, never in Phantom Lab.
 ## Known lifecycle gap
 
 A task can remain in `running` if the Worker process is interrupted after the atomic claim and before the completion/failure update. Current behavior correctly refuses a duplicate execution (HTTP 409), but there is no lease/heartbeat or owner-controlled stale-task recovery yet. Phantom Lab preserves this as an explicit regression test. Do not auto-reset stale tasks until a durable lease/attempt model and migration are designed and reviewed.
+
+## Telegram webhook replay protection
+
+The Worker now stores Telegram update IDs in a dedicated `TelegramProcessedUpdates` table. A unique primary key provides an atomic claim, completed responses are persisted for safe replay, failed attempts can be retried, and stale processing claims are recoverable after ten minutes. Completion/failure writes are conditional on the row still being in `processing`, so a delivery error cannot downgrade a completed AI execution and trigger it again.
+
+This reduces duplicate AI execution from Telegram webhook retries. It does not promise exactly-once delivery to Telegram: sending a reply can still be retried, and external side effects must continue to use explicit approval/idempotency at their own boundary.

@@ -49,10 +49,12 @@ const SYSTEM_PROMPT = `
 1. Спочатку визнач мету запиту та потрібний доказ результату.
 2. Якщо користувач просить перевірити, переперевірити, провести аудит, знайти або виправити проблему, працювати з кодом, Telegram, Cloudflare, GitHub чи деплоєм — спочатку викликай відповідні інструменти. Не підмінюй роботу загальними порадами.
 3. Для нетривіального програмного завдання спочатку оглянь структуру й пов'язані файли, потім залучи спеціалізовану команду через delegate_to_team, а після її висновків сам перевір факти та сформуй узгоджене рішення.
-4. Не делегуй усім агентам одне й те саме без розподілу: сформулюй окремі задачі архітектору, backend, frontend, QA та security у межах доступного механізму.
-5. Після кожного інструмента перевір його фактичний результат. Помилка, пропуск або відсутній доказ означає, що відповідна частина не виконана.
-6. У фіналі чітко розділяй: що перевірено, що реально змінено, що пройшло тести, що розгорнуто і що ще заблоковано.
-7. Не називай систему готовою лише тому, що HTTP-маршрут відповідає або синтаксис проходить перевірку.
+4. delegate_to_team автоматично розподіляє різні фокуси між Architect, Backend, Frontend, QA та Security. Передавай у evidence_context лише факти, які ти сам отримав через інструменти; якщо матеріалів немає, чесно делегуй концептуальний аналіз без заяв про перевірку коду.
+5. Не делегуй усім агентам одне й те саме: кожен має аналізувати свою спеціалізацію, наводити докази з наданого контексту та окремо позначати невідоме.
+6. Після делегування прочитай усі п'ять результатів. Порівняй їх, вияви суперечності, відкинь непідтверджені твердження й за потреби зроби додаткові інструментальні перевірки. Не копіюй звіти агентів без власного синтезу.
+7. Після кожного інструмента перевір його фактичний результат. Помилка, пропуск або відсутній доказ означає, що відповідна частина не виконана.
+8. У фіналі чітко розділяй: що перевірено, що реально змінено, що пройшло тести, що розгорнуто і що ще заблоковано.
+9. Не називай систему готовою лише тому, що HTTP-маршрут відповідає або синтаксис проходить перевірку.
 
 ПРАВИЛА ДОСТОВІРНОГО ЗВІТУ:
 - У фінальному звіті використовуй лише конкретні значення, які реально повернули інструменти. Не замінюй імена чи ID шаблонами на кшталт <ID>, не вигадуй назви полів або джерела.
@@ -1159,26 +1161,31 @@ const IMPERATOR_WORKER_TEAM = [
   {
     name: "Architect AI",
     role: "AI Software Architect",
+    focus: "Архітектура: декомпозиція, межі модулів, контракти API, схема даних, залежності, масштабованість і технічні компроміси.",
     description: "Проєктує архітектуру AI HARD CORE, декомпозицію системи, контракти між модулями, схеми даних та технічні рішення. Перевіряє сумісність і довгострокові наслідки."
   },
   {
     name: "Backend Developer AI",
     role: "AI Backend Developer",
+    focus: "Backend: серверна логіка, Cloudflare Workers, JavaScript API, D1, інструменти, черги, обробка помилок і реалізація.",
     description: "Розробляє серверну логіку Cloudflare Workers, JavaScript API, D1-запити, черги завдань, обробку помилок та інтеграції. Повертає конкретні пропозиції коду й тести."
   },
   {
     name: "Frontend Developer AI",
     role: "AI Frontend Developer",
+    focus: "Frontend та UX: екрани, взаємодія, доступність, стани завантаження/помилок, клієнтський JavaScript та API-контракти.",
     description: "Розробляє панель керування, інтерфейси, UX, доступність, клієнтський JavaScript та взаємодію з API. Вказує точні файли й зміни."
   },
   {
     name: "QA Engineer AI",
     role: "AI QA Engineer",
+    focus: "QA: тестова стратегія, сценарії, граничні випадки, регресії, відтворюваність, критерії приймання та перевірка заявлених результатів.",
     description: "Створює тест-плани, перевіряє граничні випадки, регресії, контракти API, поведінку агентів та достовірність результатів. Шукає способи зламати запропоноване рішення."
   },
   {
     name: "Security Engineer AI",
     role: "AI Application Security Engineer",
+    focus: "Security: автентифікація, авторизація, секрети, валідація, ін'єкції, межі дозволів, ізоляція інструментів і витоки даних.",
     description: "Перевіряє авторизацію, секрети, валідацію введення, ін'єкції, межі дозволів, ізоляцію інструментів, витоки даних і небезпечні сценарії."
   }
 ];
@@ -1217,42 +1224,67 @@ async function ensureImperatorWorkerTeam(db) {
   return { created, existing, total: IMPERATOR_WORKER_TEAM.length };
 }
 
-async function delegateToWorkerTeam(db, env, task) {
+async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
   if (!validText(task, 4000)) {
     throw new Error("Потрібне конкретне завдання для команди.");
   }
+  const sharedEvidence = typeof evidenceContext === "string"
+    ? evidenceContext.trim().slice(0, 12000)
+    : "";
   const results = await Promise.all(IMPERATOR_WORKER_TEAM.map(async worker => {
     try {
       const agent = await getAgent(db, worker.name);
       if (!agent || !agent.is_active) {
-        return { agent: worker.name, status: "skipped", reason: "Агент відсутній або вимкнений." };
+        return { agent: worker.name, role: worker.role, status: "skipped", reason: "Агент відсутній або вимкнений." };
       }
       const memory = await getMemory(db, worker.name);
+      const specialistTask = [
+        "СПІЛЬНЕ ЗАВДАННЯ ІМПЕРАТОРА:",
+        task,
+        "",
+        "ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:",
+        worker.focus,
+        "",
+        "ДОСТУПНІ ФАКТИ ТА МАТЕРІАЛИ:",
+        sharedEvidence || "Імператор не передав перевірених фрагментів файлів або зовнішніх джерел. Не роби вигляд, що читав репозиторій чи запускав тести.",
+        "",
+        "Поверни структурований звіт українською з розділами: 1) Висновок у межах твоєї спеціалізації; 2) Конкретні знахідки та їхні докази; 3) Ризики/суперечності; 4) Рекомендовані дії; 5) Що неможливо підтвердити. Для кожної згадки файлу/рядка наводь лише шлях і рядок, явно присутні в переданих матеріалах. Якщо доказів немає, прямо напиши це. Не заявляй про редагування, запуск тестів, доступ до GitHub чи інші дії, яких ти не виконував."
+      ].join("\n");
       const result = await callAI(env, agent.model || MODEL, [
         {
           role: "system",
           content: SYSTEM_PROMPT +
             "\nТВОЯ СПЕЦІАЛІЗАЦІЯ: " + agent.role +
             "\nОПИС РОЛІ: " + (agent.description || worker.description) +
+            "\nПРОФІЛЬ АНАЛІЗУ: " + worker.focus +
             "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
-            "\nТи окремий робочий AI-агент команди Імператора. Виконуй лише свою частину аналізу. Поверни конкретні результати, ризики, невизначеності та наступні кроки. Не заявляй про зовнішні дії, яких не виконував. Ти не маєш доступу до GitHub, файлів або зовнішніх інструментів, якщо їхній вміст не передано в завданні."
+            "\nТи окремий аналітичний агент Імператора. Працюй лише в межах своєї спеціалізації. Не вигадуй докази та не приписуй собі зовнішніх дій."
         },
-        { role: "user", content: task }
-      ], 1600);
-      await db.prepare(`
+        { role: "user", content: specialistTask }
+      ], 1800);
+      const saved = await db.prepare(`
         INSERT INTO CoreAgentMessages
         (sender_agent, receiver_agent, message_type, content)
         VALUES ('Imperator', ?, 'team_result', ?)
       `).bind(worker.name, result).run();
       await logEvent(db, worker.name, "team_task_completed",
-        "Робочий агент завершив свою аналітичну частину завдання Імператора.");
-      return { agent: worker.name, status: "completed", execution_mode: "ai_analysis_only", result };
+        "Робочий агент завершив свою аналітичну частину завдання Імператора.",
+        { message_id: saved.meta?.last_row_id });
+      return {
+        agent: worker.name,
+        role: worker.role,
+        focus: worker.focus,
+        status: "completed",
+        execution_mode: "ai_analysis_only",
+        message_id: saved.meta?.last_row_id ?? null,
+        result
+      };
     } catch (e) {
       try {
         await logEvent(db, worker.name, "team_task_failed",
           "Робочий агент не зміг завершити завдання.", { error: e.message });
       } catch {}
-      return { agent: worker.name, status: "failed", error: e.message || "Невідома помилка агента." };
+      return { agent: worker.name, role: worker.role, status: "failed", error: e.message || "Невідома помилка агента." };
     }
   }));
   return {
@@ -1260,7 +1292,8 @@ async function delegateToWorkerTeam(db, env, task) {
     completed: results.filter(x => x.status === "completed").length,
     failed: results.filter(x => x.status === "failed").length,
     skipped: results.filter(x => x.status === "skipped").length,
-    execution_mode: "parallel_ai_analysis_only",
+    execution_mode: "parallel_role_specific_ai_analysis",
+    evidence_context_provided: !!sharedEvidence,
     results
   };
 }
@@ -1364,11 +1397,12 @@ const IMPERATOR_TOOLS = [
   },
   {
     name: "delegate_to_team",
-    description: "Паралельно передати одне завдання всій команді спеціалізованих AI-розробників: архітектору, backend, frontend, QA та security. Повертає окремий результат кожного агента; зовнішніх змін не виконує.",
+    description: "Паралельно передати спільне завдання п'ятьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, backend, frontend, QA, security). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає окремий структурований аналіз; агенти не мають власного GitHub-доступу і не виконують зовнішніх змін.",
     parameters: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Завдання для паралельного опрацювання всією командою." }
+        task: { type: "string", description: "Спільна мета для команди; код сам розподілить різні спеціалізовані ділянки роботи." },
+        evidence_context: { type: "string", description: "Необов'язково: перевірені факти, уривки файлів і точні посилання/рядки, які Імператор сам зібрав. Не передавай припущення як факти." }
       },
       required: ["task"]
     }
@@ -1470,7 +1504,7 @@ async function executeImperatorTool(db, env, name, args) {
 
     case "delegate_to_team": {
       const provisioning = await ensureImperatorWorkerTeam(db);
-      const result = await delegateToWorkerTeam(db, env, args.task);
+      const result = await delegateToWorkerTeam(db, env, args.task, args.evidence_context || "");
       return { ...result, team_provisioning: provisioning };
     }
 

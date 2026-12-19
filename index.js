@@ -1915,6 +1915,10 @@ export default {
           getSnapshot(db), getMemory(db, "Imperator")
         ]);
         const result = await runImperatorWithTools(db, env, body.message, snapshot, memory);
+        const answerMetadata = detectFileMetadata(
+          new TextEncoder().encode(result.answer),
+          "response.txt"
+        );
         await logEvent(db, "Imperator", "telegram_chat", body.message, {
           telegram_user_id: telegramAuth.user.id,
           answer: result.answer,
@@ -1922,7 +1926,10 @@ export default {
         });
         return json({
           success: true, system: "AI HARD CORE", agent: "Imperator",
-          tool_calls_made: result.tool_calls_made, tool_execution_status: result.tool_execution_status || "tools_executed", answer: result.answer
+          tool_calls_made: result.tool_calls_made,
+          tool_execution_status: result.tool_execution_status || "tools_executed",
+          answer: result.answer,
+          answer_metadata: answerMetadata
         });
       } catch (e) {
         console.error("Telegram chat error:", e);
@@ -1984,6 +1991,10 @@ export default {
           snapshot,
           memory
         );
+        const answerMetadata = detectFileMetadata(
+          new TextEncoder().encode(result.answer),
+          "response.txt"
+        );
 
         await logEvent(
           db,
@@ -2004,7 +2015,8 @@ export default {
           snapshot_collected: true,
           tool_calls_made: result.tool_calls_made,
           tool_execution_status: result.tool_execution_status || "tools_executed",
-          answer: result.answer
+          answer: result.answer,
+          answer_metadata: answerMetadata
         });
       } catch (e) {
         console.error("Chat error:", e);

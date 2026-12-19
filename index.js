@@ -1267,14 +1267,23 @@ async function executeApprovedGitHubAction(env, approval) {
 }
 
 async function githubApplyPatch(env, args) {
-  const baseBranch = "feat/imperator-ai-worker-team";
+  const baseBranch = args?.base_branch || "feat/imperator-ai-worker-team";
   const path = typeof args?.path === "string" ? args.path : "";
-  const allowedPath = path === "index.js" ||
-    path === "game-room.js" ||
-    path === "miniapp/index.html" ||
-    (path.startsWith("tests/") && path.endsWith(".mjs"));
+  const allowedBranch = [
+    "feat/imperator-ai-worker-team",
+    "feat/void-space-miniapp"
+  ].includes(baseBranch);
+  const workerPath = baseBranch === "feat/imperator-ai-worker-team" &&
+    (path === "index.js" || path === "game-room.js" ||
+      (path.startsWith("tests/") && path.endsWith(".mjs")));
+  const miniAppPath = baseBranch === "feat/void-space-miniapp" &&
+    path === "miniapp/index.html";
+  const allowedPath = workerPath || miniAppPath;
   if (!env.GITHUB_TOKEN) {
     return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
+  }
+  if (!allowedBranch) {
+    return { success: false, error: "Automatic patches are limited to the two configured feature branches." };
   }
   if (!allowedPath || !validGitHubPath(path)) {
     return { success: false, error: "This path is outside the automatic patch allowlist." };
@@ -1743,12 +1752,13 @@ const IMPERATOR_TOOLS = [
   },
   {
     name: "github_apply_patch",
-    description: "Автоматично застосувати невеликий або середній точковий патч до дозволеного файлу, створити окрему fix-гілку й Pull Request до feat/imperator-ai-worker-team. НІКОЛИ не змінює main і не зливає PR. Перед викликом обов'язково прочитай актуальний файл і передай його точний sha як expected_sha. Заборонено для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних і міграційних змін.",
+    description: "Автоматично застосувати невеликий або середній точковий патч до дозволеного файлу, створити окрему fix-гілку й Pull Request до відповідної дозволеної feature-гілки. НІКОЛИ не змінює main і не зливає PR. Перед викликом обов'язково прочитай актуальний файл і передай його точний sha як expected_sha. Заборонено для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних і міграційних змін.",
     parameters: {
       type: "object",
       properties: {
         path: { type: "string", description: "Дозволений шлях: index.js, game-room.js, miniapp/index.html або файл tests/*.mjs." },
         expected_sha: { type: "string", description: "Точний SHA файлу, отриманий із github_read_file." },
+        base_branch: { type: "string", enum: ["feat/imperator-ai-worker-team", "feat/void-space-miniapp"], description: "Гілка, у якій лежить файл. Для miniapp/index.html використовуй feat/void-space-miniapp." },
         severity: { type: "string", enum: ["small", "medium"], description: "Оцінка масштабу виправлення. Критичні зміни відхиляються." },
         replacements: {
           type: "array",
@@ -2188,8 +2198,8 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 На будь-яке запитання про власний стан, поточний стан системи, здоров'я ядра або готовність агентів ОБОВ'ЯЗКОВО викликай get_system_status; за потреби також list_agents і list_tasks. Не проси користувача спочатку дозволити таку перевірку.
 Не вигадуй результатів інструментів.
-Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Перед погодженням зміни файлу ОБОВ'ЯЗКОВО прочитай його через github_read_file: для наявного файлу передай його точний sha у expected_sha; для нового файлу передай expected_sha:null. Якщо стан файлу не перевірений, не створюй запит на запис. Після погодження запис дозволено лише якщо GitHub показує той самий стан файлу, який було перевірено. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
-Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
+Для малих і середніх виправлень коду: спочатку делегуй Programmer AI, прочитай точні ділянки файлів і тести, звір його пропозицію з кодом, а потім за потреби виклич github_apply_patch. Для Worker-коду вкажи base_branch feat/imperator-ai-worker-team; для miniapp/index.html — feat/void-space-miniapp. Інструмент створює окрему fix-гілку та Pull Request лише для дозволених файлів; він не змінює main і не зливає PR. Передавай точний expected_sha з github_read_file. Не застосовуй автоматичний патч для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних або міграційних змін: делегуй їх команді та створи request_approval для власника. Усі інші зовнішні або ризиковані GitHub-зміни виконуй лише через request_approval.
+Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає шість спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не шість різних провайдерів. Спеціалісти мають read-only доступ до GitHub; запис виконує лише Імператор через обмежений PR-інструмент.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:

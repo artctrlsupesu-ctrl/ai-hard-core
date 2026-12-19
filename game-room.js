@@ -140,13 +140,16 @@ export class GameRoom {
     return true;
   }
 
-  async getPlayerProfile(userId) {
+  async getPlayerProfile(userId, displayName = "Pilot") {
     const db = this.env.Allcore_Baza_dannih;
-    if (!db || !await this.ensureProfileTable()) return { coins: 0, xp: 0 };
-    return await db.prepare(`
+    if (!db || !await this.ensureProfileTable()) return { coins: 30, xp: 0 };
+    const profile = await db.prepare(`
       SELECT display_name, xp, coins, pellets_collected, mass_gained
       FROM VoidPlayerProfiles WHERE user_id = ?
-    `).bind(String(userId)).first() || { coins: 0, xp: 0 };
+    `).bind(String(userId)).first();
+    if (profile) return profile;
+    await this.savePlayerCoins({ id: String(userId), name: displayName, coins: 30 });
+    return { display_name: displayName, xp: 0, coins: 30, pellets_collected: 0, mass_gained: 0 };
   }
 
   async recordPelletRewards(player, count) {
@@ -287,7 +290,7 @@ export class GameRoom {
     if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
     const pellets = await this.getPellets();
-    const profile = await this.getPlayerProfile(userId);
+    const profile = await this.getPlayerProfile(userId, safeName(identity.name) || "Pilot");
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];

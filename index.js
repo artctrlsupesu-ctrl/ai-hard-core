@@ -886,10 +886,22 @@ async function reviewApproval(db, id, body, env) {
 const GITHUB_REPOSITORY = "artctrlsupesu-ctrl/ai-hard-core";
 const GITHUB_API = "https://api.github.com";
 
-async function githubReadFile(env, path, ref = "main") {
-  if (!env.GITHUB_TOKEN) {
-    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+function githubReadHeaders(env) {
+  const headers = {
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  if (env.GITHUB_TOKEN) {
+    headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
   }
+  return headers;
+}
+
+function githubAccessMode(env) {
+  return env.GITHUB_TOKEN ? "authenticated" : "public_unauthenticated";
+}
+
+async function githubReadFile(env, path, ref = "main") {
   if (!validText(path, 500) || path.startsWith("/") ||
       path.split("/").some(part => !part || part === "." || part === "..")) {
     return { success: false, error: "Invalid repository file path." };
@@ -902,11 +914,7 @@ async function githubReadFile(env, path, ref = "main") {
   const url = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
     "/contents/" + encodedPath + "?ref=" + encodeURIComponent(ref);
   const response = await fetch(url, {
-    headers: {
-      "Accept": "application/vnd.github+json",
-      "Authorization": "Bearer " + env.GITHUB_TOKEN,
-      "X-GitHub-Api-Version": "2022-11-28"
-    }
+    headers: githubReadHeaders(env)
   });
 
   if (!response.ok) {
@@ -930,6 +938,7 @@ async function githubReadFile(env, path, ref = "main") {
   return {
     success: true,
     repository: GITHUB_REPOSITORY,
+    access_mode: githubAccessMode(env),
     path: file.path,
     ref,
     sha: file.sha,
@@ -1103,9 +1112,6 @@ async function executeApprovedGitHubAction(env, approval) {
 }
 
 async function githubListDirectory(env, path = "", ref = "main") {
-  if (!env.GITHUB_TOKEN) {
-    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
-  }
   if (typeof path !== "string" || path.length > 500 || path.startsWith("/") ||
       path.split("/").some(part => part === "." || part === "..")) {
     return { success: false, error: "Invalid repository directory path." };
@@ -1119,13 +1125,7 @@ async function githubListDirectory(env, path = "", ref = "main") {
     : "/contents";
   const response = await fetch(
     GITHUB_API + "/repos/" + GITHUB_REPOSITORY + suffix + "?ref=" + encodeURIComponent(ref),
-    {
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer " + env.GITHUB_TOKEN,
-        "X-GitHub-Api-Version": "2022-11-28"
-      }
-    }
+    { headers: githubReadHeaders(env) }
   );
 
   if (!response.ok) {
@@ -1146,6 +1146,7 @@ async function githubListDirectory(env, path = "", ref = "main") {
   return {
     success: true,
     repository: GITHUB_REPOSITORY,
+    access_mode: githubAccessMode(env),
     path,
     ref,
     entries: entries.slice(0, 100).map(entry => ({

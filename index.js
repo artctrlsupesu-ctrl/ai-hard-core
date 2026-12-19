@@ -220,6 +220,22 @@ async function getSnapshot(db) {
 // AI ENGINE
 // --------------------------------------------------
 
+function isToolExecutionFailure(result) {
+  if (!result || typeof result !== "object") return false;
+  if (result.success === false || result.error ||
+      ["error", "failed", "execution_failed"].includes(result.status)) {
+    return true;
+  }
+  if (result.database_connected === false) return true;
+  if (Number(result.failed) > 0) return true;
+  if (Number(result.team_size) > 0 &&
+      Number(result.completed || 0) === 0 &&
+      Number(result.skipped || 0) < Number(result.team_size)) {
+    return true;
+  }
+  return false;
+}
+
 function extractAnswer(result) {
   if (typeof result === "string") return result.trim();
 
@@ -1497,7 +1513,19 @@ ${JSON.stringify(memory)}
     });
 
     const choiceMessage = response?.choices?.[0]?.message;
-    const returnedCalls = response?.tool_calls || choiceMessage?.tool_calls || [];
+    // Workers AI adapters may include an empty top-level array while the
+    // actual calls are present on choices[0].message. Prefer the non-empty set.
+    const topLevelCalls = Array.isArray(response?.tool_calls)
+      ? response.tool_calls
+      : [];
+    const messageCalls = Array.isArray(choiceMessage?.tool_calls)
+      ? choiceMessage.tool_calls
+      : [];
+    const returnedCalls = topLevelCalls.length
+      ? topLevelCalls
+      : messageCalls.length
+        ? messageCalls
+        : topLevelCalls;
 
     if (!Array.isArray(returnedCalls) || returnedCalls.length === 0) {
       const answer = extractAnswer(response);
@@ -1579,7 +1607,7 @@ ${JSON.stringify(memory)}
         }
       }
 
-      if (toolResult?.error || toolResult?.success === false) toolExecutionFailures++;
+      if (isToolExecutionFailure(toolResult)) toolExecutionFailures++;
       messages.push({
         role: "tool",
         tool_call_id: call.id,

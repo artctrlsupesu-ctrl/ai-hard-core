@@ -3089,6 +3089,29 @@ export default {
       return await handleTelegramWebhook(request, env);
     }
 
+    // Guest multiplayer tickets are bound to a random browser-local secret.
+    // They grant gameplay identity only; they do not authenticate Telegram or Imperator access.
+    if (path === "/game/guest-ticket" && method === "POST") {
+      const body = await readBody(request);
+      const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
+      const deviceKey = typeof body?.device_key === "string" ? body.device_key.toLowerCase() : "";
+      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      if (!/^[a-f0-9]{64}$/.test(deviceKey)) return error("Invalid guest device key.", 400);
+      if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
+      if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(deviceKey));
+      const deviceId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const ticket = await createGameTicket({
+        user_id: "guest-" + deviceId,
+        name: "Guest-" + deviceId.slice(0, 4).toUpperCase(),
+        room,
+        is_owner: false,
+        is_guest: true,
+        exp: Date.now() + 90_000
+      }, env.CORE_ACCESS_KEY);
+      return json({ success: true, ticket, expires_in: 90, guest: true });
+    }
+
     // Multiplayer authentication and short-lived room tickets.
     // Telegram initData is verified here; the browser never receives CORE_ACCESS_KEY.
     if (path === "/game/room-ticket" && method === "POST") {

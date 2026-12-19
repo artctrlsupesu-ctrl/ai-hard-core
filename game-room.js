@@ -34,7 +34,7 @@ export async function verifyGameTicket(ticket, secret) {
     const valid = await crypto.subtle.verify("HMAC", key, base64UrlDecode(parts[1]), new TextEncoder().encode(parts[0]));
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
-    if (!payload || !/^[0-9]{1,24}$/.test(String(payload.user_id)) ||
+    if (!payload || !(/^[0-9]{1,24}$/.test(String(payload.user_id)) || /^guest-[a-f0-9]{64}$/.test(String(payload.user_id))) ||
         !/^[a-z0-9-]{1,32}$/.test(payload.room) ||
         !Number.isFinite(payload.exp) || payload.exp < Date.now()) return null;
     return payload;

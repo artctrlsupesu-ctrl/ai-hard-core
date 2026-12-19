@@ -2,6 +2,9 @@ name: Deploy Imperator Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - deploy/imperator-production-2026-12-19
 
 permissions:
   contents: read
@@ -12,7 +15,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[controlled-production-deploy]')
     name: Deploy ai-hard-core to Cloudflare Production
     runs-on: ubuntu-latest
     steps:

@@ -53,7 +53,7 @@ test("Game exit control is pinned to the top and does not overlap bottom control
 });
 
 test("Imperator exposes owner preferences and approval-first proposals", () => {
-  for (const id of ["toneRange", "lengthRange", "projectIdeas", "addIdeas", "webIdeas", "showAgentWork"]) {
+  for (const id of ["toneRange", "lengthRange", "projectIdeas", "addIdeas", "webIdeas", "showAgentWork", "showRiskAssessment"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   for (const agent of ["Architect AI", "Backend Developer AI", "Frontend Developer AI", "QA Engineer AI", "Security Engineer AI"]) {

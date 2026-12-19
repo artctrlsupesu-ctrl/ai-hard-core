@@ -11,6 +11,8 @@ on:
       - feat/void-game-expansion
       - test/phantom-lab
       - test/phantom-full-game
+      - feature/void-1.0.1
+      - feature/void-1.0.2
       - feat/imperator-task-tool-execution
   pull_request:
     branches:
@@ -20,6 +22,7 @@ on:
       - feat/void-space-miniapp
       - feat/void-game-expansion
       - feat/imperator-task-tool-execution
+      - test/phantom-full-game
 
 permissions:
   contents: read

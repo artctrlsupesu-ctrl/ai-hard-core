@@ -11,15 +11,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  validate-and-deploy:
     if: github.event_name == 'workflow_dispatch'
-    name: Deploy ai-hard-core to Cloudflare Production
+    name: Validate and deploy ai-hard-core to Cloudflare Production
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Worker branch
+      - name: Checkout the reviewed combined release branch
         uses: actions/checkout@v4
         with:
-          ref: feat/imperator-ai-worker-team
+          ref: feat/void-game-expansion
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Worker and game regression tests
+        run: node --test tests/worker.test.mjs
+
+      - name: Validate Wrangler production bundle
+        run: npx --yes wrangler@4 deploy --dry-run
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

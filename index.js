@@ -4,7 +4,9 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Telegram-Init-Data"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Telegram-Init-Data",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin"
 };
 
 const TABLES = [
@@ -1568,7 +1570,7 @@ ${JSON.stringify(memory)}
 // TELEGRAM MINI APP AUTH
 async function validateTelegramWebApp(initData, env) {
   if (typeof initData !== "string" || !initData || initData.length > 8192 ||
-      !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_ALLOWED_USER_ID) {
+      !env.TELEGRAM_BOT_TOKEN) {
     return { ok: false, reason: "Telegram authentication is not configured." };
   }
   try {
@@ -1603,7 +1605,11 @@ async function validateTelegramWebApp(initData, env) {
     }
     if (mismatch !== 0) return { ok: false, reason: "Telegram signature is invalid." };
     const user = JSON.parse(userRaw);
-    if (String(user.id) !== String(env.TELEGRAM_ALLOWED_USER_ID)) {
+    // Optional owner-only mode: when TELEGRAM_ALLOWED_USER_ID is set,
+    // only that Telegram account may use the Imperator chat. When it is empty,
+    // any user with valid Telegram-signed initData may use the Mini App.
+    if (env.TELEGRAM_ALLOWED_USER_ID &&
+        String(user.id) !== String(env.TELEGRAM_ALLOWED_USER_ID)) {
       return { ok: false, reason: "This Mini App is private." };
     }
     return { ok: true, user };
@@ -1714,7 +1720,10 @@ export default {
     const method = request.method;
 
     if (method === "OPTIONS") {
-      return new Response(null, { headers: corsHeaders });
+      const requestedHeaders = request.headers.get("Access-Control-Request-Headers");
+      const headers = new Headers(corsHeaders);
+      if (requestedHeaders) headers.set("Access-Control-Allow-Headers", requestedHeaders);
+      return new Response(null, { status: 204, headers });
     }
 
     if (path === "/" && method === "GET") {

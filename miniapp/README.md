@@ -1,8 +1,14 @@
 # VOID — Cosmic Agar.io Mini App
 
-Telegram Mini App prototype for the VOID space Agar.io game.
+Telegram Mini App for the VOID space-cell arena game. Current development release: **1.0.2**.
 
 ## Included
+- Versioned release policy: `1.0.0` is frozen forever; patch versions advance `1.0.1` … `1.0.9`, then `1.1.0` … `1.1.9`, then `1.2.0`, and so on. Every change gets its own version; never overwrite the frozen `1.0.0` baseline.
+- Ukrainian is the default interface language; English can be selected in Settings and is saved locally.
+- Visible solo growth: each collected energy pellet adds 2.4 mass units, and ship radius scales with the square root of mass.
+- Mass-conserving cell splitting, up to 16 cells, with a 9-second merge lock and automatic re-merge attraction.
+- Cosmic Nova/Rift hazards that burst a sufficiently massive cell into four equal fragments without deleting its total mass.
+- AI rivals also collect pellets and grow; eating requires at least an 18% mass advantage.
 - Full-screen animated starfield, nebula backdrop, shooting stars and responsive VOID menu.
 - Solo arena with collectible pellets, AI cells, growth, mouse steering and a floating touch joystick that appears wherever the player touches the playfield.
 - Six active booster slots (magnet, shield, surge, double harvest, pulse and phase), with cooldowns and a small local prototype-credit economy.
@@ -49,10 +55,10 @@ The Worker validates Telegram's HMAC signature and freshness, then compares the 
 The Mini App includes Solo and Multiplayer modes. Multiplayer uses the Worker and `GameRoom` Durable Object; it is not live until the Worker deployment, Durable Object migration, Pages publication and two-account end-to-end test all succeed. The current public Pages deployment may still be an older build.
 
 
-## VOID 1.0.1 mobile prototype
-- Version 1.0.0 remains the frozen reference; this branch is the separate 1.0.1 work copy.
+## VOID 1.0.2 playable mechanics release
+- Version 1.0.0 remains the frozen reference; this branch is the separate 1.0.2 work copy.
 - The six boosters are currently Solo-only. Their costs are 8–18 local prototype credits; one credit is earned for every five collected pellets. Effects last 5–10 seconds (pulse has a 14-second cooldown). These are initial tuning values, not final multiplayer economy.
 - The prototype wallet is stored in this browser's local storage. It is deliberately separate from the server-backed multiplayer coins until a secure server purchase/activation endpoint is implemented.
 - Multiplayer retains its server-authoritative movement and coin rewards; the client disables Solo boosters in multiplayer to prevent client-side stat manipulation.
 - The ambient track is synthesized locally at very low volume and only starts after the user enables it.
-- Browser rendering and real Telegram WebView/touch testing still need a dedicated browser automation run and device verification.
+- Browser rendering and real Telegram WebView/touch testing still need a dedicated browser automation run and device verification. The new deterministic mass/split/hazard rules have unit tests; a full browser physics run and two-account multiplayer test are still required.

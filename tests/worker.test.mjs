@@ -1889,7 +1889,7 @@ test("Telegram bot answers /start through the Bot API", async () => {
 });
 
 
-test("Telegram bot refuses non-owner chat messages before accessing D1 or Workers AI", async () => {
+test("Telegram bot refuses unapproved users before reaching Workers AI", async () => {
   const originalFetch = globalThis.fetch;
   let sentPayload;
   let aiCalls = 0;
@@ -1920,7 +1920,7 @@ test("Telegram bot refuses non-owner chat messages before accessing D1 or Worker
         CosmosAsterionBot: "configured-bot-token",
         TELEGRAM_WEBHOOK_SECRET: "test-secret",
         IMPERATOR_OWNER_TELEGRAM_ID: "7",
-        Allcore_Baza_dannih: { prepare() { throw new Error("D1 must not be accessed."); } },
+        Allcore_Baza_dannih: { prepare(sql) { return { values: [], bind(...values) { this.values = values; return this; }, async first() { return null; }, async all() { return { results: [] }; }, async run() { return { meta: { changes: 1 } }; } }; } },
         Imperator: { async run() { aiCalls++; throw new Error("AI must not be called."); } }
       }
     );

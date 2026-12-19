@@ -663,26 +663,26 @@ test("Imperator provisions five specialized workers and delegates to them in par
   assert.equal(body.success, true);
   assert.match(body.answer, /^Команда завершила аналіз\./);
   for (const name of [
-    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
     "QA Engineer AI", "Security Engineer AI"
   ]) {
     assert.ok(body.answer.includes(name), "final answer should include " + name);
   }
   assert.equal(body.tool_calls_made, 1);
-  assert.equal(body.agent_runs_made, 5);
+  assert.equal(body.agent_runs_made, 6);
   assert.equal(coordinatorCalls, 1);
-  assert.equal(workerCalls, 5);
-  assert.equal(workerTasks.length, 5);
+  assert.equal(workerCalls, 6);
+  assert.equal(workerTasks.length, 6);
   assert.ok(workerTasks.every(task => task.includes("Перевірений факт: index.js")));
   for (const focus of [
-    "Архітектура:", "Backend:", "Frontend та UX:", "QA:", "Security:"
+    "Архітектура:", "Програмування:", "Backend:", "Frontend та UX:", "QA:", "Security:"
   ]) {
     assert.equal(workerTasks.filter(task => task.includes(focus)).length, 1, focus);
   }
-  assert.equal(teamMessages, 5);
-  assert.equal(agents.size, 6);
+  assert.equal(teamMessages, 6);
+  assert.equal(agents.size, 7);
   for (const name of [
-    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
     "QA Engineer AI", "Security Engineer AI"
   ]) {
     assert.equal(agents.has(name), true, name);
@@ -1714,7 +1714,7 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
             message_id: 2,
             from: { id: 7 },
             chat: { id: 42, type: "private" },
-            text: "Play"
+            text: "Плей"
           }
         })
       }),
@@ -1739,6 +1739,54 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
   }
 });
 
+
+test("Telegram bot refuses ordinary messages from users without Imperator access", async () => {
+  const originalFetch = globalThis.fetch;
+  let sendCalls = 0;
+  globalThis.fetch = async () => {
+    sendCalls++;
+    return new Response(JSON.stringify({
+      ok: true,
+      result: { message_id: 101, chat: { id: 42 } }
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  let aiCalls = 0;
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 125,
+          message: {
+            message_id: 3,
+            from: { id: 999 },
+            chat: { id: 42, type: "private" },
+            text: "Перевір код"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        IMPERATOR_OWNER_TELEGRAM_ID: "7",
+        Allcore_Baza_dannih: { prepare: () => { throw new Error("D1 must not be touched"); } },
+        Imperator: { async run() { aiCalls++; throw new Error("AI must not run"); } }
+      }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.processed, false);
+    assert.equal(body.reason, "unauthorized_user");
+    assert.equal(sendCalls, 1);
+    assert.equal(aiCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("Telegram bot forwards ordinary text to Imperator and sends the AI answer", async () => {
   const tableNames = [
@@ -1793,10 +1841,13 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
     const env = {
       CosmosAsterionBot: "configured-bot-token",
       TELEGRAM_WEBHOOK_SECRET: "test-secret",
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
       Allcore_Baza_dannih: db,
       Imperator: {
         async run(model, options) {
           assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+          assert.equal(options.reasoning_effort, "high");
+          assert.equal(options.chat_template_kwargs?.enable_thinking, true);
           assert.ok(options.messages.some(message =>
             message.role === "user" && message.content === "Привіт, Імператоре"
           ));
@@ -2172,10 +2223,10 @@ test("five specialists can independently read GitHub files with read-only tools"
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.agent_runs_made, 5, JSON.stringify(body));
-    assert.equal(specialistToolCalls, 5);
-    assert.equal(specialistCalls.size, 5);
-    assert.equal(savedReports, 5);
+    assert.equal(body.agent_runs_made, 6, JSON.stringify(body));
+    assert.equal(specialistToolCalls, 6);
+    assert.equal(specialistCalls.size, 6);
+    assert.equal(savedReports, 6);
     assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
     assert.match(body.answer, /verified-specialist-file-sha/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);

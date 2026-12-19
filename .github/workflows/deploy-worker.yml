@@ -2,6 +2,9 @@ name: Deploy Imperator Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/imperator-ai-worker-team
 
 permissions:
   contents: read

@@ -2288,6 +2288,15 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, command: "help" });
     }
 
+    // Ordinary bot users may use public commands, but the AI command channel
+    // is private to the configured owner (the Mini App enforces the same rule).
+    if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
+        String(message.from?.id || "") !== String(env.IMPERATOR_OWNER_TELEGRAM_ID)) {
+      await sendTelegramText(env, chatId,
+        "Командний канал Імператора доступний лише власнику. Ігрові можливості залишаються доступними у Mini App.");
+      return json({ ok: true, ignored: true, reason: "owner_only" });
+    }
+
     const db = env.Allcore_Baza_dannih;
     if (!db) {
       await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");

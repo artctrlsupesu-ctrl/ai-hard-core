@@ -2191,7 +2191,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = []) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = [], preferences = null, proposalMode = false) {
   const messages = [
     {
       role: "system",
@@ -2214,9 +2214,26 @@ ${JSON.stringify(memory)}
             typeof item.content === "string")
           .slice(-20)
       : []),
+    {
+      role: "system",
+      content: [
+        "НАЛАШТУВАННЯ ВЛАСНИКА (JSON): " + JSON.stringify(preferences || {}),
+        "tone: 0 = пряміше й різкіше, 100 = максимально ввічливо.",
+        "length: 0 = коротко, 100 = докладно.",
+        "projectIdeas керує самостійними ідеями; addIdeas — доповненням запиту; webIdeas — використанням вебідей лише за наявності відповідного інструмента.",
+        "showAgentWork вимагає показувати окремі висновки обраних спеціалістів; agents містить дозволений власником список.",
+        proposalMode
+          ? "РЕЖИМ ФАНТОМНОЇ ПРОПОЗИЦІЇ: підготуй завершений варіант із файлами, логікою, ризиками та тестами; не змінюй нічого й не викликай github_apply_patch, request_approval, create_task, run_task або save_memory. Дозволені лише читання та read-only аналіз. Створи чіткий попередній варіант і заверши точним маркером [[VOID_PROPOSAL_READY]] на окремому рядку."
+          : "РЕЖИМ ЗАТВЕРДЖЕНОЇ РЕАЛІЗАЦІЇ: виконуй лише обсяг змін, прямо затверджений власником у попередній пропозиції. Якщо затвердження або пропозиція неясні, не змінюй нічого й уточни."
+      ].join("\n")
+    },
     { role: "user", content: userMessage }
   ];
 
+  const proposalBlockedTools = new Set(["github_apply_patch", "request_approval", "create_task", "run_task", "save_memory"]);
+  const availableTools = proposalMode
+    ? IMPERATOR_TOOLS.filter(tool => !proposalBlockedTools.has(tool.name))
+    : IMPERATOR_TOOLS;
   const maxRounds = 6;
   let toolCallsMade = 0;
   let agentRunsMade = 0;
@@ -2239,7 +2256,7 @@ ${JSON.stringify(memory)}
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {
       messages,
-      tools: IMPERATOR_TOOLS,
+      tools: availableTools,
       tool_choice: requireToolChoice ? "required" : "auto",
       parallel_tool_calls: false,
       reasoning_effort: "high",
@@ -3242,8 +3259,20 @@ export default {
           getMemory(db, "Imperator"),
           getTelegramConversationHistory(db, telegramAuth.user.id, 12)
         ]);
+        const preferences = body.preferences && typeof body.preferences === "object" ? {
+          tone: Math.max(0, Math.min(100, Number(body.preferences.tone) || 0)),
+          length: Math.max(0, Math.min(100, Number(body.preferences.length) || 0)),
+          projectIdeas: body.preferences.projectIdeas === true,
+          addIdeas: body.preferences.addIdeas === true,
+          webIdeas: body.preferences.webIdeas === true,
+          showAgentWork: body.preferences.showAgentWork === true,
+          agents: Array.isArray(body.preferences.agents)
+            ? body.preferences.agents.filter(name => IMPERATOR_WORKER_TEAM.some(agent => agent.name === name)).slice(0, 6)
+            : []
+        } : null;
+        const proposalMode = body.proposal_mode === true;
         const result = await runImperatorWithTools(
-          db, env, body.message, snapshot, memory, conversationHistory
+          db, env, body.message, snapshot, memory, conversationHistory, preferences, proposalMode
         );
         const answerMetadata = detectFileMetadata(
           new TextEncoder().encode(result.answer),

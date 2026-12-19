@@ -180,6 +180,7 @@ export function installPhantomTelegramApi(options = {}) {
   const originalFetch = globalThis.fetch;
   const calls = [];
   let webhookUrl = options.webhookUrl || "";
+  let failNextSendMessage = !!options.failNextSendMessage;
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     if (!url.startsWith("https://api.telegram.org/bot")) {
@@ -203,6 +204,10 @@ export function installPhantomTelegramApi(options = {}) {
       return Response.json({ ok: true, result: true });
     }
     if (method === "sendMessage") {
+      if (failNextSendMessage) {
+        failNextSendMessage = false;
+        return Response.json({ ok: false, description: "Simulated Telegram delivery outage." }, { status: 502 });
+      }
       return Response.json({ ok: true, result: { message_id: calls.length, chat: { id: JSON.parse(init.body).chat_id } } });
     }
     return Response.json({ ok: false, description: "Unsupported phantom Telegram method." }, { status: 400 });

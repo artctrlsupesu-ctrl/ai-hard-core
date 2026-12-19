@@ -35,8 +35,8 @@ export function createPhantomD1(options = {}) {
       if (/SELECT\s+1/i.test(this.sql)) return { ok: 1 };
       if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
-      if (/FROM\\s+Agents/i.test(this.sql)) return agents.find(agent => agent.name === this.values[0]) || null;
-      if (/FROM\\s+CoreTasks/i.test(this.sql)) return String(task.id) === String(this.values[0]) ? { ...task } : null;
+      if (this.sql.includes("FROM Agents")) return agents.find(agent => agent.name === this.values[0]) || null;
+      if (this.sql.includes("FROM CoreTasks")) return String(task.id) === String(this.values[0]) ? { ...task } : null;
       throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
     }
     async all() {

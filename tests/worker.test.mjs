@@ -20,13 +20,36 @@ test("GET / returns the Worker identity and online status", async () => {
   assert.equal(body.status, "online");
 });
 
-test("OPTIONS returns CORS headers without requiring authentication", async () => {
+test("Telegram chat preflight allows the Mini App origin and requested headers", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://void-agario.pages.dev",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type,x-telegram-init-data"
+      }
+    }),
+    {}
+  );
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(response.headers.get("Access-Control-Allow-Methods") || "", /POST/);
+  assert.equal(
+    response.headers.get("Access-Control-Allow-Headers"),
+    "content-type,x-telegram-init-data"
+  );
+  assert.equal(response.headers.get("Access-Control-Max-Age"), "86400");
+});
+
+test("OPTIONS without a preflight request still returns the standard CORS policy", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/chat", { method: "OPTIONS" }),
     {}
   );
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
   assert.match(response.headers.get("Access-Control-Allow-Methods") || "", /POST/);
 });

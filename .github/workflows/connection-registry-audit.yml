@@ -196,13 +196,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error \
+          code="$(curl --silent --show-error --output /tmp/imperator-diagnostics.json --write-out '%{http_code}' \
             -X POST \
             -H "Authorization: Bearer $CORE_ACCESS_KEY" \
             -H "Content-Type: application/json" \
             --data '{"message":"Виклич github_diagnostics та перевір доступ до artctrlsupesu-ctrl/ai-hard-core. Поверни фактичний результат інструмента без секретів."}' \
-            https://ai-hard-core.artctrlsupesu.workers.dev/chat \
-            -o /tmp/imperator-diagnostics.json
+            https://ai-hard-core.artctrlsupesu.workers.dev/chat)"
+          if [ "$code" != "200" ]; then
+            detail="$(jq -r '.error // .answer // .message // "No diagnostic body returned."' /tmp/imperator-diagnostics.json | tr '\n' ' ' | cut -c1-800)"
+            echo "::error title=Imperator chat HTTP $code::$detail"
+            exit 1
+          fi
           calls="$(jq -r '.tool_calls_made // 0' /tmp/imperator-diagnostics.json)"
           status="$(jq -r '.tool_execution_status // "missing"' /tmp/imperator-diagnostics.json)"
           summary="$(jq -r '.answer // .error // "No diagnostic summary returned."' /tmp/imperator-diagnostics.json | tr '\n' ' ' | cut -c1-1200)"

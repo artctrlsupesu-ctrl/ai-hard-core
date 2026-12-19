@@ -163,7 +163,7 @@ test("PHANTOM: a task stranded in running state is not silently re-executed", as
   const body = await response.json();
 
   assert.equal(response.status, 409);
-  assert.match(body.error, /already running/i);
+  assert.match(body.error, /already running or completed/i);
   assert.equal(db.task.status, "running");
   assert.equal(env.__phantom.aiCalls.length, 0);
 });

@@ -98,7 +98,7 @@ test("VOID 1.0.2 preserves remaining cells when one fragment is eaten and resets
 
 
 test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work", () => {
-  assert.match(html, /<meta name="void-version" content="1\.0\.4">/);
+  assert.match(html, /<meta name="void-version" content="1.0.5">/);
   assert.match(script, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
   assert.match(script, /gc\.width=innerWidth\*renderDpr/);
   assert.match(script, /length:220/);
@@ -114,7 +114,7 @@ test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work
 test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposing Imperator", () => {
   assert.match(workerSource, /async function sendTelegramText\(env, chatId, text, replyMarkup = null\)/);
   assert.match(workerSource, /reply_markup: replyMarkup/);
-  assert.match(workerSource, /const gameUrl = "https:\/\/feature-void-1-0-4-performan\.void-agario\.pages\.dev"/);
+  assert.match(workerSource, /const gameUrl = "https:\/\/feature-void-1-0-5\.void-agario\.pages\.dev"/);
   assert.match(workerSource, /web_app: \{ url: gameUrl \}/);
   assert.match(workerSource, /message\.chat\.type === "private"/);
   assert.match(workerSource, /Командний канал Імператора залишається приватним/);
@@ -154,4 +154,15 @@ test("VOID 1.1 booster costs and active windows are raised and pulse collection 
   assert.match(script, /magnet:18,shield:24,surge:22,harvest:28,pulse:35,phase:30/);
   assert.match(script, /magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500/);
   assert.match(script, /gained<8/);
+});
+
+test("VOID 1.0.5 Worker uses the immutable versioned multiplayer room and matching Telegram preview", () => {
+  assert.match(workerSource, /from "\.\/game-room-1\.0\.5\.js"/);
+  assert.match(workerSource, /https:\/\/feature-void-1-0-5\.void-agario\.pages\.dev/);
+});
+
+test("VOID 1.0.5 multiplayer client enables server-authoritative boosters", () => {
+  assert.match(script, /type:'booster',id/);
+  assert.match(script, /player\?\.boosters\?\./);
+  assert.match(script, /GM\.radiusForMass\(player\.mass\)/);
 });

@@ -55,3 +55,17 @@ updates the reward display as the server reports new rewards.
 This is a multiplayer foundation, not a production release. Before enabling it,
 run CI, deploy the Durable Object migration, configure the owner secret, and
 test two separate Telegram accounts in the same room.
+
+
+## Multiplayer stability and presentation
+
+Room mutations (ticketed joins and movement messages) are serialized inside each
+Durable Object so simultaneous clients cannot collect the same pellet or bypass
+the room-capacity/duplicate-session checks through overlapping asynchronous work.
+State snapshots are throttled to at most 20 per second per room. Pellet arrays are
+sent only when the pellet field changes, rather than on every movement update.
+The Mini App interpolates remote player positions and displays a room minimap
+with the local pilot and connected players.
+
+The Durable Object uses the Hibernation WebSocket API and connection attachments
+for player state. No periodic timer is installed, allowing idle rooms to hibernate.

@@ -65,14 +65,26 @@ function fakeRoomContext(seedSockets = [], pellets = [{ id: 1, x: 1300, y: 900, 
 }
 
 async function withFakeWebSocketPair(run) {
-  const previous = globalThis.WebSocketPair;
+  const previousPair = globalThis.WebSocketPair;
+  const NativeResponse = globalThis.Response;
   globalThis.WebSocketPair = class {
     constructor() { return [new FakeSocket(), new FakeSocket()]; }
   };
+  // Cloudflare Workers supports a 101 response with a webSocket property;
+  // Node's standard Response rejects status 101, so emulate that one edge.
+  globalThis.Response = new Proxy(NativeResponse, {
+    construct(target, args) {
+      if (args[1]?.status === 101) {
+        return { status: 101, webSocket: args[1].webSocket };
+      }
+      return Reflect.construct(target, args, target);
+    }
+  });
   try { return await run(); }
   finally {
-    if (previous === undefined) delete globalThis.WebSocketPair;
-    else globalThis.WebSocketPair = previous;
+    if (previousPair === undefined) delete globalThis.WebSocketPair;
+    else globalThis.WebSocketPair = previousPair;
+    globalThis.Response = NativeResponse;
   }
 }
 

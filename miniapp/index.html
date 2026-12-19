@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#030610">
-<meta name="void-version" content="1.0.4">
-<title>VOID 1.0.4 — Cosmic Cell Frontier</title>
+<meta name="void-version" content="1.0.5">
+<title>VOID 1.0.5 — Cosmic Cell Frontier</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="./game-mechanics.js"></script>
 <style>
@@ -119,7 +119,7 @@ $('#soloStart').onclick=()=>{if(roomSocket){try{roomSocket.close();}catch{}roomS
 $('#modeBack').onclick=()=>show('home');
 $('#multiStart').onclick=connectMultiplayer;
 async function loadPlayerProfile(){try{const r=await fetch(API_BASE+'/game/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||''})});const d=await r.json();if(r.ok&&d.profile)showPlayerProfile(d.profile);}catch{}}
-function showPlayerProfile(p){$('#rewardHud').textContent='XP '+(Number(p.xp)||0)+' · ◈ '+(Number(p.coins)||0);if(multiplayer){wallet=Math.max(0,Number(p.coins)||0);$('#walletHud').textContent='◈ '+wallet+' · ONLINE';}}
+function showPlayerProfile(p){$('#rewardHud').textContent='XP '+(Number(p.xp)||0)+' · ◈ '+(Number(p.coins)||0);if(multiplayer){wallet=Math.max(0,Number(p.coins)||0);if(player)player.coins=wallet;$('#walletHud').textContent='◈ '+wallet+' · ONLINE';refreshBoosterSlots();}}
 async function connectMultiplayer(){
  const status=$('#gameStatus');const room=$('#roomName').value.trim().toLowerCase();
  if(!/^[a-z0-9-]{1,32}$/.test(room)){status.textContent='НАЗВА: ЛАТИНСЬКІ ЛІТЕРИ, ЦИФРИ ТА ДЕФІС';return;}
@@ -134,12 +134,12 @@ async function connectMultiplayer(){
   socket.onmessage=event=>{
    let data;try{data=JSON.parse(event.data);}catch{return;}
    if(data.type==='welcome'){
-    multiplayer=true;$('#splitBtn').disabled=true;$('#boostBtn').disabled=false;world={w:data.world.width,h:data.world.height};player={...data.self,targetX:data.self.x,targetY:data.self.y,r:Math.sqrt(data.self.mass)*5.7};remotePlayers=(data.players||[]).filter(p=>p.id!==data.self.id).map(p=>({...p,renderX:p.x,renderY:p.y,targetX:p.x,targetY:p.y}));$('#roomHud').textContent=room.toUpperCase()+' · '+(data.players?.length||1)+'/32';pellets=data.pellets||[];bots=[];cam={x:player.x,y:player.y};status.textContent='ONLINE · '+room.toUpperCase()+' · '+(data.players?.length||1)+'/32';loadPlayerProfile();launchGame();
+    multiplayer=true;wallet=Math.max(0,Number(data.self.coins)||0);$('#walletHud').textContent='◈ '+wallet+' · ONLINE';$('#splitBtn').disabled=true;$('#boostBtn').disabled=false;world={w:data.world.width,h:data.world.height};player={...data.self,targetX:data.self.x,targetY:data.self.y,r:GM.radiusForMass(data.self.mass)};remotePlayers=(data.players||[]).filter(p=>p.id!==data.self.id).map(p=>({...p,renderX:p.x,renderY:p.y,targetX:p.x,targetY:p.y}));$('#roomHud').textContent=room.toUpperCase()+' · '+(data.players?.length||1)+'/32';pellets=data.pellets||[];bots=[];cam={x:player.x,y:player.y};status.textContent='ONLINE · '+room.toUpperCase()+' · '+(data.players?.length||1)+'/32';loadPlayerProfile();launchGame();
    }else if(data.type==='state'){
-    const mine=(data.players||[]).find(p=>p.id===player?.id);if(mine){player.targetX=mine.x;player.targetY=mine.y;player.mass=mine.mass;player.r=Math.sqrt(player.mass)*5.7;}
+    const mine=(data.players||[]).find(p=>p.id===player?.id);if(mine){player.targetX=mine.x;player.targetY=mine.y;player.mass=mine.mass;player.r=GM.radiusForMass(player.mass);player.coins=Number(mine.coins)||0;player.boosters=mine.boosters||{};wallet=player.coins;$('#walletHud').textContent='◈ '+wallet+' · ONLINE';refreshBoosterSlots();}
     const previous=new Map(remotePlayers.map(p=>[p.id,p]));remotePlayers=(data.players||[]).filter(p=>p.id!==player?.id).map(p=>{const old=previous.get(p.id);return {...p,renderX:old?.renderX??p.x,renderY:old?.renderY??p.y,targetX:p.x,targetY:p.y};});if(Array.isArray(data.pellets))pellets=data.pellets;
     status.textContent='ONLINE · '+room.toUpperCase()+' · '+((data.players||[]).length)+'/32';$('#roomHud').textContent=room.toUpperCase()+' · '+((data.players||[]).length)+'/32';
-   }else if(data.type==='profile'){showPlayerProfile(data.profile||{});}else if(data.type==='player_joined'){
+   }else if(data.type==='profile'){showPlayerProfile(data.profile||{});}else if(data.type==='booster_error'){status.textContent=data.reason==='cooldown'?'БУСТЕР ЩЕ НЕ ГОТОВИЙ':'НЕДОСТАТНЬО КРЕДИТІВ';}else if(data.type==='player_joined'){
     if(data.player&&!remotePlayers.some(p=>p.id===data.player.id))remotePlayers.push({...data.player,renderX:data.player.x,renderY:data.player.y,targetX:data.player.x,targetY:data.player.y});
     $('#roomHud').textContent=room.toUpperCase()+' · '+(remotePlayers.length+1)+'/32';
    }else if(data.type==='player_left'){remotePlayers=remotePlayers.filter(p=>p.id!==data.user_id);$('#roomHud').textContent=room.toUpperCase()+' · '+(remotePlayers.length+1)+'/32';}
@@ -165,8 +165,8 @@ function split(){if(!player||multiplayer)return;const now=Date.now();const cells
 const boosterCosts={magnet:18,shield:24,surge:22,harvest:28,pulse:35,phase:30};
 const boosterNames={magnet:'MAGNET',shield:'SHIELD',surge:'SURGE',harvest:'DOUBLE',pulse:'PULSE',phase:'PHASE'};
 function saveWallet(){try{localStorage.setItem('void_wallet',String(wallet));}catch{}$('#walletHud').textContent='◈ '+wallet;}
-function refreshBoosterSlots(){document.querySelectorAll('[data-booster]').forEach(btn=>{const id=btn.dataset.booster,until=boosterUntil[id]||0,active=until>Date.now();btn.disabled=multiplayer||active||wallet<boosterCosts[id];btn.querySelector('small').textContent=active?Math.ceil((until-Date.now())/1000)+'s':(wallet<boosterCosts[id]?'NO ◈':(translations[currentLanguage]?.[({magnet:'mag'})[id]||id]||boosterNames[id]));});}
-function activateBooster(id){if(multiplayer||!gameOn||!player)return;const cost=boosterCosts[id];if(wallet<cost||(boosterUntil[id]||0)>Date.now())return;const now=Date.now();wallet-=cost;saveWallet();if(id==='pulse'){let gained=0;for(let i=pellets.length-1;i>=0;i--){if(gained<8&&Math.hypot(pellets[i].x-player.x,pellets[i].y-player.y)<150){pellets.splice(i,1);gained++;}}player.coreMass+=gained*GM.pelletGain(1);recalcPlayerMass();pellets=pellets.concat(Array.from({length:gained},()=>({x:Math.random()*world.w,y:Math.random()*world.h,r:3,color:'#73dfff'})));boosterUntil.pulse=now+18000;}else{const duration={magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500}[id]||5000;boosterUntil[id]=now+duration;boosterState[id]=1;}refreshBoosterSlots();}
+function refreshBoosterSlots(){document.querySelectorAll('[data-booster]').forEach(btn=>{const id=btn.dataset.booster,until=boosterUntil[id]||0,active=until>Date.now();const serverUntil=multiplayer?Number(player?.boosters?.[id])||0:0,untilAt=multiplayer?serverUntil:until,balance=multiplayer?Number(player?.coins)||0:wallet;const isActive=untilAt>Date.now();btn.disabled=isActive||balance<boosterCosts[id]||(multiplayer&&roomSocket?.readyState!==WebSocket.OPEN);btn.querySelector('small').textContent=isActive?Math.ceil((untilAt-Date.now())/1000)+'s':(balance<boosterCosts[id]?'NO ◈':(translations[currentLanguage]?.[({magnet:'mag'})[id]||id]||boosterNames[id]));});}
+function activateBooster(id){if(!gameOn||!player)return;if(multiplayer){if(roomSocket?.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:'booster',id}));return;}const cost=boosterCosts[id];if(wallet<cost||(boosterUntil[id]||0)>Date.now())return;const now=Date.now();wallet-=cost;saveWallet();if(id==='pulse'){let gained=0;for(let i=pellets.length-1;i>=0;i--){if(gained<8&&Math.hypot(pellets[i].x-player.x,pellets[i].y-player.y)<150){pellets.splice(i,1);gained++;}}player.coreMass+=gained*GM.pelletGain(1);recalcPlayerMass();pellets=pellets.concat(Array.from({length:gained},()=>({x:Math.random()*world.w,y:Math.random()*world.h,r:3,color:'#73dfff'})));boosterUntil.pulse=now+18000;}else{const duration={magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500}[id]||5000;boosterUntil[id]=now+duration;boosterState[id]=1;}refreshBoosterSlots();}
 document.querySelectorAll('[data-booster]').forEach(btn=>btn.addEventListener('click',()=>activateBooster(btn.dataset.booster)));
 const actionToggle=$('#gameActionToggle'),actionMenu=$('#gameActionMenu');
 actionToggle.onclick=()=>{const open=actionMenu.hidden;actionMenu.hidden=!open;actionToggle.setAttribute('aria-expanded',String(open));};
@@ -182,7 +182,7 @@ function loop(now){
  if(now-fpsAt>1000){$('#fps').textContent=$('#fpsToggle').checked?'FPS '+frames:'VOID / SECTOR 01';frames=0;fpsAt=now;}
  const dx=joystick.active?joystick.dx*100:(mouse.active?mouse.x:0),dy=joystick.active?joystick.dy*100:(mouse.active?mouse.y:0),len=Math.hypot(dx,dy);
  const dirX=len?dx/len:0,dirY=len?dy/len:0,nowTime=Date.now();
- for(const id of ['magnet','shield','surge','harvest','pulse','phase'])if(boosterUntil[id]&&boosterUntil[id]<=nowTime){boosterUntil[id]=0;boosterState[id]=0;}
+ if(multiplayer){for(const id of ['magnet','shield','surge','harvest','pulse','phase'])boosterState[id]=(Number(player?.boosters?.[id])||0)>nowTime?1:0;}else{for(const id of ['magnet','shield','surge','harvest','pulse','phase'])if(boosterUntil[id]&&boosterUntil[id]<=nowTime){boosterUntil[id]=0;boosterState[id]=0;}}
  if(now-lastBoosterRefresh>250){refreshBoosterSlots();lastBoosterRefresh=now;}
  if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:dirX,dy:dirY,boost}));lastMoveSent=now;}}
  else{
@@ -225,7 +225,7 @@ function drawGame(){const w=innerWidth,h=innerHeight;ctx.setTransform(renderDpr,
  const viewL=cam.x-w/(2*scale)-20,viewR=cam.x+w/(2*scale)+20,viewT=cam.y-h/(2*scale)-20,viewB=cam.y+h/(2*scale)+20;for(const p of pellets){if(p.x<viewL||p.x>viewR||p.y<viewT||p.y>viewB)continue;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
  if(!multiplayer)for(const b of bots){cell(b.x,b.y,b.r,b.color,b.name,Math.floor(b.mass));}
  if(!multiplayer)for(const p of fragments){cell(p.x,p.y,p.r,p.color||'#8ceaff','',Math.floor(p.mass));}
- for(const p of remotePlayers){cell(p.renderX??p.x,p.renderY??p.y,Math.sqrt(p.mass)*5.7,p.color,p.name||'PILOT',Math.floor(p.mass));}
+ for(const p of remotePlayers){cell(p.renderX??p.x,p.renderY??p.y,GM.radiusForMass(p.mass),p.color,p.name||'PILOT',Math.floor(p.mass));}
  cell(player.x,player.y,player.r,player.color,'YOU',Math.floor(player.coreMass||player.mass));ctx.restore();drawMinimap();}
 function drawMinimap(){const map=$('#minimap');if(!map)return;const m=map.getContext('2d'),w=map.width,h=map.height;m.clearRect(0,0,w,h);m.fillStyle='rgba(4,12,28,.88)';m.fillRect(0,0,w,h);m.strokeStyle='rgba(112,190,255,.25)';m.strokeRect(.5,.5,w-1,h-1);const dot=(x,y,color,r=2.5)=>{m.fillStyle=color;m.beginPath();m.arc(x/world.w*w,y/world.h*h,r,0,Math.PI*2);m.fill();};for(const p of remotePlayers)dot(p.renderX??p.x,p.renderY??p.y,p.color||'#ff91bd',2.2);for(const h of hazards)dot(h.x,h.y,'#b77aff',2);for(const p of fragments)dot(p.x,p.y,'#8ceaff',2);if(player)dot(player.x,player.y,'#ffffff',3.2);}
 function cell(x,y,r,color,name,mass){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=24;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name||String(mass||''),x,y);ctx.restore();}

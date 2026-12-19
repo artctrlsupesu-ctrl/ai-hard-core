@@ -1302,7 +1302,8 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         (sender_agent, receiver_agent, message_type, content)
         VALUES ('Imperator', ?, 'team_result', ?)
       `).bind(worker.name, result).run();
-      const reportStatus = specialistRun.tool_execution_failures > 0
+      const reportStatus = specialistRun.tool_execution_failures > 0 ||
+        specialistRun.limit_reached
         ? "partial"
         : "completed";
       await logEvent(db, worker.name, "team_analysis_completed",

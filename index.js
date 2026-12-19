@@ -302,7 +302,7 @@ async function callAI(env, model, messages, maxTokens = 2048) {
     throw new Error("Workers AI binding Imperator is missing.");
   }
 
-  const result = await env.Imperator.run(model || MODEL, {
+  const result = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages,
     chat_template_kwargs: {
       enable_thinking: false
@@ -1578,7 +1578,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   const maxRounds = 3;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(model || MODEL, {
+    const response = await env.Imperator.run(resolveWorkersAIModel(model), {
       messages,
       tools: IMPERATOR_SPECIALIST_TOOLS,
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
@@ -1671,7 +1671,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
     }
   }
 
-  const finalResponse = await env.Imperator.run(model || MODEL, {
+  const finalResponse = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
@@ -1789,7 +1789,7 @@ async function executeImperatorTool(db, env, name, args) {
         throw new Error("Агент не знайдений або неактивний.");
       }
       const memory = await getMemory(db, args.agent_name);
-      const result = await callAI(env, agent.model || MODEL, [
+      const result = await callAI(env, agent.resolveWorkersAIModel(model), [
         {
           role: "system",
           content: SYSTEM_PROMPT + "\nТВОЯ РОЛЬ:\n" + agent.role +

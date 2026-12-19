@@ -835,3 +835,141 @@ test("Telegram Mini App can send signed initData in a simple text/plain JSON POS
   const body = await response.json();
   assert.equal(body.error, "Invalid Telegram init data.");
 });
+
+
+test("Imperator refuses to claim an operational task was done without tool execution", async () => {
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() { return { ok: 1 }; }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: [] };
+      return { results: [] };
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "auto");
+        } else {
+          assert.equal(options.tool_choice, "required");
+        }
+        return {
+          choices: [{ message: { role: "assistant", content: "Аудит завершено, усе перевірено." } }]
+        };
+      }
+    }
+  };
+
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Проведи аудит репозиторію GitHub." })
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(aiCalls, 2);
+  assert.equal(body.tool_calls_made, 0);
+  assert.equal(body.tool_execution_status, "not_verified");
+  assert.match(body.answer, /не можу підтвердити виконання/i);
+});
+
+test("metadata detection trusts file signatures over a spoofed extension and MIME header", async () => {
+  const png = Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/metadata", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer correct-key",
+        "Content-Type": "text/plain",
+        "X-File-Name": "invoice.txt"
+      },
+      body: png
+    }),
+    { CORE_ACCESS_KEY: "correct-key", Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.metadata.filetype, "png");
+  assert.equal(body.metadata.mime_type, "image/png");
+  assert.equal(body.metadata.charset, null);
+  assert.equal(body.metadata.alt, null);
+  assert.equal(body.metadata.detection_source, "signature");
+});
+
+test("metadata detection recognizes BOM-marked UTF-16 text and locale from content", async () => {
+  const utf16le = Uint8Array.from([
+    0xff,0xfe,
+    0x48,0x00,0x65,0x00,0x6c,0x00,0x6c,0x00,0x6f,0x00,
+    0x20,0x00,0x66,0x00,0x72,0x00,0x6f,0x00,0x6d,0x00,
+    0x20,0x00,0x74,0x00,0x68,0x00,0x65,0x00,0x20,0x00,
+    0x66,0x00,0x69,0x00,0x6c,0x00,0x65,0x00
+  ]);
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/metadata", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer correct-key",
+        "X-File-Name": "note.txt"
+      },
+      body: utf16le
+    }),
+    { CORE_ACCESS_KEY: "correct-key", Allcore_Baza_dannih: {} }
+  );
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.metadata.charset, "utf-16le");
+  assert.equal(body.metadata.locale, "en");
+  assert.equal(body.metadata.locale_source, "content_heuristic");
+});
+
+test("metadata detection does not invent unknown formats or charset for invalid text", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/metadata", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer correct-key",
+        "X-File-Name": "payload.unknown"
+      },
+      body: Uint8Array.from([0x00,0xff,0x01,0x02])
+    }),
+    { CORE_ACCESS_KEY: "correct-key", Allcore_Baza_dannih: {} }
+  );
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.metadata.filetype, "unknown");
+  assert.equal(body.metadata.mime_type, "application/octet-stream");
+  assert.equal(body.metadata.charset, null);
+  assert.equal(body.metadata.locale, null);
+  assert.equal(body.metadata.alt, null);
+});
+
+test("metadata endpoint rejects payloads larger than the configured limit", async () => {
+  const oversized = new Uint8Array(2 * 1024 * 1024 + 1);
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/metadata", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer correct-key",
+        "X-File-Name": "large.bin"
+      },
+      body: oversized
+    }),
+    { CORE_ACCESS_KEY: "correct-key", Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 413);
+});

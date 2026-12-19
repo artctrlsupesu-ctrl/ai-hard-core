@@ -4,13 +4,16 @@ Telegram Mini App prototype for the VOID space Agar.io game.
 
 ## Included
 - Full-screen animated starfield, nebula backdrop, shooting stars and responsive VOID menu.
-- Solo arena with collectible pellets, AI cells, growth, mouse steering and a mobile virtual joystick.
+- Multiplayer-only arena with two fixed rooms, collectible pellets, growth and a mobile virtual joystick.
 - Multiplayer rooms using Telegram-authenticated short-lived tickets and a Durable Object WebSocket endpoint.
 - Server-authoritative movement, pellet collection and mass rewards; persistent D1-backed XP and coins.
-- Multiplayer player interpolation, room occupancy HUD and minimap.
+- Multiplayer player interpolation, five-minute server-authoritative rounds, room occupancy HUD and minimap.
+- Adaptive server-side AI pilots: automatically enabled for one real player, removed at two or more; owner can manually enable them at any time.
 - Authenticated global leaderboard and persistent local interface settings.
 - Owner-only Imperator entry: hidden by default and revealed only after the Worker verifies Telegram WebApp `initData`.
 - Imperator chat routed through the Worker; browser code never receives `CORE_ACCESS_KEY` or the Telegram bot token.
+- Owner preferences for tone, response length, project ideas, web-sourced ideas and specialist visibility; improvement requests use an approval-first phantom proposal flow.
+- Coin shop boosters are consumable from inventory; the five-minute speed booster and next-round mass kit are applied server-side.
 
 ## Cloudflare Pages
 Create a Pages project connected to this repository:
@@ -42,4 +45,4 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 
 <!-- Cloudflare Pages production deployment trigger: 2026-12-19 -->
 
-Release source: `feat/void-space-miniapp`. The app is a local single-player Agar.io-style game; network multiplayer is not enabled.
+Release source: `feat/void-space-miniapp`. The app is a multiplayer-only Agar.io-style game with five-minute rounds; server AI pilots adapt to the number of real users.

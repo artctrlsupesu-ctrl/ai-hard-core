@@ -1764,6 +1764,35 @@ function detectMetadataLocale(text, hint) {
   return {locale:null,source:"undetermined",confidence:0};
 }
 
+function decodeUtf16Bytes(bytes,littleEndian) {
+  if (bytes.length % 2 !== 0) throw new Error("Invalid UTF-16 byte length.");
+  const chunks = [];
+  let units = [];
+  for (let i = 0; i < bytes.length; i += 2) {
+    const code = littleEndian
+      ? bytes[i] | (bytes[i + 1] << 8)
+      : (bytes[i] << 8) | bytes[i + 1];
+    if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 3 >= bytes.length) throw new Error("Invalid UTF-16 surrogate pair.");
+      const next = littleEndian
+        ? bytes[i + 2] | (bytes[i + 3] << 8)
+        : (bytes[i + 2] << 8) | bytes[i + 3];
+      if (next < 0xdc00 || next > 0xdfff) throw new Error("Invalid UTF-16 surrogate pair.");
+      units.push(code, next);
+      i += 2;
+    } else {
+      if (code >= 0xdc00 && code <= 0xdfff) throw new Error("Invalid UTF-16 surrogate pair.");
+      units.push(code);
+    }
+    if (units.length >= 8192) {
+      chunks.push(String.fromCharCode(...units));
+      units = [];
+    }
+  }
+  if (units.length) chunks.push(String.fromCharCode(...units));
+  return chunks.join("");
+}
+
 function detectFileMetadata(bytes,fileName,options={}) {
   const name=String(fileName||"");
   const ext=name.includes(".") ? name.split(".").pop().toLowerCase() : "";
@@ -1793,7 +1822,9 @@ function detectFileMetadata(bytes,fileName,options={}) {
     const candidate=b.subarray(offset);
     if (encoding !== "utf-8" || !candidate.includes(0)) {
       try {
-        text=new TextDecoder(encoding,{fatal:true}).decode(candidate);
+        text = encoding === "utf-8"
+          ? new TextDecoder("utf-8",{fatal:true}).decode(candidate)
+          : decodeUtf16Bytes(candidate, encoding === "utf-16le");
         charset=encoding;
         const trimmed=text.trimStart();
         if (/^(?:\{|\[)/.test(trimmed)) {filetype="json";mimeType="application/json";}

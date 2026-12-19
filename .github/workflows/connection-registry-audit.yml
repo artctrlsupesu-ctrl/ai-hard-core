@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - docs/central-connection-secrets-registry
       - feat/central-connection-secrets-registry
       - feat/imperator-ai-worker-team
   schedule:

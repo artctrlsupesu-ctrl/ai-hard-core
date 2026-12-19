@@ -1,13 +1,6 @@
 name: Deploy Imperator Worker
 
 on:
-  push:
-    branches:
-      - feat/imperator-ai-worker-team
-    paths:
-      - "index.js"
-      - "wrangler.jsonc"
-      - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -19,6 +12,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     name: Deploy ai-hard-core to Cloudflare Production
     runs-on: ubuntu-latest
     steps:

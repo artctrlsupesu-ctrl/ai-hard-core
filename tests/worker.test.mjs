@@ -2089,7 +2089,10 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
     const response = await worker.fetch(
       new Request("https://worker.test/telegram/setup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer core-test-key"
+        },
         body: JSON.stringify({ verify_imperator: true })
       }),
       env

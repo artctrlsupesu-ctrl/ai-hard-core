@@ -2189,7 +2189,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = []) {
   const messages = [
     {
       role: "system",
@@ -2206,6 +2206,12 @@ ${JSON.stringify(snapshot)}
 ${JSON.stringify(memory)}
 `
     },
+    ...(Array.isArray(conversationHistory)
+      ? conversationHistory
+          .filter(item => item && ["user", "assistant"].includes(item.role) &&
+            typeof item.content === "string")
+          .slice(-20)
+      : []),
     { role: "user", content: userMessage }
   ];
 
@@ -2573,6 +2579,43 @@ async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   }
 }
 
+async function getTelegramConversationHistory(db, chatId, limit = 12) {
+  if (!db || chatId === undefined || chatId === null) return [];
+  try {
+    const response = await db.prepare(`
+      SELECT message, details
+      FROM CoreLogs
+      WHERE agent_name = 'Imperator'
+        AND event_type = 'telegram_bot_message'
+      ORDER BY id DESC
+      LIMIT 100
+    `).all();
+    const rows = (response.results || []).reverse();
+    const history = [];
+    for (const row of rows) {
+      let details = {};
+      try {
+        details = typeof row.details === "string"
+          ? JSON.parse(row.details)
+          : (row.details || {});
+      } catch {
+        details = {};
+      }
+      if (String(details.telegram_chat_id ?? "") !== String(chatId)) continue;
+      if (typeof row.message === "string" && row.message.trim()) {
+        history.push({ role: "user", content: row.message.slice(0, 2000) });
+      }
+      if (typeof details.answer === "string" && details.answer.trim()) {
+        history.push({ role: "assistant", content: details.answer.slice(0, 3000) });
+      }
+    }
+    return history.slice(-Math.max(2, Math.min(20, limit)));
+  } catch (e) {
+    console.warn("Telegram conversation history unavailable:", e?.message || "unknown error");
+    return [];
+  }
+}
+
 async function handleTelegramWebhook(request, env) {
   const expectedSecret = await getTelegramWebhookSecret(env);
   const receivedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
@@ -2628,16 +2671,21 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, degraded: true });
     }
 
-    const [snapshot, memory] = await Promise.all([
+    const [snapshot, memory, conversationHistory] = await Promise.all([
       getSnapshot(db),
-      getMemory(db, "Imperator")
+      getMemory(db, "Imperator"),
+      getTelegramConversationHistory(db, chatId, 12)
     ]);
-    const result = await runImperatorWithTools(db, env, text, snapshot, memory);
+    const result = await runImperatorWithTools(
+      db, env, text, snapshot, memory, conversationHistory
+    );
     await logEvent(db, "Imperator", "telegram_bot_message", text, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
       update_id: update.update_id,
-      tool_calls_made: result.tool_calls_made
+      tool_calls_made: result.tool_calls_made,
+      tool_execution_status: result.tool_execution_status,
+      answer: String(result.answer || "").slice(0, 12000)
     });
     await sendTelegramText(env, chatId, result.answer);
     return json({

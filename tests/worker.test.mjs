@@ -1886,7 +1886,7 @@ test("Telegram bot answers /start through the Bot API", async () => {
     assert.match(payload.text, /Імператор AI HARD CORE/);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].text, "🚀 ГРАТИ У VOID");
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url, "https://feature-void-1-0-006.void-agario.pages.dev");
-    assert.match(source, /https:\/\/feature-void-1-0-5\.void-agario\.pages\.dev/);
+    assert.match(source, /https:\/\/feature-void-1-0-006\.void-agario\.pages\.dev/);
   } finally {
     globalThis.fetch = originalFetch;
   }

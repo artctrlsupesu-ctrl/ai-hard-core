@@ -16,13 +16,17 @@ export function createPhantomD1(options = {}) {
     "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
     "CoreTasks", "VoidPlayerProfiles"
   ];
-  const agents = options.agents || [{
-    id: 1, name: "Imperator", role: "Coordinator",
-    model: "@cf/zai-org/glm-4.7-flash",
-    description: "Phantom coordinator", is_active: 1
-  }];
+  const agents = options.agents || [
+    { id: 1, name: "Imperator", role: "Coordinator", model: "@cf/zai-org/glm-4.7-flash", description: "Central coordinator", is_active: 1 },
+    { id: 2, name: "Architect", role: "System Architect", model: "@cf/zai-org/glm-4.7-flash", description: "Architecture and technical design", is_active: 1 },
+    { id: 3, name: "Backend", role: "Backend Engineer", model: "@cf/zai-org/glm-4.7-flash", description: "Worker, API and database", is_active: 1 },
+    { id: 4, name: "Frontend", role: "Frontend Engineer", model: "@cf/zai-org/glm-4.7-flash", description: "Mini App and interface", is_active: 1 },
+    { id: 5, name: "QA", role: "Quality Engineer", model: "@cf/zai-org/glm-4.7-flash", description: "Testing and regression", is_active: 1 },
+    { id: 6, name: "Security", role: "Security Engineer", model: "@cf/zai-org/glm-4.7-flash", description: "Threat modeling and access control", is_active: 1 }
+  ];
   const calls = [];
   const processedUpdates = new Map();
+  const profiles = new Map();
   const task = options.task ? { ...options.task } : {
     id: 1, title: "Перевір стан системи", description: "Локальна перевірка без зовнішніх змін.",
     assigned_agent: "Imperator", priority: 2, status: "pending", result: null
@@ -55,6 +59,18 @@ export function createPhantomD1(options = {}) {
     }
     async run() {
       calls.push({ kind: "run", sql: this.sql, values: this.values });
+      if (this.sql.includes("INSERT INTO VoidPlayerProfiles")) {
+        const [userId, displayName, xp, coins, pellets, mass] = this.values;
+        const old = profiles.get(String(userId));
+        profiles.set(String(userId), {
+          display_name: displayName,
+          xp: (old?.xp || 0) + Number(xp || 0),
+          coins: (old?.coins || 0) + Number(coins || 0),
+          pellets_collected: (old?.pellets_collected || 0) + Number(pellets || 0),
+          mass_gained: (old?.mass_gained || 0) + Number(mass || 0)
+        });
+        return { success: true, meta: { changes: 1 } };
+      }
       if (this.sql.includes("INSERT OR IGNORE INTO TelegramProcessedUpdates")) {
         const id = Number(this.values[0]);
         if (processedUpdates.has(id)) return { success: true, meta: { changes: 0 } };
@@ -100,6 +116,7 @@ export function createPhantomD1(options = {}) {
     calls,
     task,
     processedUpdates,
+    profiles,
     prepare(sql) { return new PhantomStatement(sql); },
     async batch(statements) {
       const results = [];

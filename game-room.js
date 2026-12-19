@@ -1,6 +1,8 @@
 const MAX_PLAYERS = 32;
 const WORLD = { width: 2600, height: 1800 };
 const PELLET_COUNT = 260;
+const ROUND_DURATION_MS = 5 * 60 * 1000;
+const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 
 function base64UrlEncode(bytes) {
@@ -69,6 +71,9 @@ export class GameRoom {
     this.serialQueue = Promise.resolve();
     this.lastBroadcastAt = 0;
     this.pelletsDirty = false;
+    this.lastBotUpdateAt = 0;
+    this.roundStartedAt = null;
+    this.roundEndsAt = null;
   }
 
   runSerial(task) {
@@ -96,6 +101,110 @@ export class GameRoom {
     return this.ctx.getWebSockets().map(socket => {
       try { return socket.deserializeAttachment(); } catch { return null; }
     }).filter(player => player && player.id);
+  }
+
+  async getBots(realPlayerCount = this.getPlayers().length) {
+    let bots = await this.ctx.storage.get("ai_bots");
+    if (!Array.isArray(bots)) bots = [];
+    const override = await this.ctx.storage.get("admin_bots_override");
+    const shouldRun = override === true || (override !== false && realPlayerCount === 1);
+    if (!shouldRun) {
+      if (bots.length) await this.ctx.storage.put("ai_bots", []);
+      return [];
+    }
+    if (!bots.length) {
+      bots = BOT_NAMES.slice(0, 3).map((name, index) => ({
+        id: "ai-" + (index + 1),
+        name,
+        x: 360 + index * 760,
+        y: 360 + (index % 2) * 900,
+        mass: 10 + index * 2,
+        color: COLORS[(index + 1) % COLORS.length],
+        is_bot: true,
+        last_ai_update: 0
+      }));
+      await this.ctx.storage.put("ai_bots", bots);
+    }
+    return bots;
+  }
+
+  async syncBots(realPlayerCount = this.getPlayers().length) {
+    const bots = await this.getBots(realPlayerCount);
+    const players = this.getPlayers();
+    this.broadcast({
+      type: "state",
+      server_time: Date.now(),
+      players: [...players, ...bots],
+      bot_count: bots.length,
+      real_player_count: players.length
+    });
+    return bots;
+  }
+
+  async getRoundTimes() {
+    const now = Date.now();
+    let startedAt = await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(startedAt) || startedAt + ROUND_DURATION_MS <= now) {
+      startedAt = now;
+      await this.ctx.storage.put("round_started_at", startedAt);
+    }
+    this.roundStartedAt = startedAt;
+    this.roundEndsAt = startedAt + ROUND_DURATION_MS;
+    return { round_started_at: startedAt, round_ends_at: this.roundEndsAt };
+  }
+
+  async finishRound() {
+    this.broadcast({ type: "round_end", round_duration_ms: ROUND_DURATION_MS });
+    for (const socket of this.ctx.getWebSockets()) {
+      try { socket.close(1000, "Round complete"); } catch {}
+    }
+    await this.ctx.storage.put("round_started_at", null);
+    this.roundStartedAt = null;
+    this.roundEndsAt = null;
+  }
+
+  async updateBots(now = Date.now()) {
+    if (now - this.lastBotUpdateAt < 180) return;
+    this.lastBotUpdateAt = now;
+    const realPlayers = this.getPlayers();
+    const bots = await this.getBots(realPlayers.length);
+    if (!bots.length) return;
+    const pellets = await this.getPellets();
+    for (const bot of bots) {
+      let nearest = null;
+      let nearestDistance = Infinity;
+      for (const pellet of pellets) {
+        const distance = (pellet.x - bot.x) ** 2 + (pellet.y - bot.y) ** 2;
+        if (distance < nearestDistance) { nearestDistance = distance; nearest = pellet; }
+      }
+      if (!nearest) continue;
+      const dx = nearest.x - bot.x;
+      const dy = nearest.y - bot.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const step = Math.min(distance, 34);
+      bot.x = clamp(bot.x + dx / distance * step, 0, WORLD.width);
+      bot.y = clamp(bot.y + dy / distance * step, 0, WORLD.height);
+      const radius = 10 + Math.sqrt(bot.mass) * 1.7;
+      for (let i = pellets.length - 1; i >= 0; i--) {
+        const pellet = pellets[i];
+        if (Math.hypot(bot.x - pellet.x, bot.y - pellet.y) <= radius + pellet.r) {
+          pellets.splice(i, 1);
+          bot.mass = Math.min(100000, bot.mass + 0.16);
+        }
+      }
+    }
+    let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
+    while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+    await this.ctx.storage.put("ai_bots", bots);
+    await this.ctx.storage.put("pellets", pellets);
+    this.broadcast({
+      type: "state",
+      server_time: now,
+      players: [...this.getPlayers(), ...bots],
+      pellets,
+      bot_count: bots.length,
+      real_player_count: this.getPlayers().length
+    });
   }
 
   async recordPelletRewards(player, count) {
@@ -154,6 +263,7 @@ export class GameRoom {
     if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
     const pellets = await this.getPellets();
+    const round = await this.getRoundTimes();
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -162,21 +272,28 @@ export class GameRoom {
       name: safeName(identity.name) || "Pilot",
       x: 1300 + (Math.random() - 0.5) * 240,
       y: 900 + (Math.random() - 0.5) * 240,
-      mass: 10,
+      mass: Number(identity.initial_mass) > 10 ? Math.min(100, Number(identity.initial_mass)) : 10,
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
+      is_owner: identity.is_owner === true,
+      speed_boost_until: Number(identity.speed_boost_until) || 0,
       lastUpdate: Date.now()
     };
 
     server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server);
+    const bots = await this.getBots(players.length + 1);
     server.send(JSON.stringify({
       type: "welcome",
       self: player,
       world: WORLD,
-      players: [...players, player],
-      pellets
+      players: [...players, player, ...bots],
+      pellets,
+      ...round,
+      bot_count: bots.length,
+      real_player_count: players.length + 1
     }));
     this.broadcast({ type: "player_joined", player }, server);
+    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], bot_count: bots.length, real_player_count: players.length + 1 }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -203,9 +320,20 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject"].includes(data.type)) return;
+    if (!data || !["move", "eject", "admin_bots"].includes(data.type)) return;
 
     const now = Date.now();
+    if (this.roundEndsAt && now >= this.roundEndsAt) {
+      await this.finishRound();
+      return;
+    }
+    if (data.type === "admin_bots") {
+      if (player.is_owner !== true) return;
+      const enabled = data.enabled === true;
+      await this.ctx.storage.put("admin_bots_override", enabled ? true : null);
+      await this.syncBots(this.getPlayers().length);
+      return;
+    }
     const sinceLastInput = now - (player.lastUpdate || now);
     if (sinceLastInput < (data.type === "eject" ? 250 : 35)) return;
     const dx = clamp(Number(data.dx), -1, 1);
@@ -243,7 +371,8 @@ export class GameRoom {
     }
 
     const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
-    const speed = (data.boost === true ? 310 : 230) / Math.sqrt(Math.max(1, player.mass / 10));
+    const boostMultiplier = player.speed_boost_until > now ? 1.25 : 1;
+    const speed = (data.boost === true ? 310 : 230) * boostMultiplier / Math.sqrt(Math.max(1, player.mass / 10));
     if (magnitude > 0.001) {
       player.x = clamp(player.x + (dx / magnitude) * speed * elapsed, 0, WORLD.width);
       player.y = clamp(player.y + (dy / magnitude) * speed * elapsed, 0, WORLD.height);
@@ -288,6 +417,7 @@ export class GameRoom {
     if (updatedProfile) {
       try { socket.send(JSON.stringify({ type: "profile", profile: updatedProfile })); } catch {}
     }
+    await this.updateBots(now);
   }
 
   webSocketClose(socket) {
@@ -303,6 +433,21 @@ export class GameRoom {
     try { player = socket.deserializeAttachment(); } catch { return; }
     if (player && player.id) {
       this.broadcast({ type: "player_left", user_id: player.id }, socket);
+      const remaining = this.getPlayers().filter(item => item.id !== player.id);
+      this.getBots(remaining.length).then(bots => {
+        if (!remaining.length) {
+          this.ctx.storage.put("round_started_at", null);
+          this.ctx.storage.put("admin_bots_override", null);
+          this.ctx.storage.put("ai_bots", []);
+        }
+        this.broadcast({
+          type: "state",
+          server_time: Date.now(),
+          players: [...remaining, ...bots],
+          bot_count: bots.length,
+          real_player_count: remaining.length
+        });
+      }).catch(() => {});
     }
   }
 }

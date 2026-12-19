@@ -444,7 +444,7 @@ export class GameRoom {
     if (player && player.id) {
       this.broadcast({ type: "player_left", user_id: player.id }, socket);
       const remaining = this.getPlayers().filter(item => item.id !== player.id);
-      this.getBots(remaining.length).then(bots => {
+      this.getBots(remaining.length).then(async bots => {
         if (!remaining.length) {
           this.ctx.storage.put("round_started_at", null);
           this.ctx.storage.put("admin_bots_override", null);

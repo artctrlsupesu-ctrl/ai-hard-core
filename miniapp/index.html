@@ -115,7 +115,7 @@ function splitCell(cell,now){if(fragments.length>=GM.MAX_CELLS-1||cell.mass<GM.M
 function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ РЕЖИМ';}
 function launchGame(){if(gameOn)return;$('#gameMode').hidden=true;gameOn=true;last=0;fpsAt=0;frames=0;fitGame();raf=requestAnimationFrame(loop);}
 function stopGame(){gameOn=false;cancelAnimationFrame(raf);if(roomSocket){try{roomSocket.close(1000,'Leaving room');}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];}
-$('#soloStart').onclick=()=>{if(roomSocket){try{roomSocket.close();}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];$('#roomHud').textContent='SOLO';$('#splitBtn').disabled=false;$('#boostBtn').disabled=false;$('#rewardHud').textContent='SOLO MODE';resetGame();launchGame();};
+$('#soloStart').onclick=()=>{if(roomSocket){try{roomSocket.close();}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];try{wallet=Math.max(0,Number(localStorage.getItem('void_wallet')??30));}catch{wallet=30;}$('#walletHud').textContent='◈ '+wallet;$('#roomHud').textContent='SOLO';$('#splitBtn').disabled=false;$('#boostBtn').disabled=false;$('#rewardHud').textContent='SOLO MODE';resetGame();launchGame();};
 $('#modeBack').onclick=()=>show('home');
 $('#multiStart').onclick=connectMultiplayer;
 async function loadPlayerProfile(){try{const r=await fetch(API_BASE+'/game/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||''})});const d=await r.json();if(r.ok&&d.profile)showPlayerProfile(d.profile);}catch{}}

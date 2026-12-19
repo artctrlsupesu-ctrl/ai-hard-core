@@ -16,7 +16,7 @@ const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString(
 const { default: worker } = await import(moduleUrl);
 const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUrl);
 const miniappSource = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
-const inlineScripts = [...miniappSource.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match => match[1]);
+const inlineScripts = [...miniappSource.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 
 test("VOID Mini App inline JavaScript parses", () => {
   assert.ok(inlineScripts.length > 0, "Mini App must contain its application script");

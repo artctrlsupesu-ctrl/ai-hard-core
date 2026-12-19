@@ -2838,9 +2838,8 @@ export default {
       const initData = request.headers.get("X-Telegram-Init-Data") || body.initData || "";
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
-      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
-      if (!ownerId || String(telegramAuth.user?.id) !== String(ownerId)) {
-        return error("Imperator access is restricted to the game owner.", 403);
+      if (!hasImperatorAccess(telegramAuth.user, env)) {
+        return error("Imperator access is restricted to the owner and authorized delegates.", 403);
       }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);

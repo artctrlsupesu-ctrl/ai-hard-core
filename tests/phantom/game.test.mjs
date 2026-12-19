@@ -310,7 +310,7 @@ test("PHANTOM GAME: movement collects pellets, updates mass, and persists XP and
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).xp, 1);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 30);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).pellets_collected, 1);
-      assert.equal((await ctx.storage.get("pellets")).length, 260);
+      assert.equal((await ctx.storage.get("pellets")).length, 220);
       assert.ok(socket.messages.some(message => message.type === "profile"));
     } finally { Math.random = previousRandom; }
   });

@@ -1509,8 +1509,12 @@ ${JSON.stringify(memory)}
           tool_execution_status: "not_verified"
         };
       }
+      const verifiedAnswer = toolExecutionFailures
+        ? answer + "\n\n⚠️ Увага: " + toolExecutionFailures +
+          " виклик(и) інструментів завершилися помилкою. Не вважай відповідні частини завдання виконаними."
+        : answer;
       return {
-        answer,
+        answer: verifiedAnswer,
         tool_calls_made: toolCallsMade,
         tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required")
       };
@@ -1585,7 +1589,18 @@ ${JSON.stringify(memory)}
   });
   const answer = extractAnswer(finalResponse);
   if (!answer) throw new Error("Імператор не сформував підсумкову відповідь.");
-  return { answer, tool_calls_made: toolCallsMade, limit_reached: true };
+  const verifiedAnswer = toolExecutionFailures
+    ? answer + "\n\n⚠️ Увага: " + toolExecutionFailures +
+      " виклик(и) інструментів завершилися помилкою. Не вважай відповідні частини завдання виконаними."
+    : answer;
+  return {
+    answer: verifiedAnswer,
+    tool_calls_made: toolCallsMade,
+    tool_execution_status: toolExecutionFailures
+      ? "partial_or_failed"
+      : "limit_reached",
+    limit_reached: true
+  };
 }
 
 // TELEGRAM MINI APP AUTH

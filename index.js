@@ -1555,7 +1555,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
     const response = await env.Imperator.run(model || MODEL, {
       messages,
       tools: IMPERATOR_SPECIALIST_TOOLS,
-      tool_choice: requireReadOnlyTool ? "required" : "auto",
+      tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
       parallel_tool_calls: false,
       chat_template_kwargs: { enable_thinking: false },
       max_completion_tokens: 1800
@@ -2035,6 +2035,10 @@ ${JSON.stringify(memory)}
         content: JSON.stringify(toolResult)
       });
     }
+
+    // Require at least one verified tool call, then allow the model to finish.
+    // Keeping tool_choice="required" on every round can force endless tool calls.
+    requireToolChoice = false;
   }
 
   const finalResponse = await env.Imperator.run(MODEL, {
@@ -2207,7 +2211,7 @@ async function configureTelegramWebhook(request, env) {
         memory
       );
       if (!smoke.tool_calls_made ||
-          ["partial_or_failed", "not_verified"].includes(smoke.tool_execution_status)) {
+          ["partial_or_failed", "not_verified", "limit_reached"].includes(smoke.tool_execution_status)) {
         return json({
           success: false,
           error: "Imperator did not complete a verified tool call during the production smoke test.",

@@ -72,7 +72,8 @@ try{starOn=localStorage.getItem('void_stars')!=='0';$('#starsToggle').checked=st
 resizeStars();addEventListener('resize',resizeStars);requestAnimationFrame(starFrame);
 $('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}};
 $('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
-$('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};\n$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
+$('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
+$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
 $('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
 async function loadLeaderboard(){
  const target=$('#leaders');target.textContent='Завантаження рейтингу...';

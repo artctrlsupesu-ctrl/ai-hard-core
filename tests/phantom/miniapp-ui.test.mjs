@@ -88,8 +88,8 @@ test("VOID 1.0.2 has Ukrainian default and switchable English interface plus spl
 });
 
 test("VOID 1.0.2 preserves remaining cells when one fragment is eaten and resets temporary boosts on respawn", () => {
-  assert.match(script, /const lostMass=c\\.mass/);
-  assert.match(script, /b\\.mass\\+=lostMass/);
-  assert.match(script, /boosterUntil=\\{magnet:0/);
-  assert.match(script, /fragments=fragments\\.filter/);
+  assert.match(script, /const lostMass=c\.mass/);
+  assert.match(script, /b\.mass\+=lostMass/);
+  assert.match(script, /boosterUntil=\{magnet:0/);
+  assert.match(script, /fragments=fragments\.filter/);
 });

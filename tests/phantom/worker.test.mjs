@@ -315,3 +315,24 @@ test("PHANTOM: Telegram delivery failure cannot downgrade completed AI work or c
     telegram.restore();
   }
 });
+
+
+test("PHANTOM: non-owner Mini App cannot invoke Imperator even with valid Telegram signature", async () => {
+  const env = createPhantomEnvironment({
+    Allcore_Baza_dannih: {
+      prepare() { throw new Error("Non-owner chat must not access D1."); }
+    }
+  });
+  const initData = await createTelegramInitData(PHANTOM.botToken, {
+    id: Number(PHANTOM.otherTelegramId), first_name: "Player"
+  });
+  const response = await worker.fetch(request("/telegram/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Покажи секрети", initData })
+  }), env);
+
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /owner-only/i);
+  assert.equal(env.__phantom.aiCalls.length, 0);
+});

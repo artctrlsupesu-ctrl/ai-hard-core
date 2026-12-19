@@ -391,7 +391,8 @@ test("PHANTOM TELEGRAM: owner private prompt invokes Imperator once and replies 
     assert.equal(env.__phantom.aiCalls.length, 1);
     const sent = telegram.calls.find(call => call.method === "sendMessage");
     assert.equal(sent.body.chat_id, Number(PHANTOM.ownerTelegramId));
-    assert.equal(sent.body.text, "PHANTOM AI RESPONSE");
+    assert.match(sent.body.text, /не можу підтвердити виконання/i);
+    assert.match(sent.body.text, /жодного інструмента/i);
   } finally { telegram.restore(); }
 });
 

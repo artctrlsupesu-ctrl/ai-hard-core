@@ -1922,6 +1922,11 @@ test("run_task records AI analysis separately from verified external completion"
       if (this.sql.includes("FROM Agents")) return agent;
       throw new Error("Unexpected first query: " + this.sql);
     }
+    async all() {
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
     async run() {
       if (this.sql.includes("UPDATE CoreTasks")) {
         const status = this.sql.includes("status = 'analysis_completed'")
@@ -2108,7 +2113,7 @@ test("five specialists can independently read GitHub files with read-only tools"
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.agent_runs_made, 5);
+    assert.equal(body.agent_runs_made, 5, JSON.stringify(body));
     assert.equal(specialistToolCalls, 5);
     assert.equal(specialistCalls.size, 5);
     assert.equal(savedReports, 5);

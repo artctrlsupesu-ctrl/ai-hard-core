@@ -31,3 +31,23 @@ jobs:
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
           command: deploy
           wranglerVersion: "4"
+
+      - name: Verify Worker health
+        env:
+          WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+        run: |
+          curl --fail-with-body --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$WORKER_URL/health"
+
+      - name: Configure Telegram webhook
+        env:
+          WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+        run: |
+          curl --fail-with-body --silent --show-error --request POST "$WORKER_URL/telegram/setup" --output telegram-setup.json
+          node -e 'const d=require("./telegram-setup.json"); if (!d.success || !d.configured) { console.error(d); process.exit(1); } console.log("Telegram webhook configured:", d.webhook_url);'
+
+      - name: Verify Telegram Bot API
+        env:
+          WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+        run: |
+          curl --fail-with-body --silent --show-error "$WORKER_URL/telegram/status" --output telegram-status.json
+          node -e 'const d=require("./telegram-status.json"); const expected=process.env.WORKER_URL+"/telegram/webhook"; if (!d.success || !d.bot?.username || d.webhook?.url !== expected) { console.error(d); process.exit(1); } console.log("Telegram bot online:", "@"+d.bot.username); console.log("Webhook:", d.webhook.url);'

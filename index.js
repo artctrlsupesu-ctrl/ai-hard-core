@@ -1227,7 +1227,7 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до папки; порожній рядок означає корінь." },
-        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
       },
       required: []
     }
@@ -1239,7 +1239,7 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до файлу в репозиторії." },
-        ref: { type: "string", description: "Гілка або Git reference, за замовчуванням main." }
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
       },
       required: ["path"]
     }
@@ -1350,10 +1350,10 @@ const IMPERATOR_TOOLS = [
 async function executeImperatorTool(db, env, name, args) {
   switch (name) {
     case "github_list_directory":
-      return await githubListDirectory(env, args.path || "", args.ref || "main");
+      return await githubListDirectory(env, args.path || "", args.ref || "feat/imperator-ai-worker-team");
 
     case "github_read_file":
-      return await githubReadFile(env, args.path, args.ref || "main");
+      return await githubReadFile(env, args.path, args.ref || "feat/imperator-ai-worker-team");
 
     case "get_system_status":
       return await getSnapshot(db);
@@ -1476,12 +1476,15 @@ ${JSON.stringify(memory)}
 
   const maxRounds = 6;
   let toolCallsMade = 0;
+  let requireToolChoice = false;
+  let toolExecutionFailures = 0;
+  const requiresVerifiedToolUse = /(репозитор|github|файл(?:и|ів|а)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и)?|делег|завданн(?:я|я)|створи|створити|зміни|онови|реаліз|виконай|запусти|коміт|pull request|деплой|перевір|прочитай|знайди)/iu.test(userMessage);
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {
       messages,
       tools: IMPERATOR_TOOLS,
-      tool_choice: "auto",
+      tool_choice: requireToolChoice ? "required" : "auto",
       parallel_tool_calls: false,
       chat_template_kwargs: { enable_thinking: false },
       max_completion_tokens: 2048
@@ -1493,7 +1496,24 @@ ${JSON.stringify(memory)}
     if (!Array.isArray(returnedCalls) || returnedCalls.length === 0) {
       const answer = extractAnswer(response);
       if (!answer) throw new Error("Імператор повернув порожню відповідь.");
-      return { answer, tool_calls_made: toolCallsMade };
+      if (requiresVerifiedToolUse && toolCallsMade === 0) {
+        if (!requireToolChoice) {
+          requireToolChoice = true;
+          messages.push({ role: "assistant", content: answer });
+          messages.push({ role: "user", content: "Це доручення потребує фактичної перевірки або дії через доступний інструмент. Не відповідай описом чи припущеннями. Виклич відповідний інструмент зараз." });
+          continue;
+        }
+        return {
+          answer: "Не можу підтвердити виконання цього доручення: модель не викликала жодного інструмента. Жодні файли, агенти або зовнішні ресурси не були перевірені цією операцією.",
+          tool_calls_made: 0,
+          tool_execution_status: "not_verified"
+        };
+      }
+      return {
+        answer,
+        tool_calls_made: toolCallsMade,
+        tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required")
+      };
     }
 
     // Нормалізуємо і стандартний OpenAI tool_calls, і формат
@@ -1545,6 +1565,7 @@ ${JSON.stringify(memory)}
       }
 
       toolCallsMade++;
+      if (toolResult?.error || toolResult?.success === false) toolExecutionFailures++;
       messages.push({
         role: "tool",
         tool_call_id: call.id,
@@ -1870,7 +1891,7 @@ export default {
         });
         return json({
           success: true, system: "AI HARD CORE", agent: "Imperator",
-          tool_calls_made: result.tool_calls_made, answer: result.answer
+          tool_calls_made: result.tool_calls_made, tool_execution_status: result.tool_execution_status || "tools_executed", answer: result.answer
         });
       } catch (e) {
         console.error("Telegram chat error:", e);
@@ -1951,6 +1972,7 @@ export default {
           model: MODEL,
           snapshot_collected: true,
           tool_calls_made: result.tool_calls_made,
+          tool_execution_status: result.tool_execution_status || "tools_executed",
           answer: result.answer
         });
       } catch (e) {

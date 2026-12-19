@@ -68,7 +68,7 @@ export function createPhantomD1(options = {}) {
         const id = Number(this.values.at(-1));
         const existing = processedUpdates.get(id);
         if (!existing) return { success: true, meta: { changes: 0 } };
-        if (this.sql.includes("status = 'processing'")) {
+        if (this.sql.includes("SET status = 'processing'")) {
           if (existing.status !== "failed") return { success: true, meta: { changes: 0 } };
           existing.status = "processing";
         } else {

@@ -1378,3 +1378,122 @@ test("approved GitHub file update writes only the exact reviewed file version", 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Telegram webhook setup uses the existing bot token alias and a derived secret", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/getWebhookInfo")) {
+      return new Response(JSON.stringify({ ok: true, result: { url: "" } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (String(url).endsWith("/setWebhook")) {
+      return new Response(JSON.stringify({ ok: true, result: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected Telegram API method: " + url);
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        CORE_ACCESS_KEY: "core-test-key"
+      }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.webhook_url, "https://worker.test/telegram/webhook");
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].url, /getWebhookInfo$/);
+    assert.match(calls[1].url, /setWebhook$/);
+    const payload = JSON.parse(calls[1].options.body);
+    assert.equal(payload.url, "https://worker.test/telegram/webhook");
+    assert.equal(payload.allowed_updates[0], "message");
+    assert.equal(payload.drop_pending_updates, false);
+    assert.match(payload.secret_token, /^[a-f0-9]{64}$/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Telegram webhook refuses an invalid secret before processing updates", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": "wrong-secret"
+      },
+      body: JSON.stringify({
+        update_id: 1,
+        message: { chat: { id: 42 }, text: "hello" }
+      })
+    }),
+    { TELEGRAM_WEBHOOK_SECRET: "correct-secret" }
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.equal(body.ok, false);
+  assert.equal(body.error, "Unauthorized Telegram webhook.");
+});
+
+test("Telegram bot answers /start through the Bot API", async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options = {}) => {
+    request = { url: String(url), options };
+    return new Response(JSON.stringify({
+      ok: true,
+      result: { message_id: 99, chat: { id: 42 } }
+    }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 123,
+          message: {
+            message_id: 1,
+            from: { id: 7 },
+            chat: { id: 42, type: "private" },
+            text: "/start"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret"
+      }
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.command, "start");
+    assert.match(request.url, /\/sendMessage$/);
+    const payload = JSON.parse(request.options.body);
+    assert.equal(payload.chat_id, 42);
+    assert.match(payload.text, /Імператор AI HARD CORE/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

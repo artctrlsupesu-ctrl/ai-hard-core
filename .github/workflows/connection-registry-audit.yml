@@ -66,11 +66,13 @@ jobs:
       - name: Verify Cloudflare API token status
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
           code="$(curl --silent --output /tmp/cf-verify.json --write-out '%{http_code}' \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/tokens/verify)"
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")"
           if [ "$code" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-verify.json)" != "true" ]; then
             echo "::error title=CLOUDFLARE_API_TOKEN::Token verification failed (HTTP $code). Check token validity and account scope."
             exit 1

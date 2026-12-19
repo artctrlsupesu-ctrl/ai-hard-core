@@ -464,47 +464,33 @@ async function runTask(db, env, taskId) {
   );
 
   try {
-    const memory = await getMemory(db, agentName);
+    const [memory, snapshot] = await Promise.all([
+      getMemory(db, agentName),
+      getSnapshot(db)
+    ]);
 
-    const answer = await callAI(
+    const executionContext = `
+ЗАВДАННЯ ВИКОНУЄ АГЕНТ: ${agentName}
+РОЛЬ АГЕНТА: ${agent.role}
+СПЕЦІАЛІЗАЦІЯ: ${agent.description || "Не вказано."}
+ПРІОРИТЕТ: ${task.priority}
+ПАМ'ЯТЬ АГЕНТА: ${JSON.stringify(memory)}
+Працюй у межах своєї ролі. Використовуй доступні інструменти для перевірки фактів.
+Зовнішні зміни не виконуй напряму: для них створи запит погодження власником.
+Не заявляй про дію, якщо інструмент її не підтвердив.
+`;
+    const execution = await runImperatorWithTools(
+      db,
       env,
-      agent.model || MODEL,
-      [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT + `
-ОСОБИСТА РОЛЬ АГЕНТА:
-${agent.role}
-
-ОПИС СПЕЦІАЛІЗАЦІЇ:
-${agent.description || "Не вказано."}
-
-ПАМ'ЯТЬ:
-${JSON.stringify(memory)}
-
-Виконай аналітичне завдання.
-Поверни результат, висновки та можливі проблеми.
-Не стверджуй, що виконав зовнішні дії, яких не виконував.
-`
-        },
-        {
-          role: "user",
-          content: `
-ЗАВДАННЯ:
-${task.title}
-
-ОПИС:
-${task.description || "Відсутній"}
-
-ID:
-${task.id}
-
-ПРІОРИТЕТ:
-${task.priority}
-`
-        }
-      ]
+      task.title + "\\n" + (task.description || ""),
+      snapshot,
+      memory,
+      executionContext
     );
+    const answer = execution.answer;
+    const completionType = execution.tool_calls_made > 0
+      ? "tool_assisted_analysis"
+      : "ai_analysis_only";
 
     await db.prepare(`
       UPDATE CoreTasks
@@ -518,8 +504,15 @@ ${task.priority}
       db,
       agentName,
       "task_analysis_completed",
-      `Аналітичне завдання ${taskId} завершено; зовнішні зміни не виконувалися.`,
-      { result: answer, completion_type: "ai_analysis_only" }
+      `Завдання ${taskId} завершилося аналітичним звітом.`,
+      {
+        result: answer,
+        completion_type: completionType,
+        tool_execution_status: execution.tool_execution_status,
+        tool_calls_made: execution.tool_calls_made,
+        agent_runs_made: execution.agent_runs_made,
+        external_actions_performed: false
+      }
     );
 
     return json({
@@ -527,7 +520,10 @@ ${task.priority}
       task_id: taskId,
       agent: agentName,
       status: "analysis_completed",
-      completion_type: "ai_analysis_only",
+      completion_type: completionType,
+      tool_execution_status: execution.tool_execution_status,
+      tool_calls_made: execution.tool_calls_made,
+      agent_runs_made: execution.agent_runs_made,
       external_actions_performed: false,
       result: answer
     });
@@ -1871,7 +1867,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "") {
   const messages = [
     {
       role: "system",
@@ -1886,6 +1882,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:
 ${JSON.stringify(memory)}
+${executionContext ? "\\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\\n" + executionContext : ""}
 `
     },
     { role: "user", content: userMessage }

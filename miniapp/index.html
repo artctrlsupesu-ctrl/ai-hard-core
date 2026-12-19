@@ -71,7 +71,7 @@ function resetGame(){player={x:1300,y:900,r:18,color:'#6be7ff',mass:10};pellets=
 function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ РЕЖИМ';}
 function launchGame(){if(gameOn)return;$('#gameMode').hidden=true;gameOn=true;last=0;fpsAt=0;frames=0;fitGame();raf=requestAnimationFrame(loop);}
 function stopGame(){gameOn=false;cancelAnimationFrame(raf);if(roomSocket){try{roomSocket.close(1000,'Leaving room');}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];}
-$('#soloStart').onclick=()=>{if(roomSocket){try{roomSocket.close();}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];resetGame();launchGame();};
+$('#soloStart').onclick=()=>{if(roomSocket){try{roomSocket.close();}catch{}roomSocket=null;}multiplayer=false;remotePlayers=[];$('#splitBtn').disabled=false;$('#boostBtn').disabled=false;resetGame();launchGame();};
 $('#modeBack').onclick=()=>show('home');
 $('#multiStart').onclick=connectMultiplayer;
 async function connectMultiplayer(){
@@ -88,7 +88,7 @@ async function connectMultiplayer(){
   socket.onmessage=event=>{
    let data;try{data=JSON.parse(event.data);}catch{return;}
    if(data.type==='welcome'){
-    multiplayer=true;world={w:data.world.width,h:data.world.height};player={...data.self,r:Math.sqrt(data.self.mass)*5.7};remotePlayers=(data.players||[]).filter(p=>p.id!==data.self.id);pellets=data.pellets||[];bots=[];cam={x:player.x,y:player.y};status.textContent='ONLINE · '+room.toUpperCase()+' · '+(data.players?.length||1)+'/32';launchGame();
+    multiplayer=true;$('#splitBtn').disabled=true;$('#boostBtn').disabled=false;world={w:data.world.width,h:data.world.height};player={...data.self,r:Math.sqrt(data.self.mass)*5.7};remotePlayers=(data.players||[]).filter(p=>p.id!==data.self.id);pellets=data.pellets||[];bots=[];cam={x:player.x,y:player.y};status.textContent='ONLINE · '+room.toUpperCase()+' · '+(data.players?.length||1)+'/32';launchGame();
    }else if(data.type==='state'){
     const mine=(data.players||[]).find(p=>p.id===player?.id);if(mine){Object.assign(player,mine);player.r=Math.sqrt(player.mass)*5.7;}
     remotePlayers=(data.players||[]).filter(p=>p.id!==player?.id);if(Array.isArray(data.pellets))pellets=data.pellets;
@@ -108,7 +108,7 @@ function split(){if(player&&player.r>24){player.r*=.72;player.mass=Math.max(10,p
 $('#splitBtn').onclick=split;$('#boostBtn').onpointerdown=()=>boost=true;$('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;
 $('#exitGame').onclick=()=>{stopGame();show('home');};
 function loop(now){if(!gameOn)return;const dt=Math.min((now-last)/16.67||1,2);last=now;frames++;if(now-fpsAt>1000){$('#fps').textContent=$('#fpsToggle').checked?'FPS '+frames:'VOID / SECTOR 01';frames=0;fpsAt=now;}
-const dx=mouse.x,dy=mouse.y,len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}
+const dx=mouse.x,dy=mouse.y,len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0,boost}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}
 if(!multiplayer)for(const b of bots){b.turn-=dt;if(b.turn<=0){b.angle+=(Math.random()-.5)*2.2;b.turn=35+Math.random()*100;}let nearest=null,nd=Infinity;for(const p of pellets){const d=(p.x-b.x)**2+(p.y-b.y)**2;if(d<nd){nd=d;nearest=p;}}if(nearest){const a=Math.atan2(nearest.y-b.y,nearest.x-b.x);b.x+=Math.cos(a)*1.1*dt;b.y+=Math.sin(a)*1.1*dt;}else{b.x+=Math.cos(b.angle)*dt;b.y+=Math.sin(b.angle)*dt;}b.x=Math.max(b.r,Math.min(world.w-b.r,b.x));b.y=Math.max(b.r,Math.min(world.h-b.r,b.y));}
 if(!multiplayer){for(let i=pellets.length-1;i>=0;i--){const p=pellets[i];if(Math.hypot(p.x-player.x,p.y-player.y)<player.r+p.r){player.mass+=.16;player.r=Math.sqrt(player.mass)*5.7;pellets.splice(i,1);}}
 if(pellets.length<260)pellets.push({x:Math.random()*world.w,y:Math.random()*world.h,r:2+Math.random()*3,color:'#77dfff'});

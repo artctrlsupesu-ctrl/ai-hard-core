@@ -402,7 +402,7 @@ test("Imperator can read a GitHub file through the read-only tool", async () => 
   }
 });
 
-test("GitHub tools fail closed when the Worker secret is absent", async () => {
+test("public read-only GitHub tools work without a Worker token", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -430,6 +430,24 @@ test("GitHub tools fail closed when the Worker secret is absent", async () => {
     async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
   }
 
+  const requests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), headers: options.headers || {} });
+    if (String(url).includes("/contents/index.js?")) {
+      return new Response(JSON.stringify({
+        type: "file",
+        path: "index.js",
+        sha: "public-file-sha",
+        size: 14,
+        content: Buffer.from("export default 1;").toString("base64")
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return new Response(JSON.stringify([
+      { name: "index.js", path: "index.js", type: "file", size: 14 }
+    ]), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
   let aiCalls = 0;
   const env = {
     CORE_ACCESS_KEY: "correct-key",
@@ -438,51 +456,70 @@ test("GitHub tools fail closed when the Worker secret is absent", async () => {
       async run(model, options) {
         aiCalls++;
         if (aiCalls === 1) return {
-          choices: [{
-            message: {
-              role: "assistant",
-              content: null,
-              tool_calls: [{
-                id: "call-no-token",
-                type: "function",
-                function: {
-                  name: "github_read_file",
-                  arguments: JSON.stringify({ path: "index.js" })
-                }
-              }]
+          choices: [{ message: { role: "assistant", content: null, tool_calls: [{
+            id: "call-public-file",
+            type: "function",
+            function: {
+              name: "github_read_file",
+              arguments: JSON.stringify({ path: "index.js", ref: "feat/imperator-ai-worker-team" })
             }
-          }]
+          }] } }]
         };
-        const toolMessage = options.messages.find(message =>
-          message.role === "tool" && message.tool_call_id === "call-no-token"
+        if (aiCalls === 2) {
+          const fileMessage = options.messages.find(message =>
+            message.role === "tool" && message.tool_call_id === "call-public-file"
+          );
+          const fileResult = JSON.parse(fileMessage.content);
+          assert.equal(fileResult.success, true);
+          assert.equal(fileResult.access_mode, "public_unauthenticated");
+          assert.equal(fileResult.content, "export default 1;");
+          return {
+            choices: [{ message: { role: "assistant", content: null, tool_calls: [{
+              id: "call-public-directory",
+              type: "function",
+              function: {
+                name: "github_list_directory",
+                arguments: JSON.stringify({ path: "", ref: "feat/imperator-ai-worker-team" })
+              }
+            }] } }]
+          };
+        }
+        const directoryMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "call-public-directory"
         );
-        const toolResult = JSON.parse(toolMessage.content);
-        assert.equal(toolResult.success, false);
-        assert.match(toolResult.error, /GITHUB_TOKEN/);
-        return { choices: [{ message: { role: "assistant", content: "Інтеграція ще не налаштована." } }] };
+        const directoryResult = JSON.parse(directoryMessage.content);
+        assert.equal(directoryResult.success, true);
+        assert.equal(directoryResult.access_mode, "public_unauthenticated");
+        assert.equal(directoryResult.entries[0].path, "index.js");
+        return { choices: [{ message: { role: "assistant", content: "Публічний репозиторій прочитано." } }] };
       }
     }
   };
 
-  const response = await worker.fetch(
-    new Request("https://worker.test/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer correct-key"
-      },
-      body: JSON.stringify({ message: "Прочитай файл index.js." })
-    }),
-    env
-  );
-
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.tool_calls_made, 1);
-  assert.match(body.answer, /^Інтеграція ще не налаштована\./);
-  assert.match(body.answer, /виклик\(и\) інструментів завершилися помилкою/i);
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Прочитай файл index.js та покажи корінь репозиторію GitHub." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 2);
+    assert.equal(body.tool_execution_status, "tools_executed");
+    assert.equal(body.answer, "Публічний репозиторій прочитано.");
+    assert.equal(requests.length, 2);
+    assert.ok(requests.every(request => !request.headers.Authorization));
+    assert.ok(requests.every(request => request.headers.Accept === "application/vnd.github+json"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
-
 
 
 test("Imperator provisions five specialized workers and delegates to them in parallel", async () => {

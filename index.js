@@ -60,6 +60,7 @@ const SYSTEM_PROMPT = `
 - Не стверджуй, що агент виконав завдання без отриманого й перевіреного результату.
 - Не вигадуй доступ до GitHub чи зовнішніх систем.
 - Якщо GitHub повертає 401, 403 або підозрілий 404, не вгадуй причину: виклич github_diagnostics і спирайся на HTTP-статус, безпечне повідомлення GitHub, request ID та дані rate limit.
+- Відсутність GITHUB_TOKEN — це missing_token, а не HTTP 403: у такому разі прямо скажи, що запит до GitHub не виконувався. Ніколи не вигадуй HTTP-статус, request ID, кількість записів або результати.
 - Не змінюй небезпечні або зовнішні дані без погодження власника.
 - Розрізняй наявність таблиці, наявність агента та реально працюючий функціонал.
 - Якщо не вистачає даних чи доступу, назви точну перешкоду і спосіб її перевірки.
@@ -1713,6 +1714,21 @@ async function executeImperatorTool(db, env, name, args) {
 
     case "github_diagnostics": {
       const ref = args.ref || "feat/imperator-ai-worker-team";
+      if (!env.GITHUB_TOKEN) {
+        return {
+          success: false,
+          token_configured: false,
+          access_mode: "token_missing",
+          repository: GITHUB_REPOSITORY,
+          repository_check: {
+            success: false,
+            failure_class: "missing_token",
+            error: "GITHUB_TOKEN Worker secret is not configured. No GitHub HTTP request was made."
+          },
+          file_check: { attempted: false },
+          checked_at: new Date().toISOString()
+        };
+      }
       const repository = await githubApiRequest(
         env,
         GITHUB_API + "/repos/" + GITHUB_REPOSITORY

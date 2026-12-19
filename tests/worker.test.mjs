@@ -1975,7 +1975,7 @@ test("five specialists can independently read GitHub files with read-only tools"
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     assert.ok(String(url).includes("/contents/index.js?"));
-    assert.equal(options.headers?.Authorization, undefined);
+    assert.equal(options.headers?.Authorization, "Bearer specialist-test-token");
     return new Response(JSON.stringify({
       type: "file",
       path: "index.js",
@@ -2015,6 +2015,7 @@ test("five specialists can independently read GitHub files with read-only tools"
   let coordinatorCalls = 0;
   const env = {
     CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "specialist-test-token",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
       async run(model, options) {

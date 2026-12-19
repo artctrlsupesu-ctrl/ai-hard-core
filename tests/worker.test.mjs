@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+// Node 22 test runner compatibility with the Web APIs provided by Cloudflare Workers.
+globalThis.btoa ??= value => Buffer.from(value, "binary").toString("base64");
+globalThis.atob ??= value => Buffer.from(value, "base64").toString("binary");
+
 const gameRoomSource = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
 const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
 const source = (await readFile(new URL("../index.js", import.meta.url), "utf8"))

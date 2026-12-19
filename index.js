@@ -3228,6 +3228,7 @@ export default {
           tool_calls_made: result.tool_calls_made,
           agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
+          external_actions_performed: result.external_actions_performed || false,
           answer: result.answer,
           answer_metadata: answerMetadata
         });
@@ -3317,6 +3318,7 @@ export default {
           tool_calls_made: result.tool_calls_made,
           agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
+          external_actions_performed: result.external_actions_performed || false,
           answer: result.answer,
           answer_metadata: answerMetadata
         });

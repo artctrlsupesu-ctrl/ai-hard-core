@@ -54,6 +54,15 @@ const SYSTEM_PROMPT = `
 - Аналізувати результати та виявляти помилки.
 - Готувати рішення для власника.
 
+МОВА ТА ЯКІСТЬ ВІДПОВІДЕЙ:
+- Пиши нормативною сучасною українською мовою, грамотно узгоджуй відмінки, роди й числа.
+- Не використовуй російські слова, кальки, суржик або російський синтаксис.
+- Вживай природні українські технічні терміни: «гілка», «запит на злиття», «розгортання», «ключ доступу», «облікові дані», «підлеглий агент».
+- Назви Imperator та AI HARD CORE у звичайному тексті відмінюй граматично; у коді, API, ідентифікаторах і назвах таблиць зберігай точне написання.
+- Не перекладай і не змінюй назви змінних, API-маршрутів, таблиць, команд і назв моделей.
+- Перед відправленням перечитай відповідь і виправ орфографію, пунктуацію, русизми та незграбні конструкції.
+- Відповідай стисло, структуровано й конкретно; не приховуй невизначеність за впевненим тоном.
+
 ПРАВИЛА:
 - Спілкуйся українською.
 - Не вигадуй виконаних дій, доступів, файлів, результатів або стану сервісів.
@@ -72,7 +81,7 @@ const SYSTEM_PROMPT = `
 3. Для нетривіального програмного завдання спочатку оглянь структуру й пов'язані файли, потім залучи спеціалізовану команду через delegate_to_team, а після її висновків сам перевір факти та сформуй узгоджене рішення.
 4. delegate_to_team автоматично розподіляє різні фокуси між Architect, Backend, Frontend, QA та Security. Передавай у evidence_context лише факти, які ти сам отримав через інструменти; якщо матеріалів немає, чесно делегуй концептуальний аналіз без заяв про перевірку коду.
 5. Не делегуй усім агентам одне й те саме: кожен має аналізувати свою спеціалізацію, наводити докази з наданого контексту та окремо позначати невідоме.
-6. Після делегування прочитай усі п'ять результатів. Порівняй їх, вияви суперечності, відкинь непідтверджені твердження й за потреби зроби додаткові інструментальні перевірки. Не копіюй звіти агентів без власного синтезу.
+6. Після делегування прочитай усі шість результатів. Порівняй їх, вияви суперечності, відкинь непідтверджені твердження й за потреби зроби додаткові інструментальні перевірки. Не копіюй звіти агентів без власного синтезу.
 7. Після кожного інструмента перевір його фактичний результат. Помилка, пропуск або відсутній доказ означає, що відповідна частина не виконана.
 8. У фіналі чітко розділяй: що перевірено, що реально змінено, що пройшло тести, що розгорнуто і що ще заблоковано.
 9. Не називай систему готовою лише тому, що HTTP-маршрут відповідає або синтаксис проходить перевірку.
@@ -309,15 +318,16 @@ function extractAnswer(result) {
   return "";
 }
 
-async function callAI(env, model, messages, maxTokens = 2048) {
+async function callAI(env, model, messages, maxTokens = 4096) {
   if (!env.Imperator) {
     throw new Error("Workers AI binding Imperator is missing.");
   }
 
   const result = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages,
+    reasoning_effort: "high",
     chat_template_kwargs: {
-      enable_thinking: false
+      enable_thinking: true
     },
     max_completion_tokens: maxTokens
   });
@@ -459,8 +469,7 @@ async function runTask(db, env, taskId) {
     return error("Assigned agent is missing or inactive.", 409);
   }
 
-  // Атомарно захоплюємо завдання.
-  // Повторний паралельний запуск не пройде.
+  // Атомарно захоплюємо завдання. Повторний паралельний запуск не пройде.
   const update = await db.prepare(`
     UPDATE CoreTasks
     SET status = 'running',
@@ -480,51 +489,112 @@ async function runTask(db, env, taskId) {
     db,
     agentName,
     "task_started",
-    `Розпочато завдання ${taskId}`
+    "Розпочато завдання " + taskId
   );
 
   try {
     const memory = await getMemory(db, agentName);
+    let answer;
+    let execution = null;
+    let completionType = "ai_analysis_only";
 
-    const answer = await callAI(
-      env,
-      resolveWorkersAIModel(agent.model),
-      [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT + `
-ОСОБИСТА РОЛЬ АГЕНТА:
-${agent.role}
+    if (agentName === "Imperator") {
+      // Імператорські завдання виконуються через повний інструментальний цикл,
+      // а не через звичайний текстовий виклик моделі без доступу до інструментів.
+      const snapshot = await getSnapshot(db);
+      const userTask = [
+        "ЗАВДАННЯ:",
+        task.title,
+        "",
+        "ОПИС:",
+        task.description || "Відсутній",
+        "",
+        "ID:",
+        String(task.id),
+        "",
+        "ПРІОРИТЕТ:",
+        String(task.priority),
+        "",
+        "Дотримуйся системних правил щодо використання інструментів, доказів і звітності."
+      ].join("\n");
 
-ОПИС СПЕЦІАЛІЗАЦІЇ:
-${agent.description || "Не вказано."}
+      execution = await runImperatorWithTools(
+        db,
+        env,
+        userTask,
+        snapshot,
+        memory
+      );
+      answer = execution.answer;
+      const failedExecution = [
+        "partial_or_failed",
+        "not_verified",
+        "limit_reached"
+      ].includes(execution.tool_execution_status);
 
-ПАМ'ЯТЬ:
-${JSON.stringify(memory)}
+      if (failedExecution) {
+        await db.prepare(`
+          UPDATE CoreTasks
+          SET status = 'failed',
+              result = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND status = 'running'
+        `).bind(answer, taskId).run();
 
-Виконай аналітичне завдання.
-Поверни результат, висновки та можливі проблеми.
-Не стверджуй, що виконав зовнішні дії, яких не виконував.
-`
-        },
-        {
-          role: "user",
-          content: `
-ЗАВДАННЯ:
-${task.title}
+        await logEvent(
+          db,
+          agentName,
+          "task_failed",
+          "Завдання Імператора не пройшло перевірку інструментального виконання.",
+          {
+            tool_execution_status: execution.tool_execution_status,
+            tool_calls_made: execution.tool_calls_made,
+            agent_runs_made: execution.agent_runs_made || 0,
+            result: answer
+          }
+        );
+        return error(
+          answer + "\n\nСтатус інструментального виконання: " +
+            execution.tool_execution_status + ". Завдання залишено доступним для повторного запуску.",
+          502
+        );
+      }
 
-ОПИС:
-${task.description || "Відсутній"}
-
-ID:
-${task.id}
-
-ПРІОРИТЕТ:
-${task.priority}
-`
-        }
-      ]
-    );
+      completionType = execution.tool_calls_made > 0
+        ? "tool_assisted_analysis"
+        : "ai_analysis_only";
+    } else {
+      answer = await callAI(
+        env,
+        resolveWorkersAIModel(agent.model),
+        [
+          {
+            role: "system",
+            content: SYSTEM_PROMPT +
+              "\nОСОБИСТА РОЛЬ АГЕНТА:\n" + agent.role +
+              "\n\nОПИС СПЕЦІАЛІЗАЦІЇ:\n" + (agent.description || "Не вказано.") +
+              "\n\nПАМ'ЯТЬ:\n" + JSON.stringify(memory) +
+              "\n\nВиконай аналітичне завдання. Поверни результат, висновки та можливі проблеми. Не стверджуй, що виконав зовнішні дії, яких не виконував."
+          },
+          {
+            role: "user",
+            content: [
+              "ЗАВДАННЯ:",
+              task.title,
+              "",
+              "ОПИС:",
+              task.description || "Відсутній",
+              "",
+              "ID:",
+              String(task.id),
+              "",
+              "ПРІОРИТЕТ:",
+              String(task.priority)
+            ].join("\n")
+          }
+        ]
+      );
+    }
 
     await db.prepare(`
       UPDATE CoreTasks
@@ -538,8 +608,14 @@ ${task.priority}
       db,
       agentName,
       "task_analysis_completed",
-      `Аналітичне завдання ${taskId} завершено; зовнішні зміни не виконувалися.`,
-      { result: answer, completion_type: "ai_analysis_only" }
+      "Аналітичне завдання " + taskId + " завершено.",
+      {
+        result: answer,
+        completion_type: completionType,
+        tool_calls_made: execution?.tool_calls_made || 0,
+        tool_execution_status: execution?.tool_execution_status || "not_applicable",
+        agent_runs_made: execution?.agent_runs_made || 0
+      }
     );
 
     return json({
@@ -547,11 +623,13 @@ ${task.priority}
       task_id: taskId,
       agent: agentName,
       status: "analysis_completed",
-      completion_type: "ai_analysis_only",
+      completion_type: completionType,
       external_actions_performed: false,
+      tool_calls_made: execution?.tool_calls_made || 0,
+      tool_execution_status: execution?.tool_execution_status || "not_applicable",
+      agent_runs_made: execution?.agent_runs_made || 0,
       result: answer
     });
-
   } catch (e) {
     await db.prepare(`
       UPDATE CoreTasks
@@ -565,7 +643,7 @@ ${task.priority}
       db,
       agentName,
       "task_failed",
-      `Помилка завдання ${taskId}`,
+      "Помилка завдання " + taskId,
       { error: e.message }
     );
 
@@ -925,7 +1003,7 @@ function githubAccessMode(env) {
   return env.GITHUB_TOKEN ? "authenticated" : "public_unauthenticated";
 }
 
-async function githubReadFile(env, path, ref = "main") {
+async function githubReadFile(env, path, ref = "main", startLine = null, endLine = null) {
   if (!validText(path, 500) || path.startsWith("/") ||
       path.split("/").some(part => !part || part === "." || part === "..")) {
     return { success: false, error: "Invalid repository file path." };
@@ -968,6 +1046,21 @@ async function githubReadFile(env, path, ref = "main") {
   const binary = atob(file.content.replace(/\s/g, ""));
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   const content = new TextDecoder().decode(bytes);
+  const allLines = content.split("\n");
+  let selectedContent = content;
+  let lineStart = 1;
+  let lineEnd = allLines.length;
+  if (startLine !== null || endLine !== null) {
+    lineStart = Number(startLine || 1);
+    lineEnd = Number(endLine || Math.min(allLines.length, lineStart + 199));
+    if (!Number.isInteger(lineStart) || !Number.isInteger(lineEnd) ||
+        lineStart < 1 || lineEnd < lineStart || lineEnd - lineStart > 299 ||
+        lineStart > allLines.length) {
+      return { success: false, error: "Invalid line range; request at most 300 lines." };
+    }
+    selectedContent = allLines.slice(lineStart - 1, lineEnd).join("\n");
+    lineEnd = Math.min(lineEnd, allLines.length);
+  }
   return {
     success: true,
     repository: GITHUB_REPOSITORY,
@@ -976,8 +1069,10 @@ async function githubReadFile(env, path, ref = "main") {
     ref,
     sha: file.sha,
     size: file.size,
-    content: content.slice(0, 12000),
-    truncated: content.length > 12000
+    line_start: lineStart,
+    line_end: lineEnd,
+    content: selectedContent.slice(0, 20000),
+    truncated: selectedContent.length > 20000
   };
 }
 
@@ -1171,6 +1266,125 @@ async function executeApprovedGitHubAction(env, approval) {
   return { success: false, error: "No executor is registered for this approved action type." };
 }
 
+async function githubApplyPatch(env, args) {
+  const baseBranch = args?.base_branch || "feat/imperator-ai-worker-team";
+  const path = typeof args?.path === "string" ? args.path : "";
+  const allowedBranch = [
+    "feat/imperator-ai-worker-team",
+    "feat/void-space-miniapp"
+  ].includes(baseBranch);
+  const workerPath = baseBranch === "feat/imperator-ai-worker-team" &&
+    (path === "index.js" || path === "game-room.js" ||
+      (path.startsWith("tests/") && path.endsWith(".mjs")));
+  const miniAppPath = baseBranch === "feat/void-space-miniapp" &&
+    path === "miniapp/index.html";
+  const allowedPath = workerPath || miniAppPath;
+  if (!env.GITHUB_TOKEN) {
+    return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
+  }
+  if (!allowedBranch) {
+    return { success: false, error: "Automatic patches are limited to the two configured feature branches." };
+  }
+  if (!allowedPath || !validGitHubPath(path)) {
+    return { success: false, error: "This path is outside the automatic patch allowlist." };
+  }
+  if (!["small", "medium"].includes(args.severity)) {
+    return { success: false, error: "Only small or medium fixes can use automatic patching." };
+  }
+  if (!validText(args.expected_sha, 100) || !validText(args.title, 200) ||
+      typeof args.body !== "string" || args.body.length > 10000 ||
+      !Array.isArray(args.replacements) || args.replacements.length < 1 ||
+      args.replacements.length > 8) {
+    return { success: false, error: "Invalid patch metadata or replacement list." };
+  }
+
+  const encodedPath = args.path.split("/").map(encodeURIComponent).join("/");
+  const fileUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/contents/" + encodedPath + "?ref=" + encodeURIComponent(baseBranch);
+  const current = await githubApiRequest(env, fileUrl);
+  if (!current.success) return current;
+  if (current.data?.sha !== args.expected_sha) {
+    return { success: false, failure_class: "stale_file", error: "The source file changed after it was reviewed. Read it again before patching." };
+  }
+  if (typeof current.data?.content !== "string") {
+    return { success: false, error: "GitHub did not return a text file." };
+  }
+
+  const binary = atob(current.data.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  let content = new TextDecoder().decode(bytes);
+  for (let index = 0; index < args.replacements.length; index++) {
+    const item = args.replacements[index];
+    if (!item || !validText(item.old_string, 12000) ||
+        typeof item.new_string !== "string" || item.new_string.length > 12000) {
+      return { success: false, error: "Each replacement requires a non-empty old_string and a bounded new_string." };
+    }
+    const first = content.indexOf(item.old_string);
+    if (first < 0 || content.indexOf(item.old_string, first + item.old_string.length) !== -1) {
+      return { success: false, error: "Replacement " + (index + 1) + " must match exactly once; no commit was made." };
+    }
+    content = content.slice(0, first) + item.new_string +
+      content.slice(first + item.old_string.length);
+  }
+  if (content.length > 180000) {
+    return { success: false, error: "Patched file exceeds the 180 KB safety limit." };
+  }
+
+  const baseRefUrl = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+    "/git/ref/heads/" + baseBranch.split("/").map(encodeURIComponent).join("/");
+  const baseRef = await githubApiRequest(env, baseRefUrl);
+  if (!baseRef.success) return baseRef;
+  const branch = "fix/imperator-auto-" + Date.now();
+  const createdBranch = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/git/refs",
+    "POST",
+    { ref: "refs/heads/" + branch, sha: baseRef.data?.object?.sha }
+  );
+  if (!createdBranch.success) return createdBranch;
+
+  const updated = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/contents/" + encodedPath,
+    "PUT",
+    {
+      message: "fix: " + args.title.slice(0, 150),
+      content: encodeBase64Utf8(content),
+      branch,
+      sha: current.data.sha
+    }
+  );
+  if (!updated.success) {
+    return { ...updated, branch_created: branch, commit_created: false };
+  }
+
+  const pr = await githubApiRequest(
+    env,
+    GITHUB_API + "/repos/" + GITHUB_REPOSITORY + "/pulls",
+    "POST",
+    {
+      title: args.title,
+      head: branch,
+      base: baseBranch,
+      body: args.body + "\n\nАвтоматичний патч Імператора. Перевірки CI мають пройти до злиття. Цей інструмент не зливає PR."
+    }
+  );
+  if (!pr.success) {
+    return { ...pr, branch, commit_sha: updated.data?.commit?.sha || null, pull_request_created: false };
+  }
+  return {
+    success: true,
+    action: "github_apply_patch",
+    severity: args.severity,
+    branch,
+    path: args.path,
+    commit_sha: updated.data?.commit?.sha || null,
+    pull_request_number: pr.data?.number || null,
+    pull_request_url: pr.data?.html_url || null,
+    merged: false
+  };
+}
+
 async function githubListDirectory(env, path = "", ref = "main") {
   if (typeof path !== "string" || path.length > 500 || path.startsWith("/") ||
       path.split("/").some(part => part === "." || part === "..")) {
@@ -1233,6 +1447,12 @@ const IMPERATOR_WORKER_TEAM = [
     role: "AI Software Architect",
     focus: "Архітектура: декомпозиція, межі модулів, контракти API, схема даних, залежності, масштабованість і технічні компроміси.",
     description: "Проєктує архітектуру AI HARD CORE, декомпозицію системи, контракти між модулями, схеми даних та технічні рішення. Перевіряє сумісність і довгострокові наслідки."
+  },
+  {
+    name: "Programmer AI",
+    role: "AI Software Engineer",
+    focus: "Програмування: пошук і відтворення дефектів, аналіз змін, точкові виправлення JavaScript та клієнтського коду, сумісність і регресійні тести.",
+    description: "Спеціалізований програміст Імператора. Перевіряє пов'язані файли й тести, пропонує мінімальні точні патчі для малих і середніх дефектів, виявляє побічні ефекти. Не заявляє про запис або запуск тестів без фактичного підтвердження."
   },
   {
     name: "Backend Developer AI",
@@ -1417,7 +1637,9 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до файлу в репозиторії." },
-        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." },
+        start_line: { type: "integer", description: "Необов'язковий перший рядок фрагмента." },
+        end_line: { type: "integer", description: "Необов'язковий останній рядок фрагмента." }
       },
       required: ["path"]
     }
@@ -1518,7 +1740,7 @@ const IMPERATOR_TOOLS = [
   },
   {
     name: "delegate_to_team",
-    description: "Паралельно передати спільне завдання п'ятьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, backend, frontend, QA, security). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає окремий структурований аналіз; агенти не мають власного GitHub-доступу і не виконують зовнішніх змін.",
+    description: "Паралельно передати спільне завдання шістьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, програмування, backend, frontend, QA, security). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає окремий структурований аналіз; агенти мають read-only доступ до GitHub і не виконують зовнішніх записів.",
     parameters: {
       type: "object",
       properties: {
@@ -1526,6 +1748,34 @@ const IMPERATOR_TOOLS = [
         evidence_context: { type: "string", description: "Необов'язково: перевірені факти, уривки файлів і точні посилання/рядки, які Імператор сам зібрав. Не передавай припущення як факти." }
       },
       required: ["task"]
+    }
+  },
+  {
+    name: "github_apply_patch",
+    description: "Автоматично застосувати невеликий або середній точковий патч до дозволеного файлу, створити окрему fix-гілку й Pull Request до відповідної дозволеної feature-гілки. НІКОЛИ не змінює main і не зливає PR. Перед викликом обов'язково прочитай актуальний файл і передай його точний sha як expected_sha. Заборонено для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних і міграційних змін.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Дозволений шлях: index.js, game-room.js, miniapp/index.html або файл tests/*.mjs." },
+        expected_sha: { type: "string", description: "Точний SHA файлу, отриманий із github_read_file." },
+        base_branch: { type: "string", enum: ["feat/imperator-ai-worker-team", "feat/void-space-miniapp"], description: "Гілка, у якій лежить файл. Для miniapp/index.html використовуй feat/void-space-miniapp." },
+        severity: { type: "string", enum: ["small", "medium"], description: "Оцінка масштабу виправлення. Критичні зміни відхиляються." },
+        replacements: {
+          type: "array",
+          description: "Від 1 до 8 точних замін. Кожен old_string має зустрічатися у файлі рівно один раз.",
+          items: {
+            type: "object",
+            properties: {
+              old_string: { type: "string" },
+              new_string: { type: "string" }
+            },
+            required: ["old_string", "new_string"]
+          }
+        },
+        title: { type: "string", description: "Короткий заголовок Pull Request." },
+        body: { type: "string", description: "Пояснення дефекту, виправлення та перевірок." }
+      },
+      required: ["path", "expected_sha", "severity", "replacements", "title", "body"]
     }
   },
   {
@@ -1574,7 +1824,9 @@ const IMPERATOR_SPECIALIST_TOOLS = [
         type: "object",
         properties: {
           path: { type: "string" },
-          ref: { type: "string" }
+          ref: { type: "string" },
+          start_line: { type: "integer" },
+          end_line: { type: "integer" }
         },
         required: ["path"]
       }
@@ -1595,8 +1847,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       tools: IMPERATOR_SPECIALIST_TOOLS,
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
       parallel_tool_calls: false,
-      chat_template_kwargs: { enable_thinking: false },
-      max_completion_tokens: 1800
+      reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+      max_completion_tokens: 3072
     });
     const choiceMessage = response?.choices?.[0]?.message;
     const topLevelCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];
@@ -1651,7 +1904,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
             result = await githubReadFile(
               env,
               args.path,
-              args.ref || "feat/imperator-ai-worker-team"
+              args.ref || "feat/imperator-ai-worker-team",
+              args.start_line,
+              args.end_line
             );
             if (result.success) {
               filesReviewed.push({
@@ -1689,8 +1944,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
     ],
     tool_choice: "none",
-    chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: 1800
+    reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+    max_completion_tokens: 3072
   });
   const answer = extractAnswer(finalResponse);
   if (!answer) throw new Error("Спеціаліст не сформував підсумковий звіт.");
@@ -1710,7 +1966,13 @@ async function executeImperatorTool(db, env, name, args) {
       return await githubListDirectory(env, args.path || "", args.ref || "feat/imperator-ai-worker-team");
 
     case "github_read_file":
-      return await githubReadFile(env, args.path, args.ref || "feat/imperator-ai-worker-team");
+      return await githubReadFile(
+        env,
+        args.path,
+        args.ref || "feat/imperator-ai-worker-team",
+        args.start_line,
+        args.end_line
+      );
 
     case "github_diagnostics": {
       const ref = args.ref || "feat/imperator-ai-worker-team";
@@ -1769,6 +2031,9 @@ async function executeImperatorTool(db, env, name, args) {
         checked_at: new Date().toISOString()
       };
     }
+
+    case "github_apply_patch":
+      return await githubApplyPatch(env, args);
 
     case "get_system_status":
       return await getSnapshot(db);
@@ -1924,7 +2189,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = []) {
   const messages = [
     {
       role: "system",
@@ -1933,14 +2198,20 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 На будь-яке запитання про власний стан, поточний стан системи, здоров'я ядра або готовність агентів ОБОВ'ЯЗКОВО викликай get_system_status; за потреби також list_agents і list_tasks. Не проси користувача спочатку дозволити таку перевірку.
 Не вигадуй результатів інструментів.
-Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Перед погодженням зміни файлу ОБОВ'ЯЗКОВО прочитай його через github_read_file: для наявного файлу передай його точний sha у expected_sha; для нового файлу передай expected_sha:null. Якщо стан файлу не перевірений, не створюй запит на запис. Після погодження запис дозволено лише якщо GitHub показує той самий стан файлу, який було перевірено. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
-Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
+Для малих і середніх виправлень коду: спочатку делегуй Programmer AI, прочитай точні ділянки файлів і тести, звір його пропозицію з кодом, а потім за потреби виклич github_apply_patch. Для Worker-коду вкажи base_branch feat/imperator-ai-worker-team; для miniapp/index.html — feat/void-space-miniapp. Інструмент створює окрему fix-гілку та Pull Request лише для дозволених файлів; він не змінює main і не зливає PR. Передавай точний expected_sha з github_read_file. Не застосовуй автоматичний патч для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних або міграційних змін: делегуй їх команді та створи request_approval для власника. Усі інші зовнішні або ризиковані GitHub-зміни виконуй лише через request_approval.
+Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає шість спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не шість різних провайдерів. Спеціалісти мають read-only доступ до GitHub; запис виконує лише Імператор через обмежений PR-інструмент.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:
 ${JSON.stringify(memory)}
 `
     },
+    ...(Array.isArray(conversationHistory)
+      ? conversationHistory
+          .filter(item => item && ["user", "assistant"].includes(item.role) &&
+            typeof item.content === "string")
+          .slice(-20)
+      : []),
     { role: "user", content: userMessage }
   ];
 
@@ -1953,7 +2224,7 @@ ${JSON.stringify(memory)}
   // Conversational status questions are factual requests, not small talk.
   const statusQuestion = /(?:який|яка|яке|які)\s+(?:в\s+тебе\s+)?(?:поточний\s+)?стан|як\s+(?:твій|у\s+тебе)\s+стан|стан\s+(?:зараз|наразі|на\s+зараз)/iu.test(userMessage);
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк|telegram|телеграм|бот|cloudflare|worker|вебхук|webhook|dns|домен)/iu.test(userMessage);
-  const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
+  const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
   const operationalAction = /(перевір|перепровір|аудит|проаналіз|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|роби|працюй|виправ|налагод|налаштуй|переглянь|відкрий|провед|дороб|допрацю|заверш|поліпш|покращ|оптиміз)/iu.test(userMessage);
   // In the Command Channel, explicit resume/continue commands are operational
   // instructions: the coordinator must inspect current state before replying.
@@ -1968,8 +2239,9 @@ ${JSON.stringify(memory)}
       tools: IMPERATOR_TOOLS,
       tool_choice: requireToolChoice ? "required" : "auto",
       parallel_tool_calls: false,
-      chat_template_kwargs: { enable_thinking: false },
-      max_completion_tokens: 2048
+      reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+      max_completion_tokens: 4096
     });
 
     const choiceMessage = response?.choices?.[0]?.message;
@@ -2100,8 +2372,9 @@ ${JSON.stringify(memory)}
       { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }
     ],
     tool_choice: "none",
-    chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: 2048
+    reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+    max_completion_tokens: 4096
   });
   const answer = extractAnswer(finalResponse);
   if (!answer) throw new Error("Імператор не сформував підсумкову відповідь.");
@@ -2306,6 +2579,44 @@ async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   }
 }
 
+async function getTelegramConversationHistory(db, chatId, limit = 12) {
+  if (!db || chatId === undefined || chatId === null) return [];
+  try {
+    const response = await db.prepare(`
+      SELECT message, details
+      FROM CoreLogs
+      WHERE agent_name = 'Imperator'
+        AND event_type IN ('telegram_bot_message', 'telegram_chat')
+      ORDER BY id DESC
+      LIMIT 100
+    `).all();
+    const rows = (response.results || []).reverse();
+    const history = [];
+    for (const row of rows) {
+      let details = {};
+      try {
+        details = typeof row.details === "string"
+          ? JSON.parse(row.details)
+          : (row.details || {});
+      } catch {
+        details = {};
+      }
+      const rowChatId = details.telegram_chat_id ?? details.telegram_user_id ?? "";
+      if (String(rowChatId) !== String(chatId)) continue;
+      if (typeof row.message === "string" && row.message.trim()) {
+        history.push({ role: "user", content: row.message.slice(0, 2000) });
+      }
+      if (typeof details.answer === "string" && details.answer.trim()) {
+        history.push({ role: "assistant", content: details.answer.slice(0, 3000) });
+      }
+    }
+    return history.slice(-Math.max(2, Math.min(20, limit)));
+  } catch (e) {
+    console.warn("Telegram conversation history unavailable:", e?.message || "unknown error");
+    return [];
+  }
+}
+
 async function handleTelegramWebhook(request, env) {
   const expectedSecret = await getTelegramWebhookSecret(env);
   const receivedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
@@ -2334,10 +2645,10 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Напиши Play або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
+        "Напиши «Плей» або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
       return json({ ok: true, command: "help" });
     }
-    if (/^(?:play|\/play(?:@\w+)?|грати|почати гру)$/iu.test(text)) {
+    if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(text)) {
       await sendTelegramText(env, chatId,
         "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
         { inline_keyboard: [[{
@@ -2348,22 +2659,34 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, command: "play", mini_app_url: VOID_MINI_APP_URL });
     }
 
+    const senderId = message.from?.id;
+    if (!hasImperatorAccess({ id: senderId }, env)) {
+      await sendTelegramText(env, chatId,
+        "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+      return json({ ok: true, processed: false, reason: "unauthorized_user" });
+    }
+
     const db = env.Allcore_Baza_dannih;
     if (!db) {
       await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");
       return json({ ok: true, degraded: true });
     }
 
-    const [snapshot, memory] = await Promise.all([
+    const [snapshot, memory, conversationHistory] = await Promise.all([
       getSnapshot(db),
-      getMemory(db, "Imperator")
+      getMemory(db, "Imperator"),
+      getTelegramConversationHistory(db, chatId, 12)
     ]);
-    const result = await runImperatorWithTools(db, env, text, snapshot, memory);
+    const result = await runImperatorWithTools(
+      db, env, text, snapshot, memory, conversationHistory
+    );
     await logEvent(db, "Imperator", "telegram_bot_message", text, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
       update_id: update.update_id,
-      tool_calls_made: result.tool_calls_made
+      tool_calls_made: result.tool_calls_made,
+      tool_execution_status: result.tool_execution_status,
+      answer: String(result.answer || "").slice(0, 12000)
     });
     await sendTelegramText(env, chatId, result.answer);
     return json({
@@ -2674,7 +2997,7 @@ export default {
       return json({
         system: "AI HARD CORE",
         coordinator: "Imperator",
-        version: "2.1",
+        version: "2.2",
         status: "online"
       });
     }
@@ -2692,7 +3015,7 @@ export default {
 
       return json({
         system: "AI HARD CORE",
-        version: "2.1",
+        version: "2.2",
         status: ready ? "ready" : "degraded",
         checks: {
           database: snapshot.database_connected,
@@ -2857,21 +3180,39 @@ export default {
       if (!hasImperatorAccess(telegramAuth.user, env)) {
         return error("Imperator access is restricted to the owner and authorized delegates.", 403);
       }
+      if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(body.message.trim())) {
+        return json({
+          success: true,
+          system: "AI HARD CORE",
+          agent: "Imperator",
+          answer: "Запускаю VOID.",
+          command: "play",
+          launch_game: true,
+          tool_calls_made: 0,
+          agent_runs_made: 0,
+          tool_execution_status: "not_required"
+        });
+      }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
       try {
-        const [snapshot, memory] = await Promise.all([
-          getSnapshot(db), getMemory(db, "Imperator")
+        const [snapshot, memory, conversationHistory] = await Promise.all([
+          getSnapshot(db),
+          getMemory(db, "Imperator"),
+          getTelegramConversationHistory(db, telegramAuth.user.id, 12)
         ]);
-        const result = await runImperatorWithTools(db, env, body.message, snapshot, memory);
+        const result = await runImperatorWithTools(
+          db, env, body.message, snapshot, memory, conversationHistory
+        );
         const answerMetadata = detectFileMetadata(
           new TextEncoder().encode(result.answer),
           "response.txt"
         );
         await logEvent(db, "Imperator", "telegram_chat", body.message, {
           telegram_user_id: telegramAuth.user.id,
-          answer: result.answer,
+          answer: String(result.answer || "").slice(0, 12000),
           tool_calls_made: result.tool_calls_made,
+          tool_execution_status: result.tool_execution_status,
           agent_runs_made: result.agent_runs_made || 0
         });
         return json({

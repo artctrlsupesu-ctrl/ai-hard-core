@@ -541,7 +541,7 @@ test("private GitHub read-only tools authenticate with the configured Worker tok
 });
 
 
-test("Imperator provisions five specialized workers and delegates to them in parallel", async () => {
+test("Imperator provisions six specialized workers and delegates to them in parallel", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -663,26 +663,26 @@ test("Imperator provisions five specialized workers and delegates to them in par
   assert.equal(body.success, true);
   assert.match(body.answer, /^Команда завершила аналіз\./);
   for (const name of [
-    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
     "QA Engineer AI", "Security Engineer AI"
   ]) {
     assert.ok(body.answer.includes(name), "final answer should include " + name);
   }
   assert.equal(body.tool_calls_made, 1);
-  assert.equal(body.agent_runs_made, 5);
+  assert.equal(body.agent_runs_made, 6);
   assert.equal(coordinatorCalls, 1);
-  assert.equal(workerCalls, 5);
-  assert.equal(workerTasks.length, 5);
+  assert.equal(workerCalls, 6);
+  assert.equal(workerTasks.length, 6);
   assert.ok(workerTasks.every(task => task.includes("Перевірений факт: index.js")));
   for (const focus of [
-    "Архітектура:", "Backend:", "Frontend та UX:", "QA:", "Security:"
+    "Архітектура:", "Програмування:", "Backend:", "Frontend та UX:", "QA:", "Security:"
   ]) {
     assert.equal(workerTasks.filter(task => task.includes(focus)).length, 1, focus);
   }
-  assert.equal(teamMessages, 5);
-  assert.equal(agents.size, 6);
+  assert.equal(teamMessages, 6);
+  assert.equal(agents.size, 7);
   for (const name of [
-    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
     "QA Engineer AI", "Security Engineer AI"
   ]) {
     assert.equal(agents.has(name), true, name);
@@ -918,6 +918,66 @@ test("approved GitHub pull request action creates a PR from a feature branch", a
   }
 });
 
+
+test("Mini App Play command returns a game-launch signal without invoking AI", async () => {
+  const botToken = "configured-bot-token";
+  const params = new URLSearchParams();
+  params.set("auth_date", String(Math.floor(Date.now() / 1000)));
+  params.set("user", JSON.stringify({ id: 7, first_name: "Owner" }));
+  const checkString = [...params.entries()]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\n");
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const secret = await crypto.subtle.sign(
+    "HMAC",
+    baseKey,
+    new TextEncoder().encode(botToken)
+  );
+  const signingKey = await crypto.subtle.importKey(
+    "raw",
+    secret,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC",
+    signingKey,
+    new TextEncoder().encode(checkString)
+  );
+  params.set("hash", [...new Uint8Array(digest)]
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join(""));
+
+  let aiCalls = 0;
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Плей", initData: params.toString() })
+    }),
+    {
+      CosmosAsterionBot: botToken,
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
+      Imperator: { async run() { aiCalls++; throw new Error("AI must not run for Play."); } }
+    }
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.command, "play");
+  assert.equal(body.launch_game, true);
+  assert.equal(body.answer, "Запускаю VOID.");
+  assert.equal(body.tool_execution_status, "not_required");
+  assert.equal(aiCalls, 0);
+});
 
 test("Telegram Mini App can send signed initData in a simple text/plain JSON POST", async () => {
   const response = await worker.fetch(
@@ -1714,7 +1774,7 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
             message_id: 2,
             from: { id: 7 },
             chat: { id: 42, type: "private" },
-            text: "Play"
+            text: "Плей"
           }
         })
       }),
@@ -1739,6 +1799,54 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
   }
 });
 
+
+test("Telegram bot refuses ordinary messages from users without Imperator access", async () => {
+  const originalFetch = globalThis.fetch;
+  let sendCalls = 0;
+  globalThis.fetch = async () => {
+    sendCalls++;
+    return new Response(JSON.stringify({
+      ok: true,
+      result: { message_id: 101, chat: { id: 42 } }
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  let aiCalls = 0;
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 125,
+          message: {
+            message_id: 3,
+            from: { id: 999 },
+            chat: { id: 42, type: "private" },
+            text: "Перевір код"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        IMPERATOR_OWNER_TELEGRAM_ID: "7",
+        Allcore_Baza_dannih: { prepare: () => { throw new Error("D1 must not be touched"); } },
+        Imperator: { async run() { aiCalls++; throw new Error("AI must not run"); } }
+      }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.processed, false);
+    assert.equal(body.reason, "unauthorized_user");
+    assert.equal(sendCalls, 1);
+    assert.equal(aiCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("Telegram bot forwards ordinary text to Imperator and sends the AI answer", async () => {
   const tableNames = [
@@ -1767,6 +1875,22 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
           is_active: 1
         }] };
       }
+      if (this.sql.includes("FROM CoreLogs")) return { results: [
+        {
+          message: "Ти вже перевірив доступ?",
+          details: JSON.stringify({
+            telegram_chat_id: 42,
+            answer: "Так, доступ до системи перевірено."
+          })
+        },
+        {
+          message: "Чуже повідомлення",
+          details: JSON.stringify({
+            telegram_chat_id: 999,
+            answer: "Цей контекст не можна показувати."
+          })
+        }
+      ] };
       if (this.sql.includes("FROM CoreMemory") ||
           this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
       throw new Error("Unexpected all query: " + this.sql);
@@ -1793,10 +1917,22 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
     const env = {
       CosmosAsterionBot: "configured-bot-token",
       TELEGRAM_WEBHOOK_SECRET: "test-secret",
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
       Allcore_Baza_dannih: db,
       Imperator: {
         async run(model, options) {
           assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+          assert.equal(options.reasoning_effort, "high");
+          assert.equal(options.chat_template_kwargs?.enable_thinking, true);
+          assert.ok(options.messages.some(message =>
+            message.role === "user" && message.content === "Ти вже перевірив доступ?"
+          ));
+          assert.ok(options.messages.some(message =>
+            message.role === "assistant" && message.content === "Так, доступ до системи перевірено."
+          ));
+          assert.ok(!options.messages.some(message =>
+            message.content === "Цей контекст не можна показувати."
+          ));
           assert.ok(options.messages.some(message =>
             message.role === "user" && message.content === "Привіт, Імператоре"
           ));
@@ -1960,27 +2096,36 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
 });
 
 
-test("run_task records AI analysis separately from verified external completion", async () => {
+test("run_task gives Imperator the tool engine and records analysis-only tasks honestly", async () => {
   const task = {
     id: 71, title: "Перевірити архітектуру", description: "Лише аналіз",
     assigned_agent: "Imperator", priority: 3, status: "pending"
   };
   const agent = {
     id: 1, name: "Imperator", role: "Coordinator",
-    model: "Workers AI or task", description: "", is_active: 1
+    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
   };
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
   const taskStatuses = [];
   class MockStatement {
     constructor(sql) { this.sql = sql; this.values = []; }
     bind(...values) { this.values = values; return this; }
     async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (this.sql.includes("FROM CoreTasks")) return { ...task };
       if (this.sql.includes("FROM Agents")) return agent;
       throw new Error("Unexpected first query: " + this.sql);
     }
     async all() {
-      if (this.sql.includes("FROM CoreMemory") ||
-          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [agent] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
       throw new Error("Unexpected all query: " + this.sql);
     }
     async run() {
@@ -1993,12 +2138,18 @@ test("run_task records AI analysis separately from verified external completion"
       return { meta: { changes: 1, last_row_id: 1 } };
     }
   }
+  let aiCalls = 0;
   const env = {
     CORE_ACCESS_KEY: "correct-key",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
-      async run(model) {
+      async run(model, options) {
+        aiCalls++;
         assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+        assert.equal(options.reasoning_effort, "high");
+        assert.equal(options.chat_template_kwargs?.enable_thinking, true);
+        assert.ok(options.tools.some(tool => tool.function?.name === "github_apply_patch"));
+        assert.equal(options.tool_choice, "auto");
         return {
           choices: [{ message: { role: "assistant", content: "Аналіз готовий; код не змінювався." } }]
         };
@@ -2017,10 +2168,122 @@ test("run_task records AI analysis separately from verified external completion"
   assert.equal(body.status, "analysis_completed");
   assert.equal(body.completion_type, "ai_analysis_only");
   assert.equal(body.external_actions_performed, false);
+  assert.equal(body.tool_execution_status, "not_required");
+  assert.equal(body.tool_calls_made, 0);
+  assert.equal(aiCalls, 1);
   assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
 });
 
-test("five specialists can independently read GitHub files with read-only tools", async () => {
+test("run_task reports missing Worker GitHub token instead of hallucinating a repository diagnosis", async () => {
+  const task = {
+    id: 72, title: "Перевірити GitHub код",
+    description: "Прочитай miniapp/index.html у приватному репозиторії та знайди причину помилки.",
+    assigned_agent: "Imperator", priority: 5, status: "pending"
+  };
+  const agent = {
+    id: 1, name: "Imperator", role: "Coordinator",
+    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+  };
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  const taskStatuses = [];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      if (this.sql.includes("FROM CoreTasks")) return { ...task };
+      if (this.sql.includes("FROM Agents")) return agent;
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [agent] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() {
+      if (this.sql.includes("UPDATE CoreTasks")) {
+        const status = this.sql.includes("status = 'failed'")
+          ? "failed"
+          : this.sql.includes("status = 'running'") ? "running" : "unknown";
+        taskStatuses.push(status);
+      }
+      return { meta: { changes: 1, last_row_id: 1 } };
+    }
+  }
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("No GitHub request should be sent without GITHUB_TOKEN.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        assert.equal(model, "@cf/zai-org/glm-4.7-flash");
+        assert.equal(options.reasoning_effort, "high");
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "required");
+          return {
+            choices: [{ message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{
+                id: "github-diagnostics",
+                type: "function",
+                function: { name: "github_diagnostics", arguments: "{}" }
+              }]
+            } }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "github-diagnostics"
+        );
+        assert.ok(toolMessage);
+        const diagnostic = JSON.parse(toolMessage.content);
+        assert.equal(diagnostic.token_configured, false);
+        assert.equal(diagnostic.repository_check.failure_class, "missing_token");
+        return {
+          choices: [{ message: {
+            role: "assistant",
+            content: "GitHub доступ заблокований: у Worker не налаштовано GITHUB_TOKEN."
+          } }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/tasks/72/run", {
+        method: "POST",
+        headers: { Authorization: "Bearer correct-key" }
+      }),
+      env
+    );
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.success, false);
+    assert.match(body.error, /GITHUB_TOKEN/);
+    assert.deepEqual(taskStatuses, ["running", "failed"]);
+    assert.equal(githubCalls, 0);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("six specialists can independently read GitHub files with read-only tools", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
   const specialistCallIds = new Map();
@@ -2172,10 +2435,10 @@ test("five specialists can independently read GitHub files with read-only tools"
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.agent_runs_made, 5, JSON.stringify(body));
-    assert.equal(specialistToolCalls, 5);
-    assert.equal(specialistCalls.size, 5);
-    assert.equal(savedReports, 5);
+    assert.equal(body.agent_runs_made, 6, JSON.stringify(body));
+    assert.equal(specialistToolCalls, 6);
+    assert.equal(specialistCalls.size, 6);
+    assert.equal(savedReports, 6);
     assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
     assert.match(body.answer, /verified-specialist-file-sha/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);
@@ -2184,6 +2447,106 @@ test("five specialists can independently read GitHub files with read-only tools"
   }
 });
 
+
+test("Imperator automatic patch tool rejects protected paths without calling GitHub", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("Protected paths must be rejected before any GitHub request.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "test-token",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          assert.ok(options.tools.some(tool => tool.function?.name === "github_apply_patch"));
+          return {
+            choices: [{ message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{
+                id: "unsafe-auto-patch",
+                type: "function",
+                function: {
+                  name: "github_apply_patch",
+                  arguments: JSON.stringify({
+                    path: ".github/workflows/deploy-worker.yml",
+                    expected_sha: "expected-sha",
+                    severity: "small",
+                    replacements: [{ old_string: "before", new_string: "after" }],
+                    title: "Unsafe workflow patch",
+                    body: "Must be rejected."
+                  })
+                }
+              }]
+            } }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "unsafe-auto-patch"
+        );
+        assert.ok(toolMessage);
+        const result = JSON.parse(toolMessage.content);
+        assert.equal(result.success, false);
+        assert.match(result.error, /allowlist/);
+        return { choices: [{ message: { role: "assistant", content: "Зміни не виконано." } }] };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Виправ код у workflow." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 0);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("GitHub diagnostics preserve safe 403 evidence without exposing the token", async () => {
   const tableNames = [
@@ -2473,7 +2836,7 @@ test("GitHub diagnostics identify a missing Worker token without probing a priva
         const diagnostic = JSON.parse(toolMessage.content);
         assert.equal(diagnostic.success, false);
         assert.equal(diagnostic.token_configured, false);
-        assert.equal(diagnostic.access_mode, "public_unauthenticated");
+        assert.equal(diagnostic.access_mode, "token_missing");
         assert.equal(diagnostic.repository_check.failure_class, "missing_token");
         assert.equal(diagnostic.file_check.attempted, false);
         return {

@@ -1,0 +1,188 @@
+name: Imperator Code Watch
+
+on:
+  push:
+    branches:
+      - feat/imperator-ai-worker-team
+      - feat/void-space-miniapp
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Feature branch to audit"
+        required: true
+        type: choice
+        options:
+          - feat/imperator-ai-worker-team
+          - feat/void-space-miniapp
+
+permissions:
+  contents: read
+  issues: write
+  statuses: write
+
+concurrency:
+  group: imperator-code-watch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Audit changed code with Imperator and the specialist team
+        uses: actions/github-script@v7
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+          IMPERATOR_API_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+        with:
+          script: |
+            const allowed = ['feat/imperator-ai-worker-team', 'feat/void-space-miniapp'];
+            const branch = context.eventName === 'push'
+              ? context.ref.replace('refs/heads/', '')
+              : String(context.payload.inputs?.branch || '');
+            if (!allowed.includes(branch)) {
+              core.setFailed('Unsupported audit branch: ' + branch);
+              return;
+            }
+
+            const sha = context.eventName === 'push'
+              ? context.sha
+              : (await github.rest.repos.getBranch({
+                  ...context.repo,
+                  branch
+                })).data.commit.sha;
+
+            const key = process.env.CORE_ACCESS_KEY;
+            if (!key) {
+              core.setFailed('CORE_ACCESS_KEY is not available to the code-watch workflow.');
+              return;
+            }
+            core.setSecret(key);
+
+            const { data: priorStatuses } = await github.rest.repos.listCommitStatusesForRef({
+              ...context.repo,
+              ref: sha
+            });
+            if (priorStatuses.some(status =>
+              status.context === 'imperator/code-watch' && status.state === 'success'
+            )) {
+              core.info('This commit already passed Imperator code watch.');
+              return;
+            }
+
+            const { data: commit } = await github.rest.repos.getCommit({
+              ...context.repo,
+              ref: sha
+            });
+            const files = (commit.files || []).slice(0, 10);
+            if (!files.length) {
+              core.info('No changed files were returned for this commit.');
+              return;
+            }
+
+            const diffContext = files.map(file => {
+              const patch = typeof file.patch === 'string' ? file.patch.slice(0, 400) : '[diff unavailable; read the file from GitHub]';
+              return [
+                'FILE: ' + file.filename,
+                'STATUS: ' + file.status,
+                'CHANGES: +' + file.additions + ' / -' + file.deletions,
+                'PATCH:',
+                patch
+              ].join('\n');
+            }).join('\n\n').slice(0, 2200);
+
+            const prompt = [
+              'Проведи автономний аудит коду після нового коміту.',
+              'РЕПОЗИТОРІЙ: ' + context.repo.owner + '/' + context.repo.repo,
+              'ГІЛКА: ' + branch,
+              'COMMIT: ' + sha,
+              'ЗМІНЕНІ ФАЙЛИ ТА DIFF:',
+              diffContext,
+              '',
+              'Обов’язково перевір фактичний код через GitHub-інструменти, прочитай пов’язані файли й тести.',
+              'Залучи Programmer AI та релевантних спеціалістів.',
+              'Класифікуй знайдені проблеми: малі, середні або критичні.',
+              'Для малих/середніх дефектів підготуй точковий патч через github_apply_patch і окремий Pull Request. Для Worker-файлів base_branch=feat/imperator-ai-worker-team; для miniapp/index.html base_branch=feat/void-space-miniapp.',
+              'Критичні, безпекові, секретні, CI/CD, конфігураційні та схемні проблеми не виправляй автоматичним патчем: сформуй кооперативний план Імператора й команди.',
+              'Не змінюй main, не зливай PR, не вигадуй результати тестів і не заявляй про виправлення без підтвердженого GitHub-результату.'
+            ].join('\n');
+
+            // The Worker deploy and this push-triggered audit run in parallel.
+            // Wait until the new Worker version is live before invoking its tools.
+            let workerReady = false;
+            for (let attempt = 0; attempt < 18; attempt++) {
+              try {
+                const health = await fetch(process.env.IMPERATOR_API_URL + '/');
+                const healthData = await health.json().catch(() => ({}));
+                if (health.ok && healthData.version === '2.2') {
+                  workerReady = true;
+                  break;
+                }
+              } catch {}
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            if (!workerReady) {
+              throw new Error('Worker version 2.2 did not become healthy within 90 seconds.');
+            }
+
+            const response = await fetch(process.env.IMPERATOR_API_URL + '/chat', {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + key,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ message: prompt })
+            });
+            const result = await response.json().catch(() => ({}));
+            const toolCalls = Number(result.tool_calls_made || 0);
+            const toolStatus = result.tool_execution_status || 'missing';
+            const answer = String(result.answer || result.error || 'Imperator returned no report.');
+            const passed = response.ok && toolCalls > 0 && toolStatus === 'tools_executed';
+
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha,
+              state: passed ? 'success' : 'failure',
+              context: 'imperator/code-watch',
+              description: passed
+                ? 'Imperator completed evidence-based code audit.'
+                : 'Imperator code audit is blocked or incomplete.'
+            });
+
+            if (!passed) {
+              const title = '[CRITICAL] Imperator code watch blocked on ' + branch;
+              const { data: openIssues } = await github.rest.issues.listForRepo({
+                ...context.repo,
+                state: 'open',
+                per_page: 100
+              });
+              let issue = openIssues.find(item => !item.pull_request && item.title === title);
+              if (!issue) {
+                const created = await github.rest.issues.create({
+                  ...context.repo,
+                  title,
+                  body: [
+                    'Автоматичний аудит коду не завершив перевірку.',
+                    'Branch: ' + branch,
+                    'Commit: ' + sha,
+                    'Worker HTTP: ' + response.status,
+                    'Tool calls: ' + toolCalls,
+                    'Tool status: ' + toolStatus,
+                    '',
+                    answer
+                  ].join('\n')
+                });
+                issue = created.data;
+              } else {
+                await github.rest.issues.createComment({
+                  ...context.repo,
+                  issue_number: issue.number,
+                  body: 'Повторна перевірка для commit ' + sha + ':\n\n' + answer
+                });
+              }
+              core.setFailed('Imperator audit did not complete; routed to issue #' + issue.number + '.');
+              return;
+            }
+
+            core.info('Imperator audit completed. Tool calls: ' + toolCalls + '; status: ' + toolStatus + '.');
+            core.info(answer.slice(0, 5000));

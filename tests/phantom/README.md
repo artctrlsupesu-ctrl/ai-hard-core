@@ -1,0 +1,47 @@
+# AI HARD CORE — Phantom Lab
+
+Phantom Lab is a local, deterministic integration-test environment for the Worker.
+It replaces Cloudflare D1, Workers AI, Durable Objects, and Telegram Bot API with
+in-memory test doubles. It is intentionally incapable of reaching production
+Cloudflare resources or sending messages to real Telegram users.
+
+## Run
+
+Requires Node.js 22:
+
+```sh
+node --test tests/phantom/*.test.mjs
+```
+
+Run the full repository suite as usual:
+
+```sh
+node --test
+```
+
+## Isolation guarantees
+
+- Uses the `phantom.local` host in test requests.
+- Uses synthetic Telegram IDs and a synthetic bot token.
+- Uses an in-memory D1 substitute; no real database binding is loaded.
+- Uses deterministic Workers AI responses; no model request is sent.
+- Uses a fake Telegram Bot API that intercepts only `api.telegram.org` requests
+  during the test and restores the original fetch implementation afterward.
+- Uses an in-memory Durable Object namespace.
+- Never reads repository secrets or Cloudflare credentials.
+- Does not change `game-room.js`, Mini App assets, or the frozen VOID 1.0.0 baseline.
+
+## Current coverage
+
+- Core readiness and capability reporting.
+- Authentication gates for Telegram webhook status/setup.
+- Signed Telegram Mini App owner identity.
+- Player room-ticket signing and room binding.
+- Safe Telegram webhook setup against the fake Bot API.
+
+## Extension rules
+
+Add a regression test before changing a behavior. Keep all test identities and
+secrets synthetic. Do not add a deployment command or production URL to this lab.
+Any test requiring real Telegram, Cloudflare, D1, or Workers AI access belongs in
+a separately approved staging smoke-test workflow, never in Phantom Lab.

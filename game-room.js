@@ -203,15 +203,46 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || data.type !== "move") return;
+    if (!data || !["move", "eject"].includes(data.type)) return;
 
     const now = Date.now();
     const sinceLastInput = now - (player.lastUpdate || now);
-    if (sinceLastInput < 35) return;
-    const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
+    if (sinceLastInput < (data.type === "eject" ? 250 : 35)) return;
     const dx = clamp(Number(data.dx), -1, 1);
     const dy = clamp(Number(data.dy), -1, 1);
     const magnitude = Math.hypot(dx, dy);
+
+    if (data.type === "eject") {
+      if (player.mass < 15 || magnitude < 0.001) return;
+      const pellets = await this.getPellets();
+      const nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
+      const nx = dx / magnitude;
+      const ny = dy / magnitude;
+      const radius = 10 + Math.sqrt(player.mass) * 1.7;
+      pellets.push({
+        id: nextId,
+        x: clamp(player.x + nx * (radius + 12), 3, WORLD.width - 3),
+        y: clamp(player.y + ny * (radius + 12), 3, WORLD.height - 3),
+        r: 6,
+        color: player.color
+      });
+      player.mass -= 5;
+      player.lastUpdate = now;
+      socket.serializeAttachment(player);
+      await this.ctx.storage.put("pellets", pellets);
+      this.pelletsDirty = true;
+      this.broadcast({
+        type: "state",
+        server_time: now,
+        players: this.getPlayers().map(item => item.id === player.id ? player : item),
+        pellets
+      });
+      this.lastBroadcastAt = now;
+      this.pelletsDirty = false;
+      return;
+    }
+
+    const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
     const speed = (data.boost === true ? 310 : 230) / Math.sqrt(Math.max(1, player.mass / 10));
     if (magnitude > 0.001) {
       player.x = clamp(player.x + (dx / magnitude) * speed * elapsed, 0, WORLD.width);

@@ -39,11 +39,14 @@ export class GameRoom {
       return new Response("WebSocket upgrade required", { status: 426 });
     }
 
-    const userId = request.headers.get("X-Game-User-Id") || "";
-    const name = safeName(request.headers.get("X-Game-Name")) || "Pilot";
-    if (!/^\d{1,24}$/.test(userId)) {
-      return new Response("Unauthorized", { status: 401 });
+    const url = new URL(request.url);
+    const ticket = url.searchParams.get("ticket");
+    const identity = await verifyGameTicket(ticket, this.env.CORE_ACCESS_KEY);
+    if (!identity || identity.room !== url.searchParams.get("room")) {
+      return new Response("Invalid or expired game ticket", { status: 401 });
     }
+    const userId = String(identity.user_id);
+    const name = safeName(identity.name) || "Pilot";
     if (this.sockets.size >= MAX_PLAYERS) {
       return new Response("Room is full", { status: 409 });
     }

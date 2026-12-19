@@ -1,6 +1,28 @@
 const MAX_PLAYERS = 32;
 const WORLD = { width: 2600, height: 1800 };
-const PELLET_COUNT = 260;
+const PELLET_COUNT = 220;
+const BASE_MASS = 32;
+const PELLET_MASS = 1.2;
+const BOOSTER_COSTS = Object.freeze({ magnet: 18, shield: 24, surge: 22, harvest: 28, pulse: 35, phase: 30 });
+const BOOSTER_DURATIONS = Object.freeze({ magnet: 6500, shield: 5500, surge: 3500, harvest: 7000, pulse: 18000, phase: 4500 });
+
+export function massDecayRate(mass) {
+  const value = Math.max(BASE_MASS, Number(mass) || BASE_MASS);
+  if (value <= BASE_MASS) return 0;
+  if (value < 500) return Math.pow(value / 500, 1.3);
+  if (value < 1000) return Math.pow(value / 500, 2);
+  if (value < 10000) return 4 * Math.pow(value / 1000, Math.log(12.5) / Math.log(10));
+  return 50 * Math.pow(value / 10000, 1.1);
+}
+
+export function decayMass(mass, seconds) {
+  const value = Math.max(BASE_MASS, Number(mass) || BASE_MASS);
+  return Math.max(BASE_MASS, value - massDecayRate(value) * Math.max(0, Number(seconds) || 0));
+}
+
+function radiusForMass(mass) {
+  return Math.max(8, Math.sqrt(Math.max(1, Number(mass) || 1)) * 5.2);
+}
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 
 function base64UrlEncode(bytes) {
@@ -98,9 +120,9 @@ export class GameRoom {
     }).filter(player => player && player.id);
   }
 
-  async recordPelletRewards(player, count) {
+  async ensureProfileTable() {
     const db = this.env.Allcore_Baza_dannih;
-    if (!db || count <= 0) return;
+    if (!db) return false;
     if (!this.profileTableReady) {
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
@@ -115,21 +137,87 @@ export class GameRoom {
       `).run();
       this.profileTableReady = true;
     }
-    await db.prepare(`
-      INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET
-        display_name = excluded.display_name,
-        xp = VoidPlayerProfiles.xp + excluded.xp,
-        coins = VoidPlayerProfiles.coins + excluded.coins,
-        pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
-        mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
-        updated_at = CURRENT_TIMESTAMP
-    `).bind(player.id, player.name, count, count * 2, count, count * 0.16).run();
+    return true;
+  }
+
+  async getPlayerProfile(userId) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db || !await this.ensureProfileTable()) return { coins: 0, xp: 0 };
     return await db.prepare(`
       SELECT display_name, xp, coins, pellets_collected, mass_gained
       FROM VoidPlayerProfiles WHERE user_id = ?
-    `).bind(player.id).first();
+    `).bind(String(userId)).first() || { coins: 0, xp: 0 };
+  }
+
+  async recordPelletRewards(player, count) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db || count <= 0) return null;
+    await this.ensureProfileTable();
+    await db.prepare(`
+      INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
+      VALUES (?, ?, ?, CAST(? / 5 AS INTEGER), ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        display_name = excluded.display_name,
+        xp = VoidPlayerProfiles.xp + excluded.xp,
+        coins = VoidPlayerProfiles.coins +
+          CAST((VoidPlayerProfiles.pellets_collected + excluded.pellets_collected) / 5 AS INTEGER) -
+          CAST(VoidPlayerProfiles.pellets_collected / 5 AS INTEGER),
+        pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
+        mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(player.id, player.name, count, count, count, count * PELLET_MASS).run();
+    return await this.getPlayerProfile(player.id);
+  }
+
+  async savePlayerCoins(player) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db) return;
+    await this.ensureProfileTable();
+    await db.prepare(`
+      INSERT INTO VoidPlayerProfiles (user_id, display_name, coins)
+      VALUES (?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET coins = excluded.coins, updated_at = CURRENT_TIMESTAMP
+    `).bind(player.id, player.name, Math.max(0, Math.floor(player.coins || 0))).run();
+  }
+
+  async activateBooster(socket, player, id) {
+    if (!Object.hasOwn(BOOSTER_COSTS, id)) return;
+    const now = Date.now();
+    player.boosters ||= {};
+    const activeUntil = Number(player.boosters[id]) || 0;
+    const cost = BOOSTER_COSTS[id];
+    if (activeUntil > now || Number(player.coins || 0) < cost) {
+      try { socket.send(JSON.stringify({ type: "booster_error", reason: activeUntil > now ? "cooldown" : "not_enough_coins" })); } catch {}
+      return;
+    }
+    player.coins = Math.max(0, Number(player.coins || 0) - cost);
+    player.boosters[id] = now + BOOSTER_DURATIONS[id];
+    if (id === "pulse") {
+      const pellets = await this.getPellets();
+      let gained = 0;
+      for (let i = pellets.length - 1; i >= 0 && gained < 8; i--) {
+        const pellet = pellets[i];
+        if (Math.hypot(player.x - pellet.x, player.y - pellet.y) <= 150) {
+          pellets.splice(i, 1);
+          gained++;
+        }
+      }
+      player.mass = Math.min(100000, player.mass + gained * PELLET_MASS);
+      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
+      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+      await this.ctx.storage.put("pellets", pellets);
+      this.pelletsDirty = true;
+    }
+    await this.savePlayerCoins(player);
+    socket.serializeAttachment(player);
+    this.broadcast({
+      type: "state",
+      server_time: now,
+      players: this.getPlayers(),
+      ...(this.pelletsDirty ? { pellets: await this.getPellets() } : {})
+    });
+    this.pelletsDirty = false;
+    try { socket.send(JSON.stringify({ type: "profile", profile: await this.getPlayerProfile(player.id) })); } catch {}
   }
 
   fetch(request) {
@@ -154,6 +242,7 @@ export class GameRoom {
     if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
     const pellets = await this.getPellets();
+    const profile = await this.getPlayerProfile(userId);
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -162,7 +251,9 @@ export class GameRoom {
       name: safeName(identity.name) || "Pilot",
       x: 1300 + (Math.random() - 0.5) * 240,
       y: 900 + (Math.random() - 0.5) * 240,
-      mass: 10,
+      mass: BASE_MASS,
+      coins: Math.max(0, Number(profile.coins) || 0),
+      boosters: { magnet: 0, shield: 0, surge: 0, harvest: 0, pulse: 0, phase: 0 },
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
       lastUpdate: Date.now()
     };
@@ -203,16 +294,23 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || data.type !== "move") return;
+    if (!data || !["move", "booster"].includes(data.type)) return;
+    if (data.type === "booster") {
+      await this.activateBooster(socket, player, data.id);
+      return;
+    }
 
     const now = Date.now();
     const sinceLastInput = now - (player.lastUpdate || now);
     if (sinceLastInput < 35) return;
-    const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
+    const elapsed = clamp(sinceLastInput, 0, 1000) / 1000;
     const dx = clamp(Number(data.dx), -1, 1);
     const dy = clamp(Number(data.dy), -1, 1);
     const magnitude = Math.hypot(dx, dy);
-    const speed = (data.boost === true ? 310 : 230) / Math.sqrt(Math.max(1, player.mass / 10));
+    player.boosters ||= {};
+    const active = id => (Number(player.boosters[id]) || 0) > now;
+    const speed = 60 * (2.8 / (1 + Math.sqrt(Math.max(1, player.mass)) / 26)) *
+      (data.boost === true ? 1.45 : 1) * (active("surge") ? 1.18 : 1);
     if (magnitude > 0.001) {
       player.x = clamp(player.x + (dx / magnitude) * speed * elapsed, 0, WORLD.width);
       player.y = clamp(player.y + (dy / magnitude) * speed * elapsed, 0, WORLD.height);
@@ -220,7 +318,17 @@ export class GameRoom {
     player.lastUpdate = now;
 
     const pellets = await this.getPellets();
-    const radius = 10 + Math.sqrt(player.mass) * 1.7;
+    const radius = radiusForMass(player.mass);
+    if (active("magnet")) {
+      for (const pellet of pellets) {
+        const dx = player.x - pellet.x, dy = player.y - pellet.y, distance = Math.hypot(dx, dy);
+        if (distance > radius + 3 && distance < radius + 125 && distance > 0.001) {
+          const step = Math.min(distance, 6.6);
+          pellet.x += dx / distance * step;
+          pellet.y += dy / distance * step;
+        }
+      }
+    }
     let gained = 0;
     for (let i = pellets.length - 1; i >= 0; i--) {
       const pellet = pellets[i];
@@ -230,7 +338,7 @@ export class GameRoom {
       }
     }
     if (gained) {
-      player.mass = Math.min(100000, player.mass + gained * 0.16);
+      player.mass = Math.min(100000, player.mass + gained * PELLET_MASS * (active("harvest") ? 1.6 : 1));
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
       while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
       await this.ctx.storage.put("pellets", pellets);
@@ -238,9 +346,12 @@ export class GameRoom {
 
     let updatedProfile = null;
     if (gained) {
-      try { updatedProfile = await this.recordPelletRewards(player, gained); } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
+      try {
+        updatedProfile = await this.recordPelletRewards(player, gained);
+        if (updatedProfile) player.coins = Math.max(0, Number(updatedProfile.coins) || 0);
+      } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
     }
-
+    player.mass = decayMass(player.mass, elapsed);
     socket.serializeAttachment(player);
     if (gained) this.pelletsDirty = true;
     if (now - this.lastBroadcastAt >= 50) {

@@ -76,6 +76,7 @@ test("Telegram SDK cannot block the app and optional methods are version-gated",
   assert.match(html, /safeTelegramCall\('setHeaderColor','6\.1'/);
   assert.match(html, /safeTelegramCall\('setBackgroundColor','6\.1'/);
   assert.match(html, /telegram-webapp-ready/);
+  assert.match(html, /telegramAttached=false/);
 });
 
 test("Startup failures and stalled initialization show a retry screen", () => {

@@ -133,6 +133,7 @@ test("VOID 1.0.5 mass upkeep scales with cell size and preserves the starter res
 
 test("VOID 1.0.5 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
   assert.match(html, /GM\.decayMass\(totalMass,dt\/60\)/);
+  assert.match(script, /player\.coreMass=GM\.BASE_MASS\+Math\.max\(0,player\.coreMass-GM\.BASE_MASS\)\*keep/);
   assert.match(mechanicsSource, /const PELLET_MASS=1\.2/);
   assert.match(script, /length:220/);
   assert.match(script, /if\(pellets\.length<220\)pellets\.push/);

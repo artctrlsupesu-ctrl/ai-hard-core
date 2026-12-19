@@ -14,6 +14,7 @@ on:
       - feature/void-1.0.1
       - feature/void-1.0.2
       - feature/void-1.0.3
+      - feature/void-1.0.4-performance
       - feat/imperator-task-tool-execution
   pull_request:
     branches:

@@ -23,4 +23,5 @@ Use three numeric components: `MAJOR.MINOR.PATCH`.
 ## Current development
 - Frozen baseline: `1.0.0`
 - Previous work increment: `1.0.1`
-- Current increment: `1.0.2`
+- Previous increment: `1.0.2`
+- Current increment: `1.0.3`

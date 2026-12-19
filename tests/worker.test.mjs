@@ -2548,6 +2548,148 @@ test("Imperator automatic patch tool rejects protected paths without calling Git
   }
 });
 
+test("Imperator automatic patch creates a feature-branch PR and reports the external action", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    const method = init.method || "GET";
+    requests.push({ url, method });
+    let data;
+    if (method === "GET" && url.includes("/contents/index.js?ref=")) {
+      data = {
+        path: "index.js",
+        sha: "sha-current-file",
+        encoding: "base64",
+        content: btoa("const oldValue = 1;\n")
+      };
+    } else if (method === "GET" && url.includes("/git/ref/heads/feat/imperator-ai-worker-team")) {
+      data = { object: { sha: "sha-feature-base" } };
+    } else if (method === "POST" && url.endsWith("/git/refs")) {
+      data = { ref: "refs/heads/fix/imperator-auto-test" };
+    } else if (method === "PUT" && url.includes("/contents/index.js")) {
+      data = { commit: { sha: "sha-patch-commit" } };
+    } else if (method === "POST" && url.endsWith("/pulls")) {
+      data = {
+        number: 88,
+        html_url: "https://github.com/artctrlsupesu-ctrl/ai-hard-core/pull/88"
+      };
+    } else {
+      throw new Error("Unexpected GitHub request: " + method + " " + url);
+    }
+    return new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "test-token",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "required");
+          return {
+            choices: [{ message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{
+                id: "safe-auto-patch",
+                type: "function",
+                function: {
+                  name: "github_apply_patch",
+                  arguments: JSON.stringify({
+                    path: "index.js",
+                    base_branch: "feat/imperator-ai-worker-team",
+                    expected_sha: "sha-current-file",
+                    severity: "small",
+                    replacements: [{
+                      old_string: "const oldValue = 1;",
+                      new_string: "const oldValue = 2;"
+                    }],
+                    title: "Fix small Worker regression",
+                    body: "Applies one verified, unique replacement."
+                  })
+                }
+              }]
+            } }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "safe-auto-patch"
+        );
+        assert.ok(toolMessage);
+        const result = JSON.parse(toolMessage.content);
+        assert.equal(result.success, true);
+        assert.equal(result.merged, false);
+        assert.equal(result.pull_request_number, 88);
+        return {
+          choices: [{ message: {
+            role: "assistant",
+            content: "Створено Pull Request #88. Його не злито."
+          } }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Виправ код у репозиторії." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_execution_status, "tools_executed");
+    assert.equal(body.external_actions_performed, true);
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(aiCalls, 2);
+    assert.ok(requests.some(request => request.method === "POST" && request.url.endsWith("/git/refs")));
+    assert.ok(requests.some(request => request.method === "PUT" && request.url.includes("/contents/index.js")));
+    assert.ok(requests.some(request => request.method === "POST" && request.url.endsWith("/pulls")));
+    assert.ok(!requests.some(request => request.url.includes("/heads/main")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("GitHub diagnostics preserve safe 403 evidence without exposing the token", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",

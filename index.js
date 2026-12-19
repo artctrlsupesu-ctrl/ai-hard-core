@@ -624,7 +624,7 @@ async function runTask(db, env, taskId) {
       agent: agentName,
       status: "analysis_completed",
       completion_type: completionType,
-      external_actions_performed: false,
+      external_actions_performed: execution?.external_actions_performed || false,
       tool_calls_made: execution?.tool_calls_made || 0,
       tool_execution_status: execution?.tool_execution_status || "not_applicable",
       agent_runs_made: execution?.agent_runs_made || 0,
@@ -2219,6 +2219,7 @@ ${JSON.stringify(memory)}
   let toolCallsMade = 0;
   let agentRunsMade = 0;
   let toolExecutionFailures = 0;
+  let externalActionsPerformed = false;
   const teamExecutionReports = [];
 
   // Conversational status questions are factual requests, not small talk.
@@ -2273,7 +2274,8 @@ ${JSON.stringify(memory)}
           answer: "Не можу підтвердити виконання цього доручення: модель не викликала жодного інструмента. Жодні файли, агенти або зовнішні ресурси не були перевірені цією операцією.",
           tool_calls_made: 0,
           agent_runs_made: 0,
-          tool_execution_status: "not_verified"
+          tool_execution_status: "not_verified",
+          external_actions_performed: false
         };
       }
       const verifiedAnswer = toolExecutionFailures
@@ -2284,7 +2286,8 @@ ${JSON.stringify(memory)}
         answer: verifiedAnswer + formatTeamExecutionSummary(teamExecutionReports),
         tool_calls_made: toolCallsMade,
         agent_runs_made: agentRunsMade,
-        tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required")
+        tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required"),
+        external_actions_performed: externalActionsPerformed
       };
     }
 
@@ -2342,6 +2345,10 @@ ${JSON.stringify(memory)}
       }
 
       if (isToolExecutionFailure(toolResult)) toolExecutionFailures++;
+      if (functionName === "github_apply_patch" &&
+          toolResult?.success === true && toolResult?.pull_request_url) {
+        externalActionsPerformed = true;
+      }
       if (functionName === "delegate_to_team" && toolResult &&
           typeof toolResult === "object") {
         if (Array.isArray(toolResult.results)) {
@@ -2389,6 +2396,7 @@ ${JSON.stringify(memory)}
     tool_execution_status: toolExecutionFailures
       ? "partial_or_failed"
       : "limit_reached",
+    external_actions_performed: externalActionsPerformed,
     limit_reached: true
   };
 }
@@ -3220,6 +3228,7 @@ export default {
           tool_calls_made: result.tool_calls_made,
           agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
+          external_actions_performed: result.external_actions_performed || false,
           answer: result.answer,
           answer_metadata: answerMetadata
         });
@@ -3309,6 +3318,7 @@ export default {
           tool_calls_made: result.tool_calls_made,
           agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
+          external_actions_performed: result.external_actions_performed || false,
           answer: result.answer,
           answer_metadata: answerMetadata
         });

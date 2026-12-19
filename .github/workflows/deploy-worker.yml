@@ -52,4 +52,4 @@ jobs:
           curl --fail-with-body --silent --show-error "$WORKER_URL/telegram/status" --output telegram-status.json
           node -e 'const d=require("./telegram-status.json"); const expected=process.env.WORKER_URL+"/telegram/webhook"; if (!d.success || !d.bot?.username || d.webhook?.url !== expected) { console.error(d); process.exit(1); } console.log("Telegram bot online:", "@"+d.bot.username); console.log("Webhook:", d.webhook.url);'
 
-# [controlled-production-deploy] Deploy specialist reports and agent run visibility.
+# [controlled-production-deploy] Deploy enforced operational tools and specialist reporting.

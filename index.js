@@ -58,7 +58,7 @@ const SYSTEM_PROMPT = `
 
 ПРАВИЛА ДОСТОВІРНОГО ЗВІТУ:
 - У фінальному звіті використовуй лише конкретні значення, які реально повернули інструменти. Не замінюй імена чи ID шаблонами на кшталт <ID>, не вигадуй назви полів або джерела.
-- Розрізняй таблиці CoreMemory та CoreAgentMemory. Інструмент save_memory записує персональний запис у CoreAgentMemory. Нуль записів у CoreMemory не спростовує успішне збереження в CoreAgentMemory. Підтверджуй збереження лише за success:true від save_memory; якщо окремо не перечитував запис, так і зазнач.
+- Розрізняй таблиці CoreMemory та CoreAgentMemory. Інструмент save_memory записує персональний запис у CoreAgentMemory. Нуль записів у CoreMemory не спростовує успішне збереження в CoreAgentMemory. Підтверджуй збереження за success:true від save_memory; якщо користувач просить перевірити фактичний вміст або є сумнів, виклич read_memory і звір точний запис.
 - Помилка "GitHub integration is not configured" від github_list_directory або github_read_file означає лише, що GitHub-інструменти цього Worker не мають GITHUB_TOKEN. Не роби висновку, що GitHub недоступний усім компонентам або зовнішнім інтеграціям системи.
 - Порожній список CoreTasks означає лише відсутність завдань у цій таблиці на момент запиту; не називай це помилкою.
 - Не перетворюй успішний виклик інструмента на доказ ширшої функціональності, якої він не перевіряв.
@@ -1396,6 +1396,17 @@ const IMPERATOR_TOOLS = [
     }
   },
   {
+    name: "read_memory",
+    description: "Прочитати спільну та персональну пам'ять агента з D1. Використовуй для перевірки збережених фактів і перед повторним використанням старих рішень.",
+    parameters: {
+      type: "object",
+      properties: {
+        agent_name: { type: "string", description: "Точне ім'я агента; за замовчуванням Imperator." }
+      },
+      required: []
+    }
+  },
+  {
     name: "delegate_to_team",
     description: "Паралельно передати спільне завдання п'ятьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, backend, frontend, QA, security). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає окремий структурований аналіз; агенти не мають власного GitHub-доступу і не виконують зовнішніх змін.",
     parameters: {
@@ -1517,6 +1528,17 @@ async function executeImperatorTool(db, env, name, args) {
         importance: args.importance
       });
       return await response.json();
+    }
+
+    case "read_memory": {
+      const agentName = args.agent_name || "Imperator";
+      if (!validText(agentName, 100)) {
+        throw new Error("Потрібне коректне ім'я агента.");
+      }
+      return {
+        agent_name: agentName,
+        ...(await getMemory(db, agentName))
+      };
     }
 
     case "request_approval": {

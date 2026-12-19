@@ -210,7 +210,7 @@ function loop(now){
   const totalMass=Math.max(GM.BASE_MASS,player.mass),excess=totalMass-GM.BASE_MASS;
   if(excess>0){
    const nextMass=GM.decayMass(totalMass,dt/60),keep=Math.max(0,(nextMass-GM.BASE_MASS)/excess);
-   player.coreMass=GM.BASE_MASS+Math.max(0,player.coreMass-GM.BASE_MASS)*keep;
+   player.coreMass*=keep;
    for(const fragment of fragments){fragment.mass*=keep;fragment.r=GM.radiusForMass(fragment.mass);}
    recalcPlayerMass();
   }

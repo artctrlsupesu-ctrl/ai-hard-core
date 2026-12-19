@@ -205,6 +205,8 @@ jobs:
             -o /tmp/imperator-diagnostics.json
           calls="$(jq -r '.tool_calls_made // 0' /tmp/imperator-diagnostics.json)"
           status="$(jq -r '.tool_execution_status // "missing"' /tmp/imperator-diagnostics.json)"
+          summary="$(jq -r '.answer // .error // "No diagnostic summary returned."' /tmp/imperator-diagnostics.json | tr '\n' ' ' | cut -c1-1200)"
+          echo "Imperator diagnostic summary: $summary"
           if [ "$calls" -lt 1 ] || [ "$status" != "tools_executed" ]; then
             echo "::error title=Imperator GitHub integration::No confirmed GitHub diagnostic tool execution (calls=$calls, status=$status)."
             exit 1

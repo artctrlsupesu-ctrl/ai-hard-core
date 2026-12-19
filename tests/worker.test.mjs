@@ -899,8 +899,6 @@ test("Imperator refuses to claim an operational task was done without tool execu
       async run(model, options) {
         aiCalls++;
         if (aiCalls === 1) {
-          assert.equal(options.tool_choice, "auto");
-        } else {
           assert.equal(options.tool_choice, "required");
         }
         return {
@@ -924,7 +922,7 @@ test("Imperator refuses to claim an operational task was done without tool execu
 
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(aiCalls, 2);
+  assert.equal(aiCalls, 1);
   assert.equal(body.tool_calls_made, 0);
   assert.equal(body.tool_execution_status, "not_verified");
   assert.match(body.answer, /не можу підтвердити виконання/i);
@@ -1798,7 +1796,7 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
           aiCalls++;
           assert.equal(model, "@cf/zai-org/glm-4.7-flash");
           if (aiCalls === 1) {
-            assert.equal(options.tool_choice, "auto");
+            assert.equal(options.tool_choice, "required");
             return {
               choices: [{
                 message: {

@@ -2710,7 +2710,7 @@ export default {
       const owner = !!env.IMPERATOR_OWNER_TELEGRAM_ID &&
         String(auth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
       const db = env.Allcore_Baza_dannih;
-      const access = db ? await hasImperatorAccess(db, auth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID) : owner;
+      const access = db?.prepare ? await hasImperatorAccess(db, auth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID) : owner;
       return json({ success: true, is_owner: owner, imperator_access: access });
     }
 
@@ -2850,11 +2850,12 @@ export default {
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
       const db = env.Allcore_Baza_dannih;
-      if (!db) return error("D1 database binding is missing.", 503);
       const isOwner = !!env.IMPERATOR_OWNER_TELEGRAM_ID && String(telegramAuth.user?.id) === String(env.IMPERATOR_OWNER_TELEGRAM_ID);
-      if (!(await hasImperatorAccess(db, telegramAuth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID))) {
-        return error("Imperator access is not granted for this Telegram account.", 403);
-      }
+      const access = db?.prepare
+        ? await hasImperatorAccess(db, telegramAuth.user?.id, env.IMPERATOR_OWNER_TELEGRAM_ID)
+        : isOwner;
+      if (!access) return error("Imperator access is not granted for this Telegram account.", 403);
+      if (!db) return error("D1 database binding is missing.", 503);
       try {
         const [snapshot, memory] = await Promise.all([
           getSnapshot(db), getMemory(db, "Imperator")

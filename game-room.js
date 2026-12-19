@@ -136,7 +136,8 @@ export class GameRoom {
       server_time: Date.now(),
       players: [...players, ...bots],
       bot_count: bots.length,
-      real_player_count: players.length
+      real_player_count: players.length,
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
     });
     return bots;
   }
@@ -203,7 +204,8 @@ export class GameRoom {
       players: [...this.getPlayers(), ...bots],
       pellets,
       bot_count: bots.length,
-      real_player_count: this.getPlayers().length
+      real_player_count: this.getPlayers().length,
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
     });
   }
 
@@ -290,7 +292,8 @@ export class GameRoom {
       pellets,
       ...round,
       bot_count: bots.length,
-      real_player_count: players.length + 1
+      real_player_count: players.length + 1,
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
     }));
     this.broadcast({ type: "player_joined", player }, server);
     this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], bot_count: bots.length, real_player_count: players.length + 1 }, server);
@@ -445,7 +448,8 @@ export class GameRoom {
           server_time: Date.now(),
           players: [...remaining, ...bots],
           bot_count: bots.length,
-          real_player_count: remaining.length
+          real_player_count: remaining.length,
+          manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
         });
       }).catch(() => {});
     }

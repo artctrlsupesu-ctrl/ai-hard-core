@@ -919,6 +919,66 @@ test("approved GitHub pull request action creates a PR from a feature branch", a
 });
 
 
+test("Mini App Play command returns a game-launch signal without invoking AI", async () => {
+  const botToken = "configured-bot-token";
+  const params = new URLSearchParams();
+  params.set("auth_date", String(Math.floor(Date.now() / 1000)));
+  params.set("user", JSON.stringify({ id: 7, first_name: "Owner" }));
+  const checkString = [...params.entries()]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\n");
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const secret = await crypto.subtle.sign(
+    "HMAC",
+    baseKey,
+    new TextEncoder().encode(botToken)
+  );
+  const signingKey = await crypto.subtle.importKey(
+    "raw",
+    secret,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC",
+    signingKey,
+    new TextEncoder().encode(checkString)
+  );
+  params.set("hash", [...new Uint8Array(digest)]
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join(""));
+
+  let aiCalls = 0;
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Плей", initData: params.toString() })
+    }),
+    {
+      CosmosAsterionBot: botToken,
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
+      Imperator: { async run() { aiCalls++; throw new Error("AI must not run for Play."); } }
+    }
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.command, "play");
+  assert.equal(body.launch_game, true);
+  assert.equal(body.answer, "Запускаю VOID.");
+  assert.equal(body.tool_execution_status, "not_required");
+  assert.equal(aiCalls, 0);
+});
+
 test("Telegram Mini App can send signed initData in a simple text/plain JSON POST", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/telegram/chat", {

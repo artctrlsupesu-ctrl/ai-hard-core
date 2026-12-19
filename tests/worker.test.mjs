@@ -3087,3 +3087,40 @@ test("GameRoom round duration is exactly five minutes", async () => {
   const round = await room.getRoundTimes();
   assert.equal(round.round_ends_at - round.round_started_at, 300000);
 });
+
+
+test("POST /game/activate requires valid Telegram WebApp authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: "boost_5m" })
+    }),
+    {}
+  );
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.error, /Telegram authentication is not configured/i);
+});
+
+test("Non-owner WebSocket players cannot enable manual AI pilots", async () => {
+  const store = new Map();
+  const socket = {
+    deserializeAttachment() {
+      return { id: "123", is_owner: false, lastUpdate: Date.now() };
+    }
+  };
+  const ctx = {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, value); }
+    },
+    getWebSockets() { return []; }
+  };
+  const room = new workerModule.GameRoom(ctx, {});
+  await room.processWebSocketMessage(socket, JSON.stringify({
+    type: "admin_bots",
+    enabled: true
+  }));
+  assert.equal(store.has("admin_bots_override"), false);
+});

@@ -2425,7 +2425,8 @@ export default {
           body.message,
           {
             answer: result.answer,
-            tool_calls_made: result.tool_calls_made
+            tool_calls_made: result.tool_calls_made,
+            agent_runs_made: result.agent_runs_made || 0
           }
         );
 
@@ -2436,6 +2437,7 @@ export default {
           model: MODEL,
           snapshot_collected: true,
           tool_calls_made: result.tool_calls_made,
+          agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
           answer: result.answer,
           answer_metadata: answerMetadata

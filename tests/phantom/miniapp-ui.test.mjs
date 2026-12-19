@@ -6,20 +6,24 @@ import vm from "node:vm";
 
 const html = await readFile(new URL("../../miniapp/index.html", import.meta.url), "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] || "";
+const mechanicsSource = await readFile(new URL("../../miniapp/game-mechanics.js", import.meta.url), "utf8");
+const mechanicsContext = {};
+vm.runInNewContext(mechanicsSource, mechanicsContext);
+const mechanics = mechanicsContext.VoidMechanics;
 
 test("VOID 1.0.2 Mini App inline JavaScript parses", () => {
   assert.ok(script.length > 10000, "expected the game client script");
   assert.doesNotThrow(() => new vm.Script(script));
 });
 
-test("VOID 1.0.1 exposes six unique active booster slots", () => {
+test("VOID 1.0.2 exposes six unique active booster slots", () => {
   const ids = [...html.matchAll(/data-booster="([a-z]+)"/g)].map(match => match[1]);
   assert.deepEqual(ids, ["magnet", "shield", "surge", "harvest", "pulse", "phase"]);
   assert.equal(new Set(ids).size, 6);
   for (const id of ids) assert.match(script, new RegExp(id + ":\\d+"));
 });
 
-test("VOID 1.0.1 includes floating touch joystick, left/right placement and orientation controls", () => {
+test("VOID 1.0.2 includes floating touch joystick, left/right placement and orientation controls", () => {
   assert.match(html, /Плаваючий джойстик/);
   assert.match(script, /placeFloatingJoystick/);
   assert.match(script, /void_booster_side/);
@@ -29,7 +33,7 @@ test("VOID 1.0.1 includes floating touch joystick, left/right placement and orie
   assert.match(html, /id="gameFullscreen"/);
 });
 
-test("VOID 1.0.1 provides optional generated ambient audio and a persistent test wallet", () => {
+test("VOID 1.0.2 provides optional generated ambient audio and a persistent test wallet", () => {
   assert.match(html, /Космічна фонова музика/);
   assert.match(script, /AudioContext/);
   assert.match(script, /void_music/);

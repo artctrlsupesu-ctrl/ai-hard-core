@@ -1,0 +1,166 @@
+// Phantom Lab fixtures: deterministic local substitutes for Cloudflare services.
+// Nothing in this module connects to production resources or sends real Telegram messages.
+
+export const PHANTOM = Object.freeze({
+  coreAccessKey: "phantom-core-access-key",
+  botToken: "123456:PHANTOM_BOT_TOKEN",
+  ownerTelegramId: "700000001",
+  otherTelegramId: "700000002",
+  webhookSecret: "phantom-webhook-secret"
+});
+
+export function createPhantomD1(options = {}) {
+  const tables = options.tables || [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks", "VoidPlayerProfiles"
+  ];
+  const agents = options.agents || [{
+    id: 1, name: "Imperator", role: "Coordinator",
+    model: "@cf/zai-org/glm-4.7-flash",
+    description: "Phantom coordinator", is_active: 1
+  }];
+  const calls = [];
+
+  class PhantomStatement {
+    constructor(sql) { this.sql = String(sql); this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      calls.push({ kind: "first", sql: this.sql, values: this.values });
+      if (/SELECT\\s+1/i.test(this.sql)) return { ok: 1 };
+      if (/COUNT\\(\\*\\)/i.test(this.sql)) return { total: 0 };
+      if (/FROM\\s+VoidPlayerProfiles/i.test(this.sql)) return null;
+      throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
+    }
+    async all() {
+      calls.push({ kind: "all", sql: this.sql, values: this.values });
+      if (/sqlite_master/i.test(this.sql)) {
+        return { results: tables.map(name => ({ name })) };
+      }
+      if (/FROM\\s+Agents/i.test(this.sql)) return { results: agents };
+      if (/FROM\\s+(CoreMemory|CoreAgentMemory)/i.test(this.sql)) return { results: [] };
+      if (/FROM\\s+CoreAgentCapabilities/i.test(this.sql) ||
+          /FROM\\s+CoreAgentLinks/i.test(this.sql)) return { results: [] };
+      if (/FROM\\s+VoidPlayerProfiles/i.test(this.sql)) return { results: [] };
+      throw new Error("Phantom D1 received an unsupported all() query: " + this.sql);
+    }
+    async run() {
+      calls.push({ kind: "run", sql: this.sql, values: this.values });
+      return { success: true, meta: { changes: 1, last_row_id: 1 } };
+    }
+  }
+
+  return {
+    calls,
+    prepare(sql) { return new PhantomStatement(sql); },
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    }
+  };
+}
+
+export function createPhantomDurableObjectNamespace() {
+  const rooms = new Map();
+  return {
+    rooms,
+    idFromName(name) { return { name: String(name) }; },
+    get(id) {
+      const name = id.name;
+      if (!rooms.has(name)) {
+        rooms.set(name, {
+          async fetch(request) {
+            return new Response(JSON.stringify({
+              phantom: true,
+              room: name,
+              upgrade: request.headers.get("Upgrade")
+            }), { status: 200, headers: { "Content-Type": "application/json" } });
+          }
+        });
+      }
+      return rooms.get(name);
+    }
+  };
+}
+
+export function createPhantomEnvironment(overrides = {}) {
+  const db = createPhantomD1();
+  const aiCalls = [];
+  const env = {
+    CORE_ACCESS_KEY: PHANTOM.coreAccessKey,
+    IMPERATOR_OWNER_TELEGRAM_ID: PHANTOM.ownerTelegramId,
+    TELEGRAM_BOT_TOKEN: PHANTOM.botToken,
+    TELEGRAM_WEBHOOK_SECRET: PHANTOM.webhookSecret,
+    Allcore_Baza_dannih: db,
+    GAME_ROOMS: createPhantomDurableObjectNamespace(),
+    Imperator: {
+      async run(model, input) {
+        aiCalls.push({ model, input });
+        return { choices: [{ message: { role: "assistant", content: "PHANTOM AI RESPONSE" } }] };
+      }
+    },
+    __phantom: { db, aiCalls }
+  };
+  return Object.assign(env, overrides);
+}
+
+export async function createTelegramInitData(botToken, user, now = Math.floor(Date.now() / 1000)) {
+  const params = new URLSearchParams({
+    auth_date: String(now),
+    user: JSON.stringify(user)
+  });
+  const encoder = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw", encoder.encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(botToken));
+  const signingKey = await crypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const checkString = [...params.entries()]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\\n");
+  const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
+  params.set("hash", [...new Uint8Array(digest)]
+    .map(byte => byte.toString(16).padStart(2, "0")).join(""));
+  return params.toString();
+}
+
+export function installPhantomTelegramApi(options = {}) {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let webhookUrl = options.webhookUrl || "";
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (!url.startsWith("https://api.telegram.org/bot")) {
+      return originalFetch(input, init);
+    }
+    const method = url.split("/").pop();
+    calls.push({ method, body: init.body ? JSON.parse(init.body) : null });
+    if (method === "getMe") {
+      return Response.json({ ok: true, result: {
+        id: 123456, username: "PhantomBot", first_name: "Phantom",
+        can_join_groups: false, supports_inline_queries: false
+      } });
+    }
+    if (method === "getWebhookInfo") {
+      return Response.json({ ok: true, result: {
+        url: webhookUrl, pending_update_count: 0, max_connections: 40
+      } });
+    }
+    if (method === "setWebhook") {
+      webhookUrl = JSON.parse(init.body).url;
+      return Response.json({ ok: true, result: true });
+    }
+    return Response.json({ ok: false, description: "Unsupported phantom Telegram method." }, { status: 400 });
+  };
+  return {
+    calls,
+    restore() { globalThis.fetch = originalFetch; },
+    get webhookUrl() { return webhookUrl; }
+  };
+}

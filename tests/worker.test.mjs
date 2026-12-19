@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+const workerModule = await import(new URL("../index.js", import.meta.url));
+const worker = workerModule.default;
 
-const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
-const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
-const { default: worker } = await import(moduleUrl);
+test("Worker exports the existing GameRoom Durable Object class", () => {
+  assert.equal(typeof workerModule.GameRoom, "function");
+});
 
 test("GET / returns the Worker identity and online status", async () => {
   const response = await worker.fetch(

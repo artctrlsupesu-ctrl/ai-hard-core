@@ -1,3 +1,4 @@
+export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const VOID_MINI_APP_URL = "https://void-agario.pages.dev";

@@ -96,6 +96,19 @@ test("VOID 1.0.2 preserves remaining cells when one fragment is eaten and resets
 });
 
 
+
+test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work", () => {
+  assert.match(html, /<meta name="void-version" content="1\.0\.4">/);
+  assert.match(script, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
+  assert.match(script, /length:320/);
+  assert.match(script, /length:6/);
+  assert.match(script, /b\.targetAt-=dt/);
+  assert.match(script, /if\(pellets\.length<300\)pellets\.push/);
+  assert.match(script, /if\(p\.x<viewL\|\|p\.x>viewR\|\|p\.y<viewT\|\|p\.y>viewB\)continue/);
+  assert.doesNotMatch(script, /ctx\.shadowBlur=8;ctx\.beginPath\(\);ctx\.arc\(p\.x,p\.y/);
+  assert.match(script, /if\(starOn&&!gameOn\)/);
+});
+
 test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposing Imperator", () => {
   assert.match(workerSource, /async function sendTelegramText\(env, chatId, text, replyMarkup = null\)/);
   assert.match(workerSource, /reply_markup: replyMarkup/);

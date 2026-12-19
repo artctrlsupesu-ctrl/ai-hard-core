@@ -24,7 +24,7 @@
 <section id="home" class="screen">
  <div class="header"><div class="brand">VOID <span class="tag">/ AGARIO</span></div><div class="tag">SECTOR 001</div></div>
  <div class="welcome"><div class="tag">A NEW UNIVERSE AWAITS</div><h1>ВІТАЄМО У VOID</h1><p>Твій всесвіт починається тут.</p>
- <div class="menu"><button data-go="game">ГРАТИ <span>↗</span></button><button data-go="settings">НАЛАШТУВАННЯ <span>⚙</span></button><button data-go="rating">РЕЙТИНГ <span>◈</span></button><button data-go="dev">РОЗРОБКА <span>⌘</span></button></div></div>
+ <div class="menu"><button data-go="game">ГРАТИ <span>↗</span></button><button data-go="settings">НАЛАШТУВАННЯ <span>⚙</span></button><button data-go="rating">РЕЙТИНГ <span>◈</span></button><button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР <span>⌘</span></button></div></div>
  <div class="foot">EXPLORE • GROW • DOMINATE</div>
 </section>
 <section id="settings" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">НАЛАШТУВАННЯ</div></div><div class="glass panel"><h2>ІНТЕРФЕЙС</h2><div class="setting"><span>Зоряний фон</span><input id="starsToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Звукові ефекти</span><input id="soundToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Показувати FPS</span><input id="fpsToggle" class="toggle" type="checkbox"></div><p class="muted">Налаштування зберігаються на цьому пристрої.</p></div></section>
@@ -40,6 +40,21 @@ const show=id=>{screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 setTimeout(()=>show('home'),2450);
+async function revealImperatorForOwner(){
+ const entry=$('#imperatorEntry');
+ if(!entry||!tg?.initData)return;
+ try{
+  const response=await fetch(API_BASE+'/telegram/owner-check',{
+   method:'POST',headers:{'Content-Type':'text/plain'},
+   body:JSON.stringify({initData:tg.initData})
+  });
+  if(!response.ok)return;
+  const result=await response.json();
+  if(result.success&&result.is_owner)entry.hidden=false;
+ }catch{}
+}
+revealImperatorForOwner();
+
 const starCanvas=$('#space'),sc=starCanvas.getContext('2d');let stars=[],shooters=[],starOn=true;
 function resizeStars(){starCanvas.width=innerWidth*devicePixelRatio;starCanvas.height=innerHeight*devicePixelRatio;starCanvas.style.width=innerWidth+'px';starCanvas.style.height=innerHeight+'px';sc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);stars=Array.from({length:Math.min(360,Math.floor(innerWidth*innerHeight/3000))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,v:Math.random()*.22+.04,p:Math.random()*6.28}));}
 function starFrame(t){sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}

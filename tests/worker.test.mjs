@@ -1742,6 +1742,31 @@ test("approved GitHub file update writes only the exact reviewed file version", 
 });
 
 
+test("Telegram webhook management endpoints reject unauthenticated callers before contacting Telegram", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("Telegram API must not be contacted.");
+  };
+  try {
+    const env = { CosmosAsterionBot: "configured-bot-token", CORE_ACCESS_KEY: "core-test-key" };
+    const setup = await worker.fetch(
+      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      env
+    );
+    const status = await worker.fetch(
+      new Request("https://worker.test/telegram/status"),
+      env
+    );
+    assert.equal(setup.status, 401);
+    assert.equal(status.status, 401);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Telegram webhook setup uses the existing bot token alias and a derived secret", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -1764,7 +1789,10 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
 
   try {
     const response = await worker.fetch(
-      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      new Request("https://worker.test/telegram/setup", {
+        method: "POST",
+        headers: { "Authorization": "Bearer core-test-key" }
+      }),
       {
         CosmosAsterionBot: "configured-bot-token",
         CORE_ACCESS_KEY: "core-test-key"

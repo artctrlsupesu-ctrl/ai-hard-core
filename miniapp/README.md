@@ -1,6 +1,6 @@
 # VOID — Cosmic Agar.io Mini App
 
-Telegram Mini App for the VOID space-cell arena game. Current development release: **1.0.2**.
+Telegram Mini App for the VOID space-cell arena game. Current development release: **1.0.3**.
 
 ## Included
 - Versioned release policy: `1.0.0` is frozen forever; patch versions advance `1.0.1` … `1.0.9`, then `1.1.0` … `1.1.9`, then `1.2.0`, and so on. Every change gets its own version; never overwrite the frozen `1.0.0` baseline.
@@ -54,6 +54,10 @@ The Worker validates Telegram's HMAC signature and freshness, then compares the 
 
 The Mini App includes Solo and Multiplayer modes. Multiplayer uses the Worker and `GameRoom` Durable Object; it is not live until the Worker deployment, Durable Object migration, Pages publication and two-account end-to-end test all succeed. The current public Pages deployment may still be an older build.
 
+
+## VOID 1.0.3 Telegram entry integration
+- The Worker `/start` command sends a Web App launch button in private chats. Configure `VOID_MINI_APP_URL` to the successfully published Pages URL before enabling the new client for all users.
+- The start button does not grant access to the owner-only Imperator command channel.
 
 ## VOID 1.0.2 playable mechanics release
 - Version 1.0.0 remains the frozen reference; this branch is the separate 1.0.2 work copy.

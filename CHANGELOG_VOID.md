@@ -1,5 +1,11 @@
 # VOID game changelog
 
+## 1.0.3 — Public Telegram launch entry
+- Added a public `/start` experience with a dedicated **🚀 ГРАТИ У VOID** Telegram Mini App button for private chats.
+- The game URL is configurable with the Worker `VOID_MINI_APP_URL` environment variable; it falls back to the existing public Pages address.
+- Kept Imperator's command channel private and owner-only; public game access does not grant access to administrative AI controls.
+- Group `/start` messages receive a safe text response without a private-chat-only Web App button.
+
 ## 1.0.2 — Playable mechanics and bilingual interface
 - Fixed solo movement input so the ship stops when touch input is released; no idle drift.
 - Made energy pickup progression visible: +2.4 mass per pellet, with ship radius derived from mass.

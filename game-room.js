@@ -127,18 +127,18 @@ export class GameRoom {
 
     player.x = clamp(data.x, 0, WORLD.width);
     player.y = clamp(data.y, 0, WORLD.height);
-    player.mass = clamp(data.mass, 10, 10000);
     player.lastUpdate = Date.now();
 
     if (Array.isArray(data.eaten)) {
       const ids = new Set(data.eaten.filter(Number.isSafeInteger).slice(0, 12));
       if (ids.size) {
+        const before = this.pellets.length;
         this.pellets = this.pellets.filter(p => !ids.has(p.id));
+        player.mass += (before - this.pellets.length) * 0.16;
       }
     }
-  }
 
-  webSocketClose(socket) {
+    webSocketClose(socket) {
     this.remove(socket);
   }
 

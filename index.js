@@ -1,3 +1,4 @@
+import { createGameTicket } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 
@@ -2627,6 +2628,43 @@ export default {
           workers_ai: workersAI
         }
       }, ready ? 200 : 503);
+    }
+
+    // VOID real-time room ticket and authenticated WebSocket connection.
+    if (path === "/game/room-ticket" && method === "POST") {
+      const body = await readBody(request);
+      if (!body || typeof body.room !== "string" || !/^[a-z0-9-]{1,32}$/.test(body.room)) {
+        return error("A valid room name is required.");
+      }
+      const telegramAuth = await validateTelegramWebApp(body.initData || "", env);
+      if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
+      if (!env.GAME_ROOMS || !env.CORE_ACCESS_KEY) {
+        return error("Multiplayer service is not configured.", 503);
+      }
+      const user = telegramAuth.user || {};
+      const ticket = await createGameTicket({
+        user_id: String(user.id),
+        name: user.first_name || user.username || "Pilot",
+        room: body.room,
+        exp: Date.now() + 60000
+      }, env.CORE_ACCESS_KEY);
+      return json({ success: true, ticket, room: body.room, expires_in: 60 });
+    }
+
+    if (path === "/game/room-connect" && method === "GET") {
+      if (!env.GAME_ROOMS) return error("Multiplayer service is not configured.", 503);
+      const room = url.searchParams.get("room") || "";
+      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room.", 400);
+      const ticket = url.searchParams.get("ticket") || "";
+      if (!ticket || ticket.length > 2048) return error("A valid room ticket is required.", 401);
+      const id = env.GAME_ROOMS.idFromName(room);
+      const stub = env.GAME_ROOMS.get(id);
+      const target = new URL("https://game-room.internal/connect");
+      target.searchParams.set("room", room);
+      target.searchParams.set("ticket", ticket);
+      return stub.fetch(new Request(target.toString(), {
+        headers: { Upgrade: "websocket" }
+      }));
     }
 
     // Telegram Bot API status and webhook lifecycle.

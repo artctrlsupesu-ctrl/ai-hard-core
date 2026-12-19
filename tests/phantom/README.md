@@ -13,6 +13,15 @@ Requires Node.js 22:
 node --test tests/phantom/*.test.mjs
 ```
 
+Launch the interactive local Telegram-like console (synthetic owner and fake Bot API only):
+
+```sh
+node tests/phantom/telegram-simulator.mjs
+```
+
+Type `/start`, `/help`, or an ordinary message for Imperator. Type `/exit` to stop.
+This is a local simulator, not a real Telegram bot account.
+
 Run the full repository suite as usual:
 
 ```sh

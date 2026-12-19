@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createPhantomEnvironment, createTelegramInitData, installPhantomTelegramApi, PHANTOM } from "./fixtures.mjs";
+
+const gameRoomSource = await readFile(new URL("../../game-room.js", import.meta.url), "utf8");
+const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
+const workerSource = (await readFile(new URL("../../index.js", import.meta.url), "utf8"))
+  .replace('"./game-room.js"', JSON.stringify(gameRoomUrl));
+const workerUrl = "data:text/javascript;base64," + Buffer.from(workerSource).toString("base64");
+const { default: worker } = await import(workerUrl);
+const { verifyGameTicket } = await import(gameRoomUrl);
+
+function request(path, init = {}) {
+  return new Request("https://phantom.local" + path, init);
+}
+
+test("PHANTOM: core health is ready only with isolated D1 and AI bindings", async () => {
+  const env = createPhantomEnvironment();
+  const response = await worker.fetch(request("/health"), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.status, "ready");
+  assert.equal(body.release_readiness, "configured");
+  assert.deepEqual(body.capabilities, {
+    telegram_bot: true, owner_identity: true, multiplayer: true
+  });
+  assert.ok(env.__phantom.db.calls.length > 0);
+  assert.equal(env.__phantom.aiCalls.length, 0);
+});
+
+test("PHANTOM: Telegram webhook management rejects unauthenticated requests before API access", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    const env = createPhantomEnvironment();
+    const status = await worker.fetch(request("/telegram/status"), env);
+    const setup = await worker.fetch(request("/telegram/setup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    }), env);
+
+    assert.equal(status.status, 401);
+    assert.equal(setup.status, 401);
+    assert.equal(telegram.calls.length, 0);
+  } finally {
+    telegram.restore();
+  }
+});
+
+test("PHANTOM: owner identity is verified from signed Telegram Mini App data", async () => {
+  const env = createPhantomEnvironment();
+  const ownerData = await createTelegramInitData(PHANTOM.botToken, {
+    id: Number(PHANTOM.ownerTelegramId), first_name: "Owner"
+  });
+  const playerData = await createTelegramInitData(PHANTOM.botToken, {
+    id: Number(PHANTOM.otherTelegramId), first_name: "Player"
+  });
+
+  const ownerResponse = await worker.fetch(request("/telegram/owner-check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ initData: ownerData })
+  }), env);
+  const playerResponse = await worker.fetch(request("/telegram/owner-check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ initData: playerData })
+  }), env);
+
+  assert.equal(ownerResponse.status, 200);
+  assert.equal((await ownerResponse.json()).is_owner, true);
+  assert.equal(playerResponse.status, 200);
+  assert.equal((await playerResponse.json()).is_owner, false);
+  assert.equal(env.__phantom.aiCalls.length, 0);
+});
+
+test("PHANTOM: player room ticket is signed, room-bound, and short-lived", async () => {
+  const env = createPhantomEnvironment();
+  const initData = await createTelegramInitData(PHANTOM.botToken, {
+    id: Number(PHANTOM.otherTelegramId), first_name: "Test Pilot"
+  });
+  const response = await worker.fetch(request("/game/room-ticket", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: "phantom-sector", initData })
+  }), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.room, "phantom-sector");
+  assert.equal(body.expires_in, 60);
+  const identity = await verifyGameTicket(body.ticket, PHANTOM.coreAccessKey);
+  assert.equal(identity.user_id, PHANTOM.otherTelegramId);
+  assert.equal(identity.room, "phantom-sector");
+});
+
+test("PHANTOM: authorized Telegram setup configures only the phantom webhook", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    const env = createPhantomEnvironment();
+    const response = await worker.fetch(request("/telegram/setup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + PHANTOM.coreAccessKey
+      },
+      body: "{}"
+    }), env);
+    const body = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.configured, true);
+    assert.equal(telegram.webhookUrl, "https://phantom.local/telegram/webhook");
+    assert.deepEqual(telegram.calls.map(call => call.method), ["getWebhookInfo", "setWebhook"]);
+    assert.equal(telegram.calls[1].body.secret_token, PHANTOM.webhookSecret);
+  } finally {
+    telegram.restore();
+  }
+});

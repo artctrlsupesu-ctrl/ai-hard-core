@@ -184,7 +184,7 @@ export function installPhantomTelegramApi(options = {}) {
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     if (!url.startsWith("https://api.telegram.org/bot")) {
-      return originalFetch(input, init);
+      throw new Error("Phantom Lab blocked outbound network request: " + url);
     }
     const method = url.split("/").pop();
     calls.push({ method, body: init.body ? JSON.parse(init.body) : null });

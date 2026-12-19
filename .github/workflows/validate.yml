@@ -6,11 +6,13 @@ on:
       - main
       - feat/imperator-tools
       - feat/imperator-ai-worker-team
+      - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
   pull_request:
     branches:
       - main
       - feat/imperator-ai-worker-team
+      - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
 
 permissions:
@@ -30,6 +32,9 @@ jobs:
 
       - name: Check Worker JavaScript syntax
         run: node --input-type=module --check < index.js
+
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx --yes wrangler@4 deploy --dry-run
 
       - name: Run Worker tests
         run: node --test

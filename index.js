@@ -40,6 +40,7 @@ const SYSTEM_PROMPT = `
 - Не вигадуй виконаних дій, доступів, файлів, результатів або стану сервісів.
 - Не стверджуй, що агент виконав завдання без отриманого й перевіреного результату.
 - Не вигадуй доступ до GitHub чи зовнішніх систем.
+- Якщо GitHub повертає 401, 403 або підозрілий 404, не вгадуй причину: виклич github_diagnostics і спирайся на HTTP-статус, безпечне повідомлення GitHub, request ID та дані rate limit.
 - Не змінюй небезпечні або зовнішні дані без погодження власника.
 - Розрізняй наявність таблиці, наявність агента та реально працюючий функціонал.
 - Якщо не вистачає даних чи доступу, назви точну перешкоду і спосіб її перевірки.
@@ -59,7 +60,8 @@ const SYSTEM_PROMPT = `
 ПРАВИЛА ДОСТОВІРНОГО ЗВІТУ:
 - У фінальному звіті використовуй лише конкретні значення, які реально повернули інструменти. Не замінюй імена чи ID шаблонами на кшталт <ID>, не вигадуй назви полів або джерела.
 - Розрізняй таблиці CoreMemory та CoreAgentMemory. Інструмент save_memory записує персональний запис у CoreAgentMemory. Нуль записів у CoreMemory не спростовує успішне збереження в CoreAgentMemory. Підтверджуй збереження за success:true від save_memory; якщо користувач просить перевірити фактичний вміст або є сумнів, виклич read_memory і звір точний запис.
-- github_list_directory та github_read_file працюють із публічним репозиторієм без GITHUB_TOKEN у режимі public_unauthenticated; GitHub може застосувати нижчі ліміти API. Якщо GITHUB_TOKEN заданий, використовуй authenticated режим. Запис у GitHub через погоджені дії потребує GITHUB_TOKEN і явного схвалення власника. Не плутай відсутність токена для запису з недоступністю читання публічного репозиторію.
+- Репозиторій artctrlsupesu-ctrl/ai-hard-core наразі приватний. Для його читання й запису через Worker потрібен GITHUB_TOKEN із доступом до цього репозиторію; без токена GitHub може повертати 404, приховуючи приватний ресурс. Не називай це доказом видалення репозиторію або помилкою його коду.
+- Для публічних репозиторіїв github_list_directory та github_read_file можуть працювати без GITHUB_TOKEN у режимі public_unauthenticated із нижчими лімітами API. Для поточного приватного репозиторію не покладайся на цей режим. Якщо причина 401/403/404 невідома, виклич github_diagnostics. Запис у GitHub через погоджені дії потребує GITHUB_TOKEN і явного схвалення власника.
 - Порожній список CoreTasks означає лише відсутність завдань у цій таблиці на момент запиту; не називай це помилкою.
 - Не перетворюй успішний виклик інструмента на доказ ширшої функціональності, якої він не перевіряв.
 - Відповідай звичайним українським текстом. Не використовуй HTML-теги, HTML-сутності, зворотне екранування Markdown або службові плейсхолдери. Назви інструментів і таблиць пиши без спотворення.
@@ -248,7 +250,7 @@ function isToolExecutionFailure(result) {
   }
   if (result.database_connected === false) return true;
   if (Array.isArray(result.errors) && result.errors.length > 0) return true;
-  if (Number(result.failed) > 0 || Number(result.skipped) > 0) return true;
+  if (Number(result.failed) > 0 || Number(result.partial) > 0 || Number(result.skipped) > 0) return true;
   if (Number(result.team_size) > 0 &&
       Number(result.completed || 0) === 0 &&
       Number(result.skipped || 0) < Number(result.team_size)) {
@@ -506,7 +508,7 @@ ${task.priority}
 
     await db.prepare(`
       UPDATE CoreTasks
-      SET status = 'completed',
+      SET status = 'analysis_completed',
           result = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'running'
@@ -515,16 +517,18 @@ ${task.priority}
     await logEvent(
       db,
       agentName,
-      "task_completed",
-      `Завдання ${taskId} завершено`,
-      { result: answer }
+      "task_analysis_completed",
+      `Аналітичне завдання ${taskId} завершено; зовнішні зміни не виконувалися.`,
+      { result: answer, completion_type: "ai_analysis_only" }
     );
 
     return json({
       success: true,
       task_id: taskId,
       agent: agentName,
-      status: "completed",
+      status: "analysis_completed",
+      completion_type: "ai_analysis_only",
+      external_actions_performed: false,
       result: answer
     });
 
@@ -974,7 +978,11 @@ function encodeBase64Utf8(value) {
 
 async function githubApiRequest(env, url, method = "GET", body = null) {
   if (!env.GITHUB_TOKEN) {
-    return { success: false, error: "GitHub integration is not configured. Add GITHUB_TOKEN as a Worker secret." };
+    return {
+      success: false,
+      failure_class: "missing_token",
+      error: "GitHub write/diagnostic access requires the GITHUB_TOKEN Worker secret."
+    };
   }
   const response = await fetch(url, {
     method,
@@ -988,18 +996,41 @@ async function githubApiRequest(env, url, method = "GET", body = null) {
   });
   let data = null;
   try { data = await response.json(); } catch {}
+  const requestId = response.headers.get("x-github-request-id") || null;
+  const remaining = response.headers.get("x-ratelimit-remaining");
+  const reset = response.headers.get("x-ratelimit-reset");
+  const safeMessage = typeof data?.message === "string"
+    ? data.message.slice(0, 300).split(env.GITHUB_TOKEN).join("[REDACTED]")
+    : null;
+  const diagnostics = {
+    request_id: requestId,
+    rate_limit_remaining: remaining === null ? null : Number(remaining),
+    rate_limit_reset: reset === null ? null : Number(reset)
+  };
   if (!response.ok) {
+    const failureClass = response.status === 401
+      ? "invalid_or_expired_token"
+      : response.status === 403
+        ? (remaining === "0" ? "rate_limited" : "forbidden_or_insufficient_permissions")
+        : response.status === 404
+          ? "not_found_or_repository_hidden"
+          : response.status === 409
+            ? "conflict"
+            : response.status === 422
+              ? "validation_failed"
+              : response.status >= 500
+                ? "github_service_error"
+                : "http_error";
     return {
       success: false,
       status: response.status,
-      error: response.status === 404
-        ? "GitHub resource not found or access denied."
-        : response.status === 409 || response.status === 422
-          ? "GitHub rejected the change, possibly because the branch or file state changed."
-          : "GitHub API request failed."
+      failure_class: failureClass,
+      error: safeMessage || "GitHub API request failed.",
+      github_message: safeMessage,
+      ...diagnostics
     };
   }
-  return { success: true, data };
+  return { success: true, data, status: response.status, ...diagnostics };
 }
 
 async function executeApprovedGitHubAction(env, approval) {
@@ -1251,32 +1282,60 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         "",
         "Поверни структурований звіт українською з розділами: 1) Висновок у межах твоєї спеціалізації; 2) Конкретні знахідки та їхні докази; 3) Ризики/суперечності; 4) Рекомендовані дії; 5) Що неможливо підтвердити. Для кожної згадки файлу/рядка наводь лише шлях і рядок, явно присутні в переданих матеріалах. Якщо доказів немає, прямо напиши це. Не заявляй про редагування, запуск тестів, доступ до GitHub чи інші дії, яких ти не виконував."
       ].join("\n");
-      const result = await callAI(env, agent.model || MODEL, [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT +
-            "\nТВОЯ СПЕЦІАЛІЗАЦІЯ: " + agent.role +
-            "\nОПИС РОЛІ: " + (agent.description || worker.description) +
-            "\nПРОФІЛЬ АНАЛІЗУ: " + worker.focus +
-            "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
-            "\nТи окремий аналітичний агент Імператора. Працюй лише в межах своєї спеціалізації. Не вигадуй докази та не приписуй собі зовнішніх дій."
-        },
-        { role: "user", content: specialistTask }
-      ], 1800);
+      const requiresSourceEvidence =
+        /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
+          .test(task + "\n" + sharedEvidence);
+      const specialistStartedAt = Date.now();
+      const specialistModel = agent.model || MODEL;
+      const specialistRun = await runSpecialistWithReadOnlyTools(
+        env,
+        specialistModel,
+        [
+          {
+            role: "system",
+            content: SYSTEM_PROMPT +
+              "\nТВОЯ СПЕЦІАЛІЗАЦІЯ: " + agent.role +
+              "\nОПИС РОЛІ: " + (agent.description || worker.description) +
+              "\nПРОФІЛЬ АНАЛІЗУ: " + worker.focus +
+              "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
+              "\nТи окремий аналітичний агент Імператора. Ти маєш обмежений read-only доступ до GitHub і можеш самостійно читати файли. Якщо завдання стосується коду, аудиту чи реалізації, обов'язково прочитай відповідні файли перед висновками. Якщо читання не вдалося, познач висновок як непідтверджений. Не вигадуй докази, не приписуй собі тести, редагування або зовнішні зміни."
+          },
+          { role: "user", content: specialistTask }
+        ],
+        requiresSourceEvidence
+      );
+      const result = specialistRun.answer;
       const saved = await db.prepare(`
         INSERT INTO CoreAgentMessages
         (sender_agent, receiver_agent, message_type, content)
         VALUES ('Imperator', ?, 'team_result', ?)
       `).bind(worker.name, result).run();
-      await logEvent(db, worker.name, "team_task_completed",
-        "Робочий агент завершив свою аналітичну частину завдання Імператора.",
-        { message_id: saved.meta?.last_row_id });
+      const reportStatus = specialistRun.tool_execution_failures > 0 ||
+        specialistRun.limit_reached
+        ? "partial"
+        : "completed";
+      await logEvent(db, worker.name, "team_analysis_completed",
+        "Робочий агент завершив аналітичну частину; зовнішні зміни й тести не виконувалися.",
+        {
+          message_id: saved.meta?.last_row_id,
+          execution_mode: specialistRun.execution_mode,
+          tool_calls_made: specialistRun.tool_calls_made,
+          tool_execution_failures: specialistRun.tool_execution_failures,
+          files_reviewed: specialistRun.files_reviewed
+        });
       return {
         agent: worker.name,
         role: worker.role,
         focus: worker.focus,
-        status: "completed",
-        execution_mode: "ai_analysis_only",
+        status: reportStatus,
+        completion_type: "analysis_only",
+        model: specialistModel,
+        elapsed_ms: Date.now() - specialistStartedAt,
+        execution_mode: specialistRun.execution_mode,
+        tool_calls_made: specialistRun.tool_calls_made,
+        tool_execution_failures: specialistRun.tool_execution_failures,
+        evidence_requirement_not_met: !!specialistRun.evidence_requirement_not_met,
+        files_reviewed: specialistRun.files_reviewed,
         message_id: saved.meta?.last_row_id ?? null,
         result
       };
@@ -1291,9 +1350,10 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
   return {
     team_size: IMPERATOR_WORKER_TEAM.length,
     completed: results.filter(x => x.status === "completed").length,
+    partial: results.filter(x => x.status === "partial").length,
     failed: results.filter(x => x.status === "failed").length,
     skipped: results.filter(x => x.status === "skipped").length,
-    execution_mode: "parallel_role_specific_ai_analysis",
+    execution_mode: "parallel_role_specific_analysis_with_read_only_tools",
     evidence_context_provided: !!sharedEvidence,
     results
   };
@@ -1322,6 +1382,17 @@ const IMPERATOR_TOOLS = [
         ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
       },
       required: ["path"]
+    }
+  },
+  {
+    name: "github_diagnostics",
+    description: "Безпечно перевірити доступ Worker до GitHub: чи заданий токен, чи доступний приватний репозиторій і чи читається index.js. Повертає класифікацію 401/403/404/лімітів і request ID; секрет не розкривається. Лише читання.",
+    parameters: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "Гілка для перевірки читання файлу; за замовчуванням feat/imperator-ai-worker-team." }
+      },
+      required: []
     }
   },
   {
@@ -1439,6 +1510,162 @@ const IMPERATOR_TOOLS = [
   function: tool
 }));
 
+
+const IMPERATOR_SPECIALIST_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "github_list_directory",
+      description: "Переглянути папку репозиторію для власного аналізу. Тільки читання.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          ref: { type: "string" }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "github_read_file",
+      description: "Прочитати файл репозиторію для власного аналізу. Тільки читання.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          ref: { type: "string" }
+        },
+        required: ["path"]
+      }
+    }
+  }
+];
+
+async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false) {
+  let toolCallsMade = 0;
+  let toolExecutionFailures = 0;
+  const filesReviewed = [];
+  const maxToolCalls = 4;
+  const maxRounds = 3;
+
+  for (let round = 0; round < maxRounds; round++) {
+    const response = await env.Imperator.run(model || MODEL, {
+      messages,
+      tools: IMPERATOR_SPECIALIST_TOOLS,
+      tool_choice: requireReadOnlyTool ? "required" : "auto",
+      parallel_tool_calls: false,
+      chat_template_kwargs: { enable_thinking: false },
+      max_completion_tokens: 1800
+    });
+    const choiceMessage = response?.choices?.[0]?.message;
+    const topLevelCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];
+    const messageCalls = Array.isArray(choiceMessage?.tool_calls) ? choiceMessage.tool_calls : [];
+    const calls = topLevelCalls.length ? topLevelCalls : messageCalls;
+
+    if (!calls.length) {
+      const answer = extractAnswer(response);
+      if (!answer) throw new Error("Спеціаліст повернув порожню відповідь.");
+      const evidenceRequirementNotMet = requireReadOnlyTool && toolCallsMade === 0;
+      return {
+        answer,
+        tool_calls_made: toolCallsMade,
+        tool_execution_failures: toolExecutionFailures + (evidenceRequirementNotMet ? 1 : 0),
+        evidence_requirement_not_met: evidenceRequirementNotMet,
+        files_reviewed: filesReviewed,
+        execution_mode: toolCallsMade
+          ? "read_only_tool_assisted_analysis"
+          : "ai_analysis_only"
+      };
+    }
+
+    const normalizedCalls = calls.map((call, index) => {
+      const rawArgs = call?.function?.arguments ?? call?.arguments ?? {};
+      return {
+        id: call?.id || ("specialist-call-" + round + "-" + index),
+        type: "function",
+        function: {
+          name: call?.function?.name || call?.name,
+          arguments: typeof rawArgs === "string" ? rawArgs : JSON.stringify(rawArgs)
+        }
+      };
+    });
+    messages.push({
+      ...(choiceMessage || { role: "assistant", content: null }),
+      role: "assistant",
+      tool_calls: normalizedCalls
+    });
+
+    for (const call of normalizedCalls) {
+      toolCallsMade++;
+      let result;
+      if (toolCallsMade > maxToolCalls) {
+        result = { success: false, error: "Вичерпано ліміт інструментальних перевірок спеціаліста." };
+      } else {
+        try {
+          const args = JSON.parse(call.function.arguments || "{}");
+          if (!args || typeof args !== "object" || Array.isArray(args)) {
+            throw new Error("Аргументи мають бути JSON-об'єктом.");
+          }
+          if (call.function.name === "github_read_file") {
+            result = await githubReadFile(
+              env,
+              args.path,
+              args.ref || "feat/imperator-ai-worker-team"
+            );
+            if (result.success) {
+              filesReviewed.push({
+                path: result.path,
+                ref: result.ref,
+                sha: result.sha,
+                truncated: !!result.truncated
+              });
+            }
+          } else if (call.function.name === "github_list_directory") {
+            result = await githubListDirectory(
+              env,
+              args.path || "",
+              args.ref || "feat/imperator-ai-worker-team"
+            );
+          } else {
+            throw new Error("Спеціалісту заборонений цей інструмент.");
+          }
+        } catch (e) {
+          result = { success: false, error: e.message || "Read-only tool failed." };
+        }
+      }
+      if (isToolExecutionFailure(result)) toolExecutionFailures++;
+      messages.push({
+        role: "tool",
+        tool_call_id: call.id,
+        content: JSON.stringify(result)
+      });
+    }
+  }
+
+  const finalResponse = await env.Imperator.run(model || MODEL, {
+    messages: [
+      ...messages,
+      { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
+    ],
+    tool_choice: "none",
+    chat_template_kwargs: { enable_thinking: false },
+    max_completion_tokens: 1800
+  });
+  const answer = extractAnswer(finalResponse);
+  if (!answer) throw new Error("Спеціаліст не сформував підсумковий звіт.");
+  return {
+    answer,
+    tool_calls_made: toolCallsMade,
+    tool_execution_failures: toolExecutionFailures,
+    files_reviewed: filesReviewed,
+    execution_mode: "read_only_tool_assisted_analysis",
+    limit_reached: true
+  };
+}
+
 async function executeImperatorTool(db, env, name, args) {
   switch (name) {
     case "github_list_directory":
@@ -1446,6 +1673,49 @@ async function executeImperatorTool(db, env, name, args) {
 
     case "github_read_file":
       return await githubReadFile(env, args.path, args.ref || "feat/imperator-ai-worker-team");
+
+    case "github_diagnostics": {
+      const ref = args.ref || "feat/imperator-ai-worker-team";
+      const repository = await githubApiRequest(
+        env,
+        GITHUB_API + "/repos/" + GITHUB_REPOSITORY
+      );
+      if (!repository.success) {
+        return {
+          success: false,
+          token_configured: !!env.GITHUB_TOKEN,
+          access_mode: githubAccessMode(env),
+          repository: GITHUB_REPOSITORY,
+          repository_check: repository,
+          file_check: { attempted: false },
+          checked_at: new Date().toISOString()
+        };
+      }
+      const file = await githubApiRequest(
+        env,
+        GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
+          "/contents/index.js?ref=" + encodeURIComponent(ref)
+      );
+      return {
+        success: file.success,
+        token_configured: true,
+        access_mode: "authenticated",
+        repository: GITHUB_REPOSITORY,
+        visibility: repository.data?.visibility || null,
+        permissions: repository.data?.permissions
+          ? {
+              pull: !!repository.data.permissions.pull,
+              push: !!repository.data.permissions.push,
+              admin: !!repository.data.permissions.admin
+            }
+          : null,
+        repository_check: { success: true, status: repository.status, ...repository },
+        file_check: file.success
+          ? { success: true, status: file.status, sha: file.data?.sha || null, size: file.data?.size || null, ...file }
+          : file,
+        checked_at: new Date().toISOString()
+      };
+    }
 
     case "get_system_status":
       return await getSnapshot(db);
@@ -1571,6 +1841,23 @@ function formatTeamExecutionSummary(reports) {
     lines.push("- " + name + " — " + status +
       (report.role ? " (" + report.role + ")" : ""));
     if (report.focus) lines.push("  Фокус: " + report.focus);
+    if (report.model) lines.push("  Модель: " + report.model);
+    if (Number.isFinite(report.elapsed_ms)) lines.push("  Час роботи: " + report.elapsed_ms + " мс");
+    if (report.execution_mode) lines.push("  Режим: " + report.execution_mode);
+    if (report.evidence_requirement_not_met) {
+      lines.push("  ⚠️ Обов'язкова перевірка джерел не відбулася; висновок не підтверджений кодом.");
+    }
+    if (Number(report.tool_execution_failures) > 0) {
+      lines.push("  Помилок read-only інструментів: " + report.tool_execution_failures);
+    }
+    if (Number(report.tool_calls_made) > 0) {
+      lines.push("  Реальних read-only викликів: " + report.tool_calls_made);
+    }
+    if (Array.isArray(report.files_reviewed) && report.files_reviewed.length) {
+      lines.push("  Прочитані файли: " + report.files_reviewed.map(file =>
+        file.path + "@" + file.ref + " [" + file.sha + "]"
+      ).join(", "));
+    }
     if (typeof report.result === "string" && report.result.trim()) {
       const excerpt = report.result.trim().slice(0, 900);
       lines.push("  Висновок агента: " + excerpt +
@@ -1736,6 +2023,7 @@ ${JSON.stringify(memory)}
           teamExecutionReports.push(...toolResult.results);
         }
         agentRunsMade += Number(toolResult.completed || 0) +
+          Number(toolResult.partial || 0) +
           Number(toolResult.failed || 0);
       } else if (functionName === "delegate_to_agent" &&
           toolResult?.status === "responded") {

@@ -602,7 +602,7 @@ test("Imperator provisions five specialized workers and delegates to them in par
       async run(model, options) {
         assert.equal(model, "@cf/zai-org/glm-4.7-flash");
         const systemMessage = options.messages?.[0]?.content || "";
-        if (options.tool_choice === "auto" && coordinatorCalls === 0) {
+        if (["auto", "required"].includes(options.tool_choice) && coordinatorCalls === 0) {
           coordinatorCalls++;
           assert.ok(options.tools.some(
             tool => tool.function?.name === "delegate_to_team"
@@ -1898,6 +1898,460 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
     assert.equal(body.checks.tool_calls_made, 1);
     assert.equal(aiCalls, 2);
     assert.equal(telegramCalls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("run_task records AI analysis separately from verified external completion", async () => {
+  const task = {
+    id: 71, title: "Перевірити архітектуру", description: "Лише аналіз",
+    assigned_agent: "Imperator", priority: 3, status: "pending"
+  };
+  const agent = {
+    id: 1, name: "Imperator", role: "Coordinator",
+    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+  };
+  const taskStatuses = [];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("FROM CoreTasks")) return { ...task };
+      if (this.sql.includes("FROM Agents")) return agent;
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() {
+      if (this.sql.includes("UPDATE CoreTasks")) {
+        const status = this.sql.includes("status = 'analysis_completed'")
+          ? "analysis_completed"
+          : this.sql.includes("status = 'running'") ? "running" : "unknown";
+        taskStatuses.push(status);
+      }
+      return { meta: { changes: 1, last_row_id: 1 } };
+    }
+  }
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run() {
+        return {
+          choices: [{ message: { role: "assistant", content: "Аналіз готовий; код не змінювався." } }]
+        };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/tasks/71/run", {
+      method: "POST",
+      headers: { Authorization: "Bearer correct-key" }
+    }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.status, "analysis_completed");
+  assert.equal(body.completion_type, "ai_analysis_only");
+  assert.equal(body.external_actions_performed, false);
+  assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
+});
+
+test("five specialists can independently read GitHub files with read-only tools", async () => {
+  const agents = new Map();
+  const specialistCalls = new Map();
+  const specialistCallIds = new Map();
+  let specialistToolCalls = 0;
+  let savedReports = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.ok(String(url).includes("/contents/index.js?"));
+    assert.equal(options.headers?.Authorization, undefined);
+    return new Response(JSON.stringify({
+      type: "file",
+      path: "index.js",
+      sha: "verified-specialist-file-sha",
+      size: 19,
+      content: Buffer.from("export default 'proof';").toString("base64")
+    }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("FROM Agents")) return agents.get(this.values[0]) || null;
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() {
+      if (this.sql.includes("INSERT INTO Agents")) {
+        const [name, role, model, description] = this.values;
+        agents.set(name, {
+          id: agents.size + 1, name, role, model, description, is_active: 1
+        });
+      }
+      if (this.sql.includes("INSERT INTO CoreAgentMessages")) savedReports++;
+      return { meta: { changes: 1, last_row_id: savedReports || 1 } };
+    }
+  }
+
+  let coordinatorCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        const system = options.messages?.[0]?.content || "";
+        if (system.includes("ТВОЯ СПЕЦІАЛІЗАЦІЯ")) {
+          const userTask = options.messages.find(message => message.role === "user")?.content || "";
+          const focus = userTask.split("ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:")[1]?.trim().split("\n")[0] || system;
+          const calls = specialistCalls.get(focus) || 0;
+          specialistCalls.set(focus, calls + 1);
+          assert.equal(options.tool_choice, "required");
+          assert.deepEqual(
+            options.tools.map(tool => tool.function.name).sort(),
+            ["github_list_directory", "github_read_file"]
+          );
+          if (calls === 0) {
+            specialistToolCalls++;
+            const callId = "read-" + specialistToolCalls;
+            specialistCallIds.set(focus, callId);
+            return {
+              choices: [{
+                message: {
+                  role: "assistant",
+                  content: null,
+                  tool_calls: [{
+                    id: callId,
+                    type: "function",
+                    function: {
+                      name: "github_read_file",
+                      arguments: JSON.stringify({
+                        path: "index.js",
+                        ref: "feat/imperator-execution-proof-2026-12-19"
+                      })
+                    }
+                  }]
+                }
+              }]
+            };
+          }
+          const expectedCallId = specialistCallIds.get(focus);
+          const toolMessage = options.messages.find(message =>
+            message.role === "tool" && message.tool_call_id === expectedCallId
+          );
+          assert.ok(toolMessage, "specialist must receive its own tool result");
+          const result = JSON.parse(toolMessage.content);
+          assert.equal(result.success, true);
+          assert.equal(result.sha, "verified-specialist-file-sha");
+          assert.equal(result.content, "export default 'proof';");
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: "Перевірив переданий файл index.js; висновок базується на його вмісті."
+              }
+            }]
+          };
+        }
+
+        if (["auto", "required"].includes(options.tool_choice) && coordinatorCalls === 0) {
+          coordinatorCalls++;
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "delegate-team",
+                  type: "function",
+                  function: {
+                    name: "delegate_to_team",
+                    arguments: JSON.stringify({
+                      task: "Незалежно перевірте реалізацію.",
+                      evidence_context: "Перевірений факт: потрібен самостійний огляд коду."
+                    })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Команда завершила перевірку доказів." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Залучи команду для перевірки коду." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.agent_runs_made, 5, JSON.stringify(body));
+    assert.equal(specialistToolCalls, 5);
+    assert.equal(specialistCalls.size, 5);
+    assert.equal(savedReports, 5);
+    assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
+    assert.match(body.answer, /verified-specialist-file-sha/);
+    assert.match(body.answer, /read_only_tool_assisted_analysis/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("GitHub diagnostics preserve safe 403 evidence without exposing the token", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const token = "github-secret-must-never-appear";
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    githubCalls++;
+    assert.ok(String(url).endsWith("/repos/artctrlsupesu-ctrl/ai-hard-core"));
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    return new Response(JSON.stringify({
+      message: "Resource not accessible by integration"
+    }), {
+      status: 403,
+      headers: {
+        "Content-Type": "application/json",
+        "X-GitHub-Request-Id": "GH-REQUEST-TEST-403",
+        "X-RateLimit-Remaining": "42",
+        "X-RateLimit-Reset": "1900000000"
+      }
+    });
+  };
+
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: token,
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "github-diagnostics",
+                  type: "function",
+                  function: {
+                    name: "github_diagnostics",
+                    arguments: JSON.stringify({
+                      ref: "feat/imperator-execution-proof-2026-12-19"
+                    })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "github-diagnostics"
+        );
+        assert.ok(toolMessage);
+        const diagnostic = JSON.parse(toolMessage.content);
+        assert.equal(diagnostic.success, false);
+        assert.equal(diagnostic.token_configured, true);
+        assert.equal(diagnostic.repository_check.status, 403);
+        assert.equal(
+          diagnostic.repository_check.failure_class,
+          "forbidden_or_insufficient_permissions"
+        );
+        assert.equal(diagnostic.repository_check.request_id, "GH-REQUEST-TEST-403");
+        assert.equal(diagnostic.repository_check.rate_limit_remaining, 42);
+        assert.equal(JSON.stringify(diagnostic).includes(token), false);
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Доступ GitHub перевірено; причина 403 отримана." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Перевір GitHub доступ і поясни 403." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 1);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("GitHub diagnostics identify a missing Worker token without probing a private repository anonymously", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("Anonymous GitHub request must not be attempted for this private repository.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "missing-token-diagnostics",
+                  type: "function",
+                  function: {
+                    name: "github_diagnostics",
+                    arguments: "{}"
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" &&
+          message.tool_call_id === "missing-token-diagnostics"
+        );
+        assert.ok(toolMessage);
+        const diagnostic = JSON.parse(toolMessage.content);
+        assert.equal(diagnostic.success, false);
+        assert.equal(diagnostic.token_configured, false);
+        assert.equal(diagnostic.access_mode, "public_unauthenticated");
+        assert.equal(diagnostic.repository_check.failure_class, "missing_token");
+        assert.equal(diagnostic.file_check.attempted, false);
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Для приватного репозиторію потрібен Worker token." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Перевір GitHub доступ до приватного репозиторію." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 0);
+    assert.equal(aiCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }

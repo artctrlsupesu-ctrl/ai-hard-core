@@ -25,8 +25,8 @@ node --test
 - Uses synthetic Telegram IDs and a synthetic bot token.
 - Uses an in-memory D1 substitute; no real database binding is loaded.
 - Uses deterministic Workers AI responses; no model request is sent.
-- Uses a fake Telegram Bot API that intercepts only `api.telegram.org` requests
-  during the test and restores the original fetch implementation afterward.
+- Uses a fake Telegram Bot API and blocks every other outbound network request
+  during the test; restores the original fetch implementation afterward.
 - Uses an in-memory Durable Object namespace.
 - Never reads repository secrets or Cloudflare credentials.
 - Does not change `game-room.js`, Mini App assets, or the frozen VOID 1.0.0 baseline.

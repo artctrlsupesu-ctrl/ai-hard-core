@@ -1,5 +1,15 @@
 # VOID game changelog
 
+## 1.0.5 — Unified solo and multiplayer balance
+- Applied the same size-scaled mass upkeep curve in server-authoritative multiplayer: 500 mass loses 1/s, 1,000 loses 4/s, and 10,000 loses 50/s; the 32-mass starter reserve is protected.
+- Matched multiplayer pellet gain to 1.2 mass and reduced the shared pellet field to 220.
+- Matched booster prices, durations, and pulse limit to Solo; purchases and effects are validated server-side.
+- Matched starting credits and the one-credit-per-five-pellets reward rate across Solo and multiplayer.
+- Added server-authoritative magnet, harvest, surge, shield, phase, and pulse effects, plus player-eating and defensive interactions.
+- Preserved the frozen original `game-room.js`; the 1.0.5 Worker imports a separate `game-room-1.0.5.js` release file.
+- Updated the Telegram launch target to the 1.0.5 Pages preview.
+
+
 ## 1.0.4 — Mobile performance pass
 - Capped canvas rendering density at 1.5× device pixel ratio to reduce GPU fill and memory pressure on phones.
 - Reduced solo arena pellets from 620 to 320 and bots from 12 to 6.

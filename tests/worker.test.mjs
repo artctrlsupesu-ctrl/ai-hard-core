@@ -297,6 +297,12 @@ test("public health response does not expose internal table names or record coun
   const body = await response.json();
   assert.equal(body.status, "degraded");
   assert.deepEqual(body.checks, { database: false, workers_ai: false });
+  assert.deepEqual(body.capabilities, {
+    telegram_bot: false,
+    owner_identity: false,
+    multiplayer: false
+  });
+  assert.equal(body.release_readiness, "incomplete");
   assert.equal("tables" in body, false);
   assert.equal("errors" in body, false);
 });

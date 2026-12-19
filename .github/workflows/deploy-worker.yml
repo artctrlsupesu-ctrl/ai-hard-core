@@ -21,10 +21,10 @@ jobs:
         with:
           ref: feat/imperator-ai-worker-team
 
-      - name: Deploy Worker
+      - name: Deploy Worker with preserved production bindings
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: deploy
+          command: deploy --config wrangler.toml
           wranglerVersion: "4"

@@ -352,3 +352,23 @@ test("PHANTOM: outbound network is blocked unless it targets the fake Telegram A
     telegram.restore();
   }
 });
+
+
+test("PHANTOM: concurrent requests can claim a task only once", async () => {
+  const env = createPhantomEnvironment();
+  const makeRequest = () => request("/api/tasks/1/run", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + PHANTOM.coreAccessKey }
+  });
+  const responses = await Promise.all([
+    worker.fetch(makeRequest(), env),
+    worker.fetch(makeRequest(), env)
+  ]);
+  const bodies = await Promise.all(responses.map(response => response.json()));
+
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+  assert.equal(bodies.filter(body => body.success === true).length, 1);
+  assert.equal(bodies.filter(body => /cannot be started/i.test(body.error || "")).length, 1);
+  assert.equal(env.__phantom.aiCalls.length, 1);
+  assert.ok(["analysis_completed", "analysis_partial"].includes(env.__phantom.db.task.status));
+});

@@ -23,6 +23,30 @@ test("VOID Mini App inline JavaScript parses", () => {
   assert.doesNotThrow(() => new vm.Script(inlineScripts.at(-1)));
 });
 
+test("VOID player profile requires valid Telegram WebApp authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: "" })
+    }),
+    { Allcore_Baza_dannih: {} }
+  );
+  assert.equal(response.status, 401);
+});
+
+test("VOID room tickets reject invalid room names before issuing credentials", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/room-ticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room: "../private", initData: "invalid" })
+    }),
+    { CORE_ACCESS_KEY: "test-secret" }
+  );
+  assert.equal(response.status, 400);
+});
+
 test("GameRoom module loads and exposes the Durable Object class", () => {
   assert.equal(typeof GameRoom, "function");
 });

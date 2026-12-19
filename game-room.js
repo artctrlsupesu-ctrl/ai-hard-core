@@ -66,6 +66,15 @@ export class GameRoom {
     this.pellets = null;
     this.pelletsPromise = null;
     this.profileTableReady = false;
+    this.serialQueue = Promise.resolve();
+    this.lastBroadcastAt = 0;
+    this.pelletsDirty = false;
+  }
+
+  runSerial(task) {
+    const result = this.serialQueue.then(task, task);
+    this.serialQueue = result.catch(() => {});
+    return result;
   }
 
   async getPellets() {
@@ -123,7 +132,11 @@ export class GameRoom {
     `).bind(player.id).first();
   }
 
-  async fetch(request) {
+  fetch(request) {
+    return this.runSerial(() => this.handleFetch(request));
+  }
+
+  async handleFetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }
@@ -175,7 +188,11 @@ export class GameRoom {
     }
   }
 
-  async webSocketMessage(socket, message) {
+  webSocketMessage(socket, message) {
+    return this.runSerial(() => this.processWebSocketMessage(socket, message));
+  }
+
+  async processWebSocketMessage(socket, message) {
     let player;
     try { player = socket.deserializeAttachment(); } catch { return; }
     if (!player || !player.id) return;
@@ -225,13 +242,18 @@ export class GameRoom {
     }
 
     socket.serializeAttachment(player);
-    const snapshot = {
-      type: "state",
-      server_time: now,
-      players: this.getPlayers().map(item => item.id === player.id ? player : item),
-      pellets
-    };
-    this.broadcast(snapshot);
+    if (gained) this.pelletsDirty = true;
+    if (now - this.lastBroadcastAt >= 50) {
+      const snapshot = {
+        type: "state",
+        server_time: now,
+        players: this.getPlayers().map(item => item.id === player.id ? player : item),
+        ...(this.pelletsDirty ? { pellets } : {})
+      };
+      this.broadcast(snapshot);
+      this.lastBroadcastAt = now;
+      this.pelletsDirty = false;
+    }
     if (updatedProfile) {
       try { socket.send(JSON.stringify({ type: "profile", profile: updatedProfile })); } catch {}
     }

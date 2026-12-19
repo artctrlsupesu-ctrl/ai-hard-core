@@ -121,3 +121,27 @@ test("PHANTOM: authorized Telegram setup configures only the phantom webhook", a
     telegram.restore();
   }
 });
+
+
+test("PHANTOM: task execution records analysis-only output as partial, never as verified completion", async () => {
+  const env = createPhantomEnvironment();
+  const response = await worker.fetch(request("/api/tasks/1/run", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + PHANTOM.coreAccessKey
+    }
+  }), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.success, true);
+  assert.equal(body.status, "analysis_partial");
+  assert.equal(body.completion_type, "ai_analysis_only");
+  assert.equal(body.tool_execution_status, "not_verified");
+  assert.equal(body.tool_calls_made, 0);
+  assert.equal(body.external_actions_performed, false);
+  assert.equal(env.__phantom.db.task.status, "analysis_partial");
+  assert.match(env.__phantom.db.task.result, /не можу підтвердити виконання/i);
+  assert.equal(env.__phantom.aiCalls.length, 2);
+});

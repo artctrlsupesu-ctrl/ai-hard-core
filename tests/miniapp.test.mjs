@@ -43,6 +43,9 @@ test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
   assert.match(html, /value="orbit-01"/);
   assert.match(html, /value="nebula-02"/);
   assert.match(html, /id="multiStart"/);
+  assert.match(html, /id="roundClock"/);
+  assert.match(html, /id="gameSettingsPanel"/);
+  assert.match(html, /id="adminBotsToggle" class="action" hidden/);
 });
 
 test("Game exit control is pinned to the top and does not overlap bottom controls", () => {

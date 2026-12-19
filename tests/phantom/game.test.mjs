@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { GameRoom } from "../../index.js";
-import { createGameTicket, verifyGameTicket } from "../../game-room.js";
+import { createGameTicket, verifyGameTicket, massDecayRate, decayMass } from "../../game-room.js";
 import {
   PHANTOM,
   createPhantomD1,
@@ -216,6 +216,8 @@ test("PHANTOM GAME: valid game ticket joins a room and sends a welcome snapshot"
       assert.equal(welcome.type, "welcome");
       assert.equal(welcome.self.id, PHANTOM.ownerTelegramId);
       assert.equal(welcome.self.name, "Owner");
+      assert.equal(welcome.self.mass, 32);
+      assert.equal(welcome.self.coins, 0);
       assert.equal(welcome.world.width, 2600);
       assert.equal(welcome.pellets.length, 1);
     } finally { Math.random = previousRandom; }
@@ -304,14 +306,50 @@ test("PHANTOM GAME: movement collects pellets, updates mass, and persists XP and
       socket.serializeAttachment(player);
       await room.webSocketMessage(socket, JSON.stringify({ type: "move", dx: 1, dy: 0 }));
       const updated = socket.deserializeAttachment();
-      assert.ok(updated.mass > 10);
+      assert.ok(updated.mass > 32);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).xp, 1);
-      assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 2);
+      assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 0);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).pellets_collected, 1);
       assert.equal((await ctx.storage.get("pellets")).length, 260);
       assert.ok(socket.messages.some(message => message.type === "profile"));
     } finally { Math.random = previousRandom; }
   });
+});
+
+test("PHANTOM GAME: multiplayer mass upkeep matches the solo curve and protects base mass", async () => {
+  assert.equal(massDecayRate(32), 0);
+  assert.equal(massDecayRate(500), 1);
+  assert.equal(massDecayRate(1000), 4);
+  assert.equal(massDecayRate(10000), 50);
+  assert.equal(decayMass(500, 1), 499);
+  assert.equal(decayMass(1000, 1), 996);
+  assert.equal(decayMass(10000, 1), 9950);
+  assert.equal(decayMass(32, 60), 32);
+
+  const room = new GameRoom(fakeRoomContext([], [{ id: 1, x: 2400, y: 1700, r: 3, color: "#fff" }]), createPhantomEnvironment());
+  const socket = new FakeSocket();
+  socket.serializeAttachment({ id: PHANTOM.ownerTelegramId, name: "Owner", x: 400, y: 400, mass: 500, coins: 0, boosters: {}, lastUpdate: Date.now() - 1000 });
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "move", dx: 0, dy: 0 }));
+  assert.ok(Math.abs(socket.deserializeAttachment().mass - 499) < 0.02);
+});
+
+test("PHANTOM GAME: multiplayer boosters use solo prices, durations and authoritative wallet", async () => {
+  const db = createPhantomD1();
+  db.profiles.set(PHANTOM.ownerTelegramId, { display_name: "Owner", xp: 0, coins: 30, pellets_collected: 0, mass_gained: 0 });
+  const env = createPhantomEnvironment({ Allcore_Baza_dannih: db });
+  const room = new GameRoom(fakeRoomContext([], [{ id: 1, x: 2400, y: 1700, r: 3, color: "#fff" }]), env);
+  const socket = new FakeSocket();
+  socket.serializeAttachment({ id: PHANTOM.ownerTelegramId, name: "Owner", x: 400, y: 400, mass: 32, coins: 30, boosters: {}, lastUpdate: Date.now() });
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "booster", id: "surge" }));
+  const updated = socket.deserializeAttachment();
+  assert.equal(updated.coins, 8);
+  assert.ok(updated.boosters.surge > Date.now());
+  assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 8);
+
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "booster", id: "surge" }));
+  assert.equal(socket.deserializeAttachment().coins, 8);
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "booster", id: "unknown" }));
+  assert.equal(socket.deserializeAttachment().coins, 8);
 });
 
 test("PHANTOM GAME: malformed and unsupported gameplay messages are ignored safely", async () => {

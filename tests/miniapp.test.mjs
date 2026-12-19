@@ -68,3 +68,32 @@ test("Imperator exposes owner preferences and approval-first proposals", () => {
   assert.match(html, /VOID_PROPOSAL_READY/);
   assert.match(html, /ЗАТВЕРДИТИ ФАНТОМНУ ВЕРСІЮ/);
 });
+
+
+test("Telegram SDK cannot block the app and optional methods are version-gated", () => {
+  assert.match(html, /<script defer src="https:\/\/telegram\.org\/js\/telegram-web-app\.js"><\/script>/);
+  assert.match(html, /safeTelegramCall\('requestFullscreen','8\.0'\)/);
+  assert.match(html, /safeTelegramCall\('setHeaderColor','6\.1'/);
+  assert.match(html, /safeTelegramCall\('setBackgroundColor','6\.1'/);
+  assert.match(html, /telegram-webapp-ready/);
+});
+
+test("Startup failures and stalled initialization show a retry screen", () => {
+  assert.match(html, /id="startupError" hidden role="alert"/);
+  assert.match(html, /addEventListener\('error'/);
+  assert.match(html, /addEventListener\('unhandledrejection'/);
+  assert.match(html, /ПОВТОРИТИ ЗАПУСК/);
+  assert.match(html, /12000/);
+});
+
+test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
+  assert.match(html, /starCanvas\?\.getContext\?\.\('2d'\)/);
+  assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
+  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
+  assert.match(html, /if\(!ctx\)return/);
+});
+
+test("VOID is a static HTML mini app and does not require a Vite build", () => {
+  assert.doesNotMatch(html, /type="module"/);
+  assert.doesNotMatch(html, /from\s+['"]vite['"]/);
+});

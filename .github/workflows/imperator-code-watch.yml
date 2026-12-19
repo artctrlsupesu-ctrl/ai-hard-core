@@ -74,14 +74,14 @@ jobs:
               ...context.repo,
               ref: sha
             });
-            const files = (commit.files || []).slice(0, 20);
+            const files = (commit.files || []).slice(0, 10);
             if (!files.length) {
               core.info('No changed files were returned for this commit.');
               return;
             }
 
             const diffContext = files.map(file => {
-              const patch = typeof file.patch === 'string' ? file.patch.slice(0, 900) : '[diff unavailable; read the file from GitHub]';
+              const patch = typeof file.patch === 'string' ? file.patch.slice(0, 400) : '[diff unavailable; read the file from GitHub]';
               return [
                 'FILE: ' + file.filename,
                 'STATUS: ' + file.status,
@@ -89,7 +89,7 @@ jobs:
                 'PATCH:',
                 patch
               ].join('\n');
-            }).join('\n\n').slice(0, 6500);
+            }).join('\n\n').slice(0, 2200);
 
             const prompt = [
               'Проведи автономний аудит коду після нового коміту.',

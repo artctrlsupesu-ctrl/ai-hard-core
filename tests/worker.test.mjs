@@ -2751,7 +2751,7 @@ test("GitHub diagnostics identify a missing Worker token without probing a priva
         const diagnostic = JSON.parse(toolMessage.content);
         assert.equal(diagnostic.success, false);
         assert.equal(diagnostic.token_configured, false);
-        assert.equal(diagnostic.access_mode, "public_unauthenticated");
+        assert.equal(diagnostic.access_mode, "token_missing");
         assert.equal(diagnostic.repository_check.failure_class, "missing_token");
         assert.equal(diagnostic.file_check.attempted, false);
         return {

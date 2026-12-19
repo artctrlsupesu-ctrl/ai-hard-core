@@ -82,6 +82,33 @@ export class GameRoom {
     }).filter(player => player && player.id);
   }
 
+  async recordPelletRewards(player, count) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db || count <= 0) return;
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+        user_id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL DEFAULT 'Pilot',
+        xp INTEGER NOT NULL DEFAULT 0,
+        coins INTEGER NOT NULL DEFAULT 0,
+        pellets_collected INTEGER NOT NULL DEFAULT 0,
+        mass_gained REAL NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `).run();
+    await db.prepare(`
+      INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        display_name = excluded.display_name,
+        xp = VoidPlayerProfiles.xp + excluded.xp,
+        coins = VoidPlayerProfiles.coins + excluded.coins,
+        pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
+        mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
+        updated_at = CURRENT_TIMESTAMP
+    `).bind(player.id, player.name, count, count * 2, count, count * 0.16).run();
+  }
+
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
@@ -176,6 +203,10 @@ export class GameRoom {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
       while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
       await this.ctx.storage.put("pellets", pellets);
+    }
+
+    if (gained) {
+      try { await this.recordPelletRewards(player, gained); } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
     }
 
     socket.serializeAttachment(player);

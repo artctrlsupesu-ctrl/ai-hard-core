@@ -11,8 +11,6 @@ on:
       - feat/void-game-expansion
       - test/phantom-lab
       - test/phantom-full-game
-      - feature/void-1.0.2
-      - feature/void-1.0.3
       - feature/void-1.0.1
       - feature/void-1.0.2
       - feature/void-1.0.3
@@ -26,6 +24,7 @@ on:
       - feat/void-game-expansion
       - feat/imperator-task-tool-execution
       - test/phantom-full-game
+      - feature/void-1.0.2
 
 permissions:
   contents: read

@@ -40,6 +40,7 @@ const SYSTEM_PROMPT = `
 - Не вигадуй виконаних дій, доступів, файлів, результатів або стану сервісів.
 - Не стверджуй, що агент виконав завдання без отриманого й перевіреного результату.
 - Не вигадуй доступ до GitHub чи зовнішніх систем.
+- Якщо GitHub повертає 401, 403 або підозрілий 404, не вгадуй причину: виклич github_diagnostics і спирайся на HTTP-статус, безпечне повідомлення GitHub, request ID та дані rate limit.
 - Не змінюй небезпечні або зовнішні дані без погодження власника.
 - Розрізняй наявність таблиці, наявність агента та реально працюючий функціонал.
 - Якщо не вистачає даних чи доступу, назви точну перешкоду і спосіб її перевірки.
@@ -1283,9 +1284,11 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
       const requiresSourceEvidence =
         /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
           .test(task + "\n" + sharedEvidence);
+      const specialistStartedAt = Date.now();
+      const specialistModel = agent.model || MODEL;
       const specialistRun = await runSpecialistWithReadOnlyTools(
         env,
-        agent.model || MODEL,
+        specialistModel,
         [
           {
             role: "system",
@@ -1325,6 +1328,8 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         focus: worker.focus,
         status: reportStatus,
         completion_type: "analysis_only",
+        model: specialistModel,
+        elapsed_ms: Date.now() - specialistStartedAt,
         execution_mode: specialistRun.execution_mode,
         tool_calls_made: specialistRun.tool_calls_made,
         tool_execution_failures: specialistRun.tool_execution_failures,
@@ -1835,7 +1840,15 @@ function formatTeamExecutionSummary(reports) {
     lines.push("- " + name + " — " + status +
       (report.role ? " (" + report.role + ")" : ""));
     if (report.focus) lines.push("  Фокус: " + report.focus);
+    if (report.model) lines.push("  Модель: " + report.model);
+    if (Number.isFinite(report.elapsed_ms)) lines.push("  Час роботи: " + report.elapsed_ms + " мс");
     if (report.execution_mode) lines.push("  Режим: " + report.execution_mode);
+    if (report.evidence_requirement_not_met) {
+      lines.push("  ⚠️ Обов'язкова перевірка джерел не відбулася; висновок не підтверджений кодом.");
+    }
+    if (Number(report.tool_execution_failures) > 0) {
+      lines.push("  Помилок read-only інструментів: " + report.tool_execution_failures);
+    }
     if (Number(report.tool_calls_made) > 0) {
       lines.push("  Реальних read-only викликів: " + report.tool_calls_made);
     }

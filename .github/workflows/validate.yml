@@ -25,6 +25,7 @@ on:
       - feat/imperator-task-tool-execution
       - test/phantom-full-game
       - feature/void-1.0.2
+      - feature/void-1.0.3
 
 permissions:
   contents: read

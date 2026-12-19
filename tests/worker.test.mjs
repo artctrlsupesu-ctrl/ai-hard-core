@@ -3028,3 +3028,61 @@ test("POST /game/leaderboard is a Telegram-authenticated route", async () => {
   const body = await response.json();
   assert.match(body.error, /Telegram authentication is not configured/i);
 });
+
+
+test("Imperator chat accepts owner preferences and filters mutation tools in proposal mode", async () => {
+  const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
+  assert.match(source, /preferences = null, proposalMode = false/);
+  assert.match(source, /proposalBlockedTools/);
+  assert.match(source, /IMPERATOR_TOOLS\.filter\(tool => !proposalBlockedTools\.has\(tool\.name\)\)/);
+  assert.match(source, /body\.proposal_mode === true/);
+  assert.match(source, /body\.preferences/);
+  assert.match(source, /VOID_PROPOSAL_READY/);
+});
+
+test("GameRoom automatically adds AI pilots for one real player and removes them for two", async () => {
+  const sockets = [];
+  const store = new Map();
+  const ctx = {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, value); }
+    },
+    getWebSockets() { return sockets; }
+  };
+  const room = new workerModule.GameRoom(ctx, {});
+  const onePlayerBots = await room.getBots(1);
+  assert.equal(onePlayerBots.length, 3);
+  assert.ok(onePlayerBots.every(bot => bot.is_bot === true));
+  const twoPlayerBots = await room.getBots(2);
+  assert.equal(twoPlayerBots.length, 0);
+  assert.deepEqual(store.get("ai_bots"), []);
+});
+
+test("GameRoom owner override can add AI pilots when multiple real players are present", async () => {
+  const store = new Map([["admin_bots_override", true]]);
+  const ctx = {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, value); }
+    },
+    getWebSockets() { return []; }
+  };
+  const room = new workerModule.GameRoom(ctx, {});
+  const bots = await room.getBots(4);
+  assert.equal(bots.length, 3);
+});
+
+test("GameRoom round duration is exactly five minutes", async () => {
+  const store = new Map();
+  const ctx = {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, value); }
+    },
+    getWebSockets() { return []; }
+  };
+  const room = new workerModule.GameRoom(ctx, {});
+  const round = await room.getRoundTimes();
+  assert.equal(round.round_ends_at - round.round_started_at, 300000);
+});

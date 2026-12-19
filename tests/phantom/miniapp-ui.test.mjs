@@ -101,7 +101,7 @@ test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work
   assert.match(html, /<meta name="void-version" content="1\.0\.4">/);
   assert.match(script, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
   assert.match(script, /gc\.width=innerWidth\*renderDpr/);
-  assert.match(script, /length:320/);
+  assert.match(script, /length:220/);
   assert.match(script, /length:6/);
   assert.match(script, /b\.targetAt-=dt/);
   assert.match(script, /b\.targetAt=10/);

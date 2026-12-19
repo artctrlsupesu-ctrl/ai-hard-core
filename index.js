@@ -1,4 +1,5 @@
-import { createGameTicket } from "./game-room.js";
+import { createGameTicket, GameRoom } from "./game-room.js";
+export { GameRoom };
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 

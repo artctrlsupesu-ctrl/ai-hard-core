@@ -179,6 +179,19 @@ test("PHANTOM GAME: room connection rejects malformed room and missing ticket", 
   assert.equal(badRoom.status, 400);
   const missingTicket = await worker.fetch(request("/game/room-connect?room=arena"), env);
   assert.equal(missingTicket.status, 401);
+
+  const ticket = await createGameTicket({
+    user_id: PHANTOM.ownerTelegramId, name: "Owner",
+    room: "arena", exp: Date.now() + 60000
+  }, PHANTOM.coreAccessKey);
+  const connected = await worker.fetch(request(
+    "/game/room-connect?room=arena&ticket=" + encodeURIComponent(ticket)
+  ), env);
+  const body = await connected.json();
+  assert.equal(connected.status, 200);
+  assert.equal(body.phantom, true);
+  assert.equal(body.room, "arena");
+  assert.equal(body.upgrade, "websocket");
 });
 
 test("PHANTOM GAME: valid game ticket joins a room and sends a welcome snapshot", async () => {

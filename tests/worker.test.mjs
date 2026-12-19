@@ -892,6 +892,76 @@ test("Imperator refuses to claim an operational task was done without tool execu
   assert.match(body.answer, /не можу підтвердити виконання/i);
 });
 
+test("Imperator marks tool failures as partial and warns against claiming completion", async () => {
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      return null;
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: [] };
+      return { results: [] };
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-github",
+                  type: "function",
+                  function: {
+                    name: "github_list_directory",
+                    arguments: JSON.stringify({ path: "", ref: "feat/imperator-ai-worker-team" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Аудит повністю виконано, проблем немає." }
+          }]
+        };
+      }
+    }
+  };
+
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Проведи аудит репозиторію GitHub." })
+    }),
+    env
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(aiCalls, 2);
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.tool_execution_status, "partial_or_failed");
+  assert.match(body.answer, /виклик\(и\) інструментів завершилися помилкою/i);
+  assert.match(body.answer, /не вважай відповідні частини завдання виконаними/i);
+});
+
 test("metadata detection trusts file signatures over a spoofed extension and MIME header", async () => {
   const png = Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
   const response = await worker.fetch(

@@ -1871,7 +1871,8 @@ test("Telegram bot answers /start through the Bot API", async () => {
       }),
       {
         CosmosAsterionBot: "configured-bot-token",
-        TELEGRAM_WEBHOOK_SECRET: "test-secret"
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        VOID_MINI_APP_URL: "https://void-test.example/game"
       }
     );
 
@@ -1883,6 +1884,8 @@ test("Telegram bot answers /start through the Bot API", async () => {
     const payload = JSON.parse(request.options.body);
     assert.equal(payload.chat_id, 42);
     assert.match(payload.text, /Імператор AI HARD CORE/);
+    assert.equal(payload.reply_markup.inline_keyboard[0][0].text, "🚀 ГРАТИ У VOID");
+    assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url, "https://void-test.example/game");
   } finally {
     globalThis.fetch = originalFetch;
   }

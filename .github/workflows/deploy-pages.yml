@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish VOID Mini App
+    name: Publish VOID Mini App to Production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Mini App
@@ -36,12 +36,80 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Add CLOUDFLARE_PAGES_API_TOKEN as a GitHub Actions repository secret. It must have Cloudflare Pages Edit permission for this account."
+            echo "::error::Cloudflare Pages API token is missing."
             exit 1
           fi
 
-      - name: Deploy Mini App
+      - name: Resolve the configured Pages production branch
+        id: pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-        run: npx --yes wrangler@4 pages deploy miniapp --project-name void-agario --branch feat/void-space-miniapp
+        run: |
+          set -euo pipefail
+          response="$(curl --silent --show-error --fail \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/void-agario")"
+          branch="$(printf '%s' "$response" | jq -r '.result.production_branch // empty')"
+          if [ -z "$branch" ]; then
+            echo "::error::Could not determine the configured Cloudflare Pages production branch."
+            exit 1
+          fi
+          echo "production_branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "Cloudflare Pages production branch: $branch"
+
+      - name: Deploy Mini App to the configured production branch
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+          PAGES_PRODUCTION_BRANCH: ${{ steps.pages.outputs.production_branch }}
+        run: npx --yes wrangler@4 pages deploy miniapp --project-name void-agario --branch "$PAGES_PRODUCTION_BRANCH"
+
+      - name: Verify the live VOID Mini App
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --retry 5 --retry-delay 3 \
+            https://void-agario.pages.dev/ -o /tmp/void-production.html
+          grep -q "room-ticket" /tmp/void-production.html
+          grep -q "telegram/chat" /tmp/void-production.html
+          grep -q "game/leaderboard" /tmp/void-production.html
+          echo "VOID production site serves the current Telegram-integrated game client."
+
+      - name: Verify and safely configure the Telegram bot webhook
+        run: |
+          set -euo pipefail
+          expected="https://ai-hard-core.artctrlsupesu.workers.dev/telegram/webhook"
+          code="$(curl --silent --show-error --output /tmp/telegram-status.json --write-out '%{http_code}' \
+            https://ai-hard-core.artctrlsupesu.workers.dev/telegram/status)"
+          if [ "$code" != "200" ] || [ "$(jq -r '.success // false' /tmp/telegram-status.json)" != "true" ]; then
+            echo "::error::Telegram Bot API status could not be verified (HTTP $code)."
+            jq -r '.error // "No safe diagnostic returned."' /tmp/telegram-status.json || true
+            exit 1
+          fi
+
+          current="$(jq -r '.webhook.url // ""' /tmp/telegram-status.json)"
+          if [ "$current" = "$expected" ]; then
+            echo "Telegram webhook already points to the current Imperator Worker."
+          elif [ -z "$current" ]; then
+            code="$(curl --silent --show-error --output /tmp/telegram-setup.json --write-out '%{http_code}' \
+              -X POST -H "Content-Type: application/json" -d '{}' \
+              https://ai-hard-core.artctrlsupesu.workers.dev/telegram/setup)"
+            if [ "$code" != "200" ] || [ "$(jq -r '.success // false' /tmp/telegram-setup.json)" != "true" ]; then
+              echo "::error::Telegram webhook setup failed (HTTP $code)."
+              jq -r '.error // "No safe diagnostic returned."' /tmp/telegram-setup.json || true
+              exit 1
+            fi
+            echo "Telegram webhook configured for the Imperator Worker."
+          else
+            echo "::error::Telegram bot already has a different webhook. It was not overwritten."
+            echo "Existing webhook is configured; manual review is required before changing it."
+            exit 1
+          fi
+
+          code="$(curl --silent --show-error --output /tmp/telegram-status-final.json --write-out '%{http_code}' \
+            https://ai-hard-core.artctrlsupesu.workers.dev/telegram/status)"
+          if [ "$code" != "200" ] || [ "$(jq -r '.webhook.url // ""' /tmp/telegram-status-final.json)" != "$expected" ]; then
+            echo "::error::Telegram webhook final verification failed (HTTP $code)."
+            exit 1
+          fi
+          echo "Telegram webhook verified against the live Worker."

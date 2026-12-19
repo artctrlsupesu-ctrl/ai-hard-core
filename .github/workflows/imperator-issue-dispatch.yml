@@ -5,6 +5,12 @@ on:
     types: [opened, reopened, edited]
   schedule:
     - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Optional issue number; leave empty to process all open [CRITICAL] issues"
+        required: false
+        type: string
 
 permissions:
   issues: write
@@ -17,9 +23,9 @@ concurrency:
 jobs:
   execute:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Create and execute Imperator tasks
+      - name: Verify Worker credentials and execute Imperator tasks
         uses: actions/github-script@v7
         env:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
@@ -28,54 +34,201 @@ jobs:
           script: |
             const key = process.env.CORE_ACCESS_KEY;
             const base = process.env.IMPERATOR_API_URL;
-            const candidates = context.eventName === 'issues'
-              ? [context.payload.issue]
-              : (await github.rest.issues.listForRepo({ ...context.repo, state: 'open', per_page: 100 })).data
-                  .filter(issue => !issue.pull_request && issue.title.startsWith('[CRITICAL]'));
-            if (!key && candidates.length) {
-              core.setFailed('Missing CORE_ACCESS_KEY repository secret; cannot authenticate to Imperator Worker.');
+            let candidates = [];
+
+            if (context.eventName === 'issues') {
+              candidates = [context.payload.issue];
+            } else {
+              const requested = Number(context.payload.inputs?.issue_number || 0);
+              if (Number.isInteger(requested) && requested > 0) {
+                const { data } = await github.rest.issues.get({
+                  ...context.repo,
+                  issue_number: requested
+                });
+                candidates = [data];
+              } else {
+                const { data } = await github.rest.issues.listForRepo({
+                  ...context.repo,
+                  state: 'open',
+                  per_page: 100
+                });
+                candidates = data;
+              }
+            }
+
+            candidates = candidates.filter(issue =>
+              issue && !issue.pull_request &&
+              typeof issue.title === 'string' &&
+              issue.title.startsWith('[CRITICAL]')
+            );
+
+            if (!candidates.length) {
+              core.info('No open [CRITICAL] issues require Imperator.');
               return;
             }
+
+            async function comment(issue, body) {
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: issue.number,
+                body
+              });
+            }
+
+            if (!key) {
+              for (const issue of candidates) {
+                await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\n' +
+                  '⚠️ Імператора не запущено: GitHub Actions не отримав секрет CORE_ACCESS_KEY. ' +
+                  'Завдання не передавалося Worker. Перевір наявність секрету в налаштуваннях репозиторію.'
+                );
+              }
+              core.setFailed('CORE_ACCESS_KEY is unavailable to this workflow run.');
+              return;
+            }
+            core.setSecret(key);
+
+            // Do not send tasks to an old Worker that still runs the text-only task executor.
+            // This guard prevents a text-only run from being reported as a tool-assisted completion.
+            let health;
+            try {
+              health = await fetch(base + '/');
+            } catch (error) {
+              throw new Error('Imperator Worker health check failed: ' + String(error.message || error));
+            }
+            const healthData = await health.json().catch(() => ({}));
+            if (!health.ok || healthData.version !== '2.2') {
+              for (const issue of candidates) {
+                await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\\n' +
+                  '⚠️ Новий інструментальний Worker 2.2 ще не розгорнутий. Завдання не передавалося. Перевір права Cloudflare API Token.'
+                );
+              }
+              core.setFailed('Worker 2.2 is not deployed; refusing to run tasks on the old executor.');
+              return;
+            }
+
+            // Verify both secret injection and equality with the live Worker key.
+            let probe;
+            try {
+              probe = await fetch(base + '/api/agents', {
+                method: 'GET',
+                headers: { Authorization: 'Bearer ' + key }
+              });
+            } catch (error) {
+              throw new Error('Imperator Worker is unreachable: ' + String(error.message || error));
+            }
+
+            if (!probe.ok) {
+              const status = probe.status;
+              const explanation = status === 401
+                ? 'Ключ CORE_ACCESS_KEY у GitHub не збігається з ключем Cloudflare Worker (HTTP 401).'
+                : status === 503
+                  ? 'Cloudflare Worker не має налаштованого CORE_ACCESS_KEY (HTTP 503).'
+                  : 'Перевірка доступу до Worker завершилася HTTP ' + status + '.';
+              for (const issue of candidates) {
+                await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\n' +
+                  '⚠️ ' + explanation + ' Завдання Імператору не передавалося.'
+                );
+              }
+              core.setFailed(explanation);
+              return;
+            }
+
+            const agentsPayload = await probe.json().catch(() => null);
+            if (!agentsPayload || !Array.isArray(agentsPayload.agents)) {
+              throw new Error('Worker accepted the key but returned an unexpected /api/agents response.');
+            }
+            core.info('Worker authentication verified; registered agents: ' + agentsPayload.agents.length);
+
             async function api(path, body) {
               const response = await fetch(base + path, {
                 method: 'POST',
-                headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+                headers: {
+                  Authorization: 'Bearer ' + key,
+                  'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(body)
               });
               const data = await response.json().catch(() => ({}));
-              if (!response.ok || data.success === false) throw new Error(data.error || ('Imperator API HTTP ' + response.status));
+              if (!response.ok || data.success === false) {
+                throw new Error(data.error || ('Imperator API HTTP ' + response.status));
+              }
               return data;
             }
+
+            let failed = 0;
             for (const issue of candidates) {
-              if (issue.pull_request || !issue.title.startsWith('[CRITICAL]')) continue;
-              const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: issue.number, per_page: 100 });
-              if (comments.some(c => c.body?.includes('<!-- imperator-task:'))) {
-                core.info('Issue #' + issue.number + ' already has an Imperator task marker; skipping.');
+              const { data: comments } = await github.rest.issues.listComments({
+                ...context.repo,
+                issue_number: issue.number,
+                per_page: 100
+              });
+
+              // Only a completed marker suppresses future runs. Old failures retry.
+              if (comments.some(c =>
+                /<!-- imperator-task:[^>]+:completed -->/.test(c.body || '')
+              )) {
+                core.info('Issue #' + issue.number + ' already has a completed Imperator task; skipping.');
                 continue;
               }
+
+              const running = comments
+                .map(c => (c.body || '').match(/<!-- imperator-task:running:(\d+) -->/))
+                .find(Boolean);
+              if (running && Date.now() - Number(running[1]) < 20 * 60 * 1000) {
+                core.info('Issue #' + issue.number + ' already has a recent running marker; skipping.');
+                continue;
+              }
+
+              const recentFailure = comments
+                .map(c => (c.body || '').match(/<!-- imperator-task:[^:]+:failed:(\d+) -->/))
+                .find(Boolean);
+              if (context.eventName !== 'workflow_dispatch' &&
+                  recentFailure && Date.now() - Number(recentFailure[1]) < 30 * 60 * 1000) {
+                core.info('Issue #' + issue.number + ' had a recent failure; retry backoff is active.');
+                continue;
+              }
+
+              await comment(issue, '<!-- imperator-task:running:' + Date.now() + ' -->\nІмператор отримав завдання. Перевіряю виконання…');
+
               let task;
               try {
                 task = await api('/api/tasks', {
                   title: '[GitHub #' + issue.number + '] ' + issue.title,
-                  description: ['GitHub issue: ' + issue.html_url, 'Author: ' + issue.user.login, '', issue.body || '(опис відсутній)', '', 'Виконай аналіз і конкретні кроки в межах своїх інструментів. Зовнішні зміни — лише через погодження власника.'].join('\n'),
+                  description: [
+                    'GitHub issue: ' + issue.html_url,
+                    'Author: ' + issue.user.login,
+                    '',
+                    issue.body || '(опис відсутній)',
+                    '',
+                    'Проведи повний аналіз. Для коду залучи спеціалізованих агентів, перевір фактичні файли та тести. Малі й середні виправлення готуй окремою гілкою та Pull Request лише якщо відповідний інструмент і права доступні. Критичні зміни узгоджуй із власником. Не заявляй про виконання без доказів.'
+                  ].join('\n'),
                   assigned_agent: 'Imperator',
                   priority: 5
                 });
+
                 const result = await api('/api/tasks/' + task.task_id + '/run', {});
                 const answer = String(result.result || 'Імператор завершив завдання без текстового результату.');
-                const safeAnswer = answer.length > 50000 ? answer.slice(0, 50000) + '\n\n[Відповідь обрізано]' : answer;
-                await github.rest.issues.createComment({
-                  ...context.repo,
-                  issue_number: issue.number,
-                  body: '<!-- imperator-task:' + task.task_id + ' -->\n**Імператор завершив аналіз.**\n\n' + safeAnswer
-                });
+                const safeAnswer = answer.length > 50000
+                  ? answer.slice(0, 50000) + '\n\n[Відповідь обрізано]'
+                  : answer;
+
+                await comment(issue,
+                  '<!-- imperator-task:' + task.task_id + ':completed -->\n' +
+                  '**Імператор завершив аналіз.**\n\n' + safeAnswer
+                );
                 core.info('Imperator task ' + task.task_id + ' completed for issue #' + issue.number + '.');
               } catch (error) {
-                await github.rest.issues.createComment({
-                  ...context.repo,
-                  issue_number: issue.number,
-                  body: '<!-- imperator-task:' + (task?.task_id || 'failed') + ' -->\n**Імператор не завершив завдання.**\n\n' + String(error.message || error)
-                });
-                core.setFailed('Issue #' + issue.number + ': ' + String(error.message || error));
+                failed++;
+                await comment(issue,
+                  '<!-- imperator-task:' + (task?.task_id || 'unknown') + ':failed:' + Date.now() + ' -->\n' +
+                  '**Імператор не завершив завдання.** Повторний запуск дозволений.\n\n' +
+                  String(error.message || error)
+                );
+                core.error('Issue #' + issue.number + ': ' + String(error.message || error));
               }
             }
+
+            if (failed) core.setFailed(failed + ' Imperator task(s) failed; they remain eligible for retry.');

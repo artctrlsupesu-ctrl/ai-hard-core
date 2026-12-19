@@ -1789,7 +1789,7 @@ async function executeImperatorTool(db, env, name, args) {
         throw new Error("Агент не знайдений або неактивний.");
       }
       const memory = await getMemory(db, args.agent_name);
-      const result = await callAI(env, agent.resolveWorkersAIModel(model), [
+      const result = await callAI(env, resolveWorkersAIModel(agent.model), [
         {
           role: "system",
           content: SYSTEM_PROMPT + "\nТВОЯ РОЛЬ:\n" + agent.role +

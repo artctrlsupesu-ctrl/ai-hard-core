@@ -29,7 +29,7 @@ export function createPhantomD1(options = {}) {
     async first() {
       calls.push({ kind: "first", sql: this.sql, values: this.values });
       if (/SELECT\s+1/i.test(this.sql)) return { ok: 1 };
-      if (/COUNT\(\*\\)/i.test(this.sql)) return { total: 0 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
       throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
     }

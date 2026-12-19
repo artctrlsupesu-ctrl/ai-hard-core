@@ -1,3 +1,4 @@
+import { createGameTicket } from "./game-room.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -2679,6 +2680,70 @@ export default {
 
     if (path === "/telegram/webhook" && method === "POST") {
       return await handleTelegramWebhook(request, env);
+    }
+
+    // Multiplayer authentication and short-lived room tickets.
+    // Telegram initData is verified here; the browser never receives CORE_ACCESS_KEY.
+    if (path === "/game/room-ticket" && method === "POST") {
+      const body = await readBody(request);
+      const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
+      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
+      if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
+      const user = auth.user || {};
+      const ticket = await createGameTicket({
+        user_id: String(user.id),
+        name: [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 24) || user.username || "Pilot",
+        room,
+        exp: Date.now() + 90_000
+      }, env.CORE_ACCESS_KEY);
+      return json({ success: true, ticket, expires_in: 90 });
+    }
+
+    if (path === "/game/room-connect" && method === "GET") {
+      if (request.headers.get("Upgrade") !== "websocket") {
+        return error("WebSocket upgrade required.", 426);
+      }
+      if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
+      const room = url.searchParams.get("room") || "";
+      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      const id = env.GAME_ROOMS.idFromName(room);
+      const stub = env.GAME_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    if (path === "/game/profile" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        const profile = await db.prepare(`
+          SELECT display_name, xp, coins, pellets_collected, mass_gained
+          FROM VoidPlayerProfiles WHERE user_id = ?
+        `).bind(String(auth.user.id)).first();
+        return json({ success: true, profile: profile || {
+          display_name: [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot",
+          xp: 0, coins: 0, pellets_collected: 0, mass_gained: 0
+        }});
+      } catch (e) {
+        console.error("Game profile error:", e);
+        return error("Unable to load player profile.", 503);
+      }
     }
 
     // Owner-only access check for the private Imperator menu entry.

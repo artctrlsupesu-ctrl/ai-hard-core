@@ -2224,8 +2224,11 @@ ${JSON.stringify(memory)}
         "addIdeas=" + (preferences?.addIdeas === true ? "on: можеш доповнювати запит доречними власними задумами." : "off: дотримуйся лише запитаного обсягу."),
         "webIdeas=" + (preferences?.webIdeas === true ? "on: використовуй вебідеї лише за наявності реального інструмента пошуку та посилань на джерела." : "off: не додавай ідеї, знайдені в інтернеті."),
         preferences?.showAgentWork === true
-          ? "Показуй окремі висновки до фінального рішення. Делегуй лише обраним агентам: " + (preferences.agents || []).join(", ") + ". Не делегуй не обраним."
+          ? "Для нетривіальних завдань обов'язково делегуй окреме аналітичне завдання кожному активному обраному спеціалісту через delegate_to_agent. Дочекайся їхніх відповідей, покажи окремі висновки/варіанти, а потім власний синтез. Обрані: " + (preferences.agents || []).join(", ") + ". Не делегуй не обраним."
           : "Не показуй проміжні звіти агентів; поверни узгоджений висновок.",
+        preferences?.showRiskAssessment === true
+          ? "У пропозиціях і звітах окремо показуй ризики, складність, критерії приймання та план перевірки."
+          : "Не додавай окремий розділ оцінки ризиків, якщо він не потрібен для безпеки.",
         "agents містить перелік спеціалістів, обраних власником.",
         proposalMode
           ? "РЕЖИМ ФАНТОМНОЇ ПРОПОЗИЦІЇ: підготуй завершений варіант із файлами, логікою, ризиками та тестами; не змінюй нічого й не викликай github_apply_patch, request_approval, create_task, run_task або save_memory. Дозволені лише читання та read-only аналіз. Створи чіткий попередній варіант і заверши точним маркером [[VOID_PROPOSAL_READY]] на окремому рядку."
@@ -3322,6 +3325,7 @@ export default {
           addIdeas: body.preferences.addIdeas === true,
           webIdeas: body.preferences.webIdeas === true,
           showAgentWork: body.preferences.showAgentWork === true,
+          showRiskAssessment: body.preferences.showRiskAssessment !== false,
           agents: Array.isArray(body.preferences.agents)
             ? body.preferences.agents.filter(name => IMPERATOR_WORKER_TEAM.some(agent => agent.name === name)).slice(0, 6)
             : []

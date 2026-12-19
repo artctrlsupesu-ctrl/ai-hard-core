@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createPhantomEnvironment, createTelegramInitData, installPhantomTelegramApi, PHANTOM } from "./fixtures.mjs";
+import { createPhantomEnvironment, createPhantomD1, createTelegramInitData, installPhantomTelegramApi, PHANTOM } from "./fixtures.mjs";
 
 const gameRoomSource = await readFile(new URL("../../game-room.js", import.meta.url), "utf8");
 const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
@@ -144,4 +144,26 @@ test("PHANTOM: task execution records analysis-only output as partial, never as 
   assert.equal(env.__phantom.db.task.status, "analysis_partial");
   assert.match(env.__phantom.db.task.result, /не можу підтвердити виконання/i);
   assert.equal(env.__phantom.aiCalls.length, 1);
+});
+
+
+test("PHANTOM: a task stranded in running state is not silently re-executed", async () => {
+  const db = createPhantomD1({ task: {
+    id: 1, title: "Stranded task", description: "Simulate a worker crash after claim.",
+    assigned_agent: "Imperator", priority: 2, status: "running", result: null
+  } });
+  const env = createPhantomEnvironment({
+    Allcore_Baza_dannih: db,
+    __phantom: { db, aiCalls: [] }
+  });
+  const response = await worker.fetch(request("/api/tasks/1/run", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + PHANTOM.coreAccessKey }
+  }), env);
+  const body = await response.json();
+
+  assert.equal(response.status, 409);
+  assert.match(body.error, /already running/i);
+  assert.equal(db.task.status, "running");
+  assert.equal(env.__phantom.aiCalls.length, 0);
 });

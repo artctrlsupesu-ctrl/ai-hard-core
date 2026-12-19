@@ -25,4 +25,5 @@ Use three numeric components: `MAJOR.MINOR.PATCH`.
 - Previous work increment: `1.0.1`
 - Previous increment: `1.0.2`
 - Previous increment: `1.0.3`
-- Current increment: `1.0.4`
+- Previous increment: `1.0.4`
+- Current increment: `1.0.5`

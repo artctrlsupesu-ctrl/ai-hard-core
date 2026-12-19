@@ -22,6 +22,10 @@ export function createPhantomD1(options = {}) {
     description: "Phantom coordinator", is_active: 1
   }];
   const calls = [];
+  const task = options.task ? { ...options.task } : {
+    id: 1, title: "Перевір стан системи", description: "Локальна перевірка без зовнішніх змін.",
+    assigned_agent: "Imperator", priority: 2, status: "pending", result: null
+  };
 
   class PhantomStatement {
     constructor(sql) { this.sql = String(sql); this.values = []; }
@@ -47,12 +51,27 @@ export function createPhantomD1(options = {}) {
     }
     async run() {
       calls.push({ kind: "run", sql: this.sql, values: this.values });
+      if (/UPDATE\\s+CoreTasks/i.test(this.sql)) {
+        const nextStatus = this.values[0];
+        const taskId = this.values.at(-1);
+        if (String(task.id) !== String(taskId)) return { success: true, meta: { changes: 0 } };
+        if (this.sql.includes("status IN ('pending', 'failed')")) {
+          if (!["pending", "failed"].includes(task.status)) return { success: true, meta: { changes: 0 } };
+          task.status = "running";
+        } else if (this.sql.includes("status = 'running'")) {
+          if (task.status !== "running") return { success: true, meta: { changes: 0 } };
+          task.status = nextStatus;
+          task.result = this.values[1];
+        }
+        return { success: true, meta: { changes: 1 } };
+      }
       return { success: true, meta: { changes: 1, last_row_id: 1 } };
     }
   }
 
   return {
     calls,
+    task,
     prepare(sql) { return new PhantomStatement(sql); },
     async batch(statements) {
       const results = [];

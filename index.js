@@ -1782,10 +1782,50 @@ async function configureTelegramWebhook(request, env) {
     drop_pending_updates: false
   });
   if (!configured.success) return error(configured.error, configured.status || 502);
+
+  const checks = { telegram_bot_api: true, webhook: true };
+  const setupBody = await readBody(request);
+  if (setupBody?.verify_imperator === true) {
+    const db = env.Allcore_Baza_dannih;
+    if (!db) return error("Imperator smoke test failed: D1 binding is missing.", 503);
+    try {
+      const [snapshot, memory] = await Promise.all([
+        getSnapshot(db),
+        getMemory(db, "Imperator")
+      ]);
+      if (!snapshot.database_connected) {
+        return error("Imperator smoke test failed: D1 is not connected.", 503);
+      }
+      const smoke = await runImperatorWithTools(
+        db,
+        env,
+        "Перепровір стан системи. Використай інструмент і коротко підтверди результат.",
+        snapshot,
+        memory
+      );
+      if (!smoke.tool_calls_made ||
+          ["partial_or_failed", "not_verified"].includes(smoke.tool_execution_status)) {
+        return json({
+          success: false,
+          error: "Imperator did not complete a verified tool call during the production smoke test.",
+          tool_execution_status: smoke.tool_execution_status || "unknown",
+          tool_calls_made: smoke.tool_calls_made || 0
+        }, 502);
+      }
+      checks.database = true;
+      checks.imperator_tool_call = true;
+      checks.tool_calls_made = smoke.tool_calls_made;
+    } catch (e) {
+      console.error("Imperator production smoke test failed:", e?.message || "unknown error");
+      return error("Imperator production smoke test failed.", 502);
+    }
+  }
+
   return json({
     success: true,
     configured: true,
     webhook_url: targetUrl,
+    checks,
     message: "Telegram webhook is configured."
   });
 }

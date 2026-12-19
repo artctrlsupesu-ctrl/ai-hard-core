@@ -1605,13 +1605,8 @@ async function validateTelegramWebApp(initData, env) {
     }
     if (mismatch !== 0) return { ok: false, reason: "Telegram signature is invalid." };
     const user = JSON.parse(userRaw);
-    // Optional owner-only mode: when TELEGRAM_ALLOWED_USER_ID is set,
-    // only that Telegram account may use the Imperator chat. When it is empty,
-    // any user with valid Telegram-signed initData may use the Mini App.
-    if (env.TELEGRAM_ALLOWED_USER_ID &&
-        String(user.id) !== String(env.TELEGRAM_ALLOWED_USER_ID)) {
-      return { ok: false, reason: "This Mini App is private." };
-    }
+    // Telegram's HMAC signature authenticates the user. Do not bind access
+    // to one Telegram ID: Asterion is intended for multiple players.
     return { ok: true, user };
   } catch {
     return { ok: false, reason: "Could not validate Telegram session." };

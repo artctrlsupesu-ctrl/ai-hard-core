@@ -43,6 +43,6 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 - BotFather's Mini App URL must point to the successfully published Pages URL.
 - Do not treat the current Pages deployment as updated until the deployment workflow completes successfully.
 
-<!-- Cloudflare Pages production deployment trigger: 2026-12-19 -->
+<!-- Cloudflare Pages production deployment trigger: 2026-12-20 -->
 
 Release source: `feat/void-space-miniapp`. The app is a multiplayer-only Agar.io-style game with five-minute rounds; server AI pilots adapt to the number of real users.

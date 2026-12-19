@@ -1,5 +1,14 @@
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
+const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
+
+// Older D1 rows may contain UI labels such as "Workers AI" instead of a
+// Workers AI model ID. Never pass display labels to env.Imperator.run().
+function resolveWorkersAIModel(value) {
+  if (typeof value !== "string") return MODEL;
+  const candidate = value.trim();
+  return /^@cf\/[a-z0-9][a-z0-9._/-]*$/i.test(candidate) ? candidate : MODEL;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -294,7 +303,7 @@ async function callAI(env, model, messages, maxTokens = 2048) {
     throw new Error("Workers AI binding Imperator is missing.");
   }
 
-  const result = await env.Imperator.run(model || MODEL, {
+  const result = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages,
     chat_template_kwargs: {
       enable_thinking: false
@@ -344,7 +353,7 @@ async function createAgent(db, body) {
     `).bind(
       name.trim(),
       role.trim(),
-      validText(model, 200) ? model.trim() : MODEL,
+      resolveWorkersAIModel(model),
       typeof description === "string" ? description : ""
     ).run();
 
@@ -468,7 +477,7 @@ async function runTask(db, env, taskId) {
 
     const answer = await callAI(
       env,
-      agent.model || MODEL,
+      resolveWorkersAIModel(agent.model),
       [
         {
           role: "system",
@@ -914,6 +923,15 @@ async function githubReadFile(env, path, ref = "main") {
     return { success: false, error: "Invalid Git reference." };
   }
 
+  if (!env.GITHUB_TOKEN) {
+    return {
+      success: false,
+      failure_class: "missing_token",
+      access_mode: "token_missing",
+      error: "The private GitHub repository requires the Worker secret GITHUB_TOKEN with Contents: Read permission."
+    };
+  }
+
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const url = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
     "/contents/" + encodedPath + "?ref=" + encodeURIComponent(ref);
@@ -1151,6 +1169,15 @@ async function githubListDirectory(env, path = "", ref = "main") {
     return { success: false, error: "Invalid Git reference." };
   }
 
+  if (!env.GITHUB_TOKEN) {
+    return {
+      success: false,
+      failure_class: "missing_token",
+      access_mode: "token_missing",
+      error: "The private GitHub repository requires the Worker secret GITHUB_TOKEN with Contents: Read permission."
+    };
+  }
+
   const suffix = path
     ? "/contents/" + path.split("/").filter(Boolean).map(encodeURIComponent).join("/")
     : "/contents";
@@ -1286,7 +1313,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
           .test(task + "\n" + sharedEvidence);
       const specialistStartedAt = Date.now();
-      const specialistModel = agent.model || MODEL;
+      const specialistModel = resolveWorkersAIModel(agent.model);
       const specialistRun = await runSpecialistWithReadOnlyTools(
         env,
         specialistModel,
@@ -1552,7 +1579,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   const maxRounds = 3;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(model || MODEL, {
+    const response = await env.Imperator.run(resolveWorkersAIModel(model), {
       messages,
       tools: IMPERATOR_SPECIALIST_TOOLS,
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
@@ -1645,7 +1672,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
     }
   }
 
-  const finalResponse = await env.Imperator.run(model || MODEL, {
+  const finalResponse = await env.Imperator.run(resolveWorkersAIModel(model), {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
@@ -1763,7 +1790,7 @@ async function executeImperatorTool(db, env, name, args) {
         throw new Error("Агент не знайдений або неактивний.");
       }
       const memory = await getMemory(db, args.agent_name);
-      const result = await callAI(env, agent.model || MODEL, [
+      const result = await callAI(env, resolveWorkersAIModel(agent.model), [
         {
           role: "system",
           content: SYSTEM_PROMPT + "\nТВОЯ РОЛЬ:\n" + agent.role +
@@ -2237,16 +2264,17 @@ async function configureTelegramWebhook(request, env) {
   });
 }
 
-async function sendTelegramText(env, chatId, text) {
+async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   const characters = Array.from(String(text || ""));
   const chunks = [];
   while (characters.length) chunks.push(characters.splice(0, 3900).join(""));
   if (!chunks.length) chunks.push("Імператор не сформував текстову відповідь.");
-  for (const chunk of chunks) {
+  for (let index = 0; index < chunks.length; index++) {
     const sent = await telegramApi(env, "sendMessage", {
       chat_id: chatId,
-      text: chunk,
-      disable_web_page_preview: true
+      text: chunks[index],
+      disable_web_page_preview: true,
+      ...(index === 0 && replyMarkup ? { reply_markup: replyMarkup } : {})
     });
     if (!sent.success) throw new Error(sent.error);
   }
@@ -2280,8 +2308,18 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Просто напиши, що потрібно зробити. Для перевірки системи напиши: «Перевір стан системи». Для роботи з кодом — опиши репозиторій, файл і бажаний результат.");
+        "Напиши Play або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
       return json({ ok: true, command: "help" });
+    }
+    if (/^(?:play|\/play(?:@\w+)?|грати|почати гру)$/iu.test(text)) {
+      await sendTelegramText(env, chatId,
+        "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
+        { inline_keyboard: [[{
+          text: "ГРАТИ У VOID",
+          web_app: { url: VOID_MINI_APP_URL }
+        }]] }
+      );
+      return json({ ok: true, command: "play", mini_app_url: VOID_MINI_APP_URL });
     }
 
     const db = env.Allcore_Baza_dannih;

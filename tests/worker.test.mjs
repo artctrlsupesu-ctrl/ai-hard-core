@@ -589,6 +589,7 @@ test("Imperator provisions five specialized workers and delegates to them in par
   assert.equal(body.success, true);
   assert.equal(body.answer, "Команда завершила аналіз.");
   assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.agent_runs_made, 5);
   assert.equal(coordinatorCalls, 1);
   assert.equal(workerCalls, 5);
   assert.equal(workerTasks.length, 5);

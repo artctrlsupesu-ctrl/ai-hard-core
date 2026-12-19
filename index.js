@@ -2681,6 +2681,16 @@ export default {
       return await handleTelegramWebhook(request, env);
     }
 
+    // Owner-only access check for the private Imperator menu entry.
+    if (path === "/telegram/access-check" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
+      const isOwner = !!ownerId && String(auth.user?.id) === String(ownerId);
+      return json({ success: true, is_owner: isOwner });
+    }
+
     // Private Telegram Mini App chat; initData is verified server-side.
     if (path === "/telegram/chat" && method === "POST") {
       const body = await readBody(request);
@@ -2693,6 +2703,10 @@ export default {
       const initData = request.headers.get("X-Telegram-Init-Data") || body.initData || "";
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
+      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
+      if (!ownerId || String(telegramAuth.user?.id) !== String(ownerId)) {
+        return error("Imperator access is restricted to the game owner.", 403);
+      }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
       try {

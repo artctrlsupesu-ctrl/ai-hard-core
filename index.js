@@ -485,7 +485,8 @@ async function runTask(db, env, taskId) {
       task.title + "\n" + (task.description || ""),
       snapshot,
       memory,
-      executionContext
+      executionContext,
+      agent.model || MODEL
     );
     const answer = execution.answer;
     const completionType = execution.tool_calls_made > 0
@@ -1867,7 +1868,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "") {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, executionContext = "", modelOverride = MODEL) {
   const messages = [
     {
       role: "system",
@@ -1907,7 +1908,7 @@ ${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n"
   let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(MODEL, {
+    const response = await env.Imperator.run(modelOverride, {
       messages,
       tools: IMPERATOR_TOOLS,
       tool_choice: requireToolChoice ? "required" : "auto",
@@ -2038,7 +2039,7 @@ ${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n"
     requireToolChoice = false;
   }
 
-  const finalResponse = await env.Imperator.run(MODEL, {
+  const finalResponse = await env.Imperator.run(modelOverride, {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }

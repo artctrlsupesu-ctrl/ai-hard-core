@@ -219,6 +219,8 @@ export class GameRoom {
           other.y = Math.random() * WORLD.height;
           otherSocket.serializeAttachment(other);
         } else {
+          other.mass = Math.min(100000, other.mass + player.mass * 0.72);
+          otherSocket.serializeAttachment(other);
           player.mass = BASE_MASS;
           player.x = WORLD.width / 2 + (Math.random() - 0.5) * 240;
           player.y = WORLD.height / 2 + (Math.random() - 0.5) * 240;

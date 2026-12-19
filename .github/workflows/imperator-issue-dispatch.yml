@@ -78,6 +78,7 @@ jobs:
             if (!key) {
               for (const issue of candidates) {
                 await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\n' +
                   '⚠️ Імператора не запущено: GitHub Actions не отримав секрет CORE_ACCESS_KEY. ' +
                   'Завдання не передавалося Worker. Перевір наявність секрету в налаштуваннях репозиторію.'
                 );
@@ -106,7 +107,10 @@ jobs:
                   ? 'Cloudflare Worker не має налаштованого CORE_ACCESS_KEY (HTTP 503).'
                   : 'Перевірка доступу до Worker завершилася HTTP ' + status + '.';
               for (const issue of candidates) {
-                await comment(issue, '⚠️ ' + explanation + ' Завдання Імператору не передавалося.');
+                await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\n' +
+                  '⚠️ ' + explanation + ' Завдання Імператору не передавалося.'
+                );
               }
               core.setFailed(explanation);
               return;

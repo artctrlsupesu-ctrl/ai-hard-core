@@ -2675,3 +2675,58 @@ test("GitHub diagnostics identify a missing Worker token without probing a priva
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Telegram bot ignores owner AI commands in group chats to prevent private output leakage", async () => {
+  const originalFetch = globalThis.fetch;
+  let outboundCalls = 0;
+  let aiCalls = 0;
+  globalThis.fetch = async () => {
+    outboundCalls++;
+    throw new Error("Group chat must not receive an Imperator reply.");
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 987654,
+          message: {
+            message_id: 3,
+            from: { id: 7 },
+            chat: { id: -1001234567890, type: "supergroup" },
+            text: "Конфіденційне завдання для Імператора"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        IMPERATOR_OWNER_TELEGRAM_ID: "7",
+        Allcore_Baza_dannih: {
+          prepare() { throw new Error("Group chat must not access D1."); }
+        },
+        Imperator: {
+          async run() {
+            aiCalls++;
+            throw new Error("Group chat must not reach Workers AI.");
+          }
+        }
+      }
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ignored, true);
+    assert.equal(body.reason, "private_chat_only");
+    assert.equal(outboundCalls, 0);
+    assert.equal(aiCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

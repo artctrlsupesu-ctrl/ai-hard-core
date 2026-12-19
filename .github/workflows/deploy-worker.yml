@@ -3,7 +3,7 @@ name: Deploy Imperator Worker
 on:
   push:
     branches:
-      - feature/void-1.0.4-performance
+      - feature/void-1.0.006
   workflow_dispatch:
 
 permissions:
@@ -15,14 +15,14 @@ concurrency:
 
 jobs:
   validate-and-deploy:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/void-1.0.4-performance'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/void-1.0.006'
     name: Validate and deploy ai-hard-core to Cloudflare Production
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the reviewed combined release branch
+      - name: Checkout the VOID v1.0.006 release branch
         uses: actions/checkout@v4
         with:
-          ref: feature/void-1.0.4-performance
+          ref: feature/void-1.0.006
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -34,6 +34,12 @@ jobs:
 
       - name: Validate Wrangler production bundle
         run: npx --yes wrangler@4 deploy --dry-run
+
+      - name: Publish VOID v1.0.006 Mini App preview for Telegram
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+        run: npx --yes wrangler@4 pages deploy miniapp --project-name void-agario --branch feature-void-1-0-006
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

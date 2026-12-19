@@ -1670,12 +1670,12 @@ ${JSON.stringify(memory)}
 
     for (const call of toolCalls) {
       let toolResult;
+      const functionName = call.function.name;
       toolCallsMade++;
 
       if (toolCallsMade > 8) {
         toolResult = { success: false, error: "Досягнуто ліміт 8 викликів інструментів. Цей виклик не виконувався." };
       } else {
-        const functionName = call.function.name;
         let args;
         try {
           args = JSON.parse(call.function.arguments || "{}");

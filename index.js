@@ -2191,7 +2191,7 @@ function formatTeamExecutionSummary(reports) {
   return lines.join("\n");
 }
 
-async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = []) {
+async function runImperatorWithTools(db, env, userMessage, snapshot, memory, conversationHistory = [], preferences = null, proposalMode = false) {
   const messages = [
     {
       role: "system",
@@ -2214,9 +2214,35 @@ ${JSON.stringify(memory)}
             typeof item.content === "string")
           .slice(-20)
       : []),
+    {
+      role: "system",
+      content: [
+        "НАЛАШТУВАННЯ ВЛАСНИКА (JSON): " + JSON.stringify(preferences || {}),
+        "Тон " + (Number(preferences?.tone) || 0) + "/100: 0 — пряміше й різкіше, 100 — максимально ввічливо; не переходь до образ.",
+        "Довжина " + (Number(preferences?.length) || 0) + "/100: 0 — коротка відповідь, 100 — розгорнута з поясненнями.",
+        "projectIdeas=" + (preferences?.projectIdeas === true ? "on: можеш самостійно пропонувати корисні ідеї щодо проєкту." : "off: не додавай самостійні ідеї щодо проєкту."),
+        "addIdeas=" + (preferences?.addIdeas === true ? "on: можеш доповнювати запит доречними власними задумами." : "off: дотримуйся лише запитаного обсягу."),
+        "webIdeas=" + (preferences?.webIdeas === true ? "on: використовуй вебідеї лише за наявності реального інструмента пошуку та посилань на джерела." : "off: не додавай ідеї, знайдені в інтернеті."),
+        preferences?.showAgentWork === true
+          ? "Для нетривіальних завдань обов'язково делегуй окреме аналітичне завдання кожному активному обраному спеціалісту через delegate_to_agent. Дочекайся їхніх відповідей, покажи окремі висновки/варіанти, а потім власний синтез. Обрані: " + (preferences.agents || []).join(", ") + ". Не делегуй не обраним."
+          : "Не показуй проміжні звіти агентів; поверни узгоджений висновок.",
+        preferences?.showRiskAssessment === true
+          ? "У пропозиціях і звітах окремо показуй ризики, складність, критерії приймання та план перевірки."
+          : "Не додавай окремий розділ оцінки ризиків, якщо він не потрібен для безпеки.",
+        "agents містить перелік спеціалістів, обраних власником.",
+        proposalMode
+          ? "РЕЖИМ ФАНТОМНОЇ ПРОПОЗИЦІЇ: підготуй завершений варіант із файлами, логікою, ризиками та тестами; не змінюй нічого й не викликай github_apply_patch, request_approval, create_task, run_task або save_memory. Дозволені лише читання та read-only аналіз. Створи чіткий попередній варіант і заверши точним маркером [[VOID_PROPOSAL_READY]] на окремому рядку."
+          : "РЕЖИМ ЗАТВЕРДЖЕНОЇ РЕАЛІЗАЦІЇ: виконуй лише обсяг змін, прямо затверджений власником у попередній пропозиції. Якщо затвердження або пропозиція неясні, не змінюй нічого й уточни. Після успішних перевірок визначай нову версію за фактичною історією версій і чинним форматом у проєкті; не вигадуй нумерацію. Оновлюй версійну позначку лише разом із затвердженою зміною."
+
+      ].join("\n")
+    },
     { role: "user", content: userMessage }
   ];
 
+  const proposalBlockedTools = new Set(["github_apply_patch", "request_approval", "create_task", "run_task", "save_memory"]);
+  const availableTools = proposalMode
+    ? IMPERATOR_TOOLS.filter(tool => !proposalBlockedTools.has(tool.name))
+    : IMPERATOR_TOOLS;
   const maxRounds = 6;
   let toolCallsMade = 0;
   let agentRunsMade = 0;
@@ -2232,14 +2258,15 @@ ${JSON.stringify(memory)}
   // In the Command Channel, explicit resume/continue commands are operational
   // instructions: the coordinator must inspect current state before replying.
   const resumeCommand = /(?:віднов|продовж|понови|повернись\s+до)/iu.test(userMessage);
-  const requiresVerifiedToolUse = statusQuestion || resumeCommand ||
+  const approvalCommand = /(?:затверджую|погоджую|схвалюю)\s+(?:останню\s+)?(?:фантомну|попередню)?\s*(?:версію|пропозицію|реалізацію)?/iu.test(userMessage);
+  const requiresVerifiedToolUse = statusQuestion || resumeCommand || approvalCommand ||
     (operationalAction && (explicitExternalTarget || operationalTarget));
   let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {
       messages,
-      tools: IMPERATOR_TOOLS,
+      tools: availableTools,
       tool_choice: requireToolChoice ? "required" : "auto",
       parallel_tool_calls: false,
       reasoning_effort: "high",
@@ -3058,10 +3085,12 @@ export default {
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
+      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       const ticket = await createGameTicket({
         user_id: String(user.id),
         name: [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 24) || user.username || "Pilot",
         room,
+        is_owner: !!ownerId && String(user.id) === String(ownerId),
         exp: Date.now() + 90_000
       }, env.CORE_ACCESS_KEY);
       return json({ success: true, ticket, expires_in: 90 });
@@ -3142,7 +3171,7 @@ export default {
       }
     }
 
-    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip") && method === "POST") {
+    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
@@ -3163,7 +3192,13 @@ export default {
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(user_id, item_id)
         )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
+          user_id TEXT PRIMARY KEY, speed_boost_until INTEGER NOT NULL DEFAULT 0,
+          next_round_mass INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name) VALUES (?, ?)`).bind(userId, displayName).run();
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
 
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
@@ -3176,6 +3211,23 @@ export default {
             ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1`).bind(userId, item.id, item.type).run();
         }
 
+        if (path === "/game/activate") {
+          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "booster");
+          if (!item) return error("This booster cannot be activated.", 400);
+          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).first();
+          if (!owned || owned.quantity < 1) return error("Booster is not in your inventory.", 403);
+          if (owned.quantity === 1) {
+            await db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+          } else {
+            await db.prepare(`UPDATE VoidInventory SET quantity = quantity - 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+          }
+          if (item.id === "boost_5m") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + 300000, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), userId).run();
+          } else if (item.id === "mass_kit") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(100, next_round_mass + 20), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(userId).run();
+          }
+        }
+
         if (path === "/game/equip") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "skin");
           if (!item) return error("This item cannot be equipped.", 400);
@@ -3185,11 +3237,12 @@ export default {
           await db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
         }
 
-        const [profile, inventory] = await Promise.all([
+        const [profile, inventory, activeBoosters] = await Promise.all([
           db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
-          db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all()
+          db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
+          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first()
         ]);
-        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS });
+        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS, active_boosters: activeBoosters || { speed_boost_until: 0, next_round_mass: 0 } });
       } catch (e) {
         console.error("Game economy error:", e);
         return error("Unable to process game inventory.", 503);
@@ -3242,8 +3295,21 @@ export default {
           getMemory(db, "Imperator"),
           getTelegramConversationHistory(db, telegramAuth.user.id, 12)
         ]);
+        const preferences = body.preferences && typeof body.preferences === "object" ? {
+          tone: Math.max(0, Math.min(100, Number(body.preferences.tone) || 0)),
+          length: Math.max(0, Math.min(100, Number(body.preferences.length) || 0)),
+          projectIdeas: body.preferences.projectIdeas === true,
+          addIdeas: body.preferences.addIdeas === true,
+          webIdeas: body.preferences.webIdeas === true,
+          showAgentWork: body.preferences.showAgentWork === true,
+          showRiskAssessment: body.preferences.showRiskAssessment !== false,
+          agents: Array.isArray(body.preferences.agents)
+            ? body.preferences.agents.filter(name => IMPERATOR_WORKER_TEAM.some(agent => agent.name === name)).slice(0, 6)
+            : []
+        } : null;
+        const proposalMode = body.proposal_mode === true;
         const result = await runImperatorWithTools(
-          db, env, body.message, snapshot, memory, conversationHistory
+          db, env, body.message, snapshot, memory, conversationHistory, preferences, proposalMode
         );
         const answerMetadata = detectFileMetadata(
           new TextEncoder().encode(result.answer),

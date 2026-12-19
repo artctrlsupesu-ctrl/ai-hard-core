@@ -1500,6 +1500,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
       content: SYSTEM_PROMPT + `
 ТИ МАЄШ ДОСТУП ДО ІНСТРУМЕНТІВ.
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
+На будь-яке запитання про власний стан, поточний стан системи, здоров'я ядра або готовність агентів ОБОВ'ЯЗКОВО викликай get_system_status; за потреби також list_agents і list_tasks. Не проси користувача спочатку дозволити таку перевірку.
 Не вигадуй результатів інструментів.
 Зовнішні дії не виконуються напряму. Для GitHub змін створи request_approval із action_type github_create_branch або github_upsert_file та передай у proposed_changes валідний JSON із параметрами дії. Перед погодженням зміни файлу ОБОВ'ЯЗКОВО прочитай його через github_read_file: для наявного файлу передай його точний sha у expected_sha; для нового файлу передай expected_sha:null. Якщо стан файлу не перевірений, не створюй запит на запис. Після погодження запис дозволено лише якщо GitHub показує той самий стан файлу, який було перевірено. Гілки main/master заборонено змінювати цим механізмом. Погоджена дія виконається лише після явного схвалення власником. Для PR використовуй github_create_pull_request із head, base, title та body.
 Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає п'ять спеціалізованих робочих агентів паралельно. Усі агенти наразі використовують модель Workers AI, налаштовану в коді; це окремі ролі й контексти, а не п'ять різних провайдерів. Вони не мають власних зовнішніх доступів і не виконують GitHub-записи.
@@ -1514,12 +1515,16 @@ ${JSON.stringify(memory)}
 
   const maxRounds = 6;
   let toolCallsMade = 0;
-  let requireToolChoice = false;
   let toolExecutionFailures = 0;
+
+  // Conversational status questions are factual requests, not small talk.
+  const statusQuestion = /(?:який|яка|яке|які)\s+(?:в\s+тебе\s+)?(?:поточний\s+)?стан|як\s+(?:твій|у\s+тебе)\s+стан|стан\s+(?:зараз|наразі|на\s+зараз)/iu.test(userMessage);
+  let requireToolChoice = statusQuestion;
+
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк|telegram|телеграм|бот|cloudflare|worker|вебхук|webhook|dns|домен)/iu.test(userMessage);
   const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой)/iu.test(userMessage);
   const operationalAction = /(перевір|перепровір|аудит|проаналіз|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|роби|працюй|виправ|налагод|налаштуй|переглянь|відкрий|провед)/iu.test(userMessage);
-  const requiresVerifiedToolUse = operationalAction && (explicitExternalTarget || operationalTarget);
+  const requiresVerifiedToolUse = statusQuestion || (operationalAction && (explicitExternalTarget || operationalTarget));
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {

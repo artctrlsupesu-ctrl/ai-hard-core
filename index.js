@@ -1569,8 +1569,11 @@ ${JSON.stringify(memory)}
 
 // TELEGRAM MINI APP AUTH
 async function validateTelegramWebApp(initData, env) {
+  // Support the existing Production secret name without requiring the owner
+  // to expose or recreate its value. Prefer the conventional variable name.
+  const botToken = env.TELEGRAM_BOT_TOKEN || env.CosmosAsterionBot;
   if (typeof initData !== "string" || !initData || initData.length > 8192 ||
-      !env.TELEGRAM_BOT_TOKEN) {
+      !botToken) {
     return { ok: false, reason: "Telegram authentication is not configured." };
   }
   try {
@@ -1592,7 +1595,7 @@ async function validateTelegramWebApp(initData, env) {
       .map(([key, value]) => key + "=" + value)
       .join("\n");
     const encoder = new TextEncoder();
-    const baseKey = await crypto.subtle.importKey("raw", encoder.encode(env.TELEGRAM_BOT_TOKEN),
+    const baseKey = await crypto.subtle.importKey("raw", encoder.encode(botToken),
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode("WebAppData"));
     const signingKey = await crypto.subtle.importKey("raw", secret,

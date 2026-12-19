@@ -2021,6 +2021,7 @@ test("five specialists can independently read GitHub files with read-only tools"
           const focus = userTask.split("ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:")[1]?.trim().split("\n")[0] || system;
           const calls = specialistCalls.get(focus) || 0;
           specialistCalls.set(focus, calls + 1);
+          assert.equal(options.tool_choice, "required");
           assert.deepEqual(
             options.tools.map(tool => tool.function.name).sort(),
             ["github_list_directory", "github_read_file"]
@@ -2120,6 +2121,134 @@ test("five specialists can independently read GitHub files with read-only tools"
     assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
     assert.match(body.answer, /verified-specialist-file-sha/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("GitHub diagnostics preserve safe 403 evidence without exposing the token", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const token = "github-secret-must-never-appear";
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    githubCalls++;
+    assert.ok(String(url).endsWith("/repos/artctrlsupesu-ctrl/ai-hard-core"));
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    return new Response(JSON.stringify({
+      message: "Resource not accessible by integration"
+    }), {
+      status: 403,
+      headers: {
+        "Content-Type": "application/json",
+        "X-GitHub-Request-Id": "GH-REQUEST-TEST-403",
+        "X-RateLimit-Remaining": "42",
+        "X-RateLimit-Reset": "1900000000"
+      }
+    });
+  };
+
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: token,
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "github-diagnostics",
+                  type: "function",
+                  function: {
+                    name: "github_diagnostics",
+                    arguments: JSON.stringify({
+                      ref: "feat/imperator-execution-proof-2026-12-19"
+                    })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "github-diagnostics"
+        );
+        assert.ok(toolMessage);
+        const diagnostic = JSON.parse(toolMessage.content);
+        assert.equal(diagnostic.success, false);
+        assert.equal(diagnostic.token_configured, true);
+        assert.equal(diagnostic.repository_check.status, 403);
+        assert.equal(
+          diagnostic.repository_check.failure_class,
+          "forbidden_or_insufficient_permissions"
+        );
+        assert.equal(diagnostic.repository_check.request_id, "GH-REQUEST-TEST-403");
+        assert.equal(diagnostic.repository_check.rate_limit_remaining, 42);
+        assert.equal(JSON.stringify(diagnostic).includes(token), false);
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Доступ GitHub перевірено; причина 403 отримана." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Перевір GitHub доступ і поясни 403." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 1);
+    assert.equal(aiCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }

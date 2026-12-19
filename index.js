@@ -2256,6 +2256,63 @@ async function sendTelegramText(env, chatId, text) {
   }
 }
 
+async function claimTelegramUpdate(db, updateId, chatId, userId) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS TelegramProcessedUpdates (
+      update_id INTEGER PRIMARY KEY,
+      chat_id TEXT,
+      user_id TEXT,
+      status TEXT NOT NULL DEFAULT 'processing',
+      response_text TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `).run();
+
+  const inserted = await db.prepare(`
+    INSERT OR IGNORE INTO TelegramProcessedUpdates
+      (update_id, chat_id, user_id, status)
+    VALUES (?, ?, ?, 'processing')
+  `).bind(updateId, String(chatId), String(userId || "")).run();
+
+  if (Number(inserted?.meta?.changes || 0) === 1) {
+    return { claimed: true };
+  }
+
+  const existing = await db.prepare(`
+    SELECT status, response_text
+    FROM TelegramProcessedUpdates
+    WHERE update_id = ?
+  `).bind(updateId).first();
+
+  if (existing?.status === "completed") {
+    return { claimed: false, completed: true, response: existing.response_text || "" };
+  }
+
+  // Failed attempts are retryable. A still-processing claim is deliberately
+  // not stolen automatically: without a heartbeat, a slow live Worker could
+  // otherwise be executed twice. Stale claims require explicit recovery.
+  const recovered = await db.prepare(`
+    UPDATE TelegramProcessedUpdates
+    SET status = 'processing', updated_at = CURRENT_TIMESTAMP
+    WHERE update_id = ? AND status = 'failed'
+  `).bind(updateId).run();
+
+  if (Number(recovered?.meta?.changes || 0) === 1) {
+    return { claimed: true, recovered: true };
+  }
+
+  return { claimed: false, in_progress: true };
+}
+
+async function finishTelegramUpdate(db, updateId, status, responseText = null) {
+  await db.prepare(`
+    UPDATE TelegramProcessedUpdates
+    SET status = ?, response_text = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE update_id = ? AND status = 'processing'
+  `).bind(status, responseText, updateId).run();
+}
+
 async function handleTelegramWebhook(request, env) {
   const expectedSecret = await getTelegramWebhookSecret(env);
   const receivedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
@@ -2288,6 +2345,12 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, command: "help" });
     }
 
+    // Keep the AI command channel private: even the configured owner must
+    // not expose prompts or Imperator replies to a Telegram group.
+    if (message.chat.type !== "private") {
+      return json({ ok: true, ignored: true, reason: "private_chat_only" });
+    }
+
     // Ordinary bot users may use public commands, but the AI command channel
     // is private to the configured owner (the Mini App enforces the same rule).
     if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||
@@ -2303,11 +2366,21 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, degraded: true });
     }
 
+    const claim = await claimTelegramUpdate(db, update.update_id, chatId, message.from?.id);
+    if (!claim.claimed) {
+      if (claim.completed && claim.response) {
+        await sendTelegramText(env, chatId, claim.response);
+        return json({ ok: true, duplicate: true, replayed_response: true });
+      }
+      return json({ ok: true, duplicate: true, in_progress: true });
+    }
+
     const [snapshot, memory] = await Promise.all([
       getSnapshot(db),
       getMemory(db, "Imperator")
     ]);
     const result = await runImperatorWithTools(db, env, text, snapshot, memory);
+    await finishTelegramUpdate(db, update.update_id, "completed", result.answer);
     await logEvent(db, "Imperator", "telegram_bot_message", text, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
@@ -2322,6 +2395,10 @@ async function handleTelegramWebhook(request, env) {
       tool_execution_status: result.tool_execution_status
     });
   } catch (e) {
+    if (env.Allcore_Baza_dannih) {
+      try { await finishTelegramUpdate(env.Allcore_Baza_dannih, update.update_id, "failed"); }
+      catch (stateError) { console.error("Telegram update state error:", stateError?.message || "unknown error"); }
+    }
     console.error("Telegram webhook error:", e?.message || "unknown error");
     try {
       await sendTelegramText(env, chatId,

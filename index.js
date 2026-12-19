@@ -1478,7 +1478,7 @@ ${JSON.stringify(memory)}
   let toolCallsMade = 0;
   let requireToolChoice = false;
   let toolExecutionFailures = 0;
-  const requiresVerifiedToolUse = /(репозитор|github|файл(?:и|ів|а)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и)?|делег|завданн(?:я|я)|створи|створити|зміни|онови|реаліз|виконай|запусти|коміт|pull request|деплой|перевір|прочитай|знайди)/iu.test(userMessage);
+  const requiresVerifiedToolUse = /(репозитор|github|файл(?:и|ів|а)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и)?|делег|завданн(?:я|я)|створи|створити|зміни|онови|реаліз|виконай|запусти|коміт|pull request|деплой)/iu.test(userMessage);
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {

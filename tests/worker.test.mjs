@@ -2675,3 +2675,99 @@ test("GitHub diagnostics identify a missing Worker token without probing a priva
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Owner can grant and revoke delegated Imperator access by Telegram ID", async () => {
+  const botToken = "delegated-access-test-token";
+  const ownerId = "987654321";
+  const invitedId = "123456789";
+  const granted = new Set();
+  const db = {
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT 1")) return { ok: 1 };
+          if (sql.includes("SELECT telegram_user_id FROM ImperatorAccess")) {
+            return granted.has(String(this.values[0]))
+              ? { telegram_user_id: String(this.values[0]) }
+              : null;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes("sqlite_master")) return { results: [] };
+          if (sql.includes("FROM CoreMemory") || sql.includes("FROM CoreAgentMemory")) return { results: [] };
+          if (sql.includes("FROM ImperatorAccess")) {
+            return { results: [...granted].map(telegram_user_id => ({ telegram_user_id })) };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes("INSERT INTO ImperatorAccess")) granted.add(String(this.values[0]));
+          if (sql.includes("DELETE FROM ImperatorAccess")) granted.delete(String(this.values[0]));
+          return { meta: { changes: 1, last_row_id: 1 } };
+        }
+      };
+      return statement;
+    }
+  };
+  const ownerInitData = await makeTelegramInitData(botToken, { id: Number(ownerId), first_name: "Owner" });
+  const invitedInitData = await makeTelegramInitData(botToken, { id: Number(invitedId), first_name: "Invited" });
+  let nextAction = "grant";
+  const env = {
+    CosmosAsterionBot: botToken,
+    IMPERATOR_OWNER_TELEGRAM_ID: ownerId,
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run() {
+        if (nextAction) {
+          const action = nextAction;
+          nextAction = null;
+          return { choices: [{ message: {
+            role: "assistant", content: null,
+            tool_calls: [{
+              id: "manage-access-" + action,
+              type: "function",
+              function: {
+                name: "manage_imperator_access",
+                arguments: JSON.stringify({ action, user_id: invitedId })
+              }
+            }]
+          } }] };
+        }
+        return { response: "Операцію доступу оброблено." };
+      }
+    }
+  };
+
+  const ownerChat = (message) => worker.fetch(new Request("https://worker.test/telegram/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, initData: ownerInitData })
+  }), env);
+
+  const grantResponse = await ownerChat("Додай користувача " + invitedId);
+  assert.equal(grantResponse.status, 200);
+  assert.equal(granted.has(invitedId), true);
+
+  const invitedResponse = await worker.fetch(new Request("https://worker.test/telegram/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Привіт, Імператоре", initData: invitedInitData })
+  }), env);
+  assert.equal(invitedResponse.status, 200);
+
+  nextAction = "revoke";
+  const revokeResponse = await ownerChat("Видали користувача " + invitedId);
+  assert.equal(revokeResponse.status, 200);
+  assert.equal(granted.has(invitedId), false);
+
+  const deniedResponse = await worker.fetch(new Request("https://worker.test/telegram/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Привіт", initData: invitedInitData })
+  }), env);
+  assert.equal(deniedResponse.status, 403);
+});

@@ -1961,6 +1961,7 @@ test("run_task records AI analysis separately from verified external completion"
 test("five specialists can independently read GitHub files with read-only tools", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
+  const specialistCallIds = new Map();
   let specialistToolCalls = 0;
   let savedReports = 0;
   const originalFetch = globalThis.fetch;
@@ -2021,13 +2022,15 @@ test("five specialists can independently read GitHub files with read-only tools"
           );
           if (calls === 0) {
             specialistToolCalls++;
+            const callId = "read-" + specialistToolCalls;
+            specialistCallIds.set(focus, callId);
             return {
               choices: [{
                 message: {
                   role: "assistant",
                   content: null,
                   tool_calls: [{
-                    id: "read-" + specialistToolCalls,
+                    id: callId,
                     type: "function",
                     function: {
                       name: "github_read_file",
@@ -2041,8 +2044,9 @@ test("five specialists can independently read GitHub files with read-only tools"
               }]
             };
           }
+          const expectedCallId = specialistCallIds.get(focus);
           const toolMessage = options.messages.find(message =>
-            message.role === "tool" && message.tool_call_id === "read-" + specialistToolCalls
+            message.role === "tool" && message.tool_call_id === expectedCallId
           );
           assert.ok(toolMessage, "specialist must receive its own tool result");
           const result = JSON.parse(toolMessage.content);

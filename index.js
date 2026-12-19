@@ -1761,9 +1761,11 @@ export default {
       if (!body || !validText(body.message, 4000)) {
         return error("Message is required (maximum 4000 characters).");
       }
-      const telegramAuth = await validateTelegramWebApp(
-        request.headers.get("X-Telegram-Init-Data") || "", env
-      );
+      // Accept initData in the JSON body as well as the legacy header.
+      // The Mini App sends text/plain JSON to avoid a browser CORS preflight;
+      // Telegram's signed initData remains the authentication proof.
+      const initData = request.headers.get("X-Telegram-Init-Data") || body.initData || "";
+      const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);

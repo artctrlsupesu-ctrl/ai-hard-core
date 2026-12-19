@@ -36,6 +36,7 @@ Never record secret values in this file or in Git.
 
 - Telegram webhook management routes (`/telegram/status` and `/telegram/setup`) require the `Authorization: Bearer CORE_ACCESS_KEY` header. The webhook receiver remains protected by Telegram's secret-token header.
 - Public health output reports whether Telegram, owner identity, and multiplayer configuration are present without returning secret values. Core health and full release readiness are separate signals.
+- Restricted ordinary Telegram bot chat messages to `IMPERATOR_OWNER_TELEGRAM_ID`; public `/start` and `/help` remain available, while non-owner messages cannot reach D1 or Workers AI through the Imperator command channel.
 
 ## Pre-release checks
 

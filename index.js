@@ -2586,7 +2586,7 @@ async function getTelegramConversationHistory(db, chatId, limit = 12) {
       SELECT message, details
       FROM CoreLogs
       WHERE agent_name = 'Imperator'
-        AND event_type = 'telegram_bot_message'
+        AND event_type IN ('telegram_bot_message', 'telegram_chat')
       ORDER BY id DESC
       LIMIT 100
     `).all();
@@ -2601,7 +2601,8 @@ async function getTelegramConversationHistory(db, chatId, limit = 12) {
       } catch {
         details = {};
       }
-      if (String(details.telegram_chat_id ?? "") !== String(chatId)) continue;
+      const rowChatId = details.telegram_chat_id ?? details.telegram_user_id ?? "";
+      if (String(rowChatId) !== String(chatId)) continue;
       if (typeof row.message === "string" && row.message.trim()) {
         history.push({ role: "user", content: row.message.slice(0, 2000) });
       }
@@ -3195,18 +3196,23 @@ export default {
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
       try {
-        const [snapshot, memory] = await Promise.all([
-          getSnapshot(db), getMemory(db, "Imperator")
+        const [snapshot, memory, conversationHistory] = await Promise.all([
+          getSnapshot(db),
+          getMemory(db, "Imperator"),
+          getTelegramConversationHistory(db, telegramAuth.user.id, 12)
         ]);
-        const result = await runImperatorWithTools(db, env, body.message, snapshot, memory);
+        const result = await runImperatorWithTools(
+          db, env, body.message, snapshot, memory, conversationHistory
+        );
         const answerMetadata = detectFileMetadata(
           new TextEncoder().encode(result.answer),
           "response.txt"
         );
         await logEvent(db, "Imperator", "telegram_chat", body.message, {
           telegram_user_id: telegramAuth.user.id,
-          answer: result.answer,
+          answer: String(result.answer || "").slice(0, 12000),
           tool_calls_made: result.tool_calls_made,
+          tool_execution_status: result.tool_execution_status,
           agent_runs_made: result.agent_runs_made || 0
         });
         return json({

@@ -1889,6 +1889,53 @@ test("Telegram bot answers /start through the Bot API", async () => {
 });
 
 
+test("Telegram bot refuses non-owner chat messages before accessing D1 or Workers AI", async () => {
+  const originalFetch = globalThis.fetch;
+  let sentPayload;
+  let aiCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.match(String(url), /\/sendMessage$/);
+    sentPayload = JSON.parse(options.body);
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), {
+      status: 200, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 123,
+          message: {
+            message_id: 1, from: { id: 999 }, chat: { id: 999, type: "private" },
+            text: "Виконай адміністративне завдання"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret",
+        IMPERATOR_OWNER_TELEGRAM_ID: "7",
+        Allcore_Baza_dannih: { prepare() { throw new Error("D1 must not be accessed."); } },
+        Imperator: { async run() { aiCalls++; throw new Error("AI must not be called."); } }
+      }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ignored, true);
+    assert.equal(body.reason, "owner_only");
+    assert.equal(aiCalls, 0);
+    assert.equal(sentPayload.chat_id, 999);
+    assert.match(sentPayload.text, /лише власнику/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Telegram bot forwards ordinary text to Imperator and sends the AI answer", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
@@ -1942,6 +1989,7 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
     const env = {
       CosmosAsterionBot: "configured-bot-token",
       TELEGRAM_WEBHOOK_SECRET: "test-secret",
+      IMPERATOR_OWNER_TELEGRAM_ID: "7",
       Allcore_Baza_dannih: db,
       Imperator: {
         async run(model, options) {

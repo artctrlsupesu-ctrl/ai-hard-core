@@ -2241,7 +2241,7 @@ async function configureTelegramWebhook(request, env) {
   });
 }
 
-async function sendTelegramText(env, chatId, text) {
+async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   const characters = Array.from(String(text || ""));
   const chunks = [];
   while (characters.length) chunks.push(characters.splice(0, 3900).join(""));
@@ -2250,7 +2250,8 @@ async function sendTelegramText(env, chatId, text) {
     const sent = await telegramApi(env, "sendMessage", {
       chat_id: chatId,
       text: chunk,
-      disable_web_page_preview: true
+      disable_web_page_preview: true,
+      ...(replyMarkup && chunks[0] === chunk ? { reply_markup: replyMarkup } : {})
     });
     if (!sent.success) throw new Error(sent.error);
   }
@@ -2335,8 +2336,10 @@ async function handleTelegramWebhook(request, env) {
 
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
+      const gameUrl = env.VOID_MINI_APP_URL || "https://void-agario.pages.dev";
       await sendTelegramText(env, chatId,
-        "Вітаю. Я — Імператор AI HARD CORE.\n\nНадішли мені завдання звичайним повідомленням. Я проаналізую його, за потреби залучу спеціалізованих агентів і використаю доступні інструменти. Якщо дія потребуватиме окремого погодження — повідомлю про це.");
+        "Вітаю у VOID та AI HARD CORE!\\n\\nНатисни кнопку нижче, щоб відкрити космічну арену. Українська мова встановлена за замовчуванням; англійську можна вибрати в налаштуваннях.\\n\\nКомандний канал Імператора залишається приватним і доступний лише власнику.",
+        { inline_keyboard: [[{ text: "🚀 ГРАТИ У VOID", web_app: { url: gameUrl } }]] });
       return json({ ok: true, command: "start" });
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {

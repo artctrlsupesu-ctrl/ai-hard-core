@@ -46,7 +46,7 @@ test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
 });
 
 test("Game exit control is pinned to the top and does not overlap bottom controls", () => {
-  assert.match(html, /\.gameback\{[^}]*top:calc\(12px \+ env\(--safe-area-inset-top\)\)/);
+  assert.match(html, /\.gameback\{[^}]*top:calc\(12px \+ env\\(safe-area-inset-top\\)\)/);
   assert.match(html, /id="exitGame">← НАЗАД/);
   assert.match(html, /id="roundClock"/);
   assert.match(html, /roundEndsAt-Date\.now\(\)/);

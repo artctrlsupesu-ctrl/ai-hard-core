@@ -2948,7 +2948,7 @@ export default {
       return json({
         system: "AI HARD CORE",
         coordinator: "Imperator",
-        version: "2.1",
+        version: "2.2",
         status: "online"
       });
     }
@@ -2966,7 +2966,7 @@ export default {
 
       return json({
         system: "AI HARD CORE",
-        version: "2.1",
+        version: "2.2",
         status: ready ? "ready" : "degraded",
         checks: {
           database: snapshot.database_connected,

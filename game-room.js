@@ -264,6 +264,32 @@ export class GameRoom {
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
     if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
+    let initialMass = 10;
+    let speedBoostUntil = 0;
+    const db = this.env.Allcore_Baza_dannih;
+    if (db) {
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
+          user_id TEXT PRIMARY KEY,
+          speed_boost_until INTEGER NOT NULL DEFAULT 0,
+          next_round_mass INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        const boosts = await db.prepare(`SELECT speed_boost_until, next_round_mass
+          FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first();
+        speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
+        const storedMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
+        if (storedMass > 10) {
+          const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
+            SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = ? AND next_round_mass = ?`).bind(userId, storedMass).run();
+          if (consumed.meta?.changes === 1) initialMass = storedMass;
+        }
+      } catch (e) {
+        console.error("Game room booster load failed:", e);
+      }
+    }
+
     const pellets = await this.getPellets();
     const round = await this.getRoundTimes();
     const pair = new WebSocketPair();
@@ -274,10 +300,10 @@ export class GameRoom {
       name: safeName(identity.name) || "Pilot",
       x: 1300 + (Math.random() - 0.5) * 240,
       y: 900 + (Math.random() - 0.5) * 240,
-      mass: Number(identity.initial_mass) > 10 ? Math.min(100, Number(identity.initial_mass)) : 10,
+      mass: initialMass,
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
       is_owner: identity.is_owner === true,
-      speed_boost_until: Number(identity.speed_boost_until) || 0,
+      speed_boost_until: speedBoostUntil,
       lastUpdate: Date.now()
     };
 

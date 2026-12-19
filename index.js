@@ -1770,7 +1770,7 @@ function detectFileMetadata(bytes,fileName,options={}) {
     else if (startsWithBytes(b,[0xff,0xfe])) {offset=2;encoding="utf-16le";}
     else if (startsWithBytes(b,[0xfe,0xff])) {offset=2;encoding="utf-16be";}
     const candidate=b.subarray(offset);
-    if (!candidate.includes(0)) {
+    if (encoding !== "utf-8" || !candidate.includes(0)) {
       try {
         text=new TextDecoder(encoding,{fatal:true}).decode(candidate);
         charset=encoding;

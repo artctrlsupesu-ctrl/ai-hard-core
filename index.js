@@ -1557,6 +1557,32 @@ async function executeImperatorTool(db, env, name, args) {
   }
 }
 
+function formatTeamExecutionSummary(reports) {
+  if (!Array.isArray(reports) || reports.length === 0) return "";
+  const lines = [
+    "",
+    "",
+    "ЗВІТИ СПЕЦІАЛІСТІВ (окремі AI-виклики; це аналіз, не зовнішнє виконання):"
+  ];
+  for (const report of reports) {
+    const name = typeof report.agent === "string" ? report.agent : "Невідомий агент";
+    const status = typeof report.status === "string" ? report.status : "unknown";
+    lines.push("- " + name + " — " + status +
+      (report.role ? " (" + report.role + ")" : ""));
+    if (report.focus) lines.push("  Фокус: " + report.focus);
+    if (typeof report.result === "string" && report.result.trim()) {
+      const excerpt = report.result.trim().slice(0, 900);
+      lines.push("  Висновок агента: " + excerpt +
+        (report.result.trim().length > 900 ? " … [скорочено]" : ""));
+    } else if (report.error) {
+      lines.push("  Перешкода: " + String(report.error).slice(0, 400));
+    } else if (report.reason) {
+      lines.push("  Причина пропуску: " + String(report.reason).slice(0, 400));
+    }
+  }
+  return lines.join("\n");
+}
+
 async function runImperatorWithTools(db, env, userMessage, snapshot, memory) {
   const messages = [
     {
@@ -1581,6 +1607,7 @@ ${JSON.stringify(memory)}
   let toolCallsMade = 0;
   let agentRunsMade = 0;
   let toolExecutionFailures = 0;
+  const teamExecutionReports = [];
 
   // Conversational status questions are factual requests, not small talk.
   const statusQuestion = /(?:який|яка|яке|які)\s+(?:в\s+тебе\s+)?(?:поточний\s+)?стан|як\s+(?:твій|у\s+тебе)\s+стан|стан\s+(?:зараз|наразі|на\s+зараз)/iu.test(userMessage);
@@ -1638,7 +1665,7 @@ ${JSON.stringify(memory)}
           " виклик(и) інструментів завершилися помилкою. Не вважай відповідні частини завдання виконаними."
         : answer;
       return {
-        answer: verifiedAnswer,
+        answer: verifiedAnswer + formatTeamExecutionSummary(teamExecutionReports),
         tool_calls_made: toolCallsMade,
         agent_runs_made: agentRunsMade,
         tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required")
@@ -1701,6 +1728,9 @@ ${JSON.stringify(memory)}
       if (isToolExecutionFailure(toolResult)) toolExecutionFailures++;
       if (functionName === "delegate_to_team" && toolResult &&
           typeof toolResult === "object") {
+        if (Array.isArray(toolResult.results)) {
+          teamExecutionReports.push(...toolResult.results);
+        }
         agentRunsMade += Number(toolResult.completed || 0) +
           Number(toolResult.failed || 0);
       } else if (functionName === "delegate_to_agent" &&
@@ -1731,7 +1761,7 @@ ${JSON.stringify(memory)}
       " виклик(и) інструментів завершилися помилкою. Не вважай відповідні частини завдання виконаними."
     : answer;
   return {
-    answer: verifiedAnswer,
+    answer: verifiedAnswer + formatTeamExecutionSummary(teamExecutionReports),
     tool_calls_made: toolCallsMade,
     agent_runs_made: agentRunsMade,
     tool_execution_status: toolExecutionFailures

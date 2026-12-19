@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 // Node 22 test runner compatibility with the Web APIs provided by Cloudflare Workers.
 globalThis.btoa ??= value => Buffer.from(value, "binary").toString("base64");
@@ -14,6 +15,13 @@ const source = (await readFile(new URL("../index.js", import.meta.url), "utf8"))
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const { default: worker } = await import(moduleUrl);
 const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUrl);
+const miniappSource = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
+const inlineScripts = [...miniappSource.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(match => match[1]);
+
+test("VOID Mini App inline JavaScript parses", () => {
+  assert.ok(inlineScripts.length > 0, "Mini App must contain its application script");
+  assert.doesNotThrow(() => new vm.Script(inlineScripts.at(-1)));
+});
 
 test("GameRoom module loads and exposes the Durable Object class", () => {
   assert.equal(typeof GameRoom, "function");

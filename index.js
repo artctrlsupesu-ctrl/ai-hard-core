@@ -1579,6 +1579,7 @@ ${JSON.stringify(memory)}
 
   const maxRounds = 6;
   let toolCallsMade = 0;
+  let agentRunsMade = 0;
   let toolExecutionFailures = 0;
 
   // Conversational status questions are factual requests, not small talk.
@@ -1628,6 +1629,7 @@ ${JSON.stringify(memory)}
         return {
           answer: "Не можу підтвердити виконання цього доручення: модель не викликала жодного інструмента. Жодні файли, агенти або зовнішні ресурси не були перевірені цією операцією.",
           tool_calls_made: 0,
+          agent_runs_made: 0,
           tool_execution_status: "not_verified"
         };
       }
@@ -1638,6 +1640,7 @@ ${JSON.stringify(memory)}
       return {
         answer: verifiedAnswer,
         tool_calls_made: toolCallsMade,
+        agent_runs_made: agentRunsMade,
         tool_execution_status: toolExecutionFailures ? "partial_or_failed" : (toolCallsMade ? "tools_executed" : "not_required")
       };
     }
@@ -1696,6 +1699,14 @@ ${JSON.stringify(memory)}
       }
 
       if (isToolExecutionFailure(toolResult)) toolExecutionFailures++;
+      if (functionName === "delegate_to_team" && toolResult &&
+          typeof toolResult === "object") {
+        agentRunsMade += Number(toolResult.completed || 0) +
+          Number(toolResult.failed || 0);
+      } else if (functionName === "delegate_to_agent" &&
+          toolResult?.status === "responded") {
+        agentRunsMade++;
+      }
       messages.push({
         role: "tool",
         tool_call_id: call.id,
@@ -1722,6 +1733,7 @@ ${JSON.stringify(memory)}
   return {
     answer: verifiedAnswer,
     tool_calls_made: toolCallsMade,
+    agent_runs_made: agentRunsMade,
     tool_execution_status: toolExecutionFailures
       ? "partial_or_failed"
       : "limit_reached",
@@ -2330,11 +2342,13 @@ export default {
         await logEvent(db, "Imperator", "telegram_chat", body.message, {
           telegram_user_id: telegramAuth.user.id,
           answer: result.answer,
-          tool_calls_made: result.tool_calls_made
+          tool_calls_made: result.tool_calls_made,
+          agent_runs_made: result.agent_runs_made || 0
         });
         return json({
           success: true, system: "AI HARD CORE", agent: "Imperator",
           tool_calls_made: result.tool_calls_made,
+          agent_runs_made: result.agent_runs_made || 0,
           tool_execution_status: result.tool_execution_status || "tools_executed",
           answer: result.answer,
           answer_metadata: answerMetadata

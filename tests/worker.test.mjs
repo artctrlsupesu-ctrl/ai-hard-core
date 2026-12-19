@@ -52,7 +52,7 @@ test("GameRoom module loads and exposes the Durable Object class", () => {
 });
 
 test("game tickets verify for the matching room and identity", async () => {
-  const payload = { user_id: "620437488", name: "Pilot", room: "sector-1", exp: Date.now() + 60000 };
+  const payload = { user_id: "12345678", name: "Pilot", room: "sector-1", exp: Date.now() + 60000 };
   const ticket = await createGameTicket(payload, "test-secret");
   assert.deepEqual(await verifyGameTicket(ticket, "test-secret"), payload);
 });

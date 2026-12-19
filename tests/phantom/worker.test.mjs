@@ -276,3 +276,42 @@ test("PHANTOM: failed Telegram webhook attempts can be retried safely", async ()
     telegram.restore();
   }
 });
+
+
+test("PHANTOM: Telegram delivery failure cannot downgrade completed AI work or cause a second AI run", async () => {
+  const telegram = installPhantomTelegramApi({ failNextSendMessage: true });
+  try {
+    const env = createPhantomEnvironment();
+    const payload = {
+      update_id: 555004,
+      message: {
+        from: { id: Number(PHANTOM.ownerTelegramId) },
+        chat: { id: Number(PHANTOM.ownerTelegramId), type: "private" },
+        text: "Підготуй короткий аналіз."
+      }
+    };
+    const makeRequest = () => request("/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": PHANTOM.webhookSecret
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const first = await worker.fetch(makeRequest(), env);
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).processed, false);
+    assert.equal(env.__phantom.aiCalls.length, 1);
+    assert.equal(env.__phantom.db.processedUpdates.get(555004).status, "completed");
+
+    const replay = await worker.fetch(makeRequest(), env);
+    const replayBody = await replay.json();
+    assert.equal(replay.status, 200);
+    assert.equal(replayBody.duplicate, true);
+    assert.equal(replayBody.replayed_response, true);
+    assert.equal(env.__phantom.aiCalls.length, 1);
+  } finally {
+    telegram.restore();
+  }
+});

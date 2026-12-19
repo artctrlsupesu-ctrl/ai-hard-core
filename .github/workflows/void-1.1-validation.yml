@@ -1,9 +1,9 @@
-name: VOID 1.1 gameplay validation
+name: VOID 1.0.5 gameplay validation
 
 on:
   push:
     branches:
-      - feature/void-1.1-mass-ui-balance
+      - feature/void-1.0.5
   pull_request:
     branches:
       - feature/void-1.0.4-performance

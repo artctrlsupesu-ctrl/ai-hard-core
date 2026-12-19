@@ -54,6 +54,25 @@ test("OPTIONS without a preflight request still returns the standard CORS policy
   assert.match(response.headers.get("Access-Control-Allow-Methods") || "", /POST/);
 });
 
+
+test("Telegram authentication accepts the existing CosmosAsterionBot secret alias", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Init-Data": "user=not-json"
+      },
+      body: JSON.stringify({ message: "Привіт" })
+    }),
+    { CosmosAsterionBot: "configured-bot-token" }
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.equal(body.error, "Invalid Telegram init data.");
+});
+
 test("GET /panel serves the Imperator interface", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/panel"),

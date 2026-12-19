@@ -2013,7 +2013,7 @@ test("five specialists can independently read GitHub files with read-only tools"
         const system = options.messages?.[0]?.content || "";
         if (system.includes("ТВОЯ СПЕЦІАЛІЗАЦІЯ")) {
           const userTask = options.messages.find(message => message.role === "user")?.content || "";
-          const focus = userTask.match(/ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:\\n([^\\n]+)/)?.[1] || system;
+          const focus = userTask.split("ТВОЯ ОКРЕМА ДІЛЯНКА РОБОТИ:")[1]?.trim().split("\n")[0] || system;
           const calls = specialistCalls.get(focus) || 0;
           specialistCalls.set(focus, calls + 1);
           assert.deepEqual(
@@ -2112,7 +2112,7 @@ test("five specialists can independently read GitHub files with read-only tools"
     assert.equal(specialistToolCalls, 5);
     assert.equal(specialistCalls.size, 5);
     assert.equal(savedReports, 5);
-    assert.match(body.answer, /Прочитані файли: index\\.js@feat\\/imperator-execution-proof-2026-12-19/);
+    assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
     assert.match(body.answer, /verified-specialist-file-sha/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);
   } finally {

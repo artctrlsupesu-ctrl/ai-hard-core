@@ -22,6 +22,7 @@ export function createPhantomD1(options = {}) {
     description: "Phantom coordinator", is_active: 1
   }];
   const calls = [];
+  const processedUpdates = new Map();
   const task = options.task ? { ...options.task } : {
     id: 1, title: "Перевір стан системи", description: "Локальна перевірка без зовнішніх змін.",
     assigned_agent: "Imperator", priority: 2, status: "pending", result: null
@@ -37,6 +38,7 @@ export function createPhantomD1(options = {}) {
       if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
       if (this.sql.includes("FROM Agents")) return agents.find(agent => agent.name === this.values[0]) || null;
       if (this.sql.includes("FROM CoreTasks")) return String(task.id) === String(this.values[0]) ? { ...task } : null;
+      if (this.sql.includes("FROM TelegramProcessedUpdates")) return processedUpdates.get(Number(this.values[0])) || null;
       throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
     }
     async all() {
@@ -53,6 +55,28 @@ export function createPhantomD1(options = {}) {
     }
     async run() {
       calls.push({ kind: "run", sql: this.sql, values: this.values });
+      if (this.sql.includes("INSERT OR IGNORE INTO TelegramProcessedUpdates")) {
+        const id = Number(this.values[0]);
+        if (processedUpdates.has(id)) return { success: true, meta: { changes: 0 } };
+        processedUpdates.set(id, {
+          status: "processing", response_text: null,
+          chat_id: String(this.values[1]), user_id: String(this.values[2])
+        });
+        return { success: true, meta: { changes: 1 } };
+      }
+      if (this.sql.includes("UPDATE TelegramProcessedUpdates")) {
+        const id = Number(this.values.at(-1));
+        const existing = processedUpdates.get(id);
+        if (!existing) return { success: true, meta: { changes: 0 } };
+        if (this.sql.includes("status = 'processing'")) {
+          if (existing.status !== "failed") return { success: true, meta: { changes: 0 } };
+          existing.status = "processing";
+        } else {
+          existing.status = this.values[0];
+          existing.response_text = this.values[1];
+        }
+        return { success: true, meta: { changes: 1 } };
+      }
       if (this.sql.includes("UPDATE CoreTasks")) {
         const nextStatus = this.values[0];
         const taskId = this.values.at(-1);
@@ -74,6 +98,7 @@ export function createPhantomD1(options = {}) {
   return {
     calls,
     task,
+    processedUpdates,
     prepare(sql) { return new PhantomStatement(sql); },
     async batch(statements) {
       const results = [];

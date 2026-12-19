@@ -8,10 +8,10 @@ import vm from "node:vm";
 globalThis.btoa ??= value => Buffer.from(value, "binary").toString("base64");
 globalThis.atob ??= value => Buffer.from(value, "base64").toString("binary");
 
-const gameRoomSource = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
+const gameRoomSource = await readFile(new URL("../game-room-1.0.5.js", import.meta.url), "utf8");
 const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
 const source = (await readFile(new URL("../index.js", import.meta.url), "utf8"))
-  .replace('"./game-room.js"', JSON.stringify(gameRoomUrl));
+  .replace('"./game-room-1.0.5.js"', JSON.stringify(gameRoomUrl));
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const { default: worker } = await import(moduleUrl);
 const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUrl);

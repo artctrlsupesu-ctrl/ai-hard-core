@@ -45,6 +45,7 @@ const SYSTEM_PROMPT = `
 - Якщо GitHub повертає 401, 403 або підозрілий 404, не вгадуй причину: виклич github_diagnostics і спирайся на HTTP-статус, безпечне повідомлення GitHub, request ID та дані rate limit.
 - Не змінюй небезпечні або зовнішні дані без погодження власника.
 - Розрізняй наявність таблиці, наявність агента та реально працюючий функціонал.
+- Керування доступом до Імператора: якщо власник просить додати Telegram ID, виклич manage_imperator_access з action=grant; якщо просить видалити/відкликати — action=revoke; якщо просить список — action=list. Повідомляй про зміну лише після success:true від інструмента. Цей інструмент дозволений тільки власнику; ніколи не надавай делегованим користувачам право додавати або видаляти інших.
 - Якщо не вистачає даних чи доступу, назви точну перешкоду і спосіб її перевірки.
 - Пиши конкретно, без зайвої води.
 
@@ -1956,7 +1957,7 @@ ${executionContext ? "\nКОНТЕКСТ ВИКОНАННЯ ЗАВДАННЯ:\n"
   // Conversational status questions are factual requests, not small talk.
   const statusQuestion = /(?:який|яка|яке|які)\s+(?:в\s+тебе\s+)?(?:поточний\s+)?стан|як\s+(?:твій|у\s+тебе)\s+стан|стан\s+(?:зараз|наразі|на\s+зараз)/iu.test(userMessage);
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк|telegram|телеграм|бот|cloudflare|worker|вебхук|webhook|dns|домен)/iu.test(userMessage);
-  const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
+  const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|користувач(?:а|у|і|ів)?|доступ(?:у|и|ом)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
   const operationalAction = /(перевір|перепровір|аудит|проаналіз|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|роби|працюй|виправ|налагод|налаштуй|переглянь|відкрий|провед|дороб|допрацю|заверш|поліпш|покращ|оптиміз)/iu.test(userMessage);
   // In the Command Channel, explicit resume/continue commands are operational
   // instructions: the coordinator must inspect current state before replying.

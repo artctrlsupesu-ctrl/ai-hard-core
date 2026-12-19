@@ -1,5 +1,14 @@
 # VOID game changelog
 
+## 1.0.4 — Mobile performance pass
+- Capped canvas rendering density at 1.5× device pixel ratio to reduce GPU fill and memory pressure on phones.
+- Reduced solo arena pellets from 620 to 320 and bots from 12 to 6.
+- Recalculated bot pellet targets every 10 simulation frames instead of scanning the full pellet set every frame.
+- Limited pellet and grid drawing to the visible camera area and removed per-pellet canvas glow filters.
+- Paused starfield drawing while the game is active; the background remains available in menus.
+- Preserved gameplay rules, mass progression, controls, and the frozen 1.0.0 baseline.
+
+
 ## 1.0.3 — Public Telegram launch entry
 - Added a public `/start` experience with a dedicated **🚀 ГРАТИ У VOID** Telegram Mini App button for private chats.
 - The game URL is configurable with the Worker `VOID_MINI_APP_URL` environment variable; it falls back to the existing public Pages address.

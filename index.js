@@ -1,6 +1,14 @@
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 
+// Older D1 rows may contain UI labels such as "Workers AI" instead of a
+// Workers AI model ID. Never pass display labels to env.Imperator.run().
+function resolveWorkersAIModel(value) {
+  if (typeof value !== "string") return MODEL;
+  const candidate = value.trim();
+  return /^@cf\/[a-z0-9][a-z0-9._/-]*$/i.test(candidate) ? candidate : MODEL;
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -344,7 +352,7 @@ async function createAgent(db, body) {
     `).bind(
       name.trim(),
       role.trim(),
-      validText(model, 200) ? model.trim() : MODEL,
+      resolveWorkersAIModel(model),
       typeof description === "string" ? description : ""
     ).run();
 
@@ -468,7 +476,7 @@ async function runTask(db, env, taskId) {
 
     const answer = await callAI(
       env,
-      agent.model || MODEL,
+      resolveWorkersAIModel(agent.model),
       [
         {
           role: "system",
@@ -914,6 +922,15 @@ async function githubReadFile(env, path, ref = "main") {
     return { success: false, error: "Invalid Git reference." };
   }
 
+  if (!env.GITHUB_TOKEN) {
+    return {
+      success: false,
+      failure_class: "missing_token",
+      access_mode: "token_missing",
+      error: "The private GitHub repository requires the Worker secret GITHUB_TOKEN with Contents: Read permission."
+    };
+  }
+
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const url = GITHUB_API + "/repos/" + GITHUB_REPOSITORY +
     "/contents/" + encodedPath + "?ref=" + encodeURIComponent(ref);
@@ -1151,6 +1168,15 @@ async function githubListDirectory(env, path = "", ref = "main") {
     return { success: false, error: "Invalid Git reference." };
   }
 
+  if (!env.GITHUB_TOKEN) {
+    return {
+      success: false,
+      failure_class: "missing_token",
+      access_mode: "token_missing",
+      error: "The private GitHub repository requires the Worker secret GITHUB_TOKEN with Contents: Read permission."
+    };
+  }
+
   const suffix = path
     ? "/contents/" + path.split("/").filter(Boolean).map(encodeURIComponent).join("/")
     : "/contents";
@@ -1286,7 +1312,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
           .test(task + "\n" + sharedEvidence);
       const specialistStartedAt = Date.now();
-      const specialistModel = agent.model || MODEL;
+      const specialistModel = resolveWorkersAIModel(agent.model);
       const specialistRun = await runSpecialistWithReadOnlyTools(
         env,
         specialistModel,

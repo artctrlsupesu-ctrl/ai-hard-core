@@ -2289,14 +2289,13 @@ async function claimTelegramUpdate(db, updateId, chatId, userId) {
     return { claimed: false, completed: true, response: existing.response_text || "" };
   }
 
-  // Recover a failed attempt or a worker interrupted for more than ten minutes.
+  // Failed attempts are retryable. A still-processing claim is deliberately
+  // not stolen automatically: without a heartbeat, a slow live Worker could
+  // otherwise be executed twice. Stale claims require explicit recovery.
   const recovered = await db.prepare(`
     UPDATE TelegramProcessedUpdates
     SET status = 'processing', updated_at = CURRENT_TIMESTAMP
-    WHERE update_id = ? AND (
-      status = 'failed' OR
-      (status = 'processing' AND updated_at < datetime('now', '-10 minutes'))
-    )
+    WHERE update_id = ? AND status = 'failed'
   `).bind(updateId).run();
 
   if (Number(recovered?.meta?.changes || 0) === 1) {

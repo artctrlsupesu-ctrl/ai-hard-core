@@ -188,7 +188,7 @@ function loop(now){
  }
  if(!multiplayer){
   for(const b of bots){
-   b.turn-=dt;if(!b.target||b.targetAt<=0){let nearest=null,nd=Infinity;for(const p of pellets){const d=(p.x-b.x)**2+(p.y-b.y)**2;if(d<nd){nd=d;nearest=p;}}b.target=nearest;b.targetAt=10;}
+   b.turn-=dt;b.targetAt-=dt;if(!b.target||b.targetAt<=0){let nearest=null,nd=Infinity;for(const p of pellets){const d=(p.x-b.x)**2+(p.y-b.y)**2;if(d<nd){nd=d;nearest=p;}}b.target=nearest;b.targetAt=10;}
    if(b.target){const a=Math.atan2(b.target.y-b.y,b.target.x-b.x);b.x+=Math.cos(a)*GM.speedForMass(b.mass)*dt;b.y+=Math.sin(a)*GM.speedForMass(b.mass)*dt;}
    else{if(b.turn<=0){b.angle+=(Math.random()-.5)*2.2;b.turn=35+Math.random()*100;}b.x+=Math.cos(b.angle)*dt;b.y+=Math.sin(b.angle)*dt;}
    b.x=Math.max(b.r,Math.min(world.w-b.r,b.x));b.y=Math.max(b.r,Math.min(world.h-b.r,b.y));

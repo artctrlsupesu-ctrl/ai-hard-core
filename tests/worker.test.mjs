@@ -587,7 +587,13 @@ test("Imperator provisions five specialized workers and delegates to them in par
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.success, true);
-  assert.equal(body.answer, "Команда завершила аналіз.");
+  assert.match(body.answer, /^Команда завершила аналіз\./);
+  for (const name of [
+    "Architect AI", "Backend Developer AI", "Frontend Developer AI",
+    "QA Engineer AI", "Security Engineer AI"
+  ]) {
+    assert.ok(body.answer.includes(name), "final answer should include " + name);
+  }
   assert.equal(body.tool_calls_made, 1);
   assert.equal(body.agent_runs_made, 5);
   assert.equal(coordinatorCalls, 1);

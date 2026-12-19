@@ -165,7 +165,7 @@ export class GameRoom {
   }
 
   async updateBots(now = Date.now()) {
-    if (now - this.lastBotUpdateAt < 180) return;
+    if (now - this.lastBotUpdateAt < 450) return;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getPlayers();
     const bots = await this.getBots(realPlayers.length);
@@ -439,7 +439,7 @@ export class GameRoom {
 
     socket.serializeAttachment(player);
     if (gained) this.pelletsDirty = true;
-    if (now - this.lastBroadcastAt >= 50) {
+    if (now - this.lastBroadcastAt >= 80) {
       const snapshot = {
         type: "state",
         server_time: now,

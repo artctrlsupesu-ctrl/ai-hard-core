@@ -33,7 +33,7 @@ jobs:
         with:
           script: |
             const key = process.env.CORE_ACCESS_KEY;
-            const base = process.env.IMPERATOR_API_URL.replace(/\\/$/, '');
+            const base = process.env.IMPERATOR_API_URL;
             let candidates = [];
 
             if (context.eventName === 'issues') {
@@ -151,14 +151,14 @@ jobs:
               }
 
               const running = comments
-                .map(c => (c.body || '').match(/<!-- imperator-task:running:(\\d+) -->/))
+                .map(c => (c.body || '').match(/<!-- imperator-task:running:(\d+) -->/))
                 .find(Boolean);
               if (running && Date.now() - Number(running[1]) < 20 * 60 * 1000) {
                 core.info('Issue #' + issue.number + ' already has a recent running marker; skipping.');
                 continue;
               }
 
-              await comment(issue, '<!-- imperator-task:running:' + Date.now() + ' -->\\nІмператор отримав завдання. Перевіряю виконання…');
+              await comment(issue, '<!-- imperator-task:running:' + Date.now() + ' -->\nІмператор отримав завдання. Перевіряю виконання…');
 
               let task;
               try {
@@ -171,7 +171,7 @@ jobs:
                     issue.body || '(опис відсутній)',
                     '',
                     'Проведи повний аналіз. Для коду залучи спеціалізованих агентів, перевір фактичні файли та тести. Малі й середні виправлення готуй окремою гілкою та Pull Request лише якщо відповідний інструмент і права доступні. Критичні зміни узгоджуй із власником. Не заявляй про виконання без доказів.'
-                  ].join('\\n'),
+                  ].join('\n'),
                   assigned_agent: 'Imperator',
                   priority: 5
                 });
@@ -179,19 +179,19 @@ jobs:
                 const result = await api('/api/tasks/' + task.task_id + '/run', {});
                 const answer = String(result.result || 'Імператор завершив завдання без текстового результату.');
                 const safeAnswer = answer.length > 50000
-                  ? answer.slice(0, 50000) + '\\n\\n[Відповідь обрізано]'
+                  ? answer.slice(0, 50000) + '\n\n[Відповідь обрізано]'
                   : answer;
 
                 await comment(issue,
-                  '<!-- imperator-task:' + task.task_id + ':completed -->\\n' +
-                  '**Імператор завершив аналіз.**\\n\\n' + safeAnswer
+                  '<!-- imperator-task:' + task.task_id + ':completed -->\n' +
+                  '**Імператор завершив аналіз.**\n\n' + safeAnswer
                 );
                 core.info('Imperator task ' + task.task_id + ' completed for issue #' + issue.number + '.');
               } catch (error) {
                 failed++;
                 await comment(issue,
-                  '<!-- imperator-task:' + (task?.task_id || 'unknown') + ':failed -->\\n' +
-                  '**Імператор не завершив завдання.** Повторний запуск дозволений.\\n\\n' +
+                  '<!-- imperator-task:' + (task?.task_id || 'unknown') + ':failed -->\n' +
+                  '**Імператор не завершив завдання.** Повторний запуск дозволений.\n\n' +
                   String(error.message || error)
                 );
                 core.error('Issue #' + issue.number + ': ' + String(error.message || error));

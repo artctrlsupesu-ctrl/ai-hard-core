@@ -35,7 +35,7 @@ async function makeTelegramInitData(botToken, user) {
   const checkString = [...params.entries()]
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => key + "=" + value)
-    .join("\\n");
+    .join("\n");
   const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
   const hash = [...new Uint8Array(digest)]
     .map(byte => byte.toString(16).padStart(2, "0")).join("");

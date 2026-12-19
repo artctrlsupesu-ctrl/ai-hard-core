@@ -3075,10 +3075,37 @@ export default {
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
+      let initialMass = 10;
+      let speedBoostUntil = 0;
+      try {
+        const db = env.Allcore_Baza_dannih;
+        if (db) {
+          await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
+            user_id TEXT PRIMARY KEY,
+            speed_boost_until INTEGER NOT NULL DEFAULT 0,
+            next_round_mass INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`).run();
+          const boosts = await db.prepare(`SELECT speed_boost_until, next_round_mass
+            FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(user.id)).first();
+          speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
+          initialMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
+          if (initialMass > 10) {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(String(user.id)).run();
+          }
+        }
+      } catch (e) {
+        console.error("Game booster ticket lookup failed:", e);
+        return error("Unable to load player boosters.", 503);
+      }
+      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       const ticket = await createGameTicket({
         user_id: String(user.id),
         name: [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 24) || user.username || "Pilot",
         room,
+        is_owner: !!ownerId && String(user.id) === String(ownerId),
+        initial_mass: initialMass,
+        speed_boost_until: speedBoostUntil,
         exp: Date.now() + 90_000
       }, env.CORE_ACCESS_KEY);
       return json({ success: true, ticket, expires_in: 90 });
@@ -3159,7 +3186,7 @@ export default {
       }
     }
 
-    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip") && method === "POST") {
+    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
@@ -3180,7 +3207,13 @@ export default {
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(user_id, item_id)
         )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
+          user_id TEXT PRIMARY KEY, speed_boost_until INTEGER NOT NULL DEFAULT 0,
+          next_round_mass INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name) VALUES (?, ?)`).bind(userId, displayName).run();
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
 
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
@@ -3193,6 +3226,23 @@ export default {
             ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1`).bind(userId, item.id, item.type).run();
         }
 
+        if (path === "/game/activate") {
+          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "booster");
+          if (!item) return error("This booster cannot be activated.", 400);
+          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).first();
+          if (!owned || owned.quantity < 1) return error("Booster is not in your inventory.", 403);
+          if (owned.quantity === 1) {
+            await db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+          } else {
+            await db.prepare(`UPDATE VoidInventory SET quantity = quantity - 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+          }
+          if (item.id === "boost_5m") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + 300000, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), userId).run();
+          } else if (item.id === "mass_kit") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(100, next_round_mass + 20), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(userId).run();
+          }
+        }
+
         if (path === "/game/equip") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "skin");
           if (!item) return error("This item cannot be equipped.", 400);
@@ -3202,11 +3252,12 @@ export default {
           await db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
         }
 
-        const [profile, inventory] = await Promise.all([
+        const [profile, inventory, activeBoosters] = await Promise.all([
           db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
-          db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all()
+          db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
+          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first()
         ]);
-        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS });
+        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS, active_boosters: activeBoosters || { speed_boost_until: 0, next_round_mass: 0 } });
       } catch (e) {
         console.error("Game economy error:", e);
         return error("Unable to process game inventory.", 503);

@@ -58,3 +58,8 @@ A task can remain in `running` if the Worker process is interrupted after the at
 The Worker now stores Telegram update IDs in a dedicated `TelegramProcessedUpdates` table. A unique primary key provides an atomic claim, completed responses are persisted for safe replay, failed attempts can be retried, and processing claims are never stolen automatically. Completion/failure writes are conditional on the row still being in `processing`, so a delivery error cannot downgrade a completed AI execution and trigger it again.
 
 This reduces duplicate AI execution from Telegram webhook retries. It does not promise exactly-once delivery to Telegram: sending a reply can still be retried, and external side effects must continue to use explicit approval/idempotency at their own boundary. A Worker crash can leave a row in `processing`; automatic time-based takeover is intentionally disabled because a long-running live Worker has no heartbeat and must not be executed twice. Recovery of a stranded row must be an explicit, audited owner operation after confirming the original execution is no longer active.
+
+
+## Coverage boundary
+
+This branch exercises the Worker game API and the actual `GameRoom` server logic with a simulated WebSocket runtime. It does not render or automate the browser Mini App itself. Browser UI assets, canvas rendering, touch controls, and Telegram WebView behavior need a separate browser-level harness and the complete Mini App asset bundle. Do not report those UI checks as passed based on the server-side tests.

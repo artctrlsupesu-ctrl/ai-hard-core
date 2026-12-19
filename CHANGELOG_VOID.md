@@ -6,6 +6,7 @@
 - Recalculated bot pellet targets every 10 simulation frames instead of scanning the full pellet set every frame.
 - Limited pellet and grid drawing to the visible camera area and removed per-pellet canvas glow filters.
 - Paused starfield drawing while the game is active; the background remains available in menus.
+- Pointed the Telegram `/start` fallback to the 1.0.4 branch preview so bot testing opens the optimized build.
 - Preserved gameplay rules, mass progression, controls, and the frozen 1.0.0 baseline.
 
 

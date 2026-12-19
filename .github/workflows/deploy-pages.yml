@@ -1,0 +1,45 @@
+name: Deploy VOID Mini App to Cloudflare Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/void-space-miniapp
+    paths:
+      - "miniapp/**"
+      - ".github/workflows/deploy-pages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: void-miniapp-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish VOID Mini App
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Mini App
+        uses: actions/checkout@v4
+        with:
+          ref: feat/void-space-miniapp
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Create Pages project if needed
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+        run: npx --yes wrangler@4 pages project create void-agario --production-branch feat/void-space-miniapp
+
+      - name: Deploy Mini App
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+        run: npx --yes wrangler@4 pages deploy miniapp --project-name void-agario --branch feat/void-space-miniapp

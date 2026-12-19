@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import vm from "node:vm";
 
 const html = await readFile(new URL("../../miniapp/index.html", import.meta.url), "utf8");
+const workerSource = await readFile(new URL("../../index.js", import.meta.url), "utf8");
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] || "";
 const mechanicsSource = await readFile(new URL("../../miniapp/game-mechanics.js", import.meta.url), "utf8");
 const mechanicsContext = {};
@@ -92,4 +93,14 @@ test("VOID 1.0.2 preserves remaining cells when one fragment is eaten and resets
   assert.match(script, /b\.mass\+=lostMass/);
   assert.match(script, /boosterUntil=\{magnet:0/);
   assert.match(script, /fragments=fragments\.filter/);
+});
+
+
+test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposing Imperator", () => {
+  assert.match(workerSource, /async function sendTelegramText\(env, chatId, text, replyMarkup = null\)/);
+  assert.match(workerSource, /reply_markup: replyMarkup/);
+  assert.match(workerSource, /VOID_MINI_APP_URL/);
+  assert.match(workerSource, /web_app: \{ url: gameUrl \}/);
+  assert.match(workerSource, /message\.chat\.type === "private"/);
+  assert.match(workerSource, /Командний канал Імператора залишається приватним/);
 });

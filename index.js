@@ -1650,6 +1650,220 @@ ${JSON.stringify(memory)}
   };
 }
 
+// TELEGRAM BOT API
+// --------------------------------------------------
+
+function getTelegramBotToken(env) {
+  return env.TELEGRAM_BOT_TOKEN || env.CosmosAsterionBot || "";
+}
+
+async function getTelegramWebhookSecret(env) {
+  if (typeof env.TELEGRAM_WEBHOOK_SECRET === "string" &&
+      /^[A-Za-z0-9_-]{1,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET)) {
+    return env.TELEGRAM_WEBHOOK_SECRET;
+  }
+  if (!env.CORE_ACCESS_KEY) return "";
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("ai-hard-core-telegram-webhook:" + env.CORE_ACCESS_KEY)
+  );
+  return [...new Uint8Array(digest)]
+    .map(value => value.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function constantTimeTextEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  let mismatch = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i++) {
+    mismatch |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  }
+  return mismatch === 0;
+}
+
+async function telegramApi(env, method, payload = null) {
+  const token = getTelegramBotToken(env);
+  if (!token) {
+    return { success: false, status: 503, error: "Telegram bot token is not configured." };
+  }
+  let response;
+  try {
+    response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+      method: payload ? "POST" : "GET",
+      headers: payload ? { "Content-Type": "application/json" } : {},
+      ...(payload ? { body: JSON.stringify(payload) } : {})
+    });
+  } catch {
+    return { success: false, status: 502, error: "Could not reach the Telegram Bot API." };
+  }
+  let data;
+  try { data = await response.json(); } catch {
+    return { success: false, status: 502, error: "Telegram Bot API returned invalid JSON." };
+  }
+  if (!response.ok || data?.ok !== true) {
+    return {
+      success: false,
+      status: response.status || 502,
+      error: typeof data?.description === "string"
+        ? data.description.slice(0, 300)
+        : "Telegram Bot API request failed."
+    };
+  }
+  return { success: true, result: data.result };
+}
+
+async function telegramStatus(env) {
+  const [me, webhook] = await Promise.all([
+    telegramApi(env, "getMe"),
+    telegramApi(env, "getWebhookInfo")
+  ]);
+  if (!me.success || !webhook.success) {
+    return json({
+      success: false,
+      bot_api: me.success ? "connected" : "error",
+      webhook_api: webhook.success ? "connected" : "error",
+      error: me.error || webhook.error
+    }, 502);
+  }
+  return json({
+    success: true,
+    bot: {
+      id: me.result.id,
+      username: me.result.username || null,
+      first_name: me.result.first_name || null,
+      can_join_groups: !!me.result.can_join_groups,
+      supports_inline_queries: !!me.result.supports_inline_queries
+    },
+    webhook: {
+      url: webhook.result.url || "",
+      configured: !!webhook.result.url,
+      pending_update_count: webhook.result.pending_update_count || 0,
+      last_error_date: webhook.result.last_error_date || null,
+      last_error_message: webhook.result.last_error_message || null,
+      max_connections: webhook.result.max_connections || null
+    }
+  });
+}
+
+async function configureTelegramWebhook(request, env) {
+  const secret = await getTelegramWebhookSecret(env);
+  if (!secret) {
+    return error("Set CORE_ACCESS_KEY or TELEGRAM_WEBHOOK_SECRET before configuring Telegram.", 503);
+  }
+  const targetUrl = new URL("/telegram/webhook", request.url).toString();
+  const current = await telegramApi(env, "getWebhookInfo");
+  if (!current.success) return error(current.error, current.status || 502);
+
+  const currentUrl = current.result.url || "";
+  if (currentUrl && currentUrl !== targetUrl) {
+    return json({
+      success: false,
+      error: "This bot already has a different webhook. It was not overwritten.",
+      configured_url: currentUrl,
+      expected_url: targetUrl
+    }, 409);
+  }
+
+  const configured = await telegramApi(env, "setWebhook", {
+    url: targetUrl,
+    secret_token: secret,
+    allowed_updates: ["message"],
+    drop_pending_updates: false
+  });
+  if (!configured.success) return error(configured.error, configured.status || 502);
+  return json({
+    success: true,
+    configured: true,
+    webhook_url: targetUrl,
+    message: "Telegram webhook is configured."
+  });
+}
+
+async function sendTelegramText(env, chatId, text) {
+  const characters = Array.from(String(text || ""));
+  const chunks = [];
+  while (characters.length) chunks.push(characters.splice(0, 3900).join(""));
+  if (!chunks.length) chunks.push("Імператор не сформував текстову відповідь.");
+  for (const chunk of chunks) {
+    const sent = await telegramApi(env, "sendMessage", {
+      chat_id: chatId,
+      text: chunk,
+      disable_web_page_preview: true
+    });
+    if (!sent.success) throw new Error(sent.error);
+  }
+}
+
+async function handleTelegramWebhook(request, env) {
+  const expectedSecret = await getTelegramWebhookSecret(env);
+  const receivedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  if (!expectedSecret || !constantTimeTextEqual(receivedSecret, expectedSecret)) {
+    return error("Unauthorized Telegram webhook.", 401);
+  }
+
+  const update = await readBody(request);
+  if (!update || !Number.isInteger(update.update_id)) {
+    return error("Invalid Telegram update.");
+  }
+  const message = update.message;
+  if (!message || !message.chat || message.chat.id === undefined) {
+    return json({ ok: true, ignored: true });
+  }
+
+  const chatId = message.chat.id;
+  const text = typeof message.text === "string" ? message.text.trim() : "";
+  if (!text) return json({ ok: true, ignored: true });
+
+  try {
+    if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
+      await sendTelegramText(env, chatId,
+        "Вітаю. Я — Імператор AI HARD CORE.\n\nНадішли мені завдання звичайним повідомленням. Я проаналізую його, за потреби залучу спеціалізованих агентів і використаю доступні інструменти. Якщо дія потребуватиме окремого погодження — повідомлю про це.");
+      return json({ ok: true, command: "start" });
+    }
+    if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
+      await sendTelegramText(env, chatId,
+        "Просто напиши, що потрібно зробити. Для перевірки системи напиши: «Перевір стан системи». Для роботи з кодом — опиши репозиторій, файл і бажаний результат.");
+      return json({ ok: true, command: "help" });
+    }
+
+    const db = env.Allcore_Baza_dannih;
+    if (!db) {
+      await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");
+      return json({ ok: true, degraded: true });
+    }
+
+    const [snapshot, memory] = await Promise.all([
+      getSnapshot(db),
+      getMemory(db, "Imperator")
+    ]);
+    const result = await runImperatorWithTools(db, env, text, snapshot, memory);
+    await logEvent(db, "Imperator", "telegram_bot_message", text, {
+      telegram_user_id: message.from?.id || null,
+      telegram_chat_id: chatId,
+      update_id: update.update_id,
+      tool_calls_made: result.tool_calls_made
+    });
+    await sendTelegramText(env, chatId, result.answer);
+    return json({
+      ok: true,
+      processed: true,
+      tool_calls_made: result.tool_calls_made,
+      tool_execution_status: result.tool_execution_status
+    });
+  } catch (e) {
+    console.error("Telegram webhook error:", e?.message || "unknown error");
+    try {
+      await sendTelegramText(env, chatId,
+        "Не вдалося завершити завдання через внутрішню помилку. Спробуй повторити повідомлення трохи пізніше.");
+    } catch (sendError) {
+      console.error("Telegram error reply failed:", sendError?.message || "unknown error");
+      return error("Telegram message delivery failed.", 502);
+    }
+    return json({ ok: true, processed: false, error: "Imperator execution failed." });
+  }
+}
+
 // TELEGRAM MINI APP AUTH
 async function validateTelegramWebApp(initData, env) {
   // Support the existing Production secret name without requiring the owner
@@ -1956,6 +2170,19 @@ export default {
           workers_ai: workersAI
         }
       }, ready ? 200 : 503);
+    }
+
+    // Telegram Bot API status and webhook lifecycle.
+    if (path === "/telegram/status" && method === "GET") {
+      return await telegramStatus(env);
+    }
+
+    if (path === "/telegram/setup" && method === "POST") {
+      return await configureTelegramWebhook(request, env);
+    }
+
+    if (path === "/telegram/webhook" && method === "POST") {
+      return await handleTelegramWebhook(request, env);
     }
 
     // Private Telegram Mini App chat; initData is verified server-side.

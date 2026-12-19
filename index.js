@@ -2339,7 +2339,9 @@ async function handleTelegramWebhook(request, env) {
       const gameUrl = env.VOID_MINI_APP_URL || "https://void-agario.pages.dev";
       await sendTelegramText(env, chatId,
         "Вітаю у VOID та AI HARD CORE!\\n\\nНатисни кнопку нижче, щоб відкрити космічну арену. Українська мова встановлена за замовчуванням; англійську можна вибрати в налаштуваннях.\\n\\nКомандний канал Імператора залишається приватним і доступний лише власнику.",
-        { inline_keyboard: [[{ text: "🚀 ГРАТИ У VOID", web_app: { url: gameUrl } }]] });
+        message.chat.type === "private"
+          ? { inline_keyboard: [[{ text: "🚀 ГРАТИ У VOID", web_app: { url: gameUrl } }]] }
+          : null);
       return json({ ok: true, command: "start" });
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {

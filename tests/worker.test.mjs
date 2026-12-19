@@ -3,9 +3,32 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
+const gameRoomSource = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
+const gameRoomUrl = "data:text/javascript;base64," + Buffer.from(gameRoomSource).toString("base64");
+const source = (await readFile(new URL("../index.js", import.meta.url), "utf8"))
+  .replace('"./game-room.js"', JSON.stringify(gameRoomUrl));
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const { default: worker } = await import(moduleUrl);
+const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUrl);
+
+test("GameRoom module loads and exposes the Durable Object class", () => {
+  assert.equal(typeof GameRoom, "function");
+});
+
+test("game tickets verify for the matching room and identity", async () => {
+  const payload = { user_id: "620437488", name: "Pilot", room: "sector-1", exp: Date.now() + 60000 };
+  const ticket = await createGameTicket(payload, "test-secret");
+  assert.deepEqual(await verifyGameTicket(ticket, "test-secret"), payload);
+});
+
+test("game tickets reject tampering, wrong secrets, and expired tickets", async () => {
+  const payload = { user_id: "12345", name: "Pilot", room: "sector-1", exp: Date.now() - 1 };
+  const expired = await createGameTicket(payload, "test-secret");
+  assert.equal(await verifyGameTicket(expired, "test-secret"), null);
+  const valid = await createGameTicket({ ...payload, exp: Date.now() + 60000 }, "test-secret");
+  assert.equal(await verifyGameTicket(valid + "x", "test-secret"), null);
+  assert.equal(await verifyGameTicket(valid, "wrong-secret"), null);
+});
 
 test("GET / returns the Worker identity and online status", async () => {
   const response = await worker.fetch(

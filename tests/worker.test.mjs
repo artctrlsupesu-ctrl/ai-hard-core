@@ -1686,6 +1686,60 @@ test("Telegram bot answers /start through the Bot API", async () => {
 });
 
 
+test("Telegram Play command opens the VOID Mini App instead of invoking Imperator", async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options = {}) => {
+    request = { url: String(url), options };
+    return new Response(JSON.stringify({
+      ok: true,
+      result: { message_id: 100, chat: { id: 42 } }
+    }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-secret"
+        },
+        body: JSON.stringify({
+          update_id: 124,
+          message: {
+            message_id: 2,
+            from: { id: 7 },
+            chat: { id: 42, type: "private" },
+            text: "Play"
+          }
+        })
+      }),
+      {
+        CosmosAsterionBot: "configured-bot-token",
+        TELEGRAM_WEBHOOK_SECRET: "test-secret"
+      }
+    );
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.command, "play");
+    assert.equal(body.mini_app_url, "https://void-agario.pages.dev");
+    assert.match(request.url, /\/sendMessage$/);
+    const payload = JSON.parse(request.options.body);
+    assert.equal(payload.chat_id, 42);
+    assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
+      "https://void-agario.pages.dev");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
 test("Telegram bot forwards ordinary text to Imperator and sends the AI answer", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",

@@ -963,6 +963,61 @@ test("Imperator marks tool failures as partial and warns against claiming comple
   assert.match(body.answer, /не вважай відповідні частини завдання виконаними/i);
 });
 
+test("ordinary greeting does not force Imperator tool calls", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        assert.equal(options.tool_choice, "auto");
+        return { choices: [{ message: { role: "assistant", content: "Вітаю! Чим допомогти?" } }] };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer correct-key" },
+      body: JSON.stringify({ message: "Привіт" })
+    }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(aiCalls, 1);
+  assert.equal(body.answer, "Вітаю! Чим допомогти?");
+  assert.equal(body.tool_calls_made, 0);
+  assert.equal(body.tool_execution_status, "not_required");
+});
+
 test("metadata detection trusts file signatures over a spoofed extension and MIME header", async () => {
   const png = Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
   const response = await worker.fetch(

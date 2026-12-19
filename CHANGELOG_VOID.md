@@ -5,7 +5,7 @@
 - Made energy pickup progression visible: +2.4 mass per pellet, with ship radius derived from mass.
 - Added mass-conserving split cells, up to 16 cells, and a 9-second merge lock with regrouping attraction.
 - Added Nova/Rift cosmic hazards that burst large cells into four equal fragments while conserving total mass.
-- Added AI rival pellet collection and growth; eating requires an 18% mass advantage.
+- Added AI rival pellet collection and growth; eating requires an 18% mass advantage. A consumed cell transfers its mass to the rival; other split cells survive, and temporary effects reset between rounds.
 - Added Ukrainian-default / English-selectable interface and local language persistence.
 - Kept all new cell/hazard mechanics in Solo mode; multiplayer remains server-authoritative and unchanged.
 

@@ -431,34 +431,32 @@ export class GameRoom {
   }
 
   webSocketClose(socket) {
-    this.remove(socket);
+    return this.remove(socket);
   }
 
   webSocketError(socket) {
-    this.remove(socket);
+    return this.remove(socket);
   }
 
-  remove(socket) {
+  async remove(socket) {
     let player;
     try { player = socket.deserializeAttachment(); } catch { return; }
-    if (player && player.id) {
-      this.broadcast({ type: "player_left", user_id: player.id }, socket);
-      const remaining = this.getPlayers().filter(item => item.id !== player.id);
-      this.getBots(remaining.length).then(async bots => {
-        if (!remaining.length) {
-          this.ctx.storage.put("round_started_at", null);
-          this.ctx.storage.put("admin_bots_override", null);
-          this.ctx.storage.put("ai_bots", []);
-        }
-        this.broadcast({
-          type: "state",
-          server_time: Date.now(),
-          players: [...remaining, ...bots],
-          bot_count: bots.length,
-          real_player_count: remaining.length,
-          manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
-        });
-      }).catch(() => {});
+    if (!player || !player.id) return;
+    this.broadcast({ type: "player_left", user_id: player.id }, socket);
+    const remaining = this.getPlayers().filter(item => item.id !== player.id);
+    const bots = await this.getBots(remaining.length);
+    if (!remaining.length) {
+      await this.ctx.storage.put("round_started_at", null);
+      await this.ctx.storage.put("admin_bots_override", null);
+      await this.ctx.storage.put("ai_bots", []);
     }
+    this.broadcast({
+      type: "state",
+      server_time: Date.now(),
+      players: [...remaining, ...bots],
+      bot_count: bots.length,
+      real_player_count: remaining.length,
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
+    });
   }
 }

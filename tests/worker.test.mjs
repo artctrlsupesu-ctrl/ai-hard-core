@@ -461,7 +461,8 @@ test("GitHub tools fail closed when the Worker secret is absent", async () => {
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.tool_calls_made, 1);
-  assert.equal(body.answer, "Інтеграція ще не налаштована.");
+  assert.match(body.answer, /^Інтеграція ще не налаштована\./);
+  assert.match(body.answer, /виклик\(и\) інструментів завершилися помилкою/i);
 });
 
 

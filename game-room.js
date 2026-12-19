@@ -180,6 +180,51 @@ export class GameRoom {
     `).bind(player.id, player.name, Math.max(0, Math.floor(player.coins || 0))).run();
   }
 
+  async resolvePlayerCollisions(socket, player, now) {
+    player.boosters ||= {};
+    const active = (boosters, id) => (Number(boosters?.[id]) || 0) > now;
+    const sockets = this.ctx.getWebSockets();
+    for (const otherSocket of sockets) {
+      if (otherSocket === socket) continue;
+      let other;
+      try { other = otherSocket.deserializeAttachment(); } catch { continue; }
+      if (!other?.id) continue;
+      other.boosters ||= {};
+      const distance = Math.hypot(player.x - other.x, player.y - other.y);
+      const playerRadius = radiusForMass(player.mass);
+      const otherRadius = radiusForMass(other.mass);
+      if (player.mass >= other.mass * 1.18 && distance < playerRadius - otherRadius * 0.25) {
+        if (active(other.boosters, "shield")) {
+          other.boosters.shield = 0;
+          otherSocket.serializeAttachment(other);
+        } else if (active(other.boosters, "phase")) {
+          player.x = Math.random() * WORLD.width;
+          player.y = Math.random() * WORLD.height;
+        } else {
+          player.mass = Math.min(100000, player.mass + other.mass * 0.72);
+          other.mass = BASE_MASS;
+          other.x = WORLD.width / 2 + (Math.random() - 0.5) * 240;
+          other.y = WORLD.height / 2 + (Math.random() - 0.5) * 240;
+          other.boosters = { magnet: 0, shield: 0, surge: 0, harvest: 0, pulse: 0, phase: 0 };
+          otherSocket.serializeAttachment(other);
+        }
+      } else if (other.mass >= player.mass * 1.18 && distance < otherRadius - playerRadius * 0.25) {
+        if (active(player.boosters, "shield")) {
+          player.boosters.shield = 0;
+        } else if (active(player.boosters, "phase")) {
+          other.x = Math.random() * WORLD.width;
+          other.y = Math.random() * WORLD.height;
+          otherSocket.serializeAttachment(other);
+        } else {
+          player.mass = BASE_MASS;
+          player.x = WORLD.width / 2 + (Math.random() - 0.5) * 240;
+          player.y = WORLD.height / 2 + (Math.random() - 0.5) * 240;
+          player.boosters = { magnet: 0, shield: 0, surge: 0, harvest: 0, pulse: 0, phase: 0 };
+        }
+      }
+    }
+  }
+
   async activateBooster(socket, player, id) {
     if (!Object.hasOwn(BOOSTER_COSTS, id)) return;
     const now = Date.now();
@@ -351,6 +396,7 @@ export class GameRoom {
         if (updatedProfile) player.coins = Math.max(0, Number(updatedProfile.coins) || 0);
       } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
     }
+    await this.resolvePlayerCollisions(socket, player, now);
     player.mass = decayMass(player.mass, elapsed);
     socket.serializeAttachment(player);
     if (gained) this.pelletsDirty = true;

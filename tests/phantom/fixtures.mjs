@@ -66,14 +66,29 @@ export function createPhantomD1(options = {}) {
     }
     async run() {
       calls.push({ kind: "run", sql: this.sql, values: this.values });
-      if (this.sql.includes("INSERT INTO VoidPlayerProfiles")) {
-        const [userId, displayName, xp, coins, pellets, mass] = this.values;
+      if (/INSERT INTO VoidPlayerProfiles\s*\(user_id, display_name, coins\)/i.test(this.sql)) {
+        const [userId, displayName, coins] = this.values;
         const old = profiles.get(String(userId));
         profiles.set(String(userId), {
           display_name: displayName,
+          xp: old?.xp || 0,
+          coins: Number(coins || 0),
+          pellets_collected: old?.pellets_collected || 0,
+          mass_gained: old?.mass_gained || 0
+        });
+        return { success: true, meta: { changes: 1 } };
+      }
+      if (this.sql.includes("INSERT INTO VoidPlayerProfiles")) {
+        const [userId, displayName, xp, _coinInput, pellets, mass] = this.values;
+        const old = profiles.get(String(userId));
+        const oldPellets = old?.pellets_collected || 0;
+        const newPellets = Number(pellets || 0);
+        const earnedCoins = Math.floor((oldPellets + newPellets) / 5) - Math.floor(oldPellets / 5);
+        profiles.set(String(userId), {
+          display_name: displayName,
           xp: (old?.xp || 0) + Number(xp || 0),
-          coins: (old?.coins || 0) + Number(coins || 0),
-          pellets_collected: (old?.pellets_collected || 0) + Number(pellets || 0),
+          coins: (old?.coins || 0) + earnedCoins,
+          pellets_collected: oldPellets + newPellets,
           mass_gained: (old?.mass_gained || 0) + Number(mass || 0)
         });
         return { success: true, meta: { changes: 1 } };

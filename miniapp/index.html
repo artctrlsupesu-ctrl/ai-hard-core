@@ -58,8 +58,11 @@ revealImperatorForOwner();
 const starCanvas=$('#space'),sc=starCanvas.getContext('2d');let stars=[],shooters=[],starOn=true;
 function resizeStars(){starCanvas.width=innerWidth*devicePixelRatio;starCanvas.height=innerHeight*devicePixelRatio;starCanvas.style.width=innerWidth+'px';starCanvas.style.height=innerHeight+'px';sc.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);stars=Array.from({length:Math.min(360,Math.floor(innerWidth*innerHeight/3000))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,v:Math.random()*.22+.04,p:Math.random()*6.28}));}
 function starFrame(t){sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
+try{starOn=localStorage.getItem('void_stars')!=='0';$('#starsToggle').checked=starOn;$('#soundToggle').checked=localStorage.getItem('void_sound')==='1';$('#fpsToggle').checked=localStorage.getItem('void_fps')==='1';}catch{}
 resizeStars();addEventListener('resize',resizeStars);requestAnimationFrame(starFrame);
-$('#starsToggle').onchange=e=>{starOn=e.target.checked;};$('#soundToggle').onchange=e=>localStorage.setItem('void_sound',e.target.checked?'1':'0');
+$('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}};
+$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
+$('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
 $('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
 async function loadLeaderboard(){
  const target=$('#leaders');target.textContent='Завантаження рейтингу...';
@@ -130,7 +133,9 @@ joy.addEventListener('pointerdown',e=>{e.preventDefault();joystick.active=true;j
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
 function split(){if(player&&player.r>24){player.r*=.72;player.mass=Math.max(10,player.mass*.72);}}
-$('#splitBtn').onclick=split;$('#boostBtn').onpointerdown=()=>boost=true;$('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;
+$('#splitBtn').onclick=split;
+$('#boostBtn').onpointerdown=e=>{boost=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}};
+$('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;$('#boostBtn').onpointercancel=()=>boost=false;$('#boostBtn').onlostpointercapture=()=>boost=false;
 $('#exitGame').onclick=()=>{stopGame();show('home');};
 function loop(now){if(!gameOn)return;const dt=Math.min((now-last)/16.67||1,2);last=now;frames++;if(now-fpsAt>1000){$('#fps').textContent=$('#fpsToggle').checked?'FPS '+frames:'VOID / SECTOR 01';frames=0;fpsAt=now;}
 const dx=joystick.active?joystick.dx*100:mouse.x,dy=joystick.active?joystick.dy*100:mouse.y,len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0,boost}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}

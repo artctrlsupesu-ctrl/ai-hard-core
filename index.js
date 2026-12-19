@@ -1,5 +1,6 @@
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
+const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().
@@ -2263,16 +2264,17 @@ async function configureTelegramWebhook(request, env) {
   });
 }
 
-async function sendTelegramText(env, chatId, text) {
+async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   const characters = Array.from(String(text || ""));
   const chunks = [];
   while (characters.length) chunks.push(characters.splice(0, 3900).join(""));
   if (!chunks.length) chunks.push("Імператор не сформував текстову відповідь.");
-  for (const chunk of chunks) {
+  for (let index = 0; index < chunks.length; index++) {
     const sent = await telegramApi(env, "sendMessage", {
       chat_id: chatId,
-      text: chunk,
-      disable_web_page_preview: true
+      text: chunks[index],
+      disable_web_page_preview: true,
+      ...(index === 0 && replyMarkup ? { reply_markup: replyMarkup } : {})
     });
     if (!sent.success) throw new Error(sent.error);
   }
@@ -2306,8 +2308,18 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "Просто напиши, що потрібно зробити. Для перевірки системи напиши: «Перевір стан системи». Для роботи з кодом — опиши репозиторій, файл і бажаний результат.");
+        "Напиши Play або /play, щоб відкрити VOID. Для завдань Імператору просто надішли повідомлення. Для перевірки системи напиши: «Перевір стан системи».");
       return json({ ok: true, command: "help" });
+    }
+    if (/^(?:play|\/play(?:@\w+)?|грати|почати гру)$/iu.test(text)) {
+      await sendTelegramText(env, chatId,
+        "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
+        { inline_keyboard: [[{
+          text: "ГРАТИ У VOID",
+          web_app: { url: VOID_MINI_APP_URL }
+        }]] }
+      );
+      return json({ ok: true, command: "play", mini_app_url: VOID_MINI_APP_URL });
     }
 
     const db = env.Allcore_Baza_dannih;

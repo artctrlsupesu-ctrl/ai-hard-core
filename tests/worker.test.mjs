@@ -1175,3 +1175,68 @@ test("Imperator reads message tool calls when the top-level tool_calls array is 
     globalThis.fetch = originalFetch;
   }
 });
+
+ 
+test("Imperator reports disconnected database tool results as failed", async () => {
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes("SELECT 1")) throw new Error("D1 unavailable");
+          return null;
+        },
+        async all() { return { results: [] }; },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run() {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-status",
+                  type: "function",
+                  function: {
+                    name: "get_system_status",
+                    arguments: "{}"
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        return {
+          choices: [{ message: { role: "assistant", content: "Система працює без проблем." } }]
+        };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Перевір стан системи." })
+    }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(aiCalls, 2);
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.tool_execution_status, "partial_or_failed");
+  assert.match(body.answer, /виклик\(и\) інструментів завершилися помилкою/i);
+});

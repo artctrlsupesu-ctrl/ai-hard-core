@@ -280,6 +280,24 @@ test("status and Imperator self-improvement requests force tool use", async () =
   assert.equal(improvementBody.tool_calls_made, 1);
   assert.equal(improvementBody.answer, "Перевірка завершена.");
   assert.equal(aiCalls, 2);
+
+  aiCalls = 0;
+  const resumeResponse = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Віднови роботу та продовжуй." })
+    }),
+    env
+  );
+  assert.equal(resumeResponse.status, 200);
+  const resumeBody = await resumeResponse.json();
+  assert.equal(resumeBody.tool_calls_made, 1);
+  assert.equal(resumeBody.tool_execution_status, "tools_executed");
+  assert.equal(aiCalls, 2);
 });
 
 test("Imperator can read a GitHub file through the read-only tool", async () => {

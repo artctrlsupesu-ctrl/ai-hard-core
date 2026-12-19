@@ -975,6 +975,102 @@ test("Imperator marks tool failures as partial and warns against claiming comple
   assert.match(body.answer, /не вважай відповідні частини завдання виконаними/i);
 });
 
+test("Imperator can read personal and shared memory separately", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 1 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) {
+        return { results: tableNames.map(name => ({ name })) };
+      }
+      if (this.sql.includes("FROM Agents")) {
+        return { results: [{
+          id: 1, name: "Imperator", role: "Coordinator",
+          model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+        }] };
+      }
+      if (this.sql.includes("FROM CoreMemory")) {
+        return { results: [{ category: "system", title: "Shared fact", content: "Shared memory value" }] };
+      }
+      if (this.sql.includes("FROM CoreAgentMemory")) {
+        return { results: [{ memory_type: "imperator_tool", title: "Personal fact", content: "Personal memory value", importance: 5 }] };
+      }
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "auto");
+          assert.ok(options.tools.some(tool => tool.function?.name === "read_memory"));
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-memory",
+                  type: "function",
+                  function: {
+                    name: "read_memory",
+                    arguments: JSON.stringify({ agent_name: "Imperator" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.content.includes("Personal memory value")
+        );
+        assert.ok(toolMessage, "personal memory should be returned to the coordinator");
+        assert.ok(toolMessage.content.includes("Shared memory value"));
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Пам'ять перевірена." }
+          }]
+        };
+      }
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ message: "Перевір мою пам'ять." })
+    }),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.tool_calls_made, 1);
+  assert.equal(body.answer, "Пам'ять перевірена.");
+  assert.equal(aiCalls, 2);
+});
+
+
 test("ordinary greeting does not force Imperator tool calls", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",

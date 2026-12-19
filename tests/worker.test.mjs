@@ -1815,6 +1815,22 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
           is_active: 1
         }] };
       }
+      if (this.sql.includes("FROM CoreLogs")) return { results: [
+        {
+          message: "Ти вже перевірив доступ?",
+          details: JSON.stringify({
+            telegram_chat_id: 42,
+            answer: "Так, доступ до системи перевірено."
+          })
+        },
+        {
+          message: "Чуже повідомлення",
+          details: JSON.stringify({
+            telegram_chat_id: 999,
+            answer: "Цей контекст не можна показувати."
+          })
+        }
+      ] };
       if (this.sql.includes("FROM CoreMemory") ||
           this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
       throw new Error("Unexpected all query: " + this.sql);
@@ -1848,6 +1864,15 @@ test("Telegram bot forwards ordinary text to Imperator and sends the AI answer",
           assert.equal(model, "@cf/zai-org/glm-4.7-flash");
           assert.equal(options.reasoning_effort, "high");
           assert.equal(options.chat_template_kwargs?.enable_thinking, true);
+          assert.ok(options.messages.some(message =>
+            message.role === "user" && message.content === "Ти вже перевірив доступ?"
+          ));
+          assert.ok(options.messages.some(message =>
+            message.role === "assistant" && message.content === "Так, доступ до системи перевірено."
+          ));
+          assert.ok(!options.messages.some(message =>
+            message.content === "Цей контекст не можна показувати."
+          ));
           assert.ok(options.messages.some(message =>
             message.role === "user" && message.content === "Привіт, Імператоре"
           ));

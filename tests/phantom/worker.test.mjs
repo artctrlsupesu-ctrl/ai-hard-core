@@ -209,3 +209,70 @@ test("PHANTOM: replayed Telegram update never runs Imperator twice", async () =>
     telegram.restore();
   }
 });
+
+
+test("PHANTOM: a still-processing webhook claim is never stolen automatically", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    const env = createPhantomEnvironment();
+    env.__phantom.db.processedUpdates.set(555002, {
+      status: "processing", response_text: null,
+      chat_id: PHANTOM.ownerTelegramId, user_id: PHANTOM.ownerTelegramId
+    });
+    const response = await worker.fetch(request("/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": PHANTOM.webhookSecret
+      },
+      body: JSON.stringify({
+        update_id: 555002,
+        message: {
+          from: { id: Number(PHANTOM.ownerTelegramId) },
+          chat: { id: Number(PHANTOM.ownerTelegramId), type: "private" },
+          text: "Виконай повторно?"
+        }
+      })
+    }), env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.duplicate, true);
+    assert.equal(body.in_progress, true);
+    assert.equal(env.__phantom.aiCalls.length, 0);
+    assert.equal(env.__phantom.db.processedUpdates.get(555002).status, "processing");
+  } finally {
+    telegram.restore();
+  }
+});
+
+test("PHANTOM: failed Telegram webhook attempts can be retried safely", async () => {
+  const telegram = installPhantomTelegramApi();
+  try {
+    const env = createPhantomEnvironment();
+    env.__phantom.db.processedUpdates.set(555003, {
+      status: "failed", response_text: null,
+      chat_id: PHANTOM.ownerTelegramId, user_id: PHANTOM.ownerTelegramId
+    });
+    const response = await worker.fetch(request("/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": PHANTOM.webhookSecret
+      },
+      body: JSON.stringify({
+        update_id: 555003,
+        message: {
+          from: { id: Number(PHANTOM.ownerTelegramId) },
+          chat: { id: Number(PHANTOM.ownerTelegramId), type: "private" },
+          text: "Повтори невдале завдання."
+        }
+      })
+    }), env);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).processed, true);
+    assert.equal(env.__phantom.aiCalls.length, 1);
+    assert.equal(env.__phantom.db.processedUpdates.get(555003).status, "completed");
+  } finally {
+    telegram.restore();
+  }
+});

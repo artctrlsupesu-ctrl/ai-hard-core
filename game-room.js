@@ -107,6 +107,10 @@ export class GameRoom {
         mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
         updated_at = CURRENT_TIMESTAMP
     `).bind(player.id, player.name, count, count * 2, count, count * 0.16).run();
+    return await db.prepare(`
+      SELECT display_name, xp, coins, pellets_collected, mass_gained
+      FROM VoidPlayerProfiles WHERE user_id = ?
+    `).bind(player.id).first();
   }
 
   async fetch(request) {
@@ -205,8 +209,9 @@ export class GameRoom {
       await this.ctx.storage.put("pellets", pellets);
     }
 
+    let updatedProfile = null;
     if (gained) {
-      try { await this.recordPelletRewards(player, gained); } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
+      try { updatedProfile = await this.recordPelletRewards(player, gained); } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
     }
 
     socket.serializeAttachment(player);
@@ -217,6 +222,9 @@ export class GameRoom {
       pellets
     };
     this.broadcast(snapshot);
+    if (updatedProfile) {
+      try { socket.send(JSON.stringify({ type: "profile", profile: updatedProfile })); } catch {}
+    }
   }
 
   webSocketClose(socket) {

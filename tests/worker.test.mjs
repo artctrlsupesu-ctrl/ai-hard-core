@@ -1240,3 +1240,141 @@ test("Imperator reports disconnected database tool results as failed", async () 
   assert.equal(body.tool_execution_status, "partial_or_failed");
   assert.match(body.answer, /виклик\(и\) інструментів завершилися помилкою/i);
 });
+
+ 
+test("approved GitHub file update refuses to overwrite a changed target", async () => {
+  const approval = {
+    id: 10,
+    agent_name: "Imperator",
+    action_type: "github_upsert_file",
+    proposed_changes: JSON.stringify({
+      branch: "feat/imperator-ai-worker-team",
+      path: "index.js",
+      content: "replacement",
+      message: "Update verified file",
+      expected_sha: "sha-seen-before-approval"
+    }),
+    status: "pending"
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT * FROM CoreApprovals")) return { ...approval };
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE CoreApprovals")) {
+            if (sql.includes("SET status = ?, reviewed_at")) approval.status = this.values[0];
+            if (sql.includes("SET status = 'execution_failed'")) approval.status = "execution_failed";
+          }
+          return { meta: { changes: 1, last_row_id: 1 } };
+        }
+      };
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), method: options.method || "GET" });
+    return new Response(JSON.stringify({ sha: "different-current-sha" }), {
+      status: 200, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/approvals/10/review", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ status: "approved" })
+      }),
+      { CORE_ACCESS_KEY: "correct-key", GITHUB_TOKEN: "test-token", Allcore_Baza_dannih: db }
+    );
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.status, "execution_failed");
+    assert.match(body.execution.error, /changed after approval/i);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].method, "GET");
+    assert.equal(approval.status, "execution_failed");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("approved GitHub file update writes only the exact reviewed file version", async () => {
+  const approval = {
+    id: 11,
+    agent_name: "Imperator",
+    action_type: "github_upsert_file",
+    proposed_changes: JSON.stringify({
+      branch: "feat/imperator-ai-worker-team",
+      path: "index.js",
+      content: "replacement",
+      message: "Update verified file",
+      expected_sha: "reviewed-sha"
+    }),
+    status: "pending"
+  };
+  const db = {
+    prepare(sql) {
+      return {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT * FROM CoreApprovals")) return { ...approval };
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE CoreApprovals")) {
+            if (sql.includes("SET status = ?, reviewed_at")) approval.status = this.values[0];
+            if (sql.includes("SET status = 'execution_failed'")) approval.status = "execution_failed";
+          }
+          return { meta: { changes: 1, last_row_id: 1 } };
+        }
+      };
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url: String(url), method: options.method || "GET", body: options.body });
+    if ((options.method || "GET") === "GET") {
+      return new Response(JSON.stringify({ sha: "reviewed-sha" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    return new Response(JSON.stringify({
+      commit: { sha: "new-commit" },
+      content: { sha: "new-content-sha" }
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/approvals/11/review", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ status: "approved" })
+      }),
+      { CORE_ACCESS_KEY: "correct-key", GITHUB_TOKEN: "test-token", Allcore_Baza_dannih: db }
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.execution.executed, true);
+    assert.equal(body.execution.content_sha, "new-content-sha");
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].method, "GET");
+    assert.equal(requests[1].method, "PUT");
+    assert.equal(JSON.parse(requests[1].body).sha, "reviewed-sha");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

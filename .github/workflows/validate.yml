@@ -10,6 +10,7 @@ on:
       - feat/void-space-miniapp
       - feat/void-game-expansion
       - test/phantom-lab
+      - test/phantom-full-game
       - feat/imperator-task-tool-execution
   pull_request:
     branches:
@@ -41,6 +42,9 @@ jobs:
 
       - name: Check Worker JavaScript syntax
         run: node --input-type=module --check < index.js
+
+      - name: Check Phantom Telegram simulator syntax
+        run: node --check tests/phantom/telegram-simulator.mjs
 
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run

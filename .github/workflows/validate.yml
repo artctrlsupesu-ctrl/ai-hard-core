@@ -6,6 +6,7 @@ on:
       - main
       - feat/imperator-tools
       - feat/imperator-ai-worker-team
+      - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
   pull_request:
     branches:

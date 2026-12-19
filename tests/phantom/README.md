@@ -38,6 +38,8 @@ node --test
 - Signed Telegram Mini App owner identity.
 - Player room-ticket signing and room binding.
 - Safe Telegram webhook setup against the fake Bot API.
+- Task execution truthfulness when no tool was actually called.
+- Protection against silently re-running a task that is already marked running.
 
 ## Extension rules
 
@@ -45,3 +47,7 @@ Add a regression test before changing a behavior. Keep all test identities and
 secrets synthetic. Do not add a deployment command or production URL to this lab.
 Any test requiring real Telegram, Cloudflare, D1, or Workers AI access belongs in
 a separately approved staging smoke-test workflow, never in Phantom Lab.
+
+## Known lifecycle gap
+
+A task can remain in `running` if the Worker process is interrupted after the atomic claim and before the completion/failure update. Current behavior correctly refuses a duplicate execution (HTTP 409), but there is no lease/heartbeat or owner-controlled stale-task recovery yet. Phantom Lab preserves this as an explicit regression test. Do not auto-reset stale tasks until a durable lease/attempt model and migration are designed and reviewed.

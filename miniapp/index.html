@@ -36,7 +36,7 @@
 const API_BASE='https://ai-hard-core.artctrlsupesu.workers.dev';
 const $=s=>document.querySelector(s), screens=[...document.querySelectorAll('.screen')], tg=window.Telegram?.WebApp;
 if(tg){try{tg.ready();tg.expand();if(typeof tg.requestFullscreen==='function')tg.requestFullscreen();tg.setHeaderColor('#02040b');tg.setBackgroundColor('#02040b');}catch{try{tg.expand();}catch{}}}
-const show=id=>{screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else stopGame();};
+const show=id=>{screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else stopGame();if(id==='rating')loadLeaderboard();};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 setTimeout(()=>show('home'),2450);
@@ -60,7 +60,23 @@ function resizeStars(){starCanvas.width=innerWidth*devicePixelRatio;starCanvas.h
 function starFrame(t){sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
 resizeStars();addEventListener('resize',resizeStars);requestAnimationFrame(starFrame);
 $('#starsToggle').onchange=e=>{starOn=e.target.checked;};$('#soundToggle').onchange=e=>localStorage.setItem('void_sound',e.target.checked?'1':'0');
-$('#leaders').innerHTML='<div class="leader"><span>01 · You</span><b>—</b></div><div class="leader"><span>02 · Nebula</span><small>BOT</small></div><div class="leader"><span>03 · Pulsar</span><small>BOT</small></div>';
+$('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
+async function loadLeaderboard(){
+ const target=$('#leaders');target.textContent='Завантаження рейтингу...';
+ if(!tg?.initData){target.textContent='Відкрий VOID через Telegram, щоб переглянути рейтинг.';return;}
+ try{
+  const r=await fetch(API_BASE+'/game/leaderboard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||'Рейтинг недоступний.');
+  target.replaceChildren();
+  if(!d.leaders?.length){target.textContent='Рейтинг поки порожній. Збери перші зоряні частинки!';return;}
+  d.leaders.forEach((p,i)=>{
+   const row=document.createElement('div');row.className='leader';
+   const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' · '+(p.display_name||'Pilot');
+   const score=document.createElement('small');score.textContent=(Number(p.xp)||0)+' XP · ◈ '+(Number(p.coins)||0);
+   row.append(name,score);target.append(row);
+  });
+ }catch(error){target.textContent=String(error.message||error).slice(0,140);}
+}
 const log=$('#chatlog'),status=$('#chatstatus');
 function addMsg(who,text){const d=document.createElement('div');d.className='msg '+(who==='YOU'?'user':'ai');if(who!=='YOU'){const a=document.createElement('div');a.className='agent';a.textContent=who;d.append(a);}d.append(document.createTextNode(text));log.append(d);log.scrollTop=log.scrollHeight;}
 $('#chatform').onsubmit=async e=>{e.preventDefault();const input=$('#chatinput'),message=input.value.trim();if(!message)return;input.value='';addMsg('YOU',message);status.textContent='IMPERATOR IS THINKING...';const initData=tg?.initData||'';try{if(!initData)throw new Error('Відкрий Mini App через Telegram, щоб пройти авторизацію.');const r=await fetch(API_BASE+'/telegram/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({message})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Помилка зв’язку з ядром.');addMsg('IMPERATOR',d.answer||'Порожня відповідь.');status.textContent='CORE ONLINE · '+(d.tool_calls_made||0)+' TOOL CALLS'+((d.agent_runs_made||0)>0?' · '+d.agent_runs_made+' AGENT RUNS':'');}catch(err){const msg=String(err?.message||err||'Невідома помилка');const networkFailure=err instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(msg);const detail=networkFailure?'Не вдалося з’єднатися з Worker. Це мережева/CORS-помилка або Worker не відповідає. Наявність Telegram-токена цим повідомленням не підтверджується.':msg;addMsg('SYSTEM',detail);status.textContent='CONNECTION NOT READY';}};

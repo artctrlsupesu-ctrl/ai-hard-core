@@ -39,7 +39,7 @@ export function createPhantomD1(options = {}) {
       calls.push({ kind: "first", sql: this.sql, values: this.values });
       if (/SELECT\s+1/i.test(this.sql)) return { ok: 1 };
       if (this.sql.includes("COUNT(*)")) return { total: 0 };
-      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
+      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return profiles.get(String(this.values[0])) || null;
       if (this.sql.includes("FROM Agents")) return agents.find(agent => agent.name === this.values[0]) || null;
       if (this.sql.includes("FROM CoreTasks")) return String(task.id) === String(this.values[0]) ? { ...task } : null;
       if (this.sql.includes("FROM TelegramProcessedUpdates")) return processedUpdates.get(Number(this.values[0])) || null;
@@ -54,7 +54,14 @@ export function createPhantomD1(options = {}) {
       if (/FROM\s+(CoreMemory|CoreAgentMemory)/i.test(this.sql)) return { results: [] };
       if (/FROM\s+CoreAgentCapabilities/i.test(this.sql) ||
           /FROM\s+CoreAgentLinks/i.test(this.sql)) return { results: [] };
-      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return { results: [] };
+      if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) {
+        const rows = [...profiles.values()].sort((a, b) =>
+          b.xp - a.xp || b.coins - a.coins || b.pellets_collected - a.pellets_collected
+        );
+        return { results: rows.slice(0, 20).map(({ display_name, xp, coins, pellets_collected }) =>
+          ({ display_name, xp, coins, pellets_collected })
+        ) };
+      }
       throw new Error("Phantom D1 received an unsupported all() query: " + this.sql);
     }
     async run() {

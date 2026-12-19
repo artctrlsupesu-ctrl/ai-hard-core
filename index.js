@@ -3179,6 +3179,19 @@ export default {
       if (!hasImperatorAccess(telegramAuth.user, env)) {
         return error("Imperator access is restricted to the owner and authorized delegates.", 403);
       }
+      if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(body.message.trim())) {
+        return json({
+          success: true,
+          system: "AI HARD CORE",
+          agent: "Imperator",
+          answer: "Запускаю VOID.",
+          command: "play",
+          launch_game: true,
+          tool_calls_made: 0,
+          agent_runs_made: 0,
+          tool_execution_status: "not_required"
+        });
+      }
       const db = env.Allcore_Baza_dannih;
       if (!db) return error("D1 database binding is missing.", 503);
       try {

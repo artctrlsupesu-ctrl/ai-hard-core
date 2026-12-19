@@ -24,14 +24,15 @@ The resulting Pages URL is the HTTPS URL to configure as the Telegram Mini App U
 
 ## Worker secrets
 The Worker must be deployed with these secrets:
-- `TELEGRAM_BOT_TOKEN` — token from BotFather.
-- `TELEGRAM_ALLOWED_USER_ID` — the owner's numeric Telegram user ID.
-- Existing `CORE_ACCESS_KEY`, D1 binding and Workers AI binding remain required for the core.
+- `TELEGRAM_BOT_TOKEN` (or the existing `CosmosAsterionBot` alias) — token from BotFather.
+- `IMPERATOR_OWNER_TELEGRAM_ID` — the owner's numeric Telegram user ID; this is the server-enforced owner allowlist for Imperator.
+- `CORE_ACCESS_KEY` — signs short-lived multiplayer tickets and protects internal APIs.
+- The D1 binding, Workers AI binding and `GAME_ROOMS` Durable Object binding must also be deployed.
 
 The Mini App sends Telegram's signed `initData` to:
 `https://ai-hard-core.artctrlsupesu.workers.dev/telegram/chat`
 
-The Worker validates Telegram's HMAC signature, freshness and owner ID before invoking the existing Imperator tool loop.
+The Worker validates Telegram's HMAC signature and freshness, then compares the authenticated Telegram user ID with `IMPERATOR_OWNER_TELEGRAM_ID` before invoking the Imperator tool loop. Non-owner requests receive HTTP 403.
 
 ## Release status and remaining checks
 - The multiplayer client and Durable Object room implementation are present in the development branches; they are not considered production-ready until the Worker and SQLite migration are deployed and tested with two separate Telegram accounts.
@@ -40,6 +41,6 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 - BotFather's Mini App URL must point to the successfully published Pages URL.
 - Do not treat the current Pages deployment as updated until the deployment workflow completes successfully.
 
-<!-- Cloudflare Pages production deployment trigger: 2026-12-19 -->
+## Current implementation scope
 
-Release source: `feat/void-space-miniapp`. The app is a local single-player Agar.io-style game; network multiplayer is not enabled.
+The Mini App includes Solo and Multiplayer modes. Multiplayer uses the Worker and `GameRoom` Durable Object; it is not live until the Worker deployment, Durable Object migration, Pages publication and two-account end-to-end test all succeed. The current public Pages deployment may still be an older build.

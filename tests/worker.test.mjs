@@ -2253,3 +2253,106 @@ test("GitHub diagnostics preserve safe 403 evidence without exposing the token",
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("GitHub diagnostics identify a missing Worker token without probing a private repository anonymously", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; this.values = []; }
+    bind(...values) { this.values = values; return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") ||
+          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("Anonymous GitHub request must not be attempted for this private repository.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "missing-token-diagnostics",
+                  type: "function",
+                  function: {
+                    name: "github_diagnostics",
+                    arguments: "{}"
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" &&
+          message.tool_call_id === "missing-token-diagnostics"
+        );
+        assert.ok(toolMessage);
+        const diagnostic = JSON.parse(toolMessage.content);
+        assert.equal(diagnostic.success, false);
+        assert.equal(diagnostic.token_configured, false);
+        assert.equal(diagnostic.access_mode, "public_unauthenticated");
+        assert.equal(diagnostic.repository_check.failure_class, "missing_token");
+        assert.equal(diagnostic.file_check.attempted, false);
+        return {
+          choices: [{
+            message: { role: "assistant", content: "Для приватного репозиторію потрібен Worker token." }
+          }]
+        };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Перевір GitHub доступ до приватного репозиторію." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 0);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -89,6 +89,7 @@ jobs:
             core.setSecret(key);
 
             // Do not send tasks to an old Worker that still runs the text-only task executor.
+            // This guard prevents a text-only run from being reported as a tool-assisted completion.
             let health;
             try {
               health = await fetch(base + '/');

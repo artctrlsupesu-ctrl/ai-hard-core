@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           code="$(curl --silent --output /tmp/cf-verify.json --write-out '%{http_code}' \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            https://api.cloudflare.com/client/v4/user/tokens/verify)"
+            https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/tokens/verify)"
           if [ "$code" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-verify.json)" != "true" ]; then
             echo "::error title=CLOUDFLARE_API_TOKEN::Token verification failed (HTTP $code). Check token validity and account scope."
             exit 1

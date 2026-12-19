@@ -1280,6 +1280,9 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         "",
         "Поверни структурований звіт українською з розділами: 1) Висновок у межах твоєї спеціалізації; 2) Конкретні знахідки та їхні докази; 3) Ризики/суперечності; 4) Рекомендовані дії; 5) Що неможливо підтвердити. Для кожної згадки файлу/рядка наводь лише шлях і рядок, явно присутні в переданих матеріалах. Якщо доказів немає, прямо напиши це. Не заявляй про редагування, запуск тестів, доступ до GitHub чи інші дії, яких ти не виконував."
       ].join("\n");
+      const requiresSourceEvidence =
+        /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
+          .test(task + "\n" + sharedEvidence);
       const specialistRun = await runSpecialistWithReadOnlyTools(
         env,
         agent.model || MODEL,
@@ -1291,10 +1294,11 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
               "\nОПИС РОЛІ: " + (agent.description || worker.description) +
               "\nПРОФІЛЬ АНАЛІЗУ: " + worker.focus +
               "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
-              "\nТи окремий аналітичний агент Імператора. Ти маєш обмежений read-only доступ до GitHub і можеш самостійно читати файли. Не вигадуй докази, не приписуй собі тести, редагування або зовнішні зміни."
+              "\nТи окремий аналітичний агент Імператора. Ти маєш обмежений read-only доступ до GitHub і можеш самостійно читати файли. Якщо завдання стосується коду, аудиту чи реалізації, обов'язково прочитай відповідні файли перед висновками. Якщо читання не вдалося, познач висновок як непідтверджений. Не вигадуй докази, не приписуй собі тести, редагування або зовнішні зміни."
           },
           { role: "user", content: specialistTask }
-        ]
+        ],
+        requiresSourceEvidence
       );
       const result = specialistRun.answer;
       const saved = await db.prepare(`
@@ -1324,6 +1328,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         execution_mode: specialistRun.execution_mode,
         tool_calls_made: specialistRun.tool_calls_made,
         tool_execution_failures: specialistRun.tool_execution_failures,
+        evidence_requirement_not_met: !!specialistRun.evidence_requirement_not_met,
         files_reviewed: specialistRun.files_reviewed,
         message_id: saved.meta?.last_row_id ?? null,
         result
@@ -1533,7 +1538,7 @@ const IMPERATOR_SPECIALIST_TOOLS = [
   }
 ];
 
-async function runSpecialistWithReadOnlyTools(env, model, messages) {
+async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false) {
   let toolCallsMade = 0;
   let toolExecutionFailures = 0;
   const filesReviewed = [];
@@ -1544,7 +1549,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages) {
     const response = await env.Imperator.run(model || MODEL, {
       messages,
       tools: IMPERATOR_SPECIALIST_TOOLS,
-      tool_choice: "auto",
+      tool_choice: requireReadOnlyTool ? "required" : "auto",
       parallel_tool_calls: false,
       chat_template_kwargs: { enable_thinking: false },
       max_completion_tokens: 1800
@@ -1557,10 +1562,12 @@ async function runSpecialistWithReadOnlyTools(env, model, messages) {
     if (!calls.length) {
       const answer = extractAnswer(response);
       if (!answer) throw new Error("Спеціаліст повернув порожню відповідь.");
+      const evidenceRequirementNotMet = requireReadOnlyTool && toolCallsMade === 0;
       return {
         answer,
         tool_calls_made: toolCallsMade,
-        tool_execution_failures: toolExecutionFailures,
+        tool_execution_failures: toolExecutionFailures + (evidenceRequirementNotMet ? 1 : 0),
+        evidence_requirement_not_met: evidenceRequirementNotMet,
         files_reviewed: filesReviewed,
         execution_mode: toolCallsMade
           ? "read_only_tool_assisted_analysis"

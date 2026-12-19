@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import vm from "node:vm";
 
 const html = await readFile(new URL("../../miniapp/index.html", import.meta.url), "utf8");
-const script = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1] || "";
+const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] || "";
 
 test("VOID 1.0.1 Mini App inline JavaScript parses", () => {
   assert.ok(script.length > 10000, "expected the game client script");
@@ -23,7 +23,7 @@ test("VOID 1.0.1 includes floating touch joystick, left/right placement and orie
   assert.match(html, /Плаваючий джойстик/);
   assert.match(script, /placeFloatingJoystick/);
   assert.match(script, /void_booster_side/);
-  assert.match(script, /screen\\.orientation\\?\\.lock/);
+  assert.match(script, /screen\.orientation\?\.lock/);
   assert.match(html, /id="orientationBtn"/);
   assert.match(html, /id="fullscreenBtn"/);
   assert.match(html, /id="gameFullscreen"/);

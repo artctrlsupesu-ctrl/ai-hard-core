@@ -1,0 +1,15 @@
+name = "ai-hard-core"
+main = "index.js"
+compatibility_date = "2026-12-19"
+
+[ai]
+binding = "Imperator"
+
+[[d1_databases]]
+binding = "Allcore_Baza_dannih"
+database_name = "ai-hard-core-db"
+database_id = "a9fdd9c9-d3fc-480e-ae1d-45ed287ad2aa"
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "GameRoom"

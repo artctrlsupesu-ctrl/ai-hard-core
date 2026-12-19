@@ -107,6 +107,24 @@ jobs:
               'Не змінюй main, не зливай PR, не вигадуй результати тестів і не заявляй про виправлення без підтвердженого GitHub-результату.'
             ].join('\n');
 
+            // The Worker deploy and this push-triggered audit run in parallel.
+            // Wait until the new Worker version is live before invoking its tools.
+            let workerReady = false;
+            for (let attempt = 0; attempt < 18; attempt++) {
+              try {
+                const health = await fetch(process.env.IMPERATOR_API_URL + '/');
+                const healthData = await health.json().catch(() => ({}));
+                if (health.ok && healthData.version === '2.2') {
+                  workerReady = true;
+                  break;
+                }
+              } catch {}
+              await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            if (!workerReady) {
+              throw new Error('Worker version 2.2 did not become healthy within 90 seconds.');
+            }
+
             const response = await fetch(process.env.IMPERATOR_API_URL + '/chat', {
               method: 'POST',
               headers: {

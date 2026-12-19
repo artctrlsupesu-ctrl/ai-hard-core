@@ -819,3 +819,19 @@ test("approved GitHub pull request action creates a PR from a feature branch", a
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Telegram Mini App can send signed initData in a simple text/plain JSON POST", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ message: "Привіт", initData: "user=not-json" })
+    }),
+    { CosmosAsterionBot: "configured-bot-token" }
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.equal(body.error, "Invalid Telegram init data.");
+});

@@ -541,7 +541,7 @@ test("private GitHub read-only tools authenticate with the configured Worker tok
 });
 
 
-test("Imperator provisions five specialized workers and delegates to them in parallel", async () => {
+test("Imperator provisions six specialized workers and delegates to them in parallel", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -2071,7 +2071,7 @@ test("run_task records AI analysis separately from verified external completion"
   assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
 });
 
-test("five specialists can independently read GitHub files with read-only tools", async () => {
+test("six specialists can independently read GitHub files with read-only tools", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
   const specialistCallIds = new Map();
@@ -2235,6 +2235,106 @@ test("five specialists can independently read GitHub files with read-only tools"
   }
 });
 
+
+test("Imperator automatic patch tool rejects protected paths without calling GitHub", async () => {
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
+      throw new Error("Unexpected first query: " + this.sql);
+    }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [{
+        id: 1, name: "Imperator", role: "Coordinator",
+        model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+      }] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      throw new Error("Unexpected all query: " + this.sql);
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls++;
+    throw new Error("Protected paths must be rejected before any GitHub request.");
+  };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "test-token",
+    Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          assert.ok(options.tools.some(tool => tool.function?.name === "github_apply_patch"));
+          return {
+            choices: [{ message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{
+                id: "unsafe-auto-patch",
+                type: "function",
+                function: {
+                  name: "github_apply_patch",
+                  arguments: JSON.stringify({
+                    path: ".github/workflows/deploy-worker.yml",
+                    expected_sha: "expected-sha",
+                    severity: "small",
+                    replacements: [{ old_string: "before", new_string: "after" }],
+                    title: "Unsafe workflow patch",
+                    body: "Must be rejected."
+                  })
+                }
+              }]
+            } }]
+          };
+        }
+        const toolMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "unsafe-auto-patch"
+        );
+        assert.ok(toolMessage);
+        const result = JSON.parse(toolMessage.content);
+        assert.equal(result.success, false);
+        assert.match(result.error, /allowlist/);
+        return { choices: [{ message: { role: "assistant", content: "Зміни не виконано." } }] };
+      }
+    }
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Виправ код у workflow." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "partial_or_failed");
+    assert.equal(githubCalls, 0);
+    assert.equal(aiCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("GitHub diagnostics preserve safe 403 evidence without exposing the token", async () => {
   const tableNames = [

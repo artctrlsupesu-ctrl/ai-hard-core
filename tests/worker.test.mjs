@@ -210,7 +210,7 @@ test("chat executes an Imperator tool call and returns the model's final answer"
         assert.equal(model, "@cf/zai-org/glm-4.7-flash");
         assert.ok(Array.isArray(options.messages));
         if (aiCalls === 1) {
-          assert.equal(options.tool_choice, "auto");
+          assert.equal(options.tool_choice, "required");
           assert.ok(options.tools.some(
             tool => tool.function?.name === "get_system_status"
           ));
@@ -1229,7 +1229,7 @@ test("Imperator reports disconnected database tool results as failed", async () 
         "Content-Type": "application/json",
         "Authorization": "Bearer correct-key"
       },
-      body: JSON.stringify({ message: "Перевір стан системи." })
+      body: JSON.stringify({ message: "Який в тебе стан на зараз?" })
     }),
     env
   );

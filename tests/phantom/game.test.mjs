@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { GameRoom } from "../../index.js";
-import { createGameTicket, verifyGameTicket, massDecayRate, decayMass } from "../../game-room.js";
+import { createGameTicket, verifyGameTicket, massDecayRate, decayMass } from "../../game-room-1.0.5.js";
 import {
   PHANTOM,
   createPhantomD1,

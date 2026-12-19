@@ -326,6 +326,13 @@ export class GameRoom {
     if (!data || !["move", "eject", "admin_bots"].includes(data.type)) return;
 
     const now = Date.now();
+    if (!this.roundEndsAt) {
+      const persistedStart = await this.ctx.storage.get("round_started_at");
+      if (Number.isFinite(persistedStart)) {
+        this.roundStartedAt = persistedStart;
+        this.roundEndsAt = persistedStart + ROUND_DURATION_MS;
+      }
+    }
     if (this.roundEndsAt && now >= this.roundEndsAt) {
       await this.finishRound();
       return;

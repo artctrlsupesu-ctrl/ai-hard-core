@@ -98,7 +98,7 @@ test("VOID 1.0.2 preserves remaining cells when one fragment is eaten and resets
 
 
 test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work", () => {
-  assert.match(html, /<meta name="void-version" content="1.0.5">/);
+  assert.match(html, /<meta name="void-version" content="1.0.006">/);
   assert.match(script, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
   assert.match(script, /gc\.width=innerWidth\*renderDpr/);
   assert.match(script, /length:220/);
@@ -114,13 +114,13 @@ test("VOID 1.0.4 caps mobile canvas density and reduces per-frame rendering work
 test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposing Imperator", () => {
   assert.match(workerSource, /async function sendTelegramText\(env, chatId, text, replyMarkup = null\)/);
   assert.match(workerSource, /reply_markup: replyMarkup/);
-  assert.match(workerSource, /const gameUrl = "https:\/\/feature-void-1-0-5\.void-agario\.pages\.dev"/);
+  assert.match(workerSource, /const gameUrl = "https:\/\/feature-void-1-0-006\.void-agario\.pages\.dev"/);
   assert.match(workerSource, /web_app: \{ url: gameUrl \}/);
   assert.match(workerSource, /message\.chat\.type === "private"/);
   assert.match(workerSource, /Командний канал Імператора залишається приватним/);
 });
 
-test("VOID 1.0.5 mass upkeep scales with cell size and preserves the starter reserve", () => {
+test("VOID 1.0.006 mass upkeep scales with cell size and preserves the starter reserve", () => {
   assert.equal(mechanics.massDecayRate(32), 0);
   assert.equal(mechanics.massDecayRate(500), 1);
   assert.equal(mechanics.massDecayRate(1000), 4);
@@ -131,7 +131,7 @@ test("VOID 1.0.5 mass upkeep scales with cell size and preserves the starter res
   assert.equal(mechanics.decayMass(32, 60), 32);
 });
 
-test("VOID 1.0.5 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
+test("VOID 1.0.006 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
   assert.match(html, /GM\.decayMass\(totalMass,dt\/60\)/);
   assert.match(script, /player\.coreMass=GM\.BASE_MASS\+Math\.max\(0,player\.coreMass-GM\.BASE_MASS\)\*keep/);
   assert.match(mechanicsSource, /const PELLET_MASS=1\.2/);
@@ -139,7 +139,7 @@ test("VOID 1.0.5 applies continuous mass upkeep, lowers pellet gain and limits s
   assert.match(script, /if\(pellets\.length<220\)pellets\.push/);
 });
 
-test("VOID 1.0.5 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
+test("VOID 1.0.006 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
   assert.match(html, /id="gameActionToggle"/);
   assert.match(html, /id="gameActionMenu" hidden/);
   assert.match(script, /actionToggle\.onclick/);
@@ -151,18 +151,18 @@ test("VOID 1.0.5 groups split, dash, boosters, fullscreen, rotation and exit in 
   assert.doesNotMatch(html, /class="game-top-actions"/);
 });
 
-test("VOID 1.0.5 booster costs and active windows are raised and pulse collection is capped", () => {
+test("VOID 1.0.006 booster costs and active windows are raised and pulse collection is capped", () => {
   assert.match(script, /magnet:18,shield:24,surge:22,harvest:28,pulse:35,phase:30/);
   assert.match(script, /magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500/);
   assert.match(script, /gained<8/);
 });
 
-test("VOID 1.0.5 Worker uses the immutable versioned multiplayer room and matching Telegram preview", () => {
+test("VOID 1.0.006 Worker uses the immutable versioned multiplayer room and matching Telegram preview", () => {
   assert.match(workerSource, /from "\.\/game-room-1\.0\.5\.js"/);
-  assert.match(workerSource, /https:\/\/feature-void-1-0-5\.void-agario\.pages\.dev/);
+  assert.match(workerSource, /https:\/\/feature-void-1-0-006\.void-agario\.pages\.dev/);
 });
 
-test("VOID 1.0.5 multiplayer client enables server-authoritative boosters", () => {
+test("VOID 1.0.006 multiplayer client enables server-authoritative boosters", () => {
   assert.match(script, /type:'booster',id/);
   assert.match(script, /player\?\.boosters\?\./);
   assert.match(script, /GM\.radiusForMass\(player\.mass\)/);

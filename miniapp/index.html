@@ -24,7 +24,7 @@
 <section id="home" class="screen">
  <div class="header"><div class="brand">VOID <span class="tag">/ AGARIO</span></div><div class="tag">SECTOR 001 · v1.0.007</div></div>
  <div class="welcome"><div class="tag">A NEW UNIVERSE AWAITS</div><h1>ВІТАЄМО У VOID</h1><p>Твій всесвіт починається тут.</p>
- <div class="menu"><button data-go="game">ГРАТИ <span>↗</span></button><button data-go="settings">НАЛАШТУВАННЯ <span>⚙</span></button><button data-go="rating">РЕЙТИНГ <span>◈</span></button><button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР <span>⌘</span></button></div></div>
+ <div class="menu"><button data-go="game">РОЗПОЧАТИ ПОДОРОЖ <span>↗</span></button><button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР <span>⌘</span></button></div></div>
  <div class="foot">EXPLORE • GROW • DOMINATE</div>
  <nav class="bottomnav" aria-label="Головна навігація">
   <button data-go="game"><span>◉</span>ГРАТИ</button>
@@ -176,7 +176,7 @@ function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.
 joy.addEventListener('pointerdown',e=>{e.preventDefault();joystick.active=true;joystick.pointerId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
-function ejectMass(){if(!player||player.mass<15)return;const dx=joystick.active?joystick.dx:mouse.x,dy=joystick.active?joystick.dy:mouse.y,len=Math.hypot(dx,dy)||1;const pellet={x:player.x+dx/len*(player.r+16),y:player.y+dy/len*(player.r+16),r:6,color:player.color};player.mass-=5;player.r=Math.sqrt(player.mass)*5.7;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:'eject',dx:dx/len,dy:dy/len}));else pellets.push(pellet);}
+function ejectMass(){if(hudEditing||!player||player.mass<15)return;const dx=joystick.active?joystick.dx:mouse.x,dy=joystick.active?joystick.dy:mouse.y,len=Math.hypot(dx,dy)||1;const pellet={x:player.x+dx/len*(player.r+16),y:player.y+dy/len*(player.r+16),r:6,color:player.color};player.mass-=5;player.r=Math.sqrt(player.mass)*5.7;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:'eject',dx:dx/len,dy:dy/len}));else pellets.push(pellet);}
 $('#splitBtn').onclick=ejectMass;
 $('#boostBtn').onpointerdown=e=>{boost=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}};
 $('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;$('#boostBtn').onpointercancel=()=>boost=false;$('#boostBtn').onlostpointercapture=()=>boost=false;

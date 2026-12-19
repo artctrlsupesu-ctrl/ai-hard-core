@@ -2068,7 +2068,7 @@ test("five specialists can independently read GitHub files with read-only tools"
           };
         }
 
-        if (options.tool_choice === "auto" && coordinatorCalls === 0) {
+        if (["auto", "required"].includes(options.tool_choice) && coordinatorCalls === 0) {
           coordinatorCalls++;
           return {
             choices: [{

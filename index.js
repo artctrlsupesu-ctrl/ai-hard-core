@@ -1708,6 +1708,95 @@ send.onclick=async()=>{
 }
 
 // --------------------------------------------------
+// METADATA ENGINE
+// --------------------------------------------------
+
+const METADATA_MAX_BYTES = 2 * 1024 * 1024;
+const METADATA_EXTENSIONS = {
+  png:["png","image/png"], jpg:["jpeg","image/jpeg"], jpeg:["jpeg","image/jpeg"],
+  gif:["gif","image/gif"], webp:["webp","image/webp"], svg:["svg","image/svg+xml"],
+  pdf:["pdf","application/pdf"], zip:["zip","application/zip"], gz:["gzip","application/gzip"],
+  json:["json","application/json"], html:["html","text/html"], htm:["html","text/html"],
+  txt:["text","text/plain"], csv:["csv","text/csv"], xml:["xml","application/xml"],
+  mp3:["mp3","audio/mpeg"], wav:["wav","audio/wav"], mp4:["mp4","video/mp4"],
+  webm:["webm","video/webm"], ogg:["ogg","application/ogg"], woff:["woff","font/woff"],
+  woff2:["woff2","font/woff2"]
+};
+
+function startsWithBytes(bytes, signature, offset = 0) {
+  return signature.every((value,index) => bytes[offset+index] === value);
+}
+
+function detectMetadataLocale(text, hint) {
+  const value = typeof hint === "string" ? hint.trim().replace(/_/g,"-") : "";
+  if (/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(value)) {
+    return {locale:value,source:"explicit_hint",confidence:1};
+  }
+  if (!text) return {locale:null,source:"unavailable",confidence:0};
+  const sample=text.slice(0,12000).toLowerCase();
+  if (/[іїєґ]/u.test(sample)) return {locale:"uk",source:"content_heuristic",confidence:0.92};
+  if (/[ыэъё]/u.test(sample)) return {locale:"ru",source:"content_heuristic",confidence:0.9};
+  if (/[а-я]/u.test(sample)) return {locale:null,source:"ambiguous_cyrillic",confidence:0.35};
+  if (/[a-z]/i.test(sample) && /\b(the|and|this|that|with|from|hello|file)\b/i.test(sample)) {
+    return {locale:"en",source:"content_heuristic",confidence:0.72};
+  }
+  return {locale:null,source:"undetermined",confidence:0};
+}
+
+function detectFileMetadata(bytes,fileName,options={}) {
+  const name=String(fileName||"");
+  const ext=name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+  const extension=METADATA_EXTENSIONS[ext]||null;
+  let filetype="unknown",mimeType="application/octet-stream",binary=false,text=null,charset=null;
+  const b=bytes;
+  if (startsWithBytes(b,[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) {filetype="png";mimeType="image/png";binary=true;}
+  else if (startsWithBytes(b,[0xff,0xd8,0xff])) {filetype="jpeg";mimeType="image/jpeg";binary=true;}
+  else if (startsWithBytes(b,[0x47,0x49,0x46,0x38])) {filetype="gif";mimeType="image/gif";binary=true;}
+  else if (startsWithBytes(b,[0x52,0x49,0x46,0x46])&&startsWithBytes(b,[0x57,0x45,0x42,0x50],8)) {filetype="webp";mimeType="image/webp";binary=true;}
+  else if (startsWithBytes(b,[0x25,0x50,0x44,0x46,0x2d])) {filetype="pdf";mimeType="application/pdf";binary=true;}
+  else if (startsWithBytes(b,[0x50,0x4b,0x03,0x04])||startsWithBytes(b,[0x50,0x4b,0x05,0x06])||startsWithBytes(b,[0x50,0x4b,0x07,0x08])) {filetype="zip";mimeType="application/zip";binary=true;}
+  else if (startsWithBytes(b,[0x1f,0x8b])) {filetype="gzip";mimeType="application/gzip";binary=true;}
+  else if (startsWithBytes(b,[0x49,0x44,0x33])||(b[0]===0xff&&(b[1]&0xe0)===0xe0)) {filetype="mp3";mimeType="audio/mpeg";binary=true;}
+  else if (startsWithBytes(b,[0x52,0x49,0x46,0x46])&&startsWithBytes(b,[0x57,0x41,0x56,0x45],8)) {filetype="wav";mimeType="audio/wav";binary=true;}
+  else if (startsWithBytes(b,[0x4f,0x67,0x67,0x53])) {filetype="ogg";mimeType="application/ogg";binary=true;}
+  else if (startsWithBytes(b,[0x77,0x4f,0x46,0x46])) {filetype="woff";mimeType="font/woff";binary=true;}
+  else if (startsWithBytes(b,[0x77,0x4f,0x46,0x32])) {filetype="woff2";mimeType="font/woff2";binary=true;}
+  else if (b.length>=12&&String.fromCharCode(...b.slice(4,8))==="ftyp") {filetype="mp4";mimeType="video/mp4";binary=true;}
+  else if (startsWithBytes(b,[0x1a,0x45,0xdf,0xa3])) {filetype="webm";mimeType="video/webm";binary=true;}
+
+  if (!binary) {
+    let offset=0,encoding="utf-8";
+    if (startsWithBytes(b,[0xef,0xbb,0xbf])) offset=3;
+    else if (startsWithBytes(b,[0xff,0xfe])) {offset=2;encoding="utf-16le";}
+    else if (startsWithBytes(b,[0xfe,0xff])) {offset=2;encoding="utf-16be";}
+    const candidate=b.subarray(offset);
+    if (!candidate.includes(0)) {
+      try {
+        text=new TextDecoder(encoding,{fatal:true}).decode(candidate);
+        charset=encoding;
+        const trimmed=text.trimStart();
+        if (/^(?:\{|\[)/.test(trimmed)) {filetype="json";mimeType="application/json";}
+        else if (/^(?:<!doctype\s+html|<html[\s>])/i.test(trimmed)) {filetype="html";mimeType="text/html";}
+        else if (/^<\?xml\b/i.test(trimmed)) {filetype="xml";mimeType="application/xml";}
+        else {filetype="text";mimeType="text/plain";}
+      } catch {text=null;charset=null;}
+    }
+  }
+  let detectionSource=binary?"signature":(text!==null?"content":"unknown");
+  if (filetype==="unknown"&&extension) {
+    filetype=extension[0];mimeType=extension[1];detectionSource="extension_fallback";
+    if (mimeType.startsWith("text/")||["application/json","application/xml","image/svg+xml"].includes(mimeType)) {
+      try {text=new TextDecoder("utf-8",{fatal:true}).decode(b);charset="utf-8";} catch {charset=null;}
+    }
+  }
+  if (binary) charset=null;
+  const locale=detectMetadataLocale(text,options.locale);
+  const suppliedAlt=typeof options.alt==="string"?options.alt.trim():"";
+  const alt=suppliedAlt&&suppliedAlt.length<=500&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(suppliedAlt)?suppliedAlt:null;
+  return {filetype,mime_type:mimeType,locale:locale.locale,locale_source:locale.source,locale_confidence:locale.confidence,charset,alt,detection_source:detectionSource,byte_size:b.length};
+}
+
+// --------------------------------------------------
 // MAIN WORKER
 // --------------------------------------------------
 
@@ -1805,6 +1894,21 @@ export default {
 
     if (!db) {
       return error("D1 database binding is missing.", 503);
+    }
+
+    // Private metadata inspection endpoint; client-supplied MIME is never trusted.
+    if (path === "/api/metadata" && method === "POST") {
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > METADATA_MAX_BYTES) return error("File exceeds the 2 MiB metadata limit.", 413);
+      let bytes;
+      try { bytes = new Uint8Array(await request.arrayBuffer()); }
+      catch { return error("Unable to read request body."); }
+      if (bytes.byteLength > METADATA_MAX_BYTES) return error("File exceeds the 2 MiB metadata limit.", 413);
+      const metadata = detectFileMetadata(bytes, request.headers.get("X-File-Name") || "", {
+        locale: request.headers.get("X-Content-Locale"),
+        alt: request.headers.get("X-Resource-Alt")
+      });
+      return json({success:true,metadata});
     }
 
     // CHAT

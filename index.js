@@ -1611,12 +1611,11 @@ ${JSON.stringify(memory)}
 
   // Conversational status questions are factual requests, not small talk.
   const statusQuestion = /(?:який|яка|яке|які)\s+(?:в\s+тебе\s+)?(?:поточний\s+)?стан|як\s+(?:твій|у\s+тебе)\s+стан|стан\s+(?:зараз|наразі|на\s+зараз)/iu.test(userMessage);
-  let requireToolChoice = statusQuestion;
-
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк|telegram|телеграм|бот|cloudflare|worker|вебхук|webhook|dns|домен)/iu.test(userMessage);
   const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
   const operationalAction = /(перевір|перепровір|аудит|проаналіз|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|роби|працюй|виправ|налагод|налаштуй|переглянь|відкрий|провед|дороб|допрацю|заверш|поліпш|покращ|оптиміз)/iu.test(userMessage);
   const requiresVerifiedToolUse = statusQuestion || (operationalAction && (explicitExternalTarget || operationalTarget));
+  let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {

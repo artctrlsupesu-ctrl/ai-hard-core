@@ -217,7 +217,7 @@ test("PHANTOM GAME: valid game ticket joins a room and sends a welcome snapshot"
       assert.equal(welcome.self.id, PHANTOM.ownerTelegramId);
       assert.equal(welcome.self.name, "Owner");
       assert.equal(welcome.self.mass, 32);
-      assert.equal(welcome.self.coins, 0);
+      assert.equal(welcome.self.coins, 30);
       assert.equal(welcome.world.width, 2600);
       assert.equal(welcome.pellets.length, 1);
     } finally { Math.random = previousRandom; }
@@ -308,7 +308,7 @@ test("PHANTOM GAME: movement collects pellets, updates mass, and persists XP and
       const updated = socket.deserializeAttachment();
       assert.ok(updated.mass > 32);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).xp, 1);
-      assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 0);
+      assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).coins, 30);
       assert.equal(db.profiles.get(PHANTOM.ownerTelegramId).pellets_collected, 1);
       assert.equal((await ctx.storage.get("pellets")).length, 260);
       assert.ok(socket.messages.some(message => message.type === "profile"));

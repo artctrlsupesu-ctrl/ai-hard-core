@@ -5,9 +5,13 @@ on:
     branches:
       - main
       - feat/imperator-tools
+      - feat/imperator-ai-worker-team
+      - feat/void-space-miniapp
   pull_request:
     branches:
       - main
+      - feat/imperator-ai-worker-team
+      - feat/void-space-miniapp
 
 permissions:
   contents: read
@@ -24,8 +28,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check JavaScript syntax
+      - name: Check Worker JavaScript syntax
         run: node --input-type=module --check < index.js
 
-      - name: Run Worker smoke tests
+      - name: Run Worker tests
         run: node --test

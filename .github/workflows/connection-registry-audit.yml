@@ -88,11 +88,11 @@ jobs:
           code="$(curl --silent --output /tmp/cf-worker.json --write-out '%{http_code}' \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ai-hard-core")"
-          if [ "$code" != "200" ] || [ "$(jq -r '.success // false' /tmp/cf-worker.json)" != "true" ]; then
+          if [ "$code" != "200" ] && [ "$code" != "204" ]; then
             echo "::error title=CLOUDFLARE_API_TOKEN::Cannot read Worker ai-hard-core (HTTP $code). Check Workers Scripts permissions and account scope."
             exit 1
           fi
-          echo "Cloudflare Worker ai-hard-core: accessible (read check)"
+          echo "Cloudflare Worker ai-hard-core: accessible (HTTP $code; script response is raw multipart content, not JSON)"
 
       - name: Verify Cloudflare Pages permission
         env:

@@ -3083,37 +3083,12 @@ export default {
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
-      let initialMass = 10;
-      let speedBoostUntil = 0;
-      try {
-        const db = env.Allcore_Baza_dannih;
-        if (db) {
-          await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
-            user_id TEXT PRIMARY KEY,
-            speed_boost_until INTEGER NOT NULL DEFAULT 0,
-            next_round_mass INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          )`).run();
-          const boosts = await db.prepare(`SELECT speed_boost_until, next_round_mass
-            FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(user.id)).first();
-          speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
-          initialMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
-          if (initialMass > 10) {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(String(user.id)).run();
-          }
-        }
-      } catch (e) {
-        console.error("Game booster ticket lookup failed:", e);
-        return error("Unable to load player boosters.", 503);
-      }
       const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       const ticket = await createGameTicket({
         user_id: String(user.id),
         name: [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 24) || user.username || "Pilot",
         room,
         is_owner: !!ownerId && String(user.id) === String(ownerId),
-        initial_mass: initialMass,
-        speed_boost_until: speedBoostUntil,
         exp: Date.now() + 90_000
       }, env.CORE_ACCESS_KEY);
       return json({ success: true, ticket, expires_in: 90 });

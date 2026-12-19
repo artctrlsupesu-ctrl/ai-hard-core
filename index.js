@@ -1615,7 +1615,11 @@ ${JSON.stringify(memory)}
   const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк|telegram|телеграм|бот|cloudflare|worker|вебхук|webhook|dns|домен)/iu.test(userMessage);
   const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск|бот|telegram|телеграм|webhook|worker|деплой|імператор|imperator|ядро|ai hard core|пронт|промпт|prompt)/iu.test(userMessage);
   const operationalAction = /(перевір|перепровір|аудит|проаналіз|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|роби|працюй|виправ|налагод|налаштуй|переглянь|відкрий|провед|дороб|допрацю|заверш|поліпш|покращ|оптиміз)/iu.test(userMessage);
-  const requiresVerifiedToolUse = statusQuestion || (operationalAction && (explicitExternalTarget || operationalTarget));
+  // In the Command Channel, explicit resume/continue commands are operational
+  // instructions: the coordinator must inspect current state before replying.
+  const resumeCommand = /(?:віднов|продовж|понови|повернись\s+до)/iu.test(userMessage);
+  const requiresVerifiedToolUse = statusQuestion || resumeCommand ||
+    (operationalAction && (explicitExternalTarget || operationalTarget));
   let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {

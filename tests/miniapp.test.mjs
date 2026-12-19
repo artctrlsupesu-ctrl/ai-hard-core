@@ -35,3 +35,31 @@ test("Splash transition has a deterministic home-screen fallback", () => {
   assert.match(scriptBlocks.map(([, , source]) => source).join("\n"),
     /setTimeout\(\(\)=>show\(['"]home['"]\),2450\)/);
 });
+
+
+test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
+  assert.doesNotMatch(html, /id="soloStart"/);
+  assert.doesNotMatch(html, /СОЛО\s*[·-]\s*ГРАТИ/iu);
+  assert.match(html, /value="orbit-01"/);
+  assert.match(html, /value="nebula-02"/);
+  assert.match(html, /id="multiStart"/);
+});
+
+test("Game exit control is pinned to the top and does not overlap bottom controls", () => {
+  assert.match(html, /\.gameback\{[^}]*top:calc\(12px \+ env\(--safe-area-inset-top\)\)/);
+  assert.match(html, /id="exitGame">← НАЗАД/);
+  assert.match(html, /id="roundClock"/);
+  assert.match(html, /roundEndsAt-Date\.now\(\)/);
+});
+
+test("Imperator exposes owner preferences and approval-first proposals", () => {
+  for (const id of ["toneRange", "lengthRange", "projectIdeas", "addIdeas", "webIdeas", "showAgentWork"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  for (const agent of ["Architect AI", "Backend Developer AI", "Frontend Developer AI", "QA Engineer AI", "Security Engineer AI"]) {
+    assert.ok(html.includes(agent), "Missing selectable agent " + agent);
+  }
+  assert.match(html, /proposal_mode:proposalMode/);
+  assert.match(html, /VOID_PROPOSAL_READY/);
+  assert.match(html, /ЗАТВЕРДИТИ ФАНТОМНУ ВЕРСІЮ/);
+});

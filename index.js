@@ -2310,7 +2310,7 @@ async function finishTelegramUpdate(db, updateId, status, responseText = null) {
   await db.prepare(`
     UPDATE TelegramProcessedUpdates
     SET status = ?, response_text = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE update_id = ?
+    WHERE update_id = ? AND status = 'processing'
   `).bind(status, responseText, updateId).run();
 }
 

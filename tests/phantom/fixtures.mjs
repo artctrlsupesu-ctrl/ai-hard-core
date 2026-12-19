@@ -202,6 +202,9 @@ export function installPhantomTelegramApi(options = {}) {
       webhookUrl = JSON.parse(init.body).url;
       return Response.json({ ok: true, result: true });
     }
+    if (method === "sendMessage") {
+      return Response.json({ ok: true, result: { message_id: calls.length, chat: { id: JSON.parse(init.body).chat_id } } });
+    }
     return Response.json({ ok: false, description: "Unsupported phantom Telegram method." }, { status: 400 });
   };
   return {

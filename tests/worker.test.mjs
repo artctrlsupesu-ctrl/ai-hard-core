@@ -247,7 +247,7 @@ test("chat executes an Imperator tool call and returns the model's final answer"
         "Content-Type": "application/json",
         "Authorization": "Bearer correct-key"
       },
-      body: JSON.stringify({ message: "Перевір стан системи." })
+      body: JSON.stringify({ message: "Перепровірь стан системи." })
     }),
     env
   );

@@ -3111,6 +3111,37 @@ export default {
       }
     }
 
+    if (path === "/game/leaderboard" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        const leaders = await db.prepare(`
+          SELECT display_name, xp, coins, mass_gained
+          FROM VoidPlayerProfiles
+          ORDER BY xp DESC, coins DESC, mass_gained DESC, updated_at ASC
+          LIMIT 50
+        `).all();
+        return json({ success: true, leaders: leaders.results || [] });
+      } catch (e) {
+        console.error("Game leaderboard error:", e);
+        return error("Unable to load game leaderboard.", 503);
+      }
+    }
+
     if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

@@ -3012,3 +3012,19 @@ test("GitHub diagnostics identify a missing Worker token without probing a priva
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("POST /game/leaderboard is a Telegram-authenticated route", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    }),
+    {}
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.error, /Telegram authentication is not configured/i);
+});

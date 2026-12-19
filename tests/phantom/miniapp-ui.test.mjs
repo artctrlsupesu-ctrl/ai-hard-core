@@ -158,7 +158,7 @@ test("VOID 1.0.006 booster costs and active windows are raised and pulse collect
 });
 
 test("VOID 1.0.006 Worker uses the immutable versioned multiplayer room and matching Telegram preview", () => {
-  assert.match(workerSource, /from "\.\/game-room-1\.0\.5\.js"/);
+  assert.match(workerSource, /from "\.\/game-room-1\.0\.006\.js"/);
   assert.match(workerSource, /https:\/\/feature-void-1-0-006\.void-agario\.pages\.dev/);
 });
 

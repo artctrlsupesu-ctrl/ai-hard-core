@@ -227,7 +227,8 @@ function isToolExecutionFailure(result) {
     return true;
   }
   if (result.database_connected === false) return true;
-  if (Number(result.failed) > 0) return true;
+  if (Array.isArray(result.errors) && result.errors.length > 0) return true;
+  if (Number(result.failed) > 0 || Number(result.skipped) > 0) return true;
   if (Number(result.team_size) > 0 &&
       Number(result.completed || 0) === 0 &&
       Number(result.skipped || 0) < Number(result.team_size)) {

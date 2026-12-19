@@ -35,12 +35,12 @@ node --test
 
 - Core readiness and capability reporting.
 - Authentication gates for Telegram webhook status/setup.
-- Signed Telegram Mini App owner identity.
+- Signed Telegram Mini App owner identity, including rejection of non-owner access to the private Imperator chat.
 - Player room-ticket signing and room binding.
 - Safe Telegram webhook setup against the fake Bot API.
 - Task execution truthfulness when no tool was actually called.
 - Protection against silently re-running a task that is already marked running.
-- Telegram webhook update deduplication: a replay cannot invoke Imperator a second time; completed replies can be replayed from stored state.
+- Telegram webhook update deduplication: a replay cannot invoke Imperator a second time; completed replies can be replayed from stored state, including after a simulated Telegram delivery failure.
 
 ## Extension rules
 

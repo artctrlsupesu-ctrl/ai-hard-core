@@ -1179,11 +1179,11 @@ async function delegateToWorkerTeam(db, env, task) {
     throw new Error("Потрібне конкретне завдання для команди.");
   }
   const results = await Promise.all(IMPERATOR_WORKER_TEAM.map(async worker => {
-    const agent = await getAgent(db, worker.name);
-    if (!agent || !agent.is_active) {
-      return { agent: worker.name, status: "skipped", reason: "Агент відсутній або вимкнений." };
-    }
     try {
+      const agent = await getAgent(db, worker.name);
+      if (!agent || !agent.is_active) {
+        return { agent: worker.name, status: "skipped", reason: "Агент відсутній або вимкнений." };
+      }
       const memory = await getMemory(db, worker.name);
       const result = await callAI(env, agent.model || MODEL, [
         {
@@ -1192,7 +1192,7 @@ async function delegateToWorkerTeam(db, env, task) {
             "\nТВОЯ СПЕЦІАЛІЗАЦІЯ: " + agent.role +
             "\nОПИС РОЛІ: " + (agent.description || worker.description) +
             "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
-            "\nТи окремий робочий AI-агент команди Імператора. Виконуй лише свою частину аналізу. Поверни конкретні результати, ризики, невизначеності та наступні кроки. Не заявляй про зовнішні дії, яких не виконував."
+            "\nТи окремий робочий AI-агент команди Імператора. Виконуй лише свою частину аналізу. Поверни конкретні результати, ризики, невизначеності та наступні кроки. Не заявляй про зовнішні дії, яких не виконував. Ти не маєш доступу до GitHub, файлів або зовнішніх інструментів, якщо їхній вміст не передано в завданні."
         },
         { role: "user", content: task }
       ], 1600);
@@ -1202,19 +1202,22 @@ async function delegateToWorkerTeam(db, env, task) {
         VALUES ('Imperator', ?, 'team_result', ?)
       `).bind(worker.name, result).run();
       await logEvent(db, worker.name, "team_task_completed",
-        "Робочий агент завершив свою частину завдання Імператора.");
-      return { agent: worker.name, status: "completed", result };
+        "Робочий агент завершив свою аналітичну частину завдання Імператора.");
+      return { agent: worker.name, status: "completed", execution_mode: "ai_analysis_only", result };
     } catch (e) {
-      await logEvent(db, worker.name, "team_task_failed",
-        "Робочий агент не зміг завершити завдання.", { error: e.message });
-      return { agent: worker.name, status: "failed", error: e.message };
+      try {
+        await logEvent(db, worker.name, "team_task_failed",
+          "Робочий агент не зміг завершити завдання.", { error: e.message });
+      } catch {}
+      return { agent: worker.name, status: "failed", error: e.message || "Невідома помилка агента." };
     }
   }));
   return {
-    team_size: results.length,
+    team_size: IMPERATOR_WORKER_TEAM.length,
     completed: results.filter(x => x.status === "completed").length,
     failed: results.filter(x => x.status === "failed").length,
     skipped: results.filter(x => x.status === "skipped").length,
+    execution_mode: "parallel_ai_analysis_only",
     results
   };
 }
@@ -1478,7 +1481,10 @@ ${JSON.stringify(memory)}
   let toolCallsMade = 0;
   let requireToolChoice = false;
   let toolExecutionFailures = 0;
-  const requiresVerifiedToolUse = /(репозитор|github|файл(?:и|ів|а)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и)?|делег|завданн(?:я|я)|створи|створити|зміни|онови|реаліз|виконай|запусти|коміт|pull request|деплой)/iu.test(userMessage);
+  const explicitExternalTarget = /(github|репозитор|pull request|деплой|коміт|гілк(?:а|и|у|ою)?)/iu.test(userMessage);
+  const operationalTarget = /(файл(?:и|ів|а|у)?|код|аудит|стан системи|база даних|таблиц|агент(?:ів|и|а|у)?|команд(?:а|у|и)|завданн(?:я|я|я)|таск)/iu.test(userMessage);
+  const operationalAction = /(перевір|прочитай|знайди|створи|створити|зміни|онови|реаліз|виконай|запусти|делег|додай|видали|запиши|покажи|отримай|зроби|переглянь|відкрий)/iu.test(userMessage);
+  const requiresVerifiedToolUse = explicitExternalTarget || (operationalTarget && operationalAction);
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await env.Imperator.run(MODEL, {
@@ -1544,31 +1550,35 @@ ${JSON.stringify(memory)}
     });
 
     for (const call of toolCalls) {
-      if (toolCallsMade >= 8) {
-        messages.push({
-          role: "tool",
-          tool_call_id: call.id,
-          content: JSON.stringify({ error: "Досягнуто ліміт 8 викликів інструментів." })
-        });
-        break;
-      }
-
-      const functionName = call.function.name;
-      let args;
-      try {
-        args = JSON.parse(call.function.arguments || "{}");
-      } catch {
-        args = {};
-      }
-
       let toolResult;
-      try {
-        toolResult = await executeImperatorTool(db, env, functionName, args || {});
-      } catch (e) {
-        toolResult = { error: e.message || "Tool execution failed." };
+      toolCallsMade++;
+
+      if (toolCallsMade > 8) {
+        toolResult = { success: false, error: "Досягнуто ліміт 8 викликів інструментів. Цей виклик не виконувався." };
+      } else {
+        const functionName = call.function.name;
+        let args;
+        try {
+          args = JSON.parse(call.function.arguments || "{}");
+          if (!args || typeof args !== "object" || Array.isArray(args)) {
+            throw new Error("Аргументи інструмента мають бути JSON-об'єктом.");
+          }
+        } catch (e) {
+          toolResult = { success: false, error: "Некоректні аргументи інструмента: " + (e.message || "JSON parse error") };
+        }
+
+        if (!toolResult) {
+          try {
+            if (typeof functionName !== "string" || !functionName) {
+              throw new Error("Модель не вказала назву інструмента.");
+            }
+            toolResult = await executeImperatorTool(db, env, functionName, args);
+          } catch (e) {
+            toolResult = { success: false, error: e.message || "Tool execution failed." };
+          }
+        }
       }
 
-      toolCallsMade++;
       if (toolResult?.error || toolResult?.success === false) toolExecutionFailures++;
       messages.push({
         role: "tool",

@@ -148,11 +148,13 @@ export class GameRoom {
     if (!data || data.type !== "move") return;
 
     const now = Date.now();
-    const elapsed = clamp(now - (player.lastUpdate || now), 0, 100) / 1000;
+    const sinceLastInput = now - (player.lastUpdate || now);
+    if (sinceLastInput < 35) return;
+    const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
     const dx = clamp(Number(data.dx), -1, 1);
     const dy = clamp(Number(data.dy), -1, 1);
     const magnitude = Math.hypot(dx, dy);
-    const speed = 230 / Math.sqrt(Math.max(1, player.mass / 10));
+    const speed = (data.boost === true ? 310 : 230) / Math.sqrt(Math.max(1, player.mass / 10));
     if (magnitude > 0.001) {
       player.x = clamp(player.x + (dx / magnitude) * speed * elapsed, 0, WORLD.width);
       player.y = clamp(player.y + (dy / magnitude) * speed * elapsed, 0, WORLD.height);

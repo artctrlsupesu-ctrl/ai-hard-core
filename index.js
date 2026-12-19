@@ -20,6 +20,14 @@ const corsHeaders = {
   "Vary": "Origin"
 };
 
+const GAME_SHOP_ITEMS = [
+  { id: "boost_5m", name: "Імпульсний бустер", type: "booster", description: "Підсилення швидкості на 5 хвилин.", price: 120 },
+  { id: "mass_kit", name: "Набір маси", type: "booster", description: "Стартовий запас маси для наступного раунду.", price: 180 },
+  { id: "skin_azure", name: "Azure", type: "skin", description: "Космічний блакитний корпус.", price: 250 },
+  { id: "skin_nebula", name: "Nebula", type: "skin", description: "Фіолетове сяйво туманності.", price: 400 },
+  { id: "skin_solar", name: "Solar", type: "skin", description: "Золоте сонячне забарвлення.", price: 600 }
+];
+
 const TABLES = [
   "Agents",
   "CoreAgentCapabilities",
@@ -2751,6 +2759,60 @@ export default {
       } catch (e) {
         console.error("Game profile error:", e);
         return error("Unable to load player profile.", 503);
+      }
+    }
+
+    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip") && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, item_id)
+        )`).run();
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name) VALUES (?, ?)`).bind(userId, displayName).run();
+
+        if (path === "/game/purchase") {
+          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
+          if (!item) return error("Unknown shop item.", 404);
+          const debit = await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins - ?, updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = ? AND coins >= ?`).bind(item.price, userId, item.price).run();
+          if (!debit.meta || debit.meta.changes !== 1) return error("Not enough coins.", 409);
+          await db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+            VALUES (?, ?, ?, 1)
+            ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1`).bind(userId, item.id, item.type).run();
+        }
+
+        if (path === "/game/equip") {
+          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "skin");
+          if (!item) return error("This item cannot be equipped.", 400);
+          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).first();
+          if (!owned || owned.quantity < 1) return error("Item is not in your inventory.", 403);
+          await db.prepare(`UPDATE VoidInventory SET equipped = 0 WHERE user_id = ? AND item_type = 'skin'`).bind(userId).run();
+          await db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+        }
+
+        const [profile, inventory] = await Promise.all([
+          db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all()
+        ]);
+        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS });
+      } catch (e) {
+        console.error("Game economy error:", e);
+        return error("Unable to process game inventory.", 503);
       }
     }
 

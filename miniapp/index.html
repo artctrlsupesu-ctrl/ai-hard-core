@@ -36,7 +36,8 @@
 const API_BASE='https://ai-hard-core.artctrlsupesu.workers.dev';
 const $=s=>document.querySelector(s), screens=[...document.querySelectorAll('.screen')], tg=window.Telegram?.WebApp;
 if(tg){try{tg.ready();tg.expand();if(typeof tg.requestFullscreen==='function')tg.requestFullscreen();tg.setHeaderColor('#02040b');tg.setBackgroundColor('#02040b');}catch{try{tg.expand();}catch{}}}
-const show=id=>{screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else stopGame();if(id==='rating')loadLeaderboard();};
+let imperatorOwner=false;
+const show=id=>{if(id==='dev'&&!imperatorOwner){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else stopGame();if(id==='rating')loadLeaderboard();};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 setTimeout(()=>show('home'),2450);
@@ -50,7 +51,7 @@ async function revealImperatorForOwner(){
   });
   if(!response.ok)return;
   const result=await response.json();
-  if(result.success&&result.imperator_access)entry.hidden=false;
+  if(result.success&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;}
  }catch{}
 }
 revealImperatorForOwner();

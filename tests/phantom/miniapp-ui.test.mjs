@@ -50,7 +50,7 @@ test("VOID 1.0.0 server game-room baseline remains byte-for-byte unchanged", asy
 
 test("VOID 1.0.2 mass grows visibly and radius follows a monotonic square-root curve", () => {
   assert.equal(mechanics.BASE_MASS, 32);
-  assert.equal(mechanics.pelletGain(), 2.4);
+  assert.equal(mechanics.pelletGain(), 1.2);
   assert.ok(mechanics.radiusForMass(40) > mechanics.radiusForMass(32));
   assert.ok(mechanics.radiusForMass(100) > mechanics.radiusForMass(40));
 });
@@ -118,4 +118,40 @@ test("VOID 1.0.3 exposes a public Telegram Mini App launch button without exposi
   assert.match(workerSource, /web_app: \{ url: gameUrl \}/);
   assert.match(workerSource, /message\.chat\.type === "private"/);
   assert.match(workerSource, /Командний канал Імператора залишається приватним/);
+});
+
+test("VOID 1.1 mass upkeep scales with cell size and preserves the starter reserve", () => {
+  assert.equal(mechanics.massDecayRate(32), 0);
+  assert.equal(mechanics.massDecayRate(500), 1);
+  assert.equal(mechanics.massDecayRate(1000), 4);
+  assert.ok(Math.abs(mechanics.massDecayRate(10000) - 50) < 1e-9);
+  assert.equal(mechanics.decayMass(500, 1), 499);
+  assert.equal(mechanics.decayMass(1000, 1), 996);
+  assert.equal(mechanics.decayMass(10000, 1), 9950);
+  assert.equal(mechanics.decayMass(32, 60), 32);
+});
+
+test("VOID 1.1 applies continuous mass upkeep, lowers pellet gain and limits starting pellet field", () => {
+  assert.match(html, /GM\.decayMass\(totalMass,dt\/60\)/);
+  assert.match(mechanicsSource, /const PELLET_MASS=1\.2/);
+  assert.match(script, /length:220/);
+  assert.match(script, /if\(pellets\.length<220\)pellets\.push/);
+});
+
+test("VOID 1.1 groups split, dash, boosters, fullscreen, rotation and exit in one expandable action menu", () => {
+  assert.match(html, /id="gameActionToggle"/);
+  assert.match(html, /id="gameActionMenu" hidden/);
+  assert.match(html, /gameActionToggle\.onclick/);
+  assert.match(html, /id="splitBtn"/);
+  assert.match(html, /id="boostBtn"/);
+  assert.match(html, /id="boosterSlots"/);
+  assert.match(html, /id="exitGame"/);
+  assert.doesNotMatch(html, /class="gamebuttons"/);
+  assert.doesNotMatch(html, /class="game-top-actions"/);
+});
+
+test("VOID 1.1 booster costs and active windows are raised and pulse collection is capped", () => {
+  assert.match(script, /magnet:18,shield:24,surge:22,harvest:28,pulse:35,phase:30/);
+  assert.match(script, /magnet:6500,shield:5500,surge:3500,harvest:7000,phase:4500/);
+  assert.match(script, /gained<8/);
 });

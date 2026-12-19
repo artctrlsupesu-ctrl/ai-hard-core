@@ -6,11 +6,11 @@ const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).split("+").join("-").split("/").join("_").split("=").join("");
 }
 
 function base64UrlDecode(value) {
-  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  const padded = value.split("-").join("+").split("_").join("/") + "=".repeat((4 - value.length % 4) % 4);
   const binary = atob(padded);
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }

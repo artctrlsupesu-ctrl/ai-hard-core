@@ -63,6 +63,28 @@ test("GameRoom module loads and exposes the Durable Object class", () => {
   assert.equal(typeof GameRoom, "function");
 });
 
+test("GameRoom serializes concurrent room mutations in arrival order", async () => {
+  const room = new GameRoom({}, {});
+  const order = [];
+  let active = 0;
+  let maxActive = 0;
+  const task = label => room.runSerial(async () => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    order.push(label + ":start");
+    await new Promise(resolve => setTimeout(resolve, 5));
+    order.push(label + ":end");
+    active--;
+  });
+  await Promise.all([task("a"), task("b"), task("c")]);
+  assert.deepEqual(order, [
+    "a:start", "a:end",
+    "b:start", "b:end",
+    "c:start", "c:end"
+  ]);
+  assert.equal(maxActive, 1);
+});
+
 test("game tickets verify for the matching room and identity", async () => {
   const payload = { user_id: "12345678", name: "Pilot", room: "sector-1", exp: Date.now() + 60000 };
   const ticket = await createGameTicket(payload, "test-secret");

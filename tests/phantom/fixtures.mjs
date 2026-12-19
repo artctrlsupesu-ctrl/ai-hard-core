@@ -72,6 +72,7 @@ export function createPhantomD1(options = {}) {
           if (existing.status !== "failed") return { success: true, meta: { changes: 0 } };
           existing.status = "processing";
         } else {
+          if (existing.status !== "processing") return { success: true, meta: { changes: 0 } };
           existing.status = this.values[0];
           existing.response_text = this.values[1];
         }

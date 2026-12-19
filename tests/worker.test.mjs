@@ -1940,9 +1940,9 @@ test("run_task uses verified tools and keeps external writes behind approval", a
     }
     async run() {
       if (this.sql.includes("UPDATE CoreTasks")) {
-        const status = this.sql.includes("SET status = 'running'")
-          ? "running"
-          : this.values[0] || "unknown";
+        const status = this.sql.includes("SET status = ?")
+          ? this.values[0] || "unknown"
+          : "running";
         taskStatuses.push(status);
       }
       return { meta: { changes: 1, last_row_id: 1 } };

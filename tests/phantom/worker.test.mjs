@@ -143,5 +143,5 @@ test("PHANTOM: task execution records analysis-only output as partial, never as 
   assert.equal(body.external_actions_performed, false);
   assert.equal(env.__phantom.db.task.status, "analysis_partial");
   assert.match(env.__phantom.db.task.result, /не можу підтвердити виконання/i);
-  assert.equal(env.__phantom.aiCalls.length, 2);
+  assert.equal(env.__phantom.aiCalls.length, 1);
 });

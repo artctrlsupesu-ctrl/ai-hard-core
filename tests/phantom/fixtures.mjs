@@ -35,6 +35,8 @@ export function createPhantomD1(options = {}) {
       if (/SELECT\s+1/i.test(this.sql)) return { ok: 1 };
       if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (/FROM\s+VoidPlayerProfiles/i.test(this.sql)) return null;
+      if (/FROM\\s+Agents/i.test(this.sql)) return agents.find(agent => agent.name === this.values[0]) || null;
+      if (/FROM\\s+CoreTasks/i.test(this.sql)) return String(task.id) === String(this.values[0]) ? { ...task } : null;
       throw new Error("Phantom D1 received an unsupported first() query: " + this.sql);
     }
     async all() {
@@ -51,7 +53,7 @@ export function createPhantomD1(options = {}) {
     }
     async run() {
       calls.push({ kind: "run", sql: this.sql, values: this.values });
-      if (/UPDATE\\s+CoreTasks/i.test(this.sql)) {
+      if (this.sql.includes("UPDATE CoreTasks")) {
         const nextStatus = this.values[0];
         const taskId = this.values.at(-1);
         if (String(task.id) !== String(taskId)) return { success: true, meta: { changes: 0 } };

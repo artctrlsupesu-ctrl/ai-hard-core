@@ -2345,6 +2345,12 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, command: "help" });
     }
 
+    // Keep the AI command channel private: even the configured owner must
+    // not expose prompts or Imperator replies to a Telegram group.
+    if (message.chat.type !== "private") {
+      return json({ ok: true, ignored: true, reason: "private_chat_only" });
+    }
+
     // Ordinary bot users may use public commands, but the AI command channel
     // is private to the configured owner (the Mini App enforces the same rule).
     if (!env.IMPERATOR_OWNER_TELEGRAM_ID ||

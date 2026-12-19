@@ -18,6 +18,31 @@ const { createGameTicket, verifyGameTicket, GameRoom } = await import(gameRoomUr
 const miniappSource = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
 const inlineScripts = [...miniappSource.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 
+async function makeTelegramInitData(botToken, user) {
+  const params = new URLSearchParams({
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    user: JSON.stringify(user)
+  });
+  const encoder = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw", encoder.encode("WebAppData"),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const secret = await crypto.subtle.sign("HMAC", baseKey, encoder.encode(botToken));
+  const signingKey = await crypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const checkString = [...params.entries()]
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    .map(([key, value]) => key + "=" + value)
+    .join("\\n");
+  const digest = await crypto.subtle.sign("HMAC", signingKey, encoder.encode(checkString));
+  const hash = [...new Uint8Array(digest)]
+    .map(byte => byte.toString(16).padStart(2, "0")).join("");
+  params.set("hash", hash);
+  return params.toString();
+}
+
 test("VOID Mini App inline JavaScript parses", () => {
   assert.ok(inlineScripts.length > 0, "Mini App must contain its application script");
   assert.doesNotThrow(() => new vm.Script(inlineScripts.at(-1)));
@@ -57,6 +82,58 @@ test("VOID room tickets reject invalid room names before issuing credentials", a
     { CORE_ACCESS_KEY: "test-secret" }
   );
   assert.equal(response.status, 400);
+});
+
+test("Imperator owner check and chat enforce the configured Telegram owner ID", async () => {
+  const botToken = "owner-check-test-bot-token";
+  const ownerId = 987654321;
+  const ownerInitData = await makeTelegramInitData(botToken, {
+    id: ownerId, first_name: "Owner"
+  });
+  const otherInitData = await makeTelegramInitData(botToken, {
+    id: 123456789, first_name: "Player"
+  });
+  const env = {
+    CosmosAsterionBot: botToken,
+    IMPERATOR_OWNER_TELEGRAM_ID: String(ownerId),
+    Allcore_Baza_dannih: {},
+    Imperator: {
+      async run() { throw new Error("Non-owner must not reach Workers AI."); }
+    }
+  };
+
+  const ownerCheck = await worker.fetch(
+    new Request("https://worker.test/telegram/owner-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: ownerInitData })
+    }),
+    env
+  );
+  assert.equal(ownerCheck.status, 200);
+  assert.equal((await ownerCheck.json()).is_owner, true);
+
+  const playerCheck = await worker.fetch(
+    new Request("https://worker.test/telegram/owner-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ initData: otherInitData })
+    }),
+    env
+  );
+  assert.equal(playerCheck.status, 200);
+  assert.equal((await playerCheck.json()).is_owner, false);
+
+  const deniedChat = await worker.fetch(
+    new Request("https://worker.test/telegram/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Show Imperator", initData: otherInitData })
+    }),
+    env
+  );
+  assert.equal(deniedChat.status, 403);
+  assert.equal((await deniedChat.json()).error, "Imperator access is owner-only.");
 });
 
 test("GameRoom module loads and exposes the Durable Object class", () => {

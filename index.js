@@ -469,8 +469,7 @@ async function runTask(db, env, taskId) {
     return error("Assigned agent is missing or inactive.", 409);
   }
 
-  // Атомарно захоплюємо завдання.
-  // Повторний паралельний запуск не пройде.
+  // Атомарно захоплюємо завдання. Повторний паралельний запуск не пройде.
   const update = await db.prepare(`
     UPDATE CoreTasks
     SET status = 'running',
@@ -490,51 +489,112 @@ async function runTask(db, env, taskId) {
     db,
     agentName,
     "task_started",
-    `Розпочато завдання ${taskId}`
+    "Розпочато завдання " + taskId
   );
 
   try {
     const memory = await getMemory(db, agentName);
+    let answer;
+    let execution = null;
+    let completionType = "ai_analysis_only";
 
-    const answer = await callAI(
-      env,
-      resolveWorkersAIModel(agent.model),
-      [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT + `
-ОСОБИСТА РОЛЬ АГЕНТА:
-${agent.role}
+    if (agentName === "Imperator") {
+      // Імператорські завдання виконуються через повний інструментальний цикл,
+      // а не через звичайний текстовий виклик моделі без доступу до інструментів.
+      const snapshot = await getSnapshot(db);
+      const userTask = [
+        "ЗАВДАННЯ:",
+        task.title,
+        "",
+        "ОПИС:",
+        task.description || "Відсутній",
+        "",
+        "ID:",
+        String(task.id),
+        "",
+        "ПРІОРИТЕТ:",
+        String(task.priority),
+        "",
+        "Виконуй фактичні перевірки через доступні інструменти. Якщо потрібен GitHub, спочатку перевір доступ. Залучи спеціалістів за потреби. Не заявляй про виконання без доказів."
+      ].join("\n");
 
-ОПИС СПЕЦІАЛІЗАЦІЇ:
-${agent.description || "Не вказано."}
+      execution = await runImperatorWithTools(
+        db,
+        env,
+        userTask,
+        snapshot,
+        memory
+      );
+      answer = execution.answer;
+      const failedExecution = [
+        "partial_or_failed",
+        "not_verified",
+        "limit_reached"
+      ].includes(execution.tool_execution_status);
 
-ПАМ'ЯТЬ:
-${JSON.stringify(memory)}
+      if (failedExecution) {
+        await db.prepare(`
+          UPDATE CoreTasks
+          SET status = 'failed',
+              result = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND status = 'running'
+        `).bind(answer, taskId).run();
 
-Виконай аналітичне завдання.
-Поверни результат, висновки та можливі проблеми.
-Не стверджуй, що виконав зовнішні дії, яких не виконував.
-`
-        },
-        {
-          role: "user",
-          content: `
-ЗАВДАННЯ:
-${task.title}
+        await logEvent(
+          db,
+          agentName,
+          "task_failed",
+          "Завдання Імператора не пройшло перевірку інструментального виконання.",
+          {
+            tool_execution_status: execution.tool_execution_status,
+            tool_calls_made: execution.tool_calls_made,
+            agent_runs_made: execution.agent_runs_made || 0,
+            result: answer
+          }
+        );
+        return error(
+          answer + "\n\nСтатус інструментального виконання: " +
+            execution.tool_execution_status + ". Завдання залишено доступним для повторного запуску.",
+          502
+        );
+      }
 
-ОПИС:
-${task.description || "Відсутній"}
-
-ID:
-${task.id}
-
-ПРІОРИТЕТ:
-${task.priority}
-`
-        }
-      ]
-    );
+      completionType = execution.tool_calls_made > 0
+        ? "tool_assisted_analysis"
+        : "ai_analysis_only";
+    } else {
+      answer = await callAI(
+        env,
+        resolveWorkersAIModel(agent.model),
+        [
+          {
+            role: "system",
+            content: SYSTEM_PROMPT +
+              "\nОСОБИСТА РОЛЬ АГЕНТА:\n" + agent.role +
+              "\n\nОПИС СПЕЦІАЛІЗАЦІЇ:\n" + (agent.description || "Не вказано.") +
+              "\n\nПАМ'ЯТЬ:\n" + JSON.stringify(memory) +
+              "\n\nВиконай аналітичне завдання. Поверни результат, висновки та можливі проблеми. Не стверджуй, що виконав зовнішні дії, яких не виконував."
+          },
+          {
+            role: "user",
+            content: [
+              "ЗАВДАННЯ:",
+              task.title,
+              "",
+              "ОПИС:",
+              task.description || "Відсутній",
+              "",
+              "ID:",
+              String(task.id),
+              "",
+              "ПРІОРИТЕТ:",
+              String(task.priority)
+            ].join("\n")
+          }
+        ]
+      );
+    }
 
     await db.prepare(`
       UPDATE CoreTasks
@@ -548,8 +608,14 @@ ${task.priority}
       db,
       agentName,
       "task_analysis_completed",
-      `Аналітичне завдання ${taskId} завершено; зовнішні зміни не виконувалися.`,
-      { result: answer, completion_type: "ai_analysis_only" }
+      "Аналітичне завдання " + taskId + " завершено.",
+      {
+        result: answer,
+        completion_type: completionType,
+        tool_calls_made: execution?.tool_calls_made || 0,
+        tool_execution_status: execution?.tool_execution_status || "not_applicable",
+        agent_runs_made: execution?.agent_runs_made || 0
+      }
     );
 
     return json({
@@ -557,11 +623,13 @@ ${task.priority}
       task_id: taskId,
       agent: agentName,
       status: "analysis_completed",
-      completion_type: "ai_analysis_only",
+      completion_type: completionType,
       external_actions_performed: false,
+      tool_calls_made: execution?.tool_calls_made || 0,
+      tool_execution_status: execution?.tool_execution_status || "not_applicable",
+      agent_runs_made: execution?.agent_runs_made || 0,
       result: answer
     });
-
   } catch (e) {
     await db.prepare(`
       UPDATE CoreTasks
@@ -575,7 +643,7 @@ ${task.priority}
       db,
       agentName,
       "task_failed",
-      `Помилка завдання ${taskId}`,
+      "Помилка завдання " + taskId,
       { error: e.message }
     );
 

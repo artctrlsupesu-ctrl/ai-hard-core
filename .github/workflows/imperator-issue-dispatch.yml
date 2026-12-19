@@ -88,6 +88,25 @@ jobs:
             }
             core.setSecret(key);
 
+            // Do not send tasks to an old Worker that still runs the text-only task executor.
+            let health;
+            try {
+              health = await fetch(base + '/');
+            } catch (error) {
+              throw new Error('Imperator Worker health check failed: ' + String(error.message || error));
+            }
+            const healthData = await health.json().catch(() => ({}));
+            if (!health.ok || healthData.version !== '2.2') {
+              for (const issue of candidates) {
+                await comment(issue,
+                  '<!-- imperator-task:unknown:failed:' + Date.now() + ' -->\\n' +
+                  '⚠️ Новий інструментальний Worker 2.2 ще не розгорнутий. Завдання не передавалося. Перевір права Cloudflare API Token.'
+                );
+              }
+              core.setFailed('Worker 2.2 is not deployed; refusing to run tasks on the old executor.');
+              return;
+            }
+
             // Verify both secret injection and equality with the live Worker key.
             let probe;
             try {

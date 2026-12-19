@@ -1103,3 +1103,75 @@ test("metadata endpoint rejects payloads larger than the configured limit", asyn
   );
   assert.equal(response.status, 413);
 });
+
+ 
+test("Imperator reads message tool calls when the top-level tool_calls array is empty", async () => {
+  class MockStatement {
+    constructor(sql) { this.sql = sql; }
+    bind() { return this; }
+    async first() { return { ok: 1 }; }
+    async all() {
+      if (this.sql.includes("sqlite_master")) return { results: [] };
+      return { results: [] };
+    }
+    async run() { return { meta: { changes: 1, last_row_id: 1 } }; }
+  }
+  const db = { prepare: sql => new MockStatement(sql) };
+  let aiCalls = 0;
+  const env = {
+    CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "test-token",
+    Allcore_Baza_dannih: db,
+    Imperator: {
+      async run(model, options) {
+        aiCalls++;
+        if (aiCalls === 1) {
+          return {
+            tool_calls: [],
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "call-directory",
+                  type: "function",
+                  function: {
+                    name: "github_list_directory",
+                    arguments: JSON.stringify({ path: "", ref: "feat/imperator-ai-worker-team" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        return {
+          choices: [{ message: { role: "assistant", content: "Корінь репозиторію отримано через GitHub." } }]
+        };
+      }
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([
+    { name: "index.js", path: "index.js", type: "file", size: 100 }
+  ]), { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer correct-key"
+        },
+        body: JSON.stringify({ message: "Перевір файли репозиторію GitHub." })
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(aiCalls, 2);
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.tool_execution_status, "tools_executed");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

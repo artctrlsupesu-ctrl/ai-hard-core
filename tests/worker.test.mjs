@@ -1905,27 +1905,37 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
 });
 
 
-test("run_task records AI analysis separately from verified external completion", async () => {
+test("run_task uses verified tools and keeps external writes behind approval", async () => {
   const task = {
-    id: 71, title: "Перевірити архітектуру", description: "Лише аналіз",
+    id: 71, title: "Перевірити код у GitHub",
+    description: "Прочитай README.md та зроби висновок.",
     assigned_agent: "Imperator", priority: 3, status: "pending"
   };
   const agent = {
     id: 1, name: "Imperator", role: "Coordinator",
-    model: "@cf/zai-org/glm-4.7-flash", description: "", is_active: 1
+    model: "@cf/zai-org/glm-4.7-flash", description: "Перевірка системи.", is_active: 1
   };
+  const tableNames = [
+    "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
+    "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
+    "CoreProjectAgents", "CoreProjectFiles", "CoreProjects", "CoreSettings",
+    "CoreTasks"
+  ];
   const taskStatuses = [];
   class MockStatement {
     constructor(sql) { this.sql = sql; this.values = []; }
     bind(...values) { this.values = values; return this; }
     async first() {
+      if (this.sql.includes("SELECT 1")) return { ok: 1 };
+      if (this.sql.includes("COUNT(*)")) return { total: 0 };
       if (this.sql.includes("FROM CoreTasks")) return { ...task };
       if (this.sql.includes("FROM Agents")) return agent;
       throw new Error("Unexpected first query: " + this.sql);
     }
     async all() {
-      if (this.sql.includes("FROM CoreMemory") ||
-          this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
+      if (this.sql.includes("sqlite_master")) return { results: tableNames.map(name => ({ name })) };
+      if (this.sql.includes("FROM Agents")) return { results: [agent] };
+      if (this.sql.includes("FROM CoreMemory") || this.sql.includes("FROM CoreAgentMemory")) return { results: [] };
       throw new Error("Unexpected all query: " + this.sql);
     }
     async run() {
@@ -1938,30 +1948,83 @@ test("run_task records AI analysis separately from verified external completion"
       return { meta: { changes: 1, last_row_id: 1 } };
     }
   }
+  const originalFetch = globalThis.fetch;
+  let aiCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.ok(String(url).includes("/contents/README.md?ref=main"));
+    assert.equal(options.headers.Authorization, "Bearer github-test-token");
+    return new Response(JSON.stringify({
+      type: "file",
+      path: "README.md",
+      sha: "verified-readme-sha",
+      size: 20,
+      content: Buffer.from("# Verified README\\n").toString("base64")
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
   const env = {
     CORE_ACCESS_KEY: "correct-key",
+    GITHUB_TOKEN: "github-test-token",
     Allcore_Baza_dannih: { prepare: sql => new MockStatement(sql) },
     Imperator: {
-      async run() {
+      async run(model, options) {
+        aiCalls++;
+        assert.equal(model, agent.model);
+        if (aiCalls === 1) {
+          assert.equal(options.tool_choice, "required");
+          assert.ok(options.tools.some(tool => tool.function.name === "github_read_file"));
+          assert.ok(options.messages[0].content.includes("РОЛЬ АГЕНТА: Coordinator"));
+          return {
+            choices: [{
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{
+                  id: "task-readme",
+                  type: "function",
+                  function: {
+                    name: "github_read_file",
+                    arguments: JSON.stringify({ path: "README.md", ref: "main" })
+                  }
+                }]
+              }
+            }]
+          };
+        }
+        const resultMessage = options.messages.find(message =>
+          message.role === "tool" && message.tool_call_id === "task-readme"
+        );
+        assert.ok(resultMessage);
+        const result = JSON.parse(resultMessage.content);
+        assert.equal(result.success, true);
+        assert.equal(result.sha, "verified-readme-sha");
+        assert.equal(result.content, "# Verified README\\n");
         return {
-          choices: [{ message: { role: "assistant", content: "Аналіз готовий; код не змінювався." } }]
+          choices: [{ message: { role: "assistant", content: "README перевірено через GitHub." } }]
         };
       }
     }
   };
-  const response = await worker.fetch(
-    new Request("https://worker.test/api/tasks/71/run", {
-      method: "POST",
-      headers: { Authorization: "Bearer correct-key" }
-    }),
-    env
-  );
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.status, "analysis_completed");
-  assert.equal(body.completion_type, "ai_analysis_only");
-  assert.equal(body.external_actions_performed, false);
-  assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/api/tasks/71/run", {
+        method: "POST",
+        headers: { Authorization: "Bearer correct-key" }
+      }),
+      env
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "analysis_completed");
+    assert.equal(body.completion_type, "tool_assisted_analysis");
+    assert.equal(body.tool_execution_status, "tools_executed");
+    assert.equal(body.tool_calls_made, 1);
+    assert.equal(body.external_actions_performed, false);
+    assert.equal(body.result, "README перевірено через GitHub.");
+    assert.equal(aiCalls, 2);
+    assert.deepEqual(taskStatuses, ["running", "analysis_completed"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("five specialists can independently read GitHub files with read-only tools", async () => {

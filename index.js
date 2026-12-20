@@ -3060,6 +3060,12 @@ export default {
       const snapshot = await getSnapshot(env.Allcore_Baza_dannih);
 
       const workersAI = !!env.Imperator;
+      const aiFallbackConfigured = !!(
+        typeof env.AI_FALLBACK_API_KEY === "string" &&
+        env.AI_FALLBACK_API_KEY.trim() &&
+        typeof env.AI_FALLBACK_MODEL === "string" &&
+        env.AI_FALLBACK_MODEL.trim()
+      );
       const ready = snapshot.database_connected && workersAI;
 
       return json({
@@ -3068,7 +3074,8 @@ export default {
         status: ready ? "ready" : "degraded",
         checks: {
           database: snapshot.database_connected,
-          workers_ai: workersAI
+          workers_ai: workersAI,
+          ai_fallback_configured: aiFallbackConfigured
         }
       }, ready ? 200 : 503);
     }

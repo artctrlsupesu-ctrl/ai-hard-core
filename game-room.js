@@ -1,3 +1,4 @@
+import { ensureNewPlayerEconomy } from "./game-economy.js";
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
@@ -490,6 +491,16 @@ export class GameRoom {
         )
       `).run();
       this.profileTableReady = true;
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL,
+          resource_key TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, resource_key)
+        )
+      `).run();
+      await ensureNewPlayerEconomy(db, player.id, player.name);
     }
     await db.prepare(`
       INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
@@ -536,6 +547,29 @@ export class GameRoom {
     const db = this.env.Allcore_Baza_dannih;
     if (db) {
       try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+            user_id TEXT NOT NULL,
+            resource_key TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, resource_key)
+          )
+        `).run();
+        const playerDisplayName = safeName(identity.name) || "Pilot";
+        await ensureNewPlayerEconomy(db, userId, playerDisplayName);
+        this.profileTableReady = true;
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
           user_id TEXT PRIMARY KEY,
           speed_boost_until INTEGER NOT NULL DEFAULT 0,

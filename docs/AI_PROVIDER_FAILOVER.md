@@ -45,7 +45,7 @@ Lower numeric priority is attempted first. `max_tokens_field` may be set to `max
 
 ## Current limits — not yet complete
 
-- No provider credentials or paid account are provisioned by this code change. Failover remains inactive until the three settings above are configured.
+- No provider credentials or paid account are provisioned by this code change. Failover remains inactive until either the legacy single-provider settings or the prioritized provider-list variable plus at least one referenced provider secret are configured.
 - This phase switches the model for the current inference call and preserves that call's supplied context. It does not yet create a durable cross-session execution snapshot or transfer a running task to another independent agent process.
 - The adapter does not yet query provider quota, billing, tariffs, or remaining account balance. It uses failure-triggered failover and a manually prioritized provider list rather than predictive quota-based routing.
 - The fallback receives the same tools as the primary call. A separate Deputy permission policy and role isolation are a later phase.

@@ -348,6 +348,7 @@ function drawVirus(x,y,r=34){ctx.save();ctx.translate(x,y);ctx.fillStyle='#148c6
 function drawPlayerCells(p,isSelf){if(!p)return;const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.renderX??p.x,y:p.renderY??p.y,mass:p.mass,color:p.color}];const primary=cells.reduce((largest,c)=>!largest||c.mass>largest.mass?c:largest,null);for(const c of cells){const x=c.renderX??c.x,y=c.renderY??c.y,r=Math.sqrt(Math.max(1,Number(c.mass)||1))*5.7;cell(x,y,r,c.color||p.color,c===primary?(isSelf?'YOU':p.name||'PILOT'):'');}}
 function drawMinimap(){const map=$('#minimap');if(!map)return;const m=map.getContext('2d');if(!m)return;const w=map.width,h=map.height;m.clearRect(0,0,w,h);m.fillStyle='rgba(4,12,28,.88)';m.fillRect(0,0,w,h);m.strokeStyle='rgba(112,190,255,.25)';m.strokeRect(.5,.5,w-1,h-1);const dot=(x,y,color,r=2.5)=>{m.fillStyle=color;m.beginPath();m.arc(x/world.w*w,y/world.h*h,r,0,Math.PI*2);m.fill();};for(const v of viruses)dot(v.x,v.y,'#48e5a4',2.5);for(const p of remotePlayers)dot(p.renderX??p.x,p.renderY??p.y,p.color||'#ff91bd',2.2);if(player)dot(player.x,player.y,'#ffffff',3.2);}
 function cell(x,y,r,color,name){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=24;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,x,y);ctx.restore();}
+updateGlobalNav();
 })();
 </script>
 </body></html>

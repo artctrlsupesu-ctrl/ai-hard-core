@@ -27,8 +27,9 @@ Example commands (run in the intended Cloudflare account/environment; do not put
 
 ```sh
 npx wrangler secret put AI_FALLBACK_API_KEY
-npx wrangler secret put AI_FALLBACK_MODEL
-npx wrangler secret put AI_FALLBACK_BASE_URL
+# For multi-provider mode, create each provider key as a separate secret:
+npx wrangler secret put OPENAI_API_KEY
+npx wrangler secret put GROQ_API_KEY
 ```
 
 The model and base URL may instead be configured as non-secret Worker variables in the Cloudflare dashboard. For a multi-provider chain, store each provider key as its own Worker secret and set `AI_FALLBACK_PROVIDERS_JSON` to a JSON array such as:

@@ -174,3 +174,15 @@ test("game requests fullscreen when supported and blocks refresh gestures withou
   assert.match(source, /if\(!gameOn\)return/);
   assert.match(source, /document\.addEventListener\('visibilitychange'/);
 });
+
+
+test("VOID client retries dropped multiplayer sessions with bounded backoff and explicit leave", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function scheduleReconnect/);
+  assert.match(source, /reconnectAttempts>=5/);
+  assert.match(source, /\[1000,2000,4000,8000,16000\]/);
+  assert.match(source, /connectMultiplayer\(currentGuestMode,true\)/);
+  assert.match(source, /type:'leave'/);
+  assert.match(source, /data\.reconnected/);
+  assert.match(source, /if\(userExit\)return/);
+});

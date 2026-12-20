@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isFallbackConfigured, runAI } from "../ai-orchestrator.js";
+import { filterDeputyTools, isDeputyToolAllowed, isFallbackConfigured, runAI } from "../ai-orchestrator.js";
 
 test("runAI keeps Workers AI as primary and does not call fallback on success", async () => {
   let primaryCalls = 0;
@@ -65,10 +65,12 @@ test("runAI makes exactly one OpenAI-compatible fallback attempt after primary f
       parallel_tool_calls: false,
       reasoning_effort: "high",
       chat_template_kwargs: { enable_thinking: true },
-      tools: [{ type: "function", function: { name: "read_only", parameters: { type: "object" } } }]
+      tools: [{ type: "function", function: { name: "github_read_file", parameters: { type: "object" } } }]
     });
 
     assert.equal(result.choices[0].message.content, "deputy response");
+    assert.equal(result.__imperator_ai_role, "deputy");
+    assert.equal(result.__imperator_ai_provider, "default_fallback");
     assert.equal(primaryCalls, 1);
     assert.equal(fallbackCalls, 1);
     assert.equal(capturedRequest.url, "https://ai.example.test/v1/chat/completions");
@@ -349,4 +351,46 @@ test("runAI accepts Workers AI responses with top-level tool calls", async () =>
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("fallback Deputy receives only the explicit safe tool allowlist", async () => {
+  const originalFetch = globalThis.fetch;
+  let payload;
+  globalThis.fetch = async (_url, options) => {
+    payload = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "safe deputy" } }]
+    }), { status: 200 });
+  };
+  const tools = [
+    { type: "function", function: { name: "github_read_file", parameters: { type: "object" } } },
+    { type: "function", function: { name: "delete_production_database", parameters: { type: "object" } } },
+    { type: "function", function: { name: "github_apply_patch", parameters: { type: "object" } } }
+  ];
+  try {
+    const result = await runAI({
+      Imperator: { async run() { throw new Error("Primary unavailable."); } },
+      AI_FALLBACK_API_KEY: "fallback-secret",
+      AI_FALLBACK_MODEL: "deputy-model"
+    }, "@cf/test/model", { messages: [], tools, tool_choice: "required" });
+    assert.equal(result.__imperator_ai_role, "deputy");
+    assert.deepEqual(payload.tools.map(tool => tool.function.name), ["github_read_file", "github_apply_patch"]);
+    assert.equal(payload.tool_choice, "required");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Deputy permission helper rejects unapproved critical operations", () => {
+  assert.equal(isDeputyToolAllowed("github_read_file"), true);
+  assert.equal(isDeputyToolAllowed("github_apply_patch"), true);
+  assert.equal(isDeputyToolAllowed("request_approval"), true);
+  assert.equal(isDeputyToolAllowed("delete_production_database"), false);
+  assert.equal(isDeputyToolAllowed("deploy_production"), false);
+  const filtered = filterDeputyTools([
+    { type: "function", function: { name: "github_read_file" } },
+    { type: "function", function: { name: "rotate_secrets" } }
+  ]);
+  assert.deepEqual(filtered.map(tool => tool.function.name), ["github_read_file"]);
 });

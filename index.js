@@ -1,6 +1,7 @@
 import { createGameTicket } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
+import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, ensureNewPlayerEconomy, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -21,14 +22,6 @@ const corsHeaders = {
   "Access-Control-Max-Age": "86400",
   "Vary": "Origin"
 };
-
-const GAME_SHOP_ITEMS = [
-  { id: "boost_5m", name: "Імпульсний бустер", type: "booster", description: "Підсилення швидкості на 5 хвилин.", price: 120 },
-  { id: "mass_kit", name: "Набір маси", type: "booster", description: "Стартовий запас маси для наступного раунду.", price: 180 },
-  { id: "skin_azure", name: "Azure", type: "skin", description: "Космічний блакитний корпус.", price: 250 },
-  { id: "skin_nebula", name: "Nebula", type: "skin", description: "Фіолетове сяйво туманності.", price: 400 },
-  { id: "skin_solar", name: "Solar", type: "skin", description: "Золоте сонячне забарвлення.", price: 600 }
-];
 
 const TABLES = [
   "Agents",
@@ -3164,14 +3157,34 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
-        const profile = await db.prepare(`
-          SELECT display_name, xp, coins, pellets_collected, mass_gained
-          FROM VoidPlayerProfiles WHERE user_id = ?
-        `).bind(String(auth.user.id)).first();
-        return json({ success: true, profile: profile || {
-          display_name: [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot",
-          xp: 0, coins: 0, pellets_collected: 0, mass_gained: 0
-        }});
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+            user_id TEXT NOT NULL,
+            resource_key TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, resource_key)
+          )
+        `).run();
+        const userId = String(auth.user.id);
+        const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot";
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        const [profile, resources] = await Promise.all([
+          db.prepare(`
+            SELECT display_name, xp, coins, pellets_collected, mass_gained
+            FROM VoidPlayerProfiles WHERE user_id = ?
+          `).bind(userId).first(),
+          db.prepare(`
+            SELECT resource_key, quantity FROM VoidPlayerResources
+            WHERE user_id = ? ORDER BY resource_key
+          `).bind(userId).all()
+        ]);
+        return json({
+          success: true,
+          profile: withGoldAlias(profile),
+          resources: resources.results || [],
+          starting_resources: ECONOMY_CONFIG.commonResources
+        });
       } catch (e) {
         console.error("Game profile error:", e);
         return error("Unable to load player profile.", 503);
@@ -3230,20 +3243,33 @@ export default {
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(user_id, item_id)
         )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL, resource_key TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, resource_key)
+        )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
           user_id TEXT PRIMARY KEY, speed_boost_until INTEGER NOT NULL DEFAULT 0,
           next_round_mass INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
-        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name) VALUES (?, ?)`).bind(userId, displayName).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosterEffects (
+          user_id TEXT PRIMARY KEY,
+          pellet_magnet_until INTEGER NOT NULL DEFAULT 0,
+          eject_efficiency_until INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await ensureNewPlayerEconomy(db, userId, displayName);
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
 
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
           if (!item) return error("Unknown shop item.", 404);
           const debit = await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins - ?, updated_at = CURRENT_TIMESTAMP
             WHERE user_id = ? AND coins >= ?`).bind(item.price, userId, item.price).run();
-          if (!debit.meta || debit.meta.changes !== 1) return error("Not enough coins.", 409);
+          if (!debit.meta || debit.meta.changes !== 1) return error("Not enough gold.", 409);
           await db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
             VALUES (?, ?, ?, 1)
             ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1`).bind(userId, item.id, item.type).run();
@@ -3259,10 +3285,14 @@ export default {
           } else {
             await db.prepare(`UPDATE VoidInventory SET quantity = quantity - 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
           }
-          if (item.id === "boost_5m") {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + 300000, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), userId).run();
-          } else if (item.id === "mass_kit") {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(100, next_round_mass + 20), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(userId).run();
+          if (item.effect === "speed_boost") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
+          } else if (item.effect === "next_round_mass") {
+            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(100, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(item.amount, userId).run();
+          } else if (item.effect === "pellet_magnet") {
+            await db.prepare(`UPDATE VoidPlayerBoosterEffects SET pellet_magnet_until = MAX(pellet_magnet_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
+          } else if (item.effect === "eject_efficiency") {
+            await db.prepare(`UPDATE VoidPlayerBoosterEffects SET eject_efficiency_until = MAX(eject_efficiency_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
           }
         }
 
@@ -3275,12 +3305,25 @@ export default {
           await db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
         }
 
-        const [profile, inventory, activeBoosters] = await Promise.all([
+        const [profile, inventory, resources, activeBoosters, boosterEffects] = await Promise.all([
           db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
-          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first()
+          db.prepare(`SELECT resource_key, quantity FROM VoidPlayerResources WHERE user_id = ? ORDER BY resource_key`).bind(userId).all(),
+          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first()
         ]);
-        return json({ success: true, profile, inventory: inventory.results || [], shop: GAME_SHOP_ITEMS, active_boosters: activeBoosters || { speed_boost_until: 0, next_round_mass: 0 } });
+        return json({
+          success: true,
+          profile: withGoldAlias(profile),
+          inventory: inventory.results || [],
+          resources: resources.results || [],
+          shop: GAME_SHOP_ITEMS,
+          price_anchor: ECONOMY_CONFIG.boosterPriceAnchor,
+          active_boosters: {
+            ...(activeBoosters || { speed_boost_until: 0, next_round_mass: 0 }),
+            ...(boosterEffects || { pellet_magnet_until: 0, eject_efficiency_until: 0 })
+          }
+        });
       } catch (e) {
         console.error("Game economy error:", e);
         return error("Unable to process game inventory.", 503);

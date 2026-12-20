@@ -1,5 +1,6 @@
 import { createGameTicket } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
+import { createRequestScopedGitHubEnv } from "./request-auth.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3421,9 +3422,17 @@ export default {
           getMemory(db, "Imperator")
         ]);
 
+        const requestScopedEnv = createRequestScopedGitHubEnv(
+          env,
+          request.headers.get("X-Imperator-GitHub-Token")
+        );
+        if (!requestScopedEnv) {
+          return error("Invalid request-scoped GitHub token.", 400);
+        }
+
         const result = await runImperatorWithTools(
           db,
-          env,
+          requestScopedEnv,
           body.message,
           snapshot,
           memory

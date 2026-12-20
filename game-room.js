@@ -467,11 +467,13 @@ export class GameRoom {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
+    const spawnX = 1300 + (Math.random() - 0.5) * 240;
+    const spawnY = 900 + (Math.random() - 0.5) * 240;
     const player = {
       id: userId,
       name: safeName(identity.name) || "Pilot",
-      x: 1300 + (Math.random() - 0.5) * 240,
-      y: 900 + (Math.random() - 0.5) * 240,
+      x: spawnX,
+      y: spawnY,
       mass: initialMass,
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
       is_owner: identity.is_owner === true,
@@ -484,8 +486,8 @@ export class GameRoom {
       input_updated_at: Date.now(),
       cells: [{
         id: userId + ":0",
-        x: 1300 + (Math.random() - 0.5) * 240,
-        y: 900 + (Math.random() - 0.5) * 240,
+        x: spawnX,
+        y: spawnY,
         mass: initialMass,
         color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
         vx: 0,
@@ -558,7 +560,7 @@ export class GameRoom {
       await this.syncBots(this.getPlayers().length);
       return;
     }
-    const sinceLastInput = now - (Number(player.last_input_at) || now);
+    const sinceLastInput = now - (Number(player.last_input_at ?? player.lastUpdate) || now);
     const minimumInterval = data.type === "move" ? 30 : 250;
     if (sinceLastInput < minimumInterval) return;
 

@@ -308,3 +308,35 @@ test("runAI rejects a fallback chain larger than the bounded provider limit", as
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("runAI accepts Workers AI responses with top-level tool calls", async () => {
+  let fallbackCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fallbackCalls++;
+    throw new Error("Fallback must not be called.");
+  };
+  try {
+    const result = await runAI({
+      Imperator: {
+        async run() {
+          return {
+            choices: [{ message: { role: "assistant", content: null } }],
+            tool_calls: [{
+              id: "top-level-tool-call",
+              type: "function",
+              function: { name: "read_status", arguments: "{}" }
+            }]
+          };
+        },
+      },
+      AI_FALLBACK_API_KEY: "secret",
+      AI_FALLBACK_MODEL: "fallback-model"
+    }, "@cf/test/model", { messages: [{ role: "user", content: "check" }] });
+    assert.equal(result.tool_calls[0].id, "top-level-tool-call");
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

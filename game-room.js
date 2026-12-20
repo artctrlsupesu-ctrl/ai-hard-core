@@ -605,11 +605,19 @@ export class GameRoom {
     }
 
     const userId = String(identity.user_id);
-    const players = this.getPlayers();
+    let players = this.getPlayers();
+    for (const existingSocket of this.ctx.getWebSockets()) {
+      const existingPlayer = existingSocket.deserializeAttachment();
+      if (existingPlayer?.id === userId && existingPlayer.removed !== true) {
+        await this.remove(existingSocket);
+        try { existingSocket.close(4001, "Session replaced by reconnect"); } catch {}
+      }
+    }
+    players = this.getPlayers();
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
-    if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
     let initialMass = 10;
+    let nextRoundMass = 10;
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
@@ -669,13 +677,7 @@ export class GameRoom {
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
         ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
-        const storedMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
-        if (storedMass > 10) {
-          const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
-            SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = ? AND next_round_mass = ?`).bind(userId, storedMass).run();
-          if (consumed.meta?.changes === 1) initialMass = storedMass;
-        }
+        nextRoundMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
       } catch (e) {
         console.error("Game room booster load failed:", e);
       }
@@ -684,38 +686,64 @@ export class GameRoom {
     const pellets = await this.getPellets();
     const viruses = await this.getViruses();
     const round = await this.getRoundTimes();
+    const savedState = await this.ctx.storage.get("player_state:" + userId);
+    const restored = isRecoverablePlayerState(savedState, round.round_started_at, Date.now());
+    if (restored) {
+      initialMass = Math.max(0, Number(savedState.mass) || 0);
+      await this.ctx.storage.delete("player_state:" + userId);
+    } else {
+      if (savedState) await this.ctx.storage.delete("player_state:" + userId);
+      if (nextRoundMass > 10 && db) {
+        const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
+          SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND next_round_mass = ?`).bind(userId, nextRoundMass).run();
+        if (Number(consumed.meta?.changes) === 1) initialMass = nextRoundMass;
+      }
+    }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     const spawnX = 1300 + (Math.random() - 0.5) * 240;
     const spawnY = 900 + (Math.random() - 0.5) * 240;
+    const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
+    const playerX = restored ? Number(savedState.x) : spawnX;
+    const playerY = restored ? Number(savedState.y) : spawnY;
+    const playerColor = restored ? safeName(savedState.color) || defaultColor : defaultColor;
+    const playerCells = restored && Array.isArray(savedState.cells)
+      ? savedState.cells.map(cell => ({ ...cell, vx: 0, vy: 0 }))
+      : [{
+          id: userId + ":0",
+          x: playerX,
+          y: playerY,
+          mass: initialMass,
+          color: playerColor,
+          vx: 0,
+          vy: 0,
+          merge_ready_at: 0
+        }];
     const player = {
       id: userId,
       name: safeName(identity.name) || "Pilot",
-      x: spawnX,
-      y: spawnY,
+      x: playerX,
+      y: playerY,
       mass: initialMass,
-      color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
+      color: playerColor,
       is_owner: identity.is_owner === true,
-      speed_boost_until: speedBoostUntil,
-      pellet_magnet_until: pelletMagnetUntil,
-      eject_efficiency_until: ejectEfficiencyUntil,
+      speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),
+      pellet_magnet_until: Math.max(pelletMagnetUntil, restored ? Number(savedState.pellet_magnet_until) || 0 : 0),
+      eject_efficiency_until: Math.max(ejectEfficiencyUntil, restored ? Number(savedState.eject_efficiency_until) || 0 : 0),
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,
       input_dy: 0,
       input_boost: false,
       input_updated_at: Date.now(),
-      cells: [{
-        id: userId + ":0",
-        x: spawnX,
-        y: spawnY,
-        mass: initialMass,
-        color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
-        vx: 0,
-        vy: 0,
-        merge_ready_at: 0
-      }]
+      cells: playerCells,
+      eliminated: restored && savedState.eliminated === true,
+      eliminated_at: restored ? Number(savedState.eliminated_at) || 0 : 0,
+      respawn_at: restored ? Number(savedState.respawn_at) || 0 : 0,
+      cell_sequence: restored ? Number(savedState.cell_sequence) || 0 : 0,
+      reconnected: restored
     };
 
     server.serializeAttachment(player);
@@ -731,7 +759,8 @@ export class GameRoom {
       ...round,
       bot_count: bots.length,
       real_player_count: players.length + 1,
-      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true,
+      reconnected: restored
     }));
     this.broadcast({ type: "player_joined", player }, server);
     this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);

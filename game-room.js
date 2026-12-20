@@ -1,4 +1,5 @@
 import {
+  GAMEPLAY_CONFIG,
   cellRadius,
   ensurePlayerCells,
   mergePlayerCells,
@@ -212,14 +213,14 @@ export class GameRoom {
       pelletsChanged = true;
       virus.feed_count = (Number(virus.feed_count) || 0) + 1;
       virusesChanged = true;
-      if (virus.feed_count >= 7 && viruses.length < 20) {
+      if (virus.feed_count >= GAMEPLAY_CONFIG.virusFeedCount && viruses.length < GAMEPLAY_CONFIG.maxViruses) {
         const angle = Math.atan2(Number(pellet.vy) || 0, Number(pellet.vx) || 0);
         const offset = virus.r * 2.2;
         viruses.push({
           id: viruses.reduce((max, item) => Math.max(max, item.id), 0) + 1,
           x: clamp(virus.x + Math.cos(angle) * offset, 60, WORLD.width - 60),
           y: clamp(virus.y + Math.sin(angle) * offset, 60, WORLD.height - 60),
-          r: 34,
+          r: GAMEPLAY_CONFIG.virusRadius,
           feed_count: 0,
           kind: "virus"
         });
@@ -232,7 +233,7 @@ export class GameRoom {
       const originalCellIds = ensurePlayerCells(player).map(cell => cell.id);
       for (const cellId of originalCellIds) {
         const cell = player.cells.find(item => item.id === cellId);
-        if (!cell || cell.mass < 125) continue;
+        if (!cell || cell.mass < GAMEPLAY_CONFIG.virusTriggerMass) continue;
         const virus = viruses.find(item =>
           Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r
         );
@@ -683,8 +684,8 @@ export class GameRoom {
         r: 6,
         color: player.color,
         kind: "ejected",
-        vx: nx * 280,
-        vy: ny * 280
+        vx: nx * GAMEPLAY_CONFIG.ejectedMassSpeed,
+        vy: ny * GAMEPLAY_CONFIG.ejectedMassSpeed
       });
       primary.mass -= 5;
       syncPlayerTotals(player);

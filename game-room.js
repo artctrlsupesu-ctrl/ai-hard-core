@@ -253,20 +253,22 @@ export class GameRoom {
     const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
+      let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const radius = cellRadius(cell.mass);
         for (let index = pellets.length - 1; index >= 0; index--) {
           const pellet = pellets[index];
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
             pellets.splice(index, 1);
-            cell.mass += 0.16;
-            gained++;
+            cell.mass += Math.max(0.01, Number(pellet.mass) || 0.16);
+            massChanged = true;
+            if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
           }
         }
       }
+      if (massChanged) syncPlayerTotals(player);
       if (gained) {
-        syncPlayerTotals(player);
         try {
           const profile = await this.recordPelletRewards(player, gained);
           if (profile) profileUpdates.push({ playerId: player.id, profile });
@@ -704,6 +706,7 @@ export class GameRoom {
         x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
         y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
         r: 6,
+        mass: 5,
         color: player.color,
         kind: "ejected",
         vx: nx * GAMEPLAY_CONFIG.ejectedMassSpeed,

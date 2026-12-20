@@ -198,8 +198,8 @@ async function callFallbackProvider(config, options) {
 }
 
 /**
- * Execute one primary Workers AI attempt, then at most one optional
- * OpenAI-compatible fallback attempt. No recursive retries or hidden loops.
+ * Execute one primary Workers AI attempt, then at most two optional
+ * OpenAI-compatible fallback attempts in configured priority order. No retry loops.
  *
  * Bindings/secrets expected for fallback:
  * - AI_FALLBACK_API_KEY (secret)

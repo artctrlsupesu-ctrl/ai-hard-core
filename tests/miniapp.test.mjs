@@ -161,3 +161,16 @@ test("mobile joystick floats on first lower-left touch and stops immediately on 
   assert.match(html, /\.joystick\.visible/);
   assert.match(html, /touch-action:none/);
 });
+
+
+test("game requests fullscreen when supported and blocks refresh gestures without intercepting OS edges", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function requestGameFullscreen/);
+  assert.match(source, /requestFullscreen/);
+  assert.match(source, /function exitGameFullscreen/);
+  assert.match(source, /requestGameFullscreen\(\);/);
+  assert.match(source, /document\.addEventListener\('touchmove'/);
+  assert.match(source, /touches\.some\(isSystemEdgeTouch\)/);
+  assert.match(source, /if\(!gameOn\)return/);
+  assert.match(source, /document\.addEventListener\('visibilitychange'/);
+});

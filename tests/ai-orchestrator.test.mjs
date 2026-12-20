@@ -269,7 +269,10 @@ test("runAI tries configured fallback providers once each in priority order", as
           priority: 10
         }
       ])
-    }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] });
+    }, "@cf/test/model", {
+      messages: [{ role: "user", content: "test" }],
+      max_completion_tokens: 321
+    });
 
     assert.equal(result.choices[0].message.content, "second provider recovered");
     assert.equal(attempts.length, 2);

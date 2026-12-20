@@ -2,6 +2,9 @@ name = "ai-hard-core"
 main = "index.js"
 compatibility_date = "2026-12-19"
 
+[vars]
+AI_FALLBACK_PROVIDERS_JSON = '[{"id":"openai","priority":10,"model":"gpt-6-luna","api_key_binding":"OPENAI_API_KEY","base_url":"https://api.openai.com/v1","max_tokens_field":"max_completion_tokens"},{"id":"groq","priority":20,"model":"openai/gpt-oss-120b","api_key_binding":"GROQ_API_KEY","base_url":"https://api.groq.com/openai/v1","max_tokens_field":"max_tokens"}]'
+
 [ai]
 binding = "Imperator"
 

@@ -10,7 +10,7 @@ test("request-scoped GitHub environment preserves existing env when no token is 
 
 test("request-scoped GitHub token overrides only the current request without mutating shared env", () => {
   const env = { GITHUB_TOKEN: "expired-worker-token", CORE_ACCESS_KEY: "core-key" };
-  const requestToken = "ghs_1234567890123456789012345678901234567890";
+  const requestToken = "ghs_1234567890123456789012345678901234567890.a-b+c/d=";
   const scoped = createRequestScopedGitHubEnv(env, requestToken);
 
   assert.notEqual(scoped, env);

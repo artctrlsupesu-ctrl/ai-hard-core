@@ -1,0 +1,52 @@
+# VOID — mechanics research and implementation boundary
+
+Research snapshot: 2026-12-20. The reference is the legacy VK/browser game commonly listed as “Агарио: Голодные Игры” / “Yummy: Hungry Games”. Public descriptions and archived reviews are incomplete; they do not expose the original server formulas. VOID implements functional analogues, not copied assets, branding, or source code.
+
+## Publicly documented reference mechanics
+
+| Mechanic | Evidence found | Confidence |
+|---|---|---|
+| Collect colored plankton/pellets to grow | Multiple game descriptions | High |
+| Absorb smaller rival cells; avoid larger rivals | Game description and contemporary review | High |
+| Split cell to chase or escape | Controls list: Space; gameplay descriptions | High |
+| Shoot/eject mass with W | Controls list and green-virus description | High |
+| Green spiky virus can split a large cell into many pieces; small cells can use it as cover | Archived 2015 review | Medium |
+| Larger cells move more slowly; mass can decay over time | Archived 2015 review | Medium |
+| Collect coins; shop offers skins and upgrades; progression unlocks boosters | Browser game description | High |
+| ASDFG (and in some mirrors Q) activate boosters | Several controls lists | Medium |
+| VIP status and time-limited cosmetic/emote options existed in some versions | Archived Android description | Medium |
+| Real-time multiplayer was a core selling point | Archived Android description | High |
+
+## Unknown / not verified
+
+The original exact mass/speed equations, split cap, merge delay, virus feed threshold, virus spawn schedule, booster effects and cooldowns, progression XP curve, VIP pricing, match modes, and anti-cheat rules were not established from reliable public documentation. Do not label VOID's values as original-game values.
+
+## VOID implementation in this stage
+
+- Player mass is represented as independent server-owned cells.
+- A split divides eligible cell mass evenly, applies a directional impulse, and caps a player at 16 cells.
+- Cells become merge-eligible after a 15-second delay and merge when they overlap closely enough.
+- PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii.
+- Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
+- Speed decreases with the square root of cell mass; temporary speed boost uses the existing 1.25 multiplier.
+- These are VOID's initial balance constants, not claims about the reference game's source formulas.
+
+## Next mechanics stages
+
+1. Add virus entities, mass feeding into viruses, and server-side virus splitting.
+2. Add ejected-mass collision/feeding rules and booster cooldowns.
+3. Add client rendering for multiple cells and split/eject controls.
+4. Add spatial partitioning and load tests for the 32-player room limit.
+5. Tune mass decay, progression, and rewards only after telemetry and playtesting.
+
+## Sources
+
+- Browser game overview, controls and boosters: https://igru.net/igry-agario/igra-agario-golodnye-igry.html
+- Archived 2015 review describing mass decay, split/merge behavior and green spikes: https://iggrock.ru/post/10950
+- Controls and virus behavior from archived Android description: https://4apk.ru/game/arcade/agario-golodnye-igry.html
+- Legacy controls list including W, Space and ASDFG: https://allackony.net/agario-golodnye-igry/
+- VK community reference for the legacy game: https://wvw.remarka.city/groups/agario-golodnye-igry
+
+## Copyright boundary
+
+Use only the broad game concepts and independently implemented rules. Do not copy original art, names, sounds, UI assets, source code, or proprietary text.

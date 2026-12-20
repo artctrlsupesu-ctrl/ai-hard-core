@@ -15,10 +15,10 @@ function createSocket(player) {
   };
 }
 
-function createRoom(players, now = 10_000) {
+function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y: 1700, r: 3, color: "#73dfff" }]) {
   const data = new Map([
     ["round_started_at", now - 1000],
-    ["pellets", [{ id: 1, x: 2500, y: 1700, r: 3, color: "#73dfff" }]],
+    ["pellets", initialPellets],
     ["ai_bots", []]
   ]);
   const sockets = players.map(createSocket);
@@ -120,5 +120,43 @@ test("GameRoom automatically merges eligible same-player cells during the server
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 1);
   assert.equal(sockets[0].attachment.mass, 100);
+  room.stopSimulationLoop();
+});
+
+
+test("GameRoom virus collision splits a large player cell and preserves total mass", async () => {
+  const now = 10_000;
+  const { room, sockets } = createRoom([
+    makePlayer("virus-hit", 200, 260, 300)
+  ]);
+  await room.simulationStep(now);
+  assert.equal(sockets[0].attachment.cells.length, 8);
+  assert.equal(sockets[0].attachment.mass, 200);
+  assert.equal(sockets[0].attachment.cells.every(cell => cell.mass === 25), true);
+  room.stopSimulationLoop();
+});
+
+test("GameRoom consumes seven ejected pellets to spawn a new virus", async () => {
+  const now = 10_000;
+  const ejected = Array.from({ length: 7 }, (_, index) => ({
+    id: index + 1,
+    x: 260,
+    y: 300,
+    r: 6,
+    color: "#73dfff",
+    kind: "ejected",
+    vx: 0,
+    vy: 0
+  }));
+  const { room, sockets, data } = createRoom([
+    makePlayer("feeder", 10, 1500, 900)
+  ], now, ejected);
+  await room.simulationStep(now);
+  const viruses = data.get("viruses");
+  assert.equal(viruses.length, 13);
+  assert.equal(viruses[0].feed_count, 0);
+  const state = sockets[0].messages.find(message => message.type === "state");
+  assert.equal(state.viruses.length, 13);
+  assert.equal(state.virus_events.some(event => event.type === "virus_created"), true);
   room.stopSimulationLoop();
 });

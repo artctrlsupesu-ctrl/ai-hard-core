@@ -1,0 +1,148 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runAI } from "../ai-orchestrator.js";
+
+test("runAI keeps Workers AI as primary and does not call fallback on success", async () => {
+  let primaryCalls = 0;
+  let fallbackCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fallbackCalls++;
+    throw new Error("Fallback must not be called.");
+  };
+  try {
+    const result = await runAI({
+      Imperator: {
+        async run(model, options) {
+          primaryCalls++;
+          assert.equal(model, "@cf/test/model");
+          assert.deepEqual(options.messages, [{ role: "user", content: "hello" }]);
+          return { choices: [{ message: { role: "assistant", content: "primary response" } }] };
+        }
+      },
+      AI_FALLBACK_API_KEY: "test-secret",
+      AI_FALLBACK_MODEL: "fallback-model"
+    }, "@cf/test/model", {
+      messages: [{ role: "user", content: "hello" }]
+    });
+
+    assert.equal(result.choices[0].message.content, "primary response");
+    assert.equal(primaryCalls, 1);
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAI makes exactly one OpenAI-compatible fallback attempt after primary failure", async () => {
+  let primaryCalls = 0;
+  let fallbackCalls = 0;
+  let capturedRequest;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    fallbackCalls++;
+    capturedRequest = { url: String(url), options };
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "deputy response" } }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const result = await runAI({
+      Imperator: {
+        async run() {
+          primaryCalls++;
+          throw new Error("Primary rate limit.");
+        }
+      },
+      AI_FALLBACK_API_KEY: "private-test-key",
+      AI_FALLBACK_MODEL: "deputy-model",
+      AI_FALLBACK_BASE_URL: "https://ai.example.test/v1/"
+    }, "@cf/test/model", {
+      messages: [{ role: "user", content: "do work" }],
+      max_completion_tokens: 321,
+      tool_choice: "required",
+      parallel_tool_calls: false,
+      reasoning_effort: "high",
+      chat_template_kwargs: { enable_thinking: true },
+      tools: [{ type: "function", function: { name: "read_only", parameters: { type: "object" } } }]
+    });
+
+    assert.equal(result.choices[0].message.content, "deputy response");
+    assert.equal(primaryCalls, 1);
+    assert.equal(fallbackCalls, 1);
+    assert.equal(capturedRequest.url, "https://ai.example.test/v1/chat/completions");
+    assert.equal(capturedRequest.options.headers.Authorization, "Bearer private-test-key");
+    const payload = JSON.parse(capturedRequest.options.body);
+    assert.equal(payload.model, "deputy-model");
+    assert.equal(payload.max_tokens, 321);
+    assert.equal(payload.tool_choice, "required");
+    assert.equal(payload.parallel_tool_calls, false);
+    assert.equal(payload.reasoning_effort, undefined);
+    assert.equal(payload.chat_template_kwargs, undefined);
+    assert.equal(payload.tools.length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAI does not retry or loop when fallback is not configured", async () => {
+  let primaryCalls = 0;
+  await assert.rejects(
+    runAI({
+      Imperator: {
+        async run() {
+          primaryCalls++;
+          throw new Error("Primary unavailable.");
+        }
+      }
+    }, "@cf/test/model", { messages: [] }),
+    /fallback provider is not configured/
+  );
+  assert.equal(primaryCalls, 1);
+});
+
+test("runAI rejects insecure fallback URLs without making a network request", async () => {
+  let fallbackCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fallbackCalls++;
+    throw new Error("Network request must not happen.");
+  };
+  try {
+    await assert.rejects(
+      runAI({
+        Imperator: { async run() { throw new Error("Primary unavailable."); } },
+        AI_FALLBACK_API_KEY: "secret",
+        AI_FALLBACK_MODEL: "deputy-model",
+        AI_FALLBACK_BASE_URL: "http://insecure.example.test/v1"
+      }, "@cf/test/model", { messages: [] }),
+      /must use HTTPS/
+    );
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAI uses fallback when primary returns an empty response", async () => {
+  let fallbackCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fallbackCalls++;
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "recovered" } }]
+    }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      Imperator: { async run() { return { choices: [{ message: { content: "" } }] }; } },
+      AI_FALLBACK_API_KEY: "secret",
+      AI_FALLBACK_MODEL: "deputy-model"
+    }, "@cf/test/model", { messages: [{ role: "user", content: "hello" }] });
+    assert.equal(result.choices[0].message.content, "recovered");
+    assert.equal(fallbackCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

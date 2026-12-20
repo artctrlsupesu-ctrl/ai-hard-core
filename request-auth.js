@@ -8,7 +8,7 @@ export function createRequestScopedGitHubEnv(env, token) {
   if (typeof token !== "string" ||
       token.length < 20 ||
       token.length > 500 ||
-      !/^[A-Za-z0-9_]+$/.test(token)) {
+      !/^[\\x21-\\x7E]+$/.test(token)) {
     return null;
   }
 

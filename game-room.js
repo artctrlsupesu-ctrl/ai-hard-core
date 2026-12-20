@@ -1,4 +1,15 @@
+import {
+  cellRadius,
+  ensurePlayerCells,
+  mergePlayerCells,
+  movePlayerCells,
+  resolvePlayerAbsorption,
+  splitPlayerCells,
+  syncPlayerTotals
+} from "./game-simulation.js";
+
 const MAX_PLAYERS = 32;
+const SIMULATION_TICK_MS = 50;
 const WORLD = { width: 2600, height: 1800 };
 const PELLET_COUNT = 260;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
@@ -74,12 +85,172 @@ export class GameRoom {
     this.lastBotUpdateAt = 0;
     this.roundStartedAt = null;
     this.roundEndsAt = null;
+    this.simulationTimer = null;
+    this.lastSimulationAt = 0;
   }
 
   runSerial(task) {
     const result = this.serialQueue.then(task, task);
     this.serialQueue = result.catch(() => {});
     return result;
+  }
+
+  startSimulationLoop() {
+    if (this.simulationTimer !== null || !this.getPlayers().length) return;
+    this.simulationTimer = setTimeout(() => {
+      this.simulationTimer = null;
+      this.runSerial(() => this.simulationStep(Date.now()))
+        .catch(error => console.error("Game simulation tick failed:", error))
+        .finally(() => {
+          if (this.getPlayers().length) this.startSimulationLoop();
+        });
+    }, SIMULATION_TICK_MS);
+  }
+
+  stopSimulationLoop() {
+    if (this.simulationTimer !== null) clearTimeout(this.simulationTimer);
+    this.simulationTimer = null;
+    this.lastSimulationAt = 0;
+  }
+
+  async simulationStep(now = Date.now()) {
+    const sockets = this.ctx.getWebSockets();
+    if (!sockets.length) {
+      this.stopSimulationLoop();
+      return;
+    }
+
+    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    if (Number.isFinite(roundStartedAt) && now >= roundStartedAt + ROUND_DURATION_MS) {
+      await this.finishRound();
+      return;
+    }
+
+    const deltaSeconds = this.lastSimulationAt
+      ? clamp((now - this.lastSimulationAt) / 1000, 0, 0.1)
+      : SIMULATION_TICK_MS / 1000;
+    this.lastSimulationAt = now;
+
+    const activePlayers = [];
+    const socketsByPlayerId = new Map();
+    for (const socket of sockets) {
+      let player;
+      try { player = socket.deserializeAttachment(); } catch { continue; }
+      if (!player || !player.id) continue;
+
+      if (player.eliminated === true) {
+        if (now >= (Number(player.respawn_at) || Infinity)) {
+          const spawn = {
+            x: Math.random() * WORLD.width,
+            y: Math.random() * WORLD.height
+          };
+          player.cells = [{
+            id: String(player.id) + ":respawn:" + now,
+            ...spawn,
+            mass: 10,
+            color: player.color,
+            vx: 0,
+            vy: 0,
+            merge_ready_at: 0
+          }];
+          player.mass = 10;
+          player.x = spawn.x;
+          player.y = spawn.y;
+          player.radius = cellRadius(10);
+          player.eliminated = false;
+          player.eliminated_at = 0;
+          player.respawn_at = 0;
+          player.input_dx = 0;
+          player.input_dy = 0;
+          player.input_boost = false;
+          player.input_updated_at = now;
+          try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
+        }
+      } else {
+        movePlayerCells(player, {
+          dx: player.input_dx,
+          dy: player.input_dy,
+          boost: player.input_boost,
+          updated_at: player.input_updated_at
+        }, deltaSeconds, now, WORLD);
+        mergePlayerCells(player, now);
+        activePlayers.push(player);
+      }
+
+      socket.serializeAttachment(player);
+      socketsByPlayerId.set(player.id, socket);
+    }
+
+    const pellets = await this.getPellets();
+    let pelletsChanged = false;
+    const profileUpdates = [];
+    for (const player of activePlayers) {
+      let gained = 0;
+      for (const cell of ensurePlayerCells(player)) {
+        const radius = cellRadius(cell.mass);
+        for (let index = pellets.length - 1; index >= 0; index--) {
+          const pellet = pellets[index];
+          if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
+            pellets.splice(index, 1);
+            cell.mass += 0.16;
+            gained++;
+            pelletsChanged = true;
+          }
+        }
+      }
+      if (gained) {
+        syncPlayerTotals(player);
+        try {
+          const profile = await this.recordPelletRewards(player, gained);
+          if (profile) profileUpdates.push({ playerId: player.id, profile });
+        } catch (error) {
+          console.error("Pellet reward update failed:", error);
+        }
+      }
+    }
+
+    const pvpEvents = resolvePlayerAbsorption(activePlayers);
+    for (const player of activePlayers) {
+      if (player.eliminated === true) {
+        player.mass = 0;
+        player.eliminated_at = now;
+        player.respawn_at = now + 2000;
+        player.input_dx = 0;
+        player.input_dy = 0;
+        player.input_boost = false;
+      }
+      const socket = socketsByPlayerId.get(player.id);
+      if (socket) {
+        socket.serializeAttachment(player);
+        const update = profileUpdates.find(item => item.playerId === player.id);
+        if (update) {
+          try { socket.send(JSON.stringify({ type: "profile", profile: update.profile })); } catch {}
+        }
+      }
+    }
+
+    if (pelletsChanged) {
+      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
+      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+      await this.ctx.storage.put("pellets", pellets);
+      this.pelletsDirty = false;
+    }
+
+    const bots = await this.getBots(activePlayers.length);
+    const statePlayers = this.getPlayers();
+    if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
+      this.broadcast({
+        type: "state",
+        server_time: now,
+        players: [...statePlayers, ...bots],
+        ...(pelletsChanged ? { pellets } : {}),
+        bot_count: bots.length,
+        real_player_count: statePlayers.length,
+        pvp_events: pvpEvents
+      });
+      this.lastBroadcastAt = now;
+    }
+    await this.updateBots(now);
   }
 
   async getPellets() {
@@ -155,6 +326,7 @@ export class GameRoom {
   }
 
   async finishRound() {
+    this.stopSimulationLoop();
     this.broadcast({ type: "round_end", round_duration_ms: ROUND_DURATION_MS });
     for (const socket of this.ctx.getWebSockets()) {
       try { socket.close(1000, "Round complete"); } catch {}
@@ -304,7 +476,22 @@ export class GameRoom {
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
       is_owner: identity.is_owner === true,
       speed_boost_until: speedBoostUntil,
-      lastUpdate: Date.now()
+      lastUpdate: Date.now(),
+      last_input_at: Date.now(),
+      input_dx: 0,
+      input_dy: 0,
+      input_boost: false,
+      input_updated_at: Date.now(),
+      cells: [{
+        id: userId + ":0",
+        x: 1300 + (Math.random() - 0.5) * 240,
+        y: 900 + (Math.random() - 0.5) * 240,
+        mass: initialMass,
+        color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
+        vx: 0,
+        vy: 0,
+        merge_ready_at: 0
+      }]
     };
 
     server.serializeAttachment(player);
@@ -323,6 +510,7 @@ export class GameRoom {
     }));
     this.broadcast({ type: "player_joined", player }, server);
     this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], bot_count: bots.length, real_player_count: players.length + 1 }, server);
+    this.startSimulationLoop();
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -349,7 +537,7 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "admin_bots"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "admin_bots"].includes(data.type)) return;
 
     const now = Date.now();
     if (!this.roundEndsAt) {
@@ -370,90 +558,73 @@ export class GameRoom {
       await this.syncBots(this.getPlayers().length);
       return;
     }
-    const sinceLastInput = now - (player.lastUpdate || now);
-    if (sinceLastInput < (data.type === "eject" ? 250 : 35)) return;
+    const sinceLastInput = now - (Number(player.last_input_at) || now);
+    const minimumInterval = data.type === "move" ? 30 : 250;
+    if (sinceLastInput < minimumInterval) return;
+
     const dx = clamp(Number(data.dx), -1, 1);
     const dy = clamp(Number(data.dy), -1, 1);
     const magnitude = Math.hypot(dx, dy);
 
+    if (data.type === "move") {
+      player.input_dx = dx;
+      player.input_dy = dy;
+      player.input_boost = data.boost === true;
+      player.input_updated_at = now;
+      player.last_input_at = now;
+      socket.serializeAttachment(player);
+      this.startSimulationLoop();
+      return;
+    }
+
+    if (data.type === "split") {
+      const splitDx = magnitude > 0.001 ? dx : Number(player.input_dx) || 0;
+      const splitDy = magnitude > 0.001 ? dy : Number(player.input_dy) || 0;
+      const splitCount = splitPlayerCells(player, splitDx, splitDy, now);
+      player.last_input_at = now;
+      if (splitCount) {
+        socket.serializeAttachment(player);
+        this.broadcast({
+          type: "state",
+          server_time: now,
+          players: this.getPlayers(),
+          split_events: [{ player_id: player.id, cells_created: splitCount }]
+        });
+        this.startSimulationLoop();
+      }
+      return;
+    }
+
     if (data.type === "eject") {
-      if (player.mass < 15 || magnitude < 0.001) return;
+      const cells = ensurePlayerCells(player);
+      const primary = cells.reduce((largest, cell) =>
+        !largest || cell.mass > largest.mass ? cell : largest, null);
+      if (!primary || primary.mass < 15 || magnitude < 0.001) return;
       const pellets = await this.getPellets();
       const nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
       const nx = dx / magnitude;
       const ny = dy / magnitude;
-      const radius = 10 + Math.sqrt(player.mass) * 1.7;
+      const radius = cellRadius(primary.mass);
       pellets.push({
         id: nextId,
-        x: clamp(player.x + nx * (radius + 12), 3, WORLD.width - 3),
-        y: clamp(player.y + ny * (radius + 12), 3, WORLD.height - 3),
+        x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
+        y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
         r: 6,
         color: player.color
       });
-      player.mass -= 5;
-      player.lastUpdate = now;
+      primary.mass -= 5;
+      syncPlayerTotals(player);
+      player.last_input_at = now;
       socket.serializeAttachment(player);
       await this.ctx.storage.put("pellets", pellets);
-      this.pelletsDirty = true;
       this.broadcast({
         type: "state",
         server_time: now,
-        players: this.getPlayers().map(item => item.id === player.id ? player : item),
+        players: this.getPlayers(),
         pellets
       });
-      this.lastBroadcastAt = now;
-      this.pelletsDirty = false;
-      return;
+      this.startSimulationLoop();
     }
-
-    const elapsed = clamp(sinceLastInput, 0, 100) / 1000;
-    const boostMultiplier = player.speed_boost_until > now ? 1.25 : 1;
-    const speed = (data.boost === true ? 310 : 230) * boostMultiplier / Math.sqrt(Math.max(1, player.mass / 10));
-    if (magnitude > 0.001) {
-      player.x = clamp(player.x + (dx / magnitude) * speed * elapsed, 0, WORLD.width);
-      player.y = clamp(player.y + (dy / magnitude) * speed * elapsed, 0, WORLD.height);
-    }
-    player.lastUpdate = now;
-
-    const pellets = await this.getPellets();
-    const radius = 10 + Math.sqrt(player.mass) * 1.7;
-    let gained = 0;
-    for (let i = pellets.length - 1; i >= 0; i--) {
-      const pellet = pellets[i];
-      if (Math.hypot(player.x - pellet.x, player.y - pellet.y) <= radius + pellet.r) {
-        pellets.splice(i, 1);
-        gained++;
-      }
-    }
-    if (gained) {
-      player.mass = Math.min(100000, player.mass + gained * 0.16);
-      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
-      await this.ctx.storage.put("pellets", pellets);
-    }
-
-    let updatedProfile = null;
-    if (gained) {
-      try { updatedProfile = await this.recordPelletRewards(player, gained); } catch { /* Gameplay continues if the profile store is temporarily unavailable. */ }
-    }
-
-    socket.serializeAttachment(player);
-    if (gained) this.pelletsDirty = true;
-    if (now - this.lastBroadcastAt >= 50) {
-      const snapshot = {
-        type: "state",
-        server_time: now,
-        players: this.getPlayers().map(item => item.id === player.id ? player : item),
-        ...(this.pelletsDirty ? { pellets } : {})
-      };
-      this.broadcast(snapshot);
-      this.lastBroadcastAt = now;
-      this.pelletsDirty = false;
-    }
-    if (updatedProfile) {
-      try { socket.send(JSON.stringify({ type: "profile", profile: updatedProfile })); } catch {}
-    }
-    await this.updateBots(now);
   }
 
   webSocketClose(socket) {
@@ -472,6 +643,7 @@ export class GameRoom {
     const remaining = this.getPlayers().filter(item => item.id !== player.id);
     const bots = await this.getBots(remaining.length);
     if (!remaining.length) {
+      this.stopSimulationLoop();
       await this.ctx.storage.put("round_started_at", null);
       await this.ctx.storage.put("admin_bots_override", null);
       await this.ctx.storage.put("ai_bots", []);

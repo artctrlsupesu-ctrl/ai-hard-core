@@ -256,7 +256,7 @@ export class GameRoom {
       let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const baseRadius = cellRadius(cell.mass);
-        const radius = baseRadius * (Number(player.pellet_magnet_until) > now ? 1.2 : 1);
+        const radius = baseRadius * (Number(player.pellet_magnet_until) > now ? 1.1 : 1);
         for (let index = pellets.length - 1; index >= 0; index--) {
           const pellet = pellets[index];
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
@@ -737,7 +737,7 @@ export class GameRoom {
       const cells = ensurePlayerCells(player);
       const primary = cells.reduce((largest, cell) =>
         !largest || cell.mass > largest.mass ? cell : largest, null);
-      const ejectCost = Number(player.eject_efficiency_until) > now ? 3 : 5;
+      const ejectCost = Number(player.eject_efficiency_until) > now ? 4 : 5;
       if (!primary || primary.mass < ejectCost + 10 || magnitude < 0.001) return;
       const pellets = await this.getPellets();
       const nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;

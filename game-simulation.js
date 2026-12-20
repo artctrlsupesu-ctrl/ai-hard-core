@@ -7,7 +7,13 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   boostMultiplier: 1.25,
   staleInputMs: 250,
   eatMassRatio: 1.15,
-  eatDistanceFactor: 0.25
+  eatDistanceFactor: 0.25,
+  virusTriggerMass: 125,
+  virusFragments: 8,
+  virusRadius: 34,
+  virusFeedCount: 7,
+  maxViruses: 20,
+  ejectedMassSpeed: 280
 });
 
 export function cellRadius(mass) {
@@ -180,4 +186,42 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     }
   }
   return events;
+}
+
+
+export function splitCellByVirus(player, cellId, virus, now = Date.now(), config = GAMEPLAY_CONFIG) {
+  const cells = ensurePlayerCells(player);
+  const index = cells.findIndex(cell => cell.id === cellId);
+  if (index < 0) return 0;
+  const original = cells[index];
+  if (original.mass < config.virusTriggerMass) return 0;
+  const distance = Math.hypot(original.x - virus.x, original.y - virus.y);
+  if (distance > cellRadius(original.mass) + (Number(virus.r) || config.virusRadius)) return 0;
+
+  const available = config.maxCellsPerPlayer - (cells.length - 1);
+  const fragmentCount = Math.min(config.virusFragments, available);
+  if (fragmentCount < 2) return 0;
+
+  cells.splice(index, 1);
+  const fragmentMass = original.mass / fragmentCount;
+  const mergeReadyAt = now + config.mergeDelayMs;
+  const offset = cellRadius(fragmentMass) + (Number(virus.r) || config.virusRadius) * 0.55;
+  for (let i = 0; i < fragmentCount; i++) {
+    const angle = (Math.PI * 2 * i) / fragmentCount;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    player.cell_sequence = (Number(player.cell_sequence) || 0) + 1;
+    cells.push({
+      id: String(player.id) + ":virus:" + now + ":" + player.cell_sequence,
+      x: Math.max(0, original.x + dx * offset),
+      y: Math.max(0, original.y + dy * offset),
+      mass: fragmentMass,
+      color: original.color || player.color,
+      vx: dx * config.splitImpulse * 0.85,
+      vy: dy * config.splitImpulse * 0.85,
+      merge_ready_at: mergeReadyAt
+    });
+  }
+  syncPlayerTotals(player);
+  return fragmentCount;
 }

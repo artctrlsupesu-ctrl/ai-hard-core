@@ -649,7 +649,7 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "admin_bots"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters"].includes(data.type)) return;
 
     const now = Date.now();
     if (!this.roundEndsAt) {
@@ -668,6 +668,32 @@ export class GameRoom {
       const enabled = data.enabled === true;
       await this.ctx.storage.put("admin_bots_override", enabled ? true : null);
       await this.syncBots(this.getPlayers().length);
+      return;
+    }
+    if (data.type === "sync_boosters") {
+      const db = this.env.Allcore_Baza_dannih;
+      if (!db) return;
+      try {
+        const [boosts, effects] = await Promise.all([
+          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(player.id)).first(),
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(String(player.id)).first()
+        ]);
+        player.speed_boost_until = Number(boosts?.speed_boost_until) || 0;
+        player.pellet_magnet_until = Number(effects?.pellet_magnet_until) || 0;
+        player.eject_efficiency_until = Number(effects?.eject_efficiency_until) || 0;
+        socket.serializeAttachment(player);
+        socket.send(JSON.stringify({
+          type: "booster_state",
+          active_boosters: {
+            speed_boost_until: player.speed_boost_until,
+            next_round_mass: Number(boosts?.next_round_mass) || 0,
+            pellet_magnet_until: player.pellet_magnet_until,
+            eject_efficiency_until: player.eject_efficiency_until
+          }
+        }));
+      } catch (error) {
+        console.error("Booster state sync failed:", error);
+      }
       return;
     }
     const sinceLastInput = now - (Number(player.last_input_at ?? player.lastUpdate) || now);

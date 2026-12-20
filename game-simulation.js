@@ -4,7 +4,7 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   splitImpulse: 420,
   mergeDelayMs: 15_000,
   baseSpeed: 230,
-  boostMultiplier: 1.25,
+  boostMultiplier: 1.1,
   staleInputMs: 250,
   eatMassRatio: 1.15,
   eatDistanceFactor: 0.25,

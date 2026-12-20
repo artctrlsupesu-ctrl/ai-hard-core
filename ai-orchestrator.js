@@ -66,7 +66,10 @@ function getFallbackConfigs(env) {
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id) ||
         !/^[A-Z][A-Z0-9_]{1,63}$/.test(keyBinding) ||
         !model) continue;
-    const apiKey = typeof env[keyBinding] === "string" ? env[keyBinding].trim() : "";
+    const hasKeyBinding = Object.prototype.hasOwnProperty.call(env, keyBinding);
+    const apiKey = hasKeyBinding && typeof env[keyBinding] === "string"
+      ? env[keyBinding].trim()
+      : "";
     if (!apiKey) continue;
 
     const base = typeof entry.base_url === "string" ? entry.base_url.trim() : "";

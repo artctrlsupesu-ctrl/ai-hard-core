@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runAI } from "../ai-orchestrator.js";
+import { isFallbackConfigured, runAI } from "../ai-orchestrator.js";
 
 test("runAI keeps Workers AI as primary and does not call fallback on success", async () => {
   let primaryCalls = 0;
@@ -215,4 +215,18 @@ test("runAI redacts credentials from persisted provider failure details", async 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("isFallbackConfigured requires a key, model, and secure endpoint", () => {
+  assert.equal(isFallbackConfigured({}), false);
+  assert.equal(isFallbackConfigured({
+    AI_FALLBACK_API_KEY: "secret",
+    AI_FALLBACK_MODEL: "deputy-model"
+  }), true);
+  assert.equal(isFallbackConfigured({
+    AI_FALLBACK_API_KEY: "secret",
+    AI_FALLBACK_MODEL: "deputy-model",
+    AI_FALLBACK_BASE_URL: "http://insecure.example.test/v1"
+  }), false);
 });

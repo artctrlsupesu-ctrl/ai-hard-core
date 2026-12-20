@@ -1,5 +1,5 @@
 import { createGameTicket } from "./game-room.js";
-import { runAI } from "./ai-orchestrator.js";
+import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3060,12 +3060,7 @@ export default {
       const snapshot = await getSnapshot(env.Allcore_Baza_dannih);
 
       const workersAI = !!env.Imperator;
-      const aiFallbackConfigured = !!(
-        typeof env.AI_FALLBACK_API_KEY === "string" &&
-        env.AI_FALLBACK_API_KEY.trim() &&
-        typeof env.AI_FALLBACK_MODEL === "string" &&
-        env.AI_FALLBACK_MODEL.trim()
-      );
+      const aiFallbackConfigured = isFallbackConfigured(env);
       const ready = snapshot.database_connected && workersAI;
 
       return json({

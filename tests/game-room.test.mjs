@@ -160,3 +160,27 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
   assert.equal(state.virus_events.some(event => event.type === "virus_created"), true);
   room.stopSimulationLoop();
 });
+
+
+test("GameRoom ejects a moving server-owned mass pellet and charges the source cell", async () => {
+  const now = Date.now();
+  const { room, sockets, data } = createRoom([
+    makePlayer("ejector", 100, 500, 500)
+  ], now);
+  const player = sockets[0].attachment;
+  player.last_input_at = now - 1000;
+  sockets[0].serializeAttachment(player);
+
+  await room.processWebSocketMessage(sockets[0], JSON.stringify({
+    type: "eject",
+    dx: 1,
+    dy: 0
+  }));
+
+  const pellets = data.get("pellets");
+  const ejected = pellets.find(pellet => pellet.kind === "ejected");
+  assert.ok(ejected);
+  assert.equal(ejected.vx, 280);
+  assert.equal(sockets[0].attachment.mass, 95);
+  room.stopSimulationLoop();
+});

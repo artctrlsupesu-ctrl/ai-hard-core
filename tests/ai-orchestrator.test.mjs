@@ -183,3 +183,36 @@ test("runAI records a failover event in CoreLogs without storing credentials", a
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("runAI redacts credentials from persisted provider failure details", async () => {
+  const writes = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("rate limited", { status: 429 });
+  const db = {
+    prepare() {
+      return {
+        bind(...values) {
+          writes.push(values);
+          return { async run() { return { success: true }; } };
+        }
+      };
+    }
+  };
+  try {
+    await assert.rejects(
+      runAI({
+        Imperator: { async run() { throw new Error("Bearer primary-secret-value"); } },
+        AI_FALLBACK_API_KEY: "fallback-secret-value",
+        AI_FALLBACK_MODEL: "deputy-model",
+        Allcore_Baza_dannih: db
+      }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] }),
+      /Both primary and fallback AI providers are unavailable/
+    );
+    assert.equal(writes.length, 1);
+    assert.doesNotMatch(writes[0][3], /primary-secret-value|fallback-secret-value/);
+    assert.match(writes[0][3], /Bearer \\[redacted\\]/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

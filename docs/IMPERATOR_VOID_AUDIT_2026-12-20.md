@@ -114,7 +114,7 @@ PR #41 `Fix mobile movement release and game canvas flicker` відкритий 
 - Cloudflare Pages preview: success;
 - Cloudflare Workers build: failure.
 
-PR не вважається повністю перевіреним, а його зміни не слід зливати до з'ясування причини Workers build failure. Pages preview успіх не доводить коректність Worker.
+PR не вважається повністю перевіреним. Ймовірна причина Workers build failure вже звужена: Worker validation workflow також запускається для PR до `feat/void-space-miniapp`, але Pages-гілка не містить `wrangler.toml`, `wrangler.jsonc` або `game-room.js`, які є в активній Worker-гілці. Команда `wrangler deploy --dry-run` у такому checkout не має потрібної конфігурації/класу Durable Object. Це сильна гіпотеза з підтвердженої різниці дерев, але точний Cloudflare build log недоступний у GitHub-виводі, тому остаточну причину треба підтвердити в Cloudflare build logs. Pages preview успіх не доводить коректність Worker.
 
 ## 7. Межі та наступні етапи
 

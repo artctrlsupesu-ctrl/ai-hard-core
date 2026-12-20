@@ -111,3 +111,12 @@ test("VOID exposes separate split and eject actions and renders authoritative ce
   assert.match(source, /player\.cells=smoothCells/);
   assert.match(source, /p\.cells\|\|\[\]/);
 });
+
+
+test("VOID renders server-provided virus hazards in the game and minimap", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
+  assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
+  assert.match(source, /function drawVirus/);
+  assert.match(source, /for\(const v of viruses\)dot/);
+});

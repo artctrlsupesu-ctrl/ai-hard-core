@@ -329,6 +329,7 @@ export class GameRoom {
     }
     if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
+    await this.persistConnectedPlayers(now);
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
@@ -791,9 +792,16 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
+    if (data.type === "leave") {
+      player.leaving = true;
+      socket.serializeAttachment(player);
+      await this.remove(socket);
+      try { socket.close(1000, "Player left"); } catch {}
+      return;
+    }
     if (!this.roundEndsAt) {
       const persistedStart = await this.ctx.storage.get("round_started_at");
       if (Number.isFinite(persistedStart)) {
@@ -923,19 +931,33 @@ export class GameRoom {
   async remove(socket) {
     let player;
     try { player = socket.deserializeAttachment(); } catch { return; }
-    if (!player || !player.id) return;
+    if (!player || !player.id || player.removed === true) return;
+    const now = Date.now();
+    if (player.leaving === true) {
+      await this.ctx.storage.delete("player_state:" + player.id);
+    } else {
+      try { await this.persistPlayerState(player, now); }
+      catch (error) { console.error("Disconnect state save failed:", error); }
+    }
+    player.removed = true;
+    socket.serializeAttachment(player);
     this.broadcast({ type: "player_left", user_id: player.id }, socket);
     const remaining = this.getPlayers().filter(item => item.id !== player.id);
     const bots = await this.getBots(remaining.length);
     if (!remaining.length) {
       this.stopSimulationLoop();
-      await this.ctx.storage.put("round_started_at", null);
-      await this.ctx.storage.put("admin_bots_override", null);
-      await this.ctx.storage.put("ai_bots", []);
+      if (player.leaving === true) {
+        await this.ctx.storage.put("round_started_at", null);
+        await this.ctx.storage.put("room_empty_at", null);
+        await this.ctx.storage.put("admin_bots_override", null);
+        await this.ctx.storage.put("ai_bots", []);
+      } else {
+        await this.ctx.storage.put("room_empty_at", now);
+      }
     }
     this.broadcast({
       type: "state",
-      server_time: Date.now(),
+      server_time: now,
       players: [...remaining, ...bots],
       bot_count: bots.length,
       real_player_count: remaining.length,

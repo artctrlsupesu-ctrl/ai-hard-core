@@ -16,6 +16,7 @@ on:
           - feat/void-space-miniapp
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
   issues: write
@@ -115,8 +116,27 @@ jobs:
               'Не змінюй main, не зливай PR, не вигадуй результати тестів і не заявляй про виправлення без підтвердженого GitHub-результату.'
             ].join('\n');
 
-            // The Worker deploy and this push-triggered audit run in parallel.
-            // Wait until the new Worker version is live before invoking its tools.
+            // The Worker deployment and this audit workflow start in parallel.
+            // Wait for the deployment of this exact commit, not merely a matching API version.
+            if (context.eventName === 'push' && branch === 'feat/imperator-ai-worker-team') {
+              let deployment = null;
+              for (let attempt = 0; attempt < 24; attempt++) {
+                const { data } = await github.rest.actions.listWorkflowRuns({
+                  ...context.repo,
+                  workflow_id: 459944004,
+                  head_sha: sha,
+                  event: 'push',
+                  per_page: 10
+                });
+                deployment = (data.workflow_runs || []).find(run => run.head_sha === sha) || null;
+                if (deployment && deployment.status === 'completed') break;
+                await new Promise(resolve => setTimeout(resolve, 5000));
+              }
+              if (!deployment || deployment.status !== 'completed' || deployment.conclusion !== 'success') {
+                throw new Error('Cloudflare Worker deployment for commit ' + sha + ' did not complete successfully.');
+              }
+            }
+
             let workerReady = false;
             for (let attempt = 0; attempt < 18; attempt++) {
               try {

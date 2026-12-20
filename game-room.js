@@ -1,4 +1,4 @@
-import { ensureNewPlayerEconomy } from "./game-economy.js";
+import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
@@ -281,6 +281,25 @@ export class GameRoom {
     }
 
     const pvpEvents = resolvePlayerAbsorption(activePlayers);
+    if (pvpEvents.length) {
+      const db = this.env.Allcore_Baza_dannih;
+      if (db) {
+        const statDate = getKyivDateKey();
+        for (const event of pvpEvents) {
+          try {
+            await db.prepare(`
+              INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten, mass_gained)
+              VALUES (?, ?, 1, ?)
+              ON CONFLICT(user_id, stat_date) DO UPDATE SET
+                players_eaten = VoidDailyStats.players_eaten + 1,
+                mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
+            `).bind(String(event.eater_id), statDate, Number(event.mass_gained) || 0).run();
+          } catch (error) {
+            console.error("Daily PvP stat update failed:", error);
+          }
+        }
+      }
+    }
     for (const player of activePlayers) {
       if (player.eliminated === true) {
         player.mass = 0;
@@ -501,6 +520,16 @@ export class GameRoom {
         )
       `).run();
       await ensureNewPlayerEconomy(db, player.id, player.name);
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidDailyStats (
+          user_id TEXT NOT NULL,
+          stat_date TEXT NOT NULL,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          players_eaten INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(user_id, stat_date)
+        )
+      `).run();
     }
     await db.prepare(`
       INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
@@ -513,6 +542,14 @@ export class GameRoom {
         mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
         updated_at = CURRENT_TIMESTAMP
     `).bind(player.id, player.name, count, count * 2, count, count * 0.16).run();
+    const statDate = getKyivDateKey();
+    await db.prepare(`
+      INSERT INTO VoidDailyStats (user_id, stat_date, pellets_collected, mass_gained)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id, stat_date) DO UPDATE SET
+        pellets_collected = VoidDailyStats.pellets_collected + excluded.pellets_collected,
+        mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
+    `).bind(player.id, statDate, count, count * 0.16).run();
     return await db.prepare(`
       SELECT display_name, xp, coins, pellets_collected, mass_gained
       FROM VoidPlayerProfiles WHERE user_id = ?
@@ -565,6 +602,16 @@ export class GameRoom {
             quantity INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY(user_id, resource_key)
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidDailyStats (
+            user_id TEXT NOT NULL,
+            stat_date TEXT NOT NULL,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            players_eaten INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(user_id, stat_date)
           )
         `).run();
         const playerDisplayName = safeName(identity.name) || "Pilot";

@@ -29,15 +29,16 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii.
 - Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
 - Speed decreases with the square root of cell mass; temporary speed boost uses the existing 1.25 multiplier.
+- The room seeds 12 green virus hazards. A cell with mass 125 or more that collides with a virus is split into up to 8 fragments (subject to the 16-cell cap); smaller cells can use the virus as cover.
+- Ejected mass travels server-side. Seven ejected pellets fed into a virus create another virus, up to a room cap of 20.
 - These are VOID's initial balance constants, not claims about the reference game's source formulas.
 
 ## Next mechanics stages
 
-1. Add virus entities, mass feeding into viruses, and server-side virus splitting.
-2. Add ejected-mass collision/feeding rules and booster cooldowns.
-3. Add client rendering for multiple cells and split/eject controls.
-4. Add spatial partitioning and load tests for the 32-player room limit.
-5. Tune mass decay, progression, and rewards only after telemetry and playtesting.
+1. Add virus and ejected-mass rendering to the Mini App.
+2. Add booster cooldowns and server-authoritative booster effects.
+3. Add spatial partitioning and load tests for the 32-player room limit.
+4. Tune mass decay, progression, and rewards only after telemetry and playtesting.
 
 ## Sources
 

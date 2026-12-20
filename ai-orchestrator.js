@@ -105,6 +105,7 @@ export function isFallbackConfigured(env) {
 
 function hasUsableResponse(result) {
   if (!result || typeof result !== "object") return false;
+  if (Array.isArray(result.tool_calls) && result.tool_calls.length > 0) return true;
   if (Array.isArray(result.choices) && result.choices.length > 0) {
     const message = result.choices[0]?.message;
     return !!message && (

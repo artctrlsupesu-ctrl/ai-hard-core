@@ -148,3 +148,16 @@ test("VOID has eleven functional global navigation sections", () => {
   assert.match(source, /async function claimQuest/);
   assert.match(source, /async function claimDailyReward/);
 });
+
+
+test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function spawnDynamicJoystick/);
+  assert.match(source, /e\.clientX>innerWidth\*\.25/);
+  assert.match(source, /e\.clientY<innerHeight\*\.5/);
+  assert.match(source, /joy\.classList\.add\('visible'\)/);
+  assert.match(source, /joy\.classList\.remove\('visible'\)/);
+  assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
+  assert.match(html, /\.joystick\.visible/);
+  assert.match(html, /touch-action:none/);
+});

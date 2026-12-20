@@ -255,7 +255,8 @@ export class GameRoom {
       let gained = 0;
       let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
-        const radius = cellRadius(cell.mass);
+        const baseRadius = cellRadius(cell.mass);
+        const radius = baseRadius * (Number(player.pellet_magnet_until) > now ? 1.2 : 1);
         for (let index = pellets.length - 1; index >= 0; index--) {
           const pellet = pellets[index];
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
@@ -530,6 +531,8 @@ export class GameRoom {
 
     let initialMass = 10;
     let speedBoostUntil = 0;
+    let pelletMagnetUntil = 0;
+    let ejectEfficiencyUntil = 0;
     const db = this.env.Allcore_Baza_dannih;
     if (db) {
       try {
@@ -539,9 +542,20 @@ export class GameRoom {
           next_round_mass INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosterEffects (
+          user_id TEXT PRIMARY KEY,
+          pellet_magnet_until INTEGER NOT NULL DEFAULT 0,
+          eject_efficiency_until INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
         const boosts = await db.prepare(`SELECT speed_boost_until, next_round_mass
           FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first();
+        const effects = await db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until
+          FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first();
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
+        pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
+        ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
         const storedMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
         if (storedMass > 10) {
           const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
@@ -571,6 +585,8 @@ export class GameRoom {
       color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
       is_owner: identity.is_owner === true,
       speed_boost_until: speedBoostUntil,
+      pellet_magnet_until: pelletMagnetUntil,
+      eject_efficiency_until: ejectEfficiencyUntil,
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,
@@ -695,7 +711,8 @@ export class GameRoom {
       const cells = ensurePlayerCells(player);
       const primary = cells.reduce((largest, cell) =>
         !largest || cell.mass > largest.mass ? cell : largest, null);
-      if (!primary || primary.mass < 15 || magnitude < 0.001) return;
+      const ejectCost = Number(player.eject_efficiency_until) > now ? 3 : 5;
+      if (!primary || primary.mass < ejectCost + 10 || magnitude < 0.001) return;
       const pellets = await this.getPellets();
       const nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
       const nx = dx / magnitude;
@@ -706,13 +723,13 @@ export class GameRoom {
         x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
         y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
         r: 6,
-        mass: 5,
+        mass: ejectCost,
         color: player.color,
         kind: "ejected",
         vx: nx * GAMEPLAY_CONFIG.ejectedMassSpeed,
         vy: ny * GAMEPLAY_CONFIG.ejectedMassSpeed
       });
-      primary.mass -= 5;
+      primary.mass -= ejectCost;
       syncPlayerTotals(player);
       player.last_input_at = now;
       socket.serializeAttachment(player);

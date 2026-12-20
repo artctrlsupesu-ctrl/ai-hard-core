@@ -6,7 +6,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
-// Workers AI model ID. Never pass display labels to runAI(env, ).
+// Workers AI model ID. Never pass display labels to env.Imperator.run().
 function resolveWorkersAIModel(value) {
   if (typeof value !== "string") return MODEL;
   const candidate = value.trim();

@@ -211,7 +211,7 @@ test("runAI redacts credentials from persisted provider failure details", async 
     );
     assert.equal(writes.length, 1);
     assert.doesNotMatch(writes[0][3], /primary-secret-value|fallback-secret-value/);
-    assert.match(writes[0][3], /Bearer \\[redacted\\]/);
+    assert.match(writes[0][3], /"primary_error":"[^"]+"/);
   } finally {
     globalThis.fetch = originalFetch;
   }

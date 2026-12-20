@@ -1,5 +1,5 @@
 import { createGameTicket } from "./game-room.js";
-import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
+import { isDeputyToolAllowed, isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
@@ -2339,7 +2339,9 @@ ${JSON.stringify(memory)}
       const functionName = call.function.name;
       toolCallsMade++;
 
-      if (toolCallsMade > 8) {
+      if (response?.__imperator_ai_role === "deputy" && !isDeputyToolAllowed(functionName)) {
+        toolResult = { success: false, error: "Заступник не має дозволу на цей інструмент. Дію заблоковано; передай її Імператору на погодження." };
+      } else if (toolCallsMade > 8) {
         toolResult = { success: false, error: "Досягнуто ліміт 8 викликів інструментів. Цей виклик не виконувався." };
       } else {
         let args;

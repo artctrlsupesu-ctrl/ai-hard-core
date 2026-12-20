@@ -1,0 +1,35 @@
+export const PLAYER_RECOVERY_TTL_MS = 60_000;
+
+export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()) {
+  if (!saved || typeof saved !== "object") return false;
+  if (!saved.id || saved.leaving === true) return false;
+  if (!Number.isFinite(saved.saved_at) || !Number.isFinite(roundStartedAt)) return false;
+  const age = now - saved.saved_at;
+  return age >= 0 && age <= PLAYER_RECOVERY_TTL_MS &&
+    saved.round_started_at === roundStartedAt;
+}
+
+export function createRecoverablePlayerState(player, roundStartedAt, savedAt = Date.now()) {
+  return {
+    id: String(player.id),
+    name: String(player.name || "Pilot"),
+    x: Number(player.x) || 0,
+    y: Number(player.y) || 0,
+    mass: Math.max(0, Number(player.mass) || 0),
+    color: String(player.color || "#73dfff"),
+    speed_boost_until: Number(player.speed_boost_until) || 0,
+    pellet_magnet_until: Number(player.pellet_magnet_until) || 0,
+    eject_efficiency_until: Number(player.eject_efficiency_until) || 0,
+    cells: Array.isArray(player.cells) ? player.cells.map(cell => ({
+      ...cell,
+      vx: 0,
+      vy: 0
+    })) : [],
+    eliminated: player.eliminated === true,
+    eliminated_at: Number(player.eliminated_at) || 0,
+    respawn_at: Number(player.respawn_at) || 0,
+    cell_sequence: Number(player.cell_sequence) || 0,
+    round_started_at: roundStartedAt,
+    saved_at: savedAt
+  };
+}

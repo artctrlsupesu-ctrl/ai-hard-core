@@ -1,4 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { PLAYER_RECOVERY_TTL_MS, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
@@ -90,6 +91,7 @@ export class GameRoom {
     this.roundEndsAt = null;
     this.simulationTimer = null;
     this.lastSimulationAt = 0;
+    this.lastPlayerPersistAt = 0;
   }
 
   runSerial(task) {
@@ -327,6 +329,7 @@ export class GameRoom {
     }
     if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
+    await this.persistConnectedPlayers(now);
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
@@ -384,7 +387,7 @@ export class GameRoom {
   getPlayers() {
     return this.ctx.getWebSockets().map(socket => {
       try { return socket.deserializeAttachment(); } catch { return null; }
-    }).filter(player => player && player.id);
+    }).filter(player => player && player.id && player.removed !== true);
   }
 
   async getBots(realPlayerCount = this.getPlayers().length) {
@@ -429,13 +432,43 @@ export class GameRoom {
   async getRoundTimes() {
     const now = Date.now();
     let startedAt = await this.ctx.storage.get("round_started_at");
+    const roomEmptyAt = await this.ctx.storage.get("room_empty_at");
+    if (Number.isFinite(roomEmptyAt) && now - roomEmptyAt > PLAYER_RECOVERY_TTL_MS) {
+      startedAt = null;
+      await this.ctx.storage.put("round_started_at", null);
+      await this.ctx.storage.put("room_empty_at", null);
+      await this.ctx.storage.put("ai_bots", []);
+    }
     if (!Number.isFinite(startedAt) || startedAt + ROUND_DURATION_MS <= now) {
       startedAt = now;
       await this.ctx.storage.put("round_started_at", startedAt);
     }
+    await this.ctx.storage.put("room_empty_at", null);
     this.roundStartedAt = startedAt;
     this.roundEndsAt = startedAt + ROUND_DURATION_MS;
     return { round_started_at: startedAt, round_ends_at: this.roundEndsAt };
+  }
+
+  async persistPlayerState(player, now = Date.now()) {
+    if (!player?.id || player.leaving === true) {
+      if (player?.id) await this.ctx.storage.delete("player_state:" + player.id);
+      return;
+    }
+    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(roundStartedAt)) return;
+    await this.ctx.storage.put(
+      "player_state:" + player.id,
+      createRecoverablePlayerState(player, roundStartedAt, now)
+    );
+  }
+
+  async persistConnectedPlayers(now = Date.now()) {
+    if (now - this.lastPlayerPersistAt < 5000) return;
+    this.lastPlayerPersistAt = now;
+    for (const player of this.getPlayers()) {
+      try { await this.persistPlayerState(player, now); }
+      catch (error) { console.error("Player recovery snapshot failed:", error); }
+    }
   }
 
   async finishRound() {
@@ -573,11 +606,19 @@ export class GameRoom {
     }
 
     const userId = String(identity.user_id);
-    const players = this.getPlayers();
+    let players = this.getPlayers();
+    for (const existingSocket of this.ctx.getWebSockets()) {
+      const existingPlayer = existingSocket.deserializeAttachment();
+      if (existingPlayer?.id === userId && existingPlayer.removed !== true) {
+        await this.remove(existingSocket);
+        try { existingSocket.close(4001, "Session replaced by reconnect"); } catch {}
+      }
+    }
+    players = this.getPlayers();
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
-    if (players.some(player => player.id === userId)) return new Response("Already connected", { status: 409 });
 
     let initialMass = 10;
+    let nextRoundMass = 10;
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
@@ -637,13 +678,7 @@ export class GameRoom {
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
         ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
-        const storedMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
-        if (storedMass > 10) {
-          const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
-            SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = ? AND next_round_mass = ?`).bind(userId, storedMass).run();
-          if (consumed.meta?.changes === 1) initialMass = storedMass;
-        }
+        nextRoundMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
       } catch (e) {
         console.error("Game room booster load failed:", e);
       }
@@ -652,39 +687,66 @@ export class GameRoom {
     const pellets = await this.getPellets();
     const viruses = await this.getViruses();
     const round = await this.getRoundTimes();
+    const savedState = await this.ctx.storage.get("player_state:" + userId);
+    const restored = isRecoverablePlayerState(savedState, round.round_started_at, Date.now());
+    if (restored) {
+      initialMass = Math.max(0, Number(savedState.mass) || 0);
+      await this.ctx.storage.delete("player_state:" + userId);
+    } else {
+      if (savedState) await this.ctx.storage.delete("player_state:" + userId);
+      if (nextRoundMass > 10 && db) {
+        const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
+          SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND next_round_mass = ?`).bind(userId, nextRoundMass).run();
+        if (Number(consumed.meta?.changes) === 1) initialMass = nextRoundMass;
+      }
+    }
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     const spawnX = 1300 + (Math.random() - 0.5) * 240;
     const spawnY = 900 + (Math.random() - 0.5) * 240;
+    const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
+    const playerX = restored ? Number(savedState.x) : spawnX;
+    const playerY = restored ? Number(savedState.y) : spawnY;
+    const playerColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
+    const playerCells = restored && Array.isArray(savedState.cells)
+      ? savedState.cells.map(cell => ({ ...cell, vx: 0, vy: 0 }))
+      : [{
+          id: userId + ":0",
+          x: playerX,
+          y: playerY,
+          mass: initialMass,
+          color: playerColor,
+          vx: 0,
+          vy: 0,
+          merge_ready_at: 0
+        }];
     const player = {
       id: userId,
       name: safeName(identity.name) || "Pilot",
-      x: spawnX,
-      y: spawnY,
+      x: playerX,
+      y: playerY,
       mass: initialMass,
-      color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
+      color: playerColor,
       is_owner: identity.is_owner === true,
-      speed_boost_until: speedBoostUntil,
-      pellet_magnet_until: pelletMagnetUntil,
-      eject_efficiency_until: ejectEfficiencyUntil,
+      speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),
+      pellet_magnet_until: Math.max(pelletMagnetUntil, restored ? Number(savedState.pellet_magnet_until) || 0 : 0),
+      eject_efficiency_until: Math.max(ejectEfficiencyUntil, restored ? Number(savedState.eject_efficiency_until) || 0 : 0),
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,
       input_dy: 0,
       input_boost: false,
       input_updated_at: Date.now(),
-      cells: [{
-        id: userId + ":0",
-        x: spawnX,
-        y: spawnY,
-        mass: initialMass,
-        color: ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5],
-        vx: 0,
-        vy: 0,
-        merge_ready_at: 0
-      }]
+      cells: playerCells,
+      eliminated: restored && savedState.eliminated === true,
+      eliminated_at: restored ? Number(savedState.eliminated_at) || 0 : 0,
+      respawn_at: restored ? Number(savedState.respawn_at) || 0 : 0,
+      cell_sequence: restored ? Number(savedState.cell_sequence) || 0 : 0,
+      reconnected: restored
     };
+    if (restored && player.cells.length && player.eliminated !== true) syncPlayerTotals(player);
 
     server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server);
@@ -699,7 +761,8 @@ export class GameRoom {
       ...round,
       bot_count: bots.length,
       real_player_count: players.length + 1,
-      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
+      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true,
+      reconnected: restored
     }));
     this.broadcast({ type: "player_joined", player }, server);
     this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);
@@ -730,9 +793,16 @@ export class GameRoom {
       if (raw.length > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
+    if (data.type === "leave") {
+      player.leaving = true;
+      socket.serializeAttachment(player);
+      await this.remove(socket);
+      try { socket.close(1000, "Player left"); } catch {}
+      return;
+    }
     if (!this.roundEndsAt) {
       const persistedStart = await this.ctx.storage.get("round_started_at");
       if (Number.isFinite(persistedStart)) {
@@ -862,19 +932,33 @@ export class GameRoom {
   async remove(socket) {
     let player;
     try { player = socket.deserializeAttachment(); } catch { return; }
-    if (!player || !player.id) return;
+    if (!player || !player.id || player.removed === true) return;
+    const now = Date.now();
+    if (player.leaving === true) {
+      await this.ctx.storage.delete("player_state:" + player.id);
+    } else {
+      try { await this.persistPlayerState(player, now); }
+      catch (error) { console.error("Disconnect state save failed:", error); }
+    }
+    player.removed = true;
+    socket.serializeAttachment(player);
     this.broadcast({ type: "player_left", user_id: player.id }, socket);
     const remaining = this.getPlayers().filter(item => item.id !== player.id);
     const bots = await this.getBots(remaining.length);
     if (!remaining.length) {
       this.stopSimulationLoop();
-      await this.ctx.storage.put("round_started_at", null);
-      await this.ctx.storage.put("admin_bots_override", null);
-      await this.ctx.storage.put("ai_bots", []);
+      if (player.leaving === true) {
+        await this.ctx.storage.put("round_started_at", null);
+        await this.ctx.storage.put("room_empty_at", null);
+        await this.ctx.storage.put("admin_bots_override", null);
+        await this.ctx.storage.put("ai_bots", []);
+      } else {
+        await this.ctx.storage.put("room_empty_at", now);
+      }
     }
     this.broadcast({
       type: "state",
-      server_time: Date.now(),
+      server_time: now,
       players: [...remaining, ...bots],
       bot_count: bots.length,
       real_player_count: remaining.length,

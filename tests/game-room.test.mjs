@@ -200,3 +200,47 @@ test("reabsorbing ejected mass restores its full mass value without a pellet rew
   assert.equal(sockets[0].attachment.mass, 105);
   room.stopSimulationLoop();
 });
+
+
+test("unexpected disconnect stores a short-lived server-authoritative player snapshot", async () => {
+  const { room, sockets, data } = createRoom([
+    makePlayer("recoverable", 45, 700, 800)
+  ]);
+  await room.remove(sockets[0]);
+  const snapshot = data.get("player_state:recoverable");
+  assert.ok(snapshot);
+  assert.equal(snapshot.mass, 45);
+  assert.equal(snapshot.x, 700);
+  assert.equal(snapshot.y, 800);
+  assert.equal(snapshot.round_started_at, 9000);
+  assert.equal(sockets[0].attachment.removed, true);
+  assert.ok(Number.isFinite(data.get("room_empty_at")));
+  room.stopSimulationLoop();
+});
+
+test("explicit leave deletes recovery snapshot and closes an empty round", async () => {
+  const { room, sockets, data } = createRoom([
+    makePlayer("leaving", 25, 400, 500)
+  ]);
+  const player = sockets[0].attachment;
+  player.leaving = true;
+  sockets[0].serializeAttachment(player);
+  await room.remove(sockets[0]);
+  assert.equal(data.has("player_state:leaving"), false);
+  assert.equal(data.get("round_started_at"), null);
+  assert.equal(data.get("room_empty_at"), null);
+  room.stopSimulationLoop();
+});
+
+
+test("an empty room starts a fresh round after the sixty-second recovery window", async () => {
+  const now = Date.now();
+  const { room, data } = createRoom([]);
+  data.set("round_started_at", now - 200_000);
+  data.set("room_empty_at", now - 60_001);
+  const round = await room.getRoundTimes();
+  assert.ok(round.round_started_at >= now);
+  assert.equal(data.get("room_empty_at"), null);
+  assert.deepEqual(data.get("ai_bots"), []);
+  room.stopSimulationLoop();
+});

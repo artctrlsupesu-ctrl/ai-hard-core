@@ -5,7 +5,10 @@ import {
   ECONOMY_CONFIG,
   GAME_SHOP_ITEMS,
   ensureNewPlayerEconomy,
-  withGoldAlias
+  withGoldAlias,
+  QUEST_CONFIG,
+  getDailyQuestProgress,
+  getKyivDateKey
 } from "../game-economy.js";
 
 test("new player economy starts with exactly 1000 gold and no more than five common resources each", () => {
@@ -86,4 +89,24 @@ test("profile exposes a gold alias without breaking legacy coins consumers", () 
   assert.equal(profile.coins, 725);
   assert.equal(profile.gold, 725);
   assert.equal(withGoldAlias(null), null);
+});
+
+
+test("daily quest progress is capped, claimable once, and uses configured rewards", () => {
+  const progress = getDailyQuestProgress({
+    pellets_collected: 25,
+    mass_gained: 7.5,
+    players_eaten: 1
+  }, ["growth"]);
+  assert.equal(progress.length, 3);
+  assert.equal(progress.find(item => item.id === "scavenger").claimable, true);
+  assert.equal(progress.find(item => item.id === "scavenger").progress, 20);
+  assert.equal(progress.find(item => item.id === "growth").claimed, true);
+  assert.equal(progress.find(item => item.id === "growth").claimable, false);
+  assert.equal(progress.find(item => item.id === "predator").rewardGold, 40);
+  assert.equal(QUEST_CONFIG.dailyRewardGold, 50);
+});
+
+test("daily quest date key follows Kyiv local calendar", () => {
+  assert.equal(getKyivDateKey(new Date("2026-12-20T12:00:00.000Z")), "2026-12-20");
 });

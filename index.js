@@ -1,7 +1,7 @@
 import { createGameTicket } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, ensureNewPlayerEconomy, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3020,6 +3020,42 @@ function detectFileMetadata(bytes,fileName,options={}) {
 }
 
 // --------------------------------------------------
+// DAILY GAME ECONOMY
+// --------------------------------------------------
+
+async function ensureVoidDailyTables(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS VoidDailyStats (
+      user_id TEXT NOT NULL,
+      stat_date TEXT NOT NULL,
+      pellets_collected INTEGER NOT NULL DEFAULT 0,
+      mass_gained REAL NOT NULL DEFAULT 0,
+      players_eaten INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(user_id, stat_date)
+    )
+  `).run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS VoidQuestClaims (
+      user_id TEXT NOT NULL,
+      claim_date TEXT NOT NULL,
+      quest_id TEXT NOT NULL,
+      reward_gold INTEGER NOT NULL,
+      claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(user_id, claim_date, quest_id)
+    )
+  `).run();
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS VoidDailyClaims (
+      user_id TEXT NOT NULL,
+      claim_date TEXT NOT NULL,
+      reward_gold INTEGER NOT NULL,
+      claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(user_id, claim_date)
+    )
+  `).run();
+}
+
+// --------------------------------------------------
 // MAIN WORKER
 // --------------------------------------------------
 
@@ -3137,6 +3173,132 @@ export default {
       const id = env.GAME_ROOMS.idFromName(room);
       const stub = env.GAME_ROOMS.get(id);
       return stub.fetch(request);
+    }
+
+    if (path === "/game/quests" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
+        )`).run();
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        await ensureVoidDailyTables(db);
+        const date = getKyivDateKey();
+        const [stats, claims] = await Promise.all([
+          db.prepare(`SELECT pellets_collected, mass_gained, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first(),
+          db.prepare(`SELECT quest_id FROM VoidQuestClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).all()
+        ]);
+        const claimedIds = (claims.results || []).map(item => item.quest_id);
+        return json({
+          success: true,
+          date,
+          quests: getDailyQuestProgress(stats || {}, claimedIds),
+          stats: stats || { pellets_collected: 0, mass_gained: 0, players_eaten: 0 },
+          daily_reward_gold: QUEST_CONFIG.dailyRewardGold
+        });
+      } catch (e) {
+        console.error("Daily quest load failed:", e);
+        return error("Could not load daily quests.", 500);
+      }
+    }
+
+    if (path === "/game/claim-quest" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      const quest = QUEST_CONFIG.dailyQuests.find(item => item.id === body?.quest_id);
+      if (!quest) return error("Unknown daily quest.", 404);
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
+        )`).run();
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        await ensureVoidDailyTables(db);
+        const date = getKyivDateKey();
+        const stats = await db.prepare(`SELECT pellets_collected, mass_gained, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first();
+        const claims = await db.prepare(`SELECT quest_id FROM VoidQuestClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).all();
+        const progress = getDailyQuestProgress(stats || {}, (claims.results || []).map(item => item.quest_id));
+        const current = progress.find(item => item.id === quest.id);
+        if (!current?.claimable) return error(current?.claimed ? "Quest reward already claimed." : "Quest is not complete yet.", 409);
+        const inserted = await db.prepare(`INSERT OR IGNORE INTO VoidQuestClaims (user_id, claim_date, quest_id, reward_gold) VALUES (?, ?, ?, ?)`).bind(userId, date, quest.id, quest.rewardGold).run();
+        if (Number(inserted?.meta?.changes) !== 1) return error("Quest reward already claimed.", 409);
+        await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(quest.rewardGold, userId).run();
+        const profile = await db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first();
+        return json({ success: true, quest_id: quest.id, reward_gold: quest.rewardGold, profile: withGoldAlias(profile) });
+      } catch (e) {
+        console.error("Daily quest claim failed:", e);
+        return error("Could not claim quest reward.", 500);
+      }
+    }
+
+    if (path === "/game/rewards" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
+        )`).run();
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        await ensureVoidDailyTables(db);
+        const date = getKyivDateKey();
+        let claimed = false;
+        if (body?.action === "claim_daily") {
+          const inserted = await db.prepare(`INSERT OR IGNORE INTO VoidDailyClaims (user_id, claim_date, reward_gold) VALUES (?, ?, ?)`).bind(userId, date, QUEST_CONFIG.dailyRewardGold).run();
+          if (Number(inserted?.meta?.changes) !== 1) return error("Daily reward already claimed.", 409);
+          await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(QUEST_CONFIG.dailyRewardGold, userId).run();
+          claimed = true;
+        }
+        const [claim, profile] = await Promise.all([
+          db.prepare(`SELECT claim_date FROM VoidDailyClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).first(),
+          db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first()
+        ]);
+        return json({
+          success: true,
+          date,
+          claimed: !!claim,
+          reward_gold: QUEST_CONFIG.dailyRewardGold,
+          profile: withGoldAlias(profile)
+        });
+      } catch (e) {
+        console.error("Daily reward request failed:", e);
+        return error("Could not load or claim daily reward.", 500);
+      }
     }
 
     if (path === "/game/profile" && method === "POST") {

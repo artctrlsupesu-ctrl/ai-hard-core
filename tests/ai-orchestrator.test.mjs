@@ -146,3 +146,40 @@ test("runAI uses fallback when primary returns an empty response", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("runAI records a failover event in CoreLogs without storing credentials", async () => {
+  const writes = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    choices: [{ message: { role: "assistant", content: "recovered" } }]
+  }), { status: 200 });
+  const db = {
+    prepare(sql) {
+      assert.match(sql, /INSERT INTO CoreLogs/);
+      return {
+        bind(...values) {
+          writes.push(values);
+          return { async run() { return { success: true }; } };
+        }
+      };
+    }
+  };
+
+  try {
+    await runAI({
+      Imperator: { async run() { throw new Error("Primary unavailable."); } },
+      AI_FALLBACK_API_KEY: "must-not-be-logged",
+      AI_FALLBACK_MODEL: "deputy-model",
+      Allcore_Baza_dannih: db
+    }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] });
+
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0][0], "Imperator");
+    assert.equal(writes[0][1], "ai_provider_failover");
+    assert.match(writes[0][3], /"outcome":"success"/);
+    assert.doesNotMatch(writes[0][3], /must-not-be-logged/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

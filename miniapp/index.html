@@ -94,6 +94,10 @@
 #globalNav.bottomnav button.active{border-color:#72d9ff77;background:#12304a;color:#fff}
 @media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(1100px,calc(100% - 32px));transform:translateX(-50%);justify-content:space-between;overflow-x:visible}#globalNav.bottomnav button{flex:1 1 0;min-width:0;font-size:10px}}
 </style>
+<style>
+.questbar{height:7px;overflow:hidden;border-radius:99px;background:#132b40;margin:8px 0 12px}
+.questbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#36c8ff,#69ffc3)}
+</style>
 </head>
 <body>
 <canvas id="space"></canvas>
@@ -128,7 +132,7 @@ function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=screens.find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));}
 const show=id=>{if(id==='dev'&&!imperatorOwner){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='rating')loadLeaderboard();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
@@ -270,8 +274,9 @@ async function equipItem(itemId){
 async function loadPlayerProfile(){if(!tg?.initData){const el=$('#profileCard');if(el)el.textContent='Відкрий гру через Telegram.';return;}try{const r=await fetch(API_BASE+'/game/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});const d=await r.json();if(r.ok&&d.profile)showPlayerProfile(d.profile);}catch{}}
 function showPlayerProfile(p){
  const xp=Number(p.xp)||0,gold=Number(p.gold??p.coins)||0,pellets=Number(p.pellets_collected)||0,mass=Number(p.mass_gained)||0;
+ const safeName=String(p.display_name||'Pilot').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  $('#rewardHud').textContent='XP '+xp+' · ЗОЛОТО '+gold;
- const profile=$('#profileCard');if(profile)profile.innerHTML='<div class="gameitem"><b>'+String(p.display_name||'Pilot')+'</b><p>Пілот VOID · Рівень '+(1+Math.floor(xp/100))+'</p></div><div class="gameitem"><b>Золото · '+gold+'</b><p>Поточний баланс</p></div><div class="gameitem"><b>Зібрано частинок · '+pellets+'</b><p>Уся історія польотів</p></div><div class="gameitem"><b>Набрано маси · '+mass.toFixed(1)+'</b><p>Сумарний прогрес</p></div><div class="gameitem"><b>Досвід · '+xp+'</b><p>Рівень зростає кожні 100 XP</p></div>';
+ const profile=$('#profileCard');if(profile)profile.innerHTML='<div class="gameitem"><b>'+safeName+'</b><p>Пілот VOID · Рівень '+(1+Math.floor(xp/100))+'</p></div><div class="gameitem"><b>Золото · '+gold+'</b><p>Поточний баланс</p></div><div class="gameitem"><b>Зібрано частинок · '+pellets+'</b><p>Уся історія польотів</p></div><div class="gameitem"><b>Набрано маси · '+mass.toFixed(1)+'</b><p>Сумарний прогрес</p></div><div class="gameitem"><b>Досвід · '+xp+'</b><p>Рівень зростає кожні 100 XP</p></div>';
  const milestones=[{name:'Перші кроки',stat:pellets,target:10},{name:'Збирач',stat:pellets,target:100},{name:'Колекціонер',stat:pellets,target:500},{name:'Майстер зростання',stat:mass,target:100},{name:'Ветеран сектору',stat:xp,target:1000}];
  const achievements=$('#achievementList');if(achievements)achievements.innerHTML=milestones.map(item=>{const progress=Math.min(item.target,item.stat),done=progress>=item.target;return '<div class="gameitem"><b>'+(done?'✓ ':'○ ')+item.name+'</b><p>'+progress+' / '+item.target+'</p><div class="questbar"><i style="width:'+Math.round(progress/item.target*100)+'%"></i></div></div>';}).join('');
 }

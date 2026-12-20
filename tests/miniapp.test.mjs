@@ -186,3 +186,14 @@ test("VOID client retries dropped multiplayer sessions with bounded backoff and 
   assert.match(source, /data\.reconnected/);
   assert.match(source, /if\(userExit\)return/);
 });
+
+
+test("touch devices never reuse stale mouse aim and game canvas is opaque", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /mouseAimEnabled=window\.matchMedia/);
+  assert.match(source, /if\(!mouseAimEnabled&&e\.pointerType!=='mouse'\)return/);
+  assert.match(source, /mouseAimEnabled\?mouse\.x:0/);
+  assert.match(source, /mouseAimEnabled\?mouse\.y:0/);
+  assert.match(source, /ctx\.fillStyle='#050d1d'/);
+  assert.doesNotMatch(source, /rgba\(5,13,29,\.7\)/);
+});

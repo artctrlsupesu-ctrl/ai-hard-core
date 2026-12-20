@@ -57,8 +57,9 @@ export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAME
   const nx = dx / magnitude;
   const ny = dy / magnitude;
   let splitCount = 0;
+  const originalCellCount = cells.length;
 
-  for (let index = 0; index < cells.length && cells.length < config.maxCellsPerPlayer; index++) {
+  for (let index = 0; index < originalCellCount && cells.length < config.maxCellsPerPlayer; index++) {
     const cell = cells[index];
     if (cell.mass < config.minSplitMass) continue;
     const halfMass = cell.mass / 2;
@@ -67,7 +68,8 @@ export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAME
     const mergeReadyAt = now + config.mergeDelayMs;
     cell.mass = halfMass;
     cell.merge_ready_at = mergeReadyAt;
-    const sequence = splitCount + 1;
+    player.cell_sequence = (Number(player.cell_sequence) || 0) + 1;
+    const sequence = player.cell_sequence;
     cells.push({
       id: String(player.id) + ":" + now + ":" + sequence,
       x: Math.max(0, cell.x + nx * offset),
@@ -119,12 +121,14 @@ export function mergePlayerCells(player, now = Date.now()) {
       const distance = Math.hypot(a.x - b.x, a.y - b.y);
       const mergeDistance = (cellRadius(a.mass) + cellRadius(b.mass)) * 0.42;
       if (distance > mergeDistance) continue;
-      const totalMass = a.mass + b.mass;
-      a.x = (a.x * a.mass + b.x * b.mass) / totalMass;
-      a.y = (a.y * a.mass + b.y * b.mass) / totalMass;
+      const massA = a.mass;
+      const massB = b.mass;
+      const totalMass = massA + massB;
+      a.x = (a.x * massA + b.x * massB) / totalMass;
+      a.y = (a.y * massA + b.y * massB) / totalMass;
+      a.vx = ((a.vx || 0) * massA + (b.vx || 0) * massB) / totalMass;
+      a.vy = ((a.vy || 0) * massA + (b.vy || 0) * massB) / totalMass;
       a.mass = totalMass;
-      a.vx = ((a.vx || 0) * a.mass + (b.vx || 0) * b.mass) / totalMass;
-      a.vy = ((a.vy || 0) * a.mass + (b.vy || 0) * b.mass) / totalMass;
       cells.splice(j, 1);
       merged++;
     }

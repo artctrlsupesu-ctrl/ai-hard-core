@@ -5,6 +5,7 @@ import {
   movePlayerCells,
   resolvePlayerAbsorption,
   splitPlayerCells,
+  splitCellByVirus,
   syncPlayerTotals
 } from "./game-simulation.js";
 
@@ -182,7 +183,72 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    const viruses = await this.getViruses();
     let pelletsChanged = false;
+    let virusesChanged = false;
+    const virusEvents = [];
+
+    for (const pellet of pellets) {
+      if (pellet.kind !== "ejected") continue;
+      const vx = Number(pellet.vx) || 0;
+      const vy = Number(pellet.vy) || 0;
+      if (Math.abs(vx) + Math.abs(vy) < 0.1) continue;
+      pellet.x = clamp(pellet.x + vx * deltaSeconds, 3, WORLD.width - 3);
+      pellet.y = clamp(pellet.y + vy * deltaSeconds, 3, WORLD.height - 3);
+      const drag = Math.exp(-3.5 * deltaSeconds);
+      pellet.vx = vx * drag;
+      pellet.vy = vy * drag;
+      pelletsChanged = true;
+    }
+
+    for (let index = pellets.length - 1; index >= 0; index--) {
+      const pellet = pellets[index];
+      if (pellet.kind !== "ejected") continue;
+      const virus = viruses.find(item =>
+        Math.hypot(item.x - pellet.x, item.y - pellet.y) <= item.r + pellet.r
+      );
+      if (!virus) continue;
+      pellets.splice(index, 1);
+      pelletsChanged = true;
+      virus.feed_count = (Number(virus.feed_count) || 0) + 1;
+      virusesChanged = true;
+      if (virus.feed_count >= 7 && viruses.length < 20) {
+        const angle = Math.atan2(Number(pellet.vy) || 0, Number(pellet.vx) || 0);
+        const offset = virus.r * 2.2;
+        viruses.push({
+          id: viruses.reduce((max, item) => Math.max(max, item.id), 0) + 1,
+          x: clamp(virus.x + Math.cos(angle) * offset, 60, WORLD.width - 60),
+          y: clamp(virus.y + Math.sin(angle) * offset, 60, WORLD.height - 60),
+          r: 34,
+          feed_count: 0,
+          kind: "virus"
+        });
+        virus.feed_count = 0;
+        virusEvents.push({ type: "virus_created", virus_id: viruses[viruses.length - 1].id });
+      }
+    }
+
+    for (const player of activePlayers) {
+      const originalCellIds = ensurePlayerCells(player).map(cell => cell.id);
+      for (const cellId of originalCellIds) {
+        const cell = player.cells.find(item => item.id === cellId);
+        if (!cell || cell.mass < 125) continue;
+        const virus = viruses.find(item =>
+          Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r
+        );
+        if (!virus) continue;
+        const fragments = splitCellByVirus(player, cellId, virus, now);
+        if (fragments) {
+          virusEvents.push({
+            type: "virus_split",
+            player_id: player.id,
+            virus_id: virus.id,
+            fragments
+          });
+        }
+      }
+    }
+
     const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
@@ -235,6 +301,7 @@ export class GameRoom {
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
+    if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();
@@ -246,7 +313,9 @@ export class GameRoom {
         ...(pelletsChanged ? { pellets } : {}),
         bot_count: bots.length,
         real_player_count: statePlayers.length,
-        pvp_events: pvpEvents
+        pvp_events: pvpEvents,
+        viruses,
+        virus_events: virusEvents
       });
       this.lastBroadcastAt = now;
     }
@@ -612,7 +681,10 @@ export class GameRoom {
         x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
         y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
         r: 6,
-        color: player.color
+        color: player.color,
+        kind: "ejected",
+        vx: nx * 280,
+        vy: ny * 280
       });
       primary.mass -= 5;
       syncPlayerTotals(player);

@@ -1,11 +1,12 @@
 import { createGameTicket } from "./game-room.js";
+import { runAI } from "./ai-orchestrator.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
-// Workers AI model ID. Never pass display labels to env.Imperator.run().
+// Workers AI model ID. Never pass display labels to runAI(env, ).
 function resolveWorkersAIModel(value) {
   if (typeof value !== "string") return MODEL;
   const candidate = value.trim();
@@ -319,11 +320,7 @@ function extractAnswer(result) {
 }
 
 async function callAI(env, model, messages, maxTokens = 4096) {
-  if (!env.Imperator) {
-    throw new Error("Workers AI binding Imperator is missing.");
-  }
-
-  const result = await env.Imperator.run(resolveWorkersAIModel(model), {
+  const result = await runAI(env, resolveWorkersAIModel(model), {
     messages,
     reasoning_effort: "high",
     chat_template_kwargs: {
@@ -1844,7 +1841,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   const maxRounds = 3;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(resolveWorkersAIModel(model), {
+    const response = await runAI(env, resolveWorkersAIModel(model), {
       messages,
       tools: IMPERATOR_SPECIALIST_TOOLS,
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
@@ -1940,7 +1937,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
     }
   }
 
-  const finalResponse = await env.Imperator.run(resolveWorkersAIModel(model), {
+  const finalResponse = await runAI(env, resolveWorkersAIModel(model), {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
@@ -2264,7 +2261,7 @@ ${JSON.stringify(memory)}
   let requireToolChoice = requiresVerifiedToolUse;
 
   for (let round = 0; round < maxRounds; round++) {
-    const response = await env.Imperator.run(MODEL, {
+    const response = await runAI(env, MODEL, {
       messages,
       tools: availableTools,
       tool_choice: requireToolChoice ? "required" : "auto",
@@ -2402,7 +2399,7 @@ ${JSON.stringify(memory)}
     requireToolChoice = false;
   }
 
-  const finalResponse = await env.Imperator.run(MODEL, {
+  const finalResponse = await runAI(env, MODEL, {
     messages: [
       ...messages,
       { role: "user", content: "Підсумуй виконані виклики інструментів і їхні фактичні результати. Не запускай нових дій." }

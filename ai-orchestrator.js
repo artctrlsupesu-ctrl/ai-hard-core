@@ -4,8 +4,8 @@ const FALLBACK_TIMEOUT_MS = 30_000;
 function safeErrorMessage(error) {
   const raw = error instanceof Error ? error.message : "Provider request failed.";
   return String(raw)
-    .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
-    .replace(/(?:api[_-]?key|token|secret)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]")
+    .replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]")
+    .replace(/(api[_-]?key|token|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
     .slice(0, 300);
 }
 

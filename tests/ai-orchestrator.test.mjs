@@ -210,7 +210,7 @@ test("runAI redacts credentials from persisted provider failure details", async 
         AI_FALLBACK_MODEL: "deputy-model",
         Allcore_Baza_dannih: db
       }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] }),
-      /Both primary and fallback AI providers are unavailable/
+      /Primary and all configured fallback AI providers are unavailable/
     );
     assert.equal(writes.length, 1);
     assert.doesNotMatch(writes[0][3], /primary-secret-value|fallback-secret-value/);

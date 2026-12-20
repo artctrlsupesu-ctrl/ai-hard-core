@@ -127,7 +127,7 @@ test("public health response does not expose internal table names or record coun
   assert.equal(response.status, 503);
   const body = await response.json();
   assert.equal(body.status, "degraded");
-  assert.deepEqual(body.checks, { database: false, workers_ai: false });
+  assert.deepEqual(body.checks, { database: false, workers_ai: false, ai_fallback_configured: false });
   assert.equal("tables" in body, false);
   assert.equal("errors" in body, false);
 });
@@ -3127,4 +3127,41 @@ test("Non-owner WebSocket players cannot enable manual AI pilots", async () => {
     enabled: true
   }));
   assert.equal(store.has("admin_bots_override"), false);
+});
+
+
+test("public health response reports fallback readiness without exposing configuration values", async () => {
+  const db = {
+    prepare(sql) {
+      return {
+        async first() {
+          if (sql.includes("SELECT 1")) return { ok: 1 };
+          return { total: 0 };
+        },
+        async all() {
+          if (sql.includes("sqlite_master")) return { results: [] };
+          return { results: [] };
+        }
+      };
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/health"),
+    {
+      Allcore_Baza_dannih: db,
+      Imperator: { async run() { return { response: "unused" }; } },
+      AI_FALLBACK_API_KEY: "health-secret-must-not-leak",
+      AI_FALLBACK_MODEL: "deputy-model"
+    }
+  );
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.status, "ready");
+  assert.deepEqual(body.checks, {
+    database: true,
+    workers_ai: true,
+    ai_fallback_configured: true
+  });
+  assert.doesNotMatch(JSON.stringify(body), /health-secret-must-not-leak|deputy-model/);
 });

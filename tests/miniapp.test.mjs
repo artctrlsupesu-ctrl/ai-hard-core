@@ -130,3 +130,21 @@ test("VOID economy UI exposes gold, common resources, price anchor and live boos
   assert.match(source, /d\.price_anchor/);
   assert.match(source, /type:'sync_boosters'/);
 });
+
+
+test("VOID has eleven functional global navigation sections", () => {
+  const navStart = html.indexOf('<nav id="globalNav"');
+  const navEnd = html.indexOf('</nav>', navStart);
+  const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
+  assert.equal((nav.match(/data-go=/g) || []).length, 11);
+  for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","profile","economy","settings"]) {
+    assert.match(nav, new RegExp('data-go="' + id + '"'));
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function updateGlobalNav/);
+  assert.match(source, /async function loadQuests/);
+  assert.match(source, /async function loadDailyReward/);
+  assert.match(source, /async function claimQuest/);
+  assert.match(source, /async function claimDailyReward/);
+});

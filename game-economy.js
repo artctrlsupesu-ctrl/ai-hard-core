@@ -78,3 +78,61 @@ export function withGoldAlias(profile) {
   if (!profile) return profile;
   return { ...profile, gold: Number(profile.coins) || 0 };
 }
+
+
+export const QUEST_CONFIG = Object.freeze({
+  dailyRewardGold: 50,
+  dailyQuests: Object.freeze([
+    Object.freeze({
+      id: "scavenger",
+      name: "Планктонний збір",
+      description: "Збери 20 частинок за день.",
+      stat: "pellets_collected",
+      target: 20,
+      rewardGold: 25
+    }),
+    Object.freeze({
+      id: "growth",
+      name: "Нарощування маси",
+      description: "Набери 5 одиниць маси за день.",
+      stat: "mass_gained",
+      target: 5,
+      rewardGold: 30
+    }),
+    Object.freeze({
+      id: "predator",
+      name: "Мисливець",
+      description: "Поглинь одного суперника за день.",
+      stat: "players_eaten",
+      target: 1,
+      rewardGold: 40
+    })
+  ])
+});
+
+export function getKyivDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Kyiv",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+export function getDailyQuestProgress(stats = {}, claimedIds = []) {
+  const claimed = new Set(claimedIds);
+  return QUEST_CONFIG.dailyQuests.map(quest => {
+    const raw = Number(stats[quest.stat]) || 0;
+    const progress = Math.min(quest.target, Math.max(0, raw));
+    const isClaimed = claimed.has(quest.id);
+    return {
+      ...quest,
+      progress,
+      completed: progress >= quest.target,
+      claimed: isClaimed,
+      claimable: progress >= quest.target && !isClaimed
+    };
+  });
+}

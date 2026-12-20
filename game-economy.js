@@ -11,28 +11,28 @@ export const ECONOMY_CONFIG = Object.freeze({
 export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: "boost_5m", name: "Імпульсний бустер", type: "booster",
-    description: "Швидкість +25% на 5 хвилин.", price: 120,
-    effect: "speed_boost", durationMs: 300000
+    description: "Швидкість +10% на 10 секунд.", price: 120,
+    effect: "speed_boost", durationMs: 10000
   }),
   Object.freeze({
     id: "mass_kit", name: "Набір маси", type: "booster",
-    description: "+20 маси на наступний раунд.", price: 180,
-    effect: "next_round_mass", amount: 20
+    description: "+5 маси на наступний раунд.", price: 180,
+    effect: "next_round_mass", amount: 5
   }),
   Object.freeze({
     id: "pellet_magnet", name: "Магніт біомаси", type: "booster",
-    description: "Радіус збору частинок +20% на 10 секунд.", price: 200,
+    description: "Радіус збору частинок +10% на 10 секунд.", price: 200,
     effect: "pellet_magnet", durationMs: 10000
   }),
   Object.freeze({
     id: "eject_efficiency", name: "Ефективний викид", type: "booster",
-    description: "Викидання коштує 3 замість 5 маси протягом 10 секунд.", price: 200,
+    description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200,
     effect: "eject_efficiency", durationMs: 10000
   }),
   Object.freeze({
     id: "respawn_reserve", name: "Резерв відродження", type: "booster",
-    description: "+10 стартової маси на наступний раунд.", price: 300,
-    effect: "next_round_mass", amount: 10
+    description: "+3 стартової маси на наступний раунд.", price: 300,
+    effect: "next_round_mass", amount: 3
   }),
   Object.freeze({
     id: "skin_azure", name: "Azure", type: "skin",

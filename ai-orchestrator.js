@@ -40,7 +40,14 @@ function getFallbackConfigs(env) {
     : "";
   if (!rawChain) {
     const single = getFallbackConfig(env);
-    return single ? [{ ...single, id: "default_fallback", priority: 100 }] : [];
+    return single ? [{
+      ...single,
+      id: "default_fallback",
+      priority: 100,
+      maxTokensField: env?.AI_FALLBACK_MAX_TOKENS_FIELD === "max_completion_tokens"
+        ? "max_completion_tokens"
+        : "max_tokens"
+    }] : [];
   }
 
   let entries;
@@ -86,6 +93,9 @@ function getFallbackConfigs(env) {
       apiKey,
       model,
       endpoint: baseUrl.toString().replace(/\/$/, "") + "/chat/completions",
+      maxTokensField: entry.max_tokens_field === "max_completion_tokens"
+        ? "max_completion_tokens"
+        : "max_tokens",
       priority: Number.isFinite(Number(entry.priority)) ? Number(entry.priority) : 100
     });
   }
@@ -158,7 +168,7 @@ async function callFallbackProvider(config, options) {
 
   const maxTokens = Number(options?.max_completion_tokens ?? options?.max_tokens);
   if (Number.isFinite(maxTokens) && maxTokens > 0) {
-    payload.max_tokens = Math.floor(maxTokens);
+    payload[config.maxTokensField || "max_tokens"] = Math.floor(maxTokens);
   }
   if (Array.isArray(options?.tools)) payload.tools = options.tools;
   if (options?.tool_choice !== undefined) payload.tool_choice = options.tool_choice;

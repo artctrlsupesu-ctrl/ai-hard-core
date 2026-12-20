@@ -170,7 +170,7 @@ export class GameRoom {
         movePlayerCells(player, {
           dx: player.input_dx,
           dy: player.input_dy,
-          boost: player.input_boost,
+          boost: player.input_boost === true || Number(player.speed_boost_until) > now,
           updated_at: player.input_updated_at
         }, deltaSeconds, now, WORLD);
         mergePlayerCells(player, now);
@@ -630,11 +630,11 @@ export class GameRoom {
   }
 
   webSocketClose(socket) {
-    return this.remove(socket);
+    return this.runSerial(() => this.remove(socket));
   }
 
   webSocketError(socket) {
-    return this.remove(socket);
+    return this.runSerial(() => this.remove(socket));
   }
 
   async remove(socket) {

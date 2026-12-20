@@ -1,6 +1,35 @@
 const DEFAULT_FALLBACK_BASE_URL = "https://api.openai.com/v1";
 const FALLBACK_TIMEOUT_MS = 30_000;
 
+function safeErrorMessage(error) {
+  const raw = error instanceof Error ? error.message : "Provider request failed.";
+  return String(raw)
+    .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
+    .replace(/(?:api[_-]?key|token|secret)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]")
+    .slice(0, 300);
+}
+
+async function recordFailoverEvent(env, outcome, details) {
+  const db = env?.Allcore_Baza_dannih;
+  if (!db || typeof db.prepare !== "function") return;
+  try {
+    await db.prepare(`
+      INSERT INTO CoreLogs
+      (agent_name, event_type, message, details)
+      VALUES (?, ?, ?, ?)
+    `).bind(
+      "Imperator",
+      "ai_provider_failover",
+      outcome === "success"
+        ? "Основний AI недоступний; запит передано резервному провайдеру."
+        : "Основний і резервний AI-провайдери недоступні.",
+      JSON.stringify(details)
+    ).run();
+  } catch (error) {
+    console.error("AI failover log write failed:", safeErrorMessage(error));
+  }
+}
+
 function hasUsableResponse(result) {
   if (!result || typeof result !== "object") return false;
   if (Array.isArray(result.choices) && result.choices.length > 0) {
@@ -121,38 +150,46 @@ export async function runAI(env, model, options = {}) {
 
   const config = getFallbackConfig(env);
   if (!config) {
+    await recordFailoverEvent(env, "failed", {
+      from: "cloudflare_workers_ai",
+      to: null,
+      outcome: "fallback_not_configured",
+      primary_error: safeErrorMessage(primaryError)
+    });
     throw new Error(
       "Primary AI unavailable; fallback provider is not configured. " +
-      (primaryError?.message || "Primary request failed.")
+      safeErrorMessage(primaryError)
     );
   }
 
   const startedAt = Date.now();
   try {
     const result = await callFallbackProvider(config, options);
-    console.warn(JSON.stringify({
-      event: "ai_provider_failover",
+    const event = {
       from: "cloudflare_workers_ai",
       to: "openai_compatible",
       model: config.model,
       outcome: "success",
       duration_ms: Date.now() - startedAt
-    }));
+    };
+    console.warn(JSON.stringify({ event: "ai_provider_failover", ...event }));
+    await recordFailoverEvent(env, "success", event);
     return result;
   } catch (fallbackError) {
-    console.error(JSON.stringify({
-      event: "ai_provider_failover",
+    const event = {
       from: "cloudflare_workers_ai",
       to: "openai_compatible",
       model: config.model,
       outcome: "failed",
-      primary_error: primaryError?.message || "Primary request failed.",
-      fallback_error: fallbackError?.message || "Fallback request failed."
-    }));
+      primary_error: safeErrorMessage(primaryError),
+      fallback_error: safeErrorMessage(fallbackError)
+    };
+    console.error(JSON.stringify({ event: "ai_provider_failover", ...event }));
+    await recordFailoverEvent(env, "failed", event);
     throw new Error(
       "Both primary and fallback AI providers are unavailable. " +
-      "Primary: " + (primaryError?.message || "failed") +
-      " Fallback: " + (fallbackError?.message || "failed")
+      "Primary: " + event.primary_error +
+      " Fallback: " + event.fallback_error
     );
   }
 }

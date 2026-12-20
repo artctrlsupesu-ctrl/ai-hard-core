@@ -120,3 +120,13 @@ test("VOID renders server-provided virus hazards in the game and minimap", () =>
   assert.match(source, /function drawVirus/);
   assert.match(source, /for\(const v of viruses\)dot/);
 });
+
+
+test("VOID economy UI exposes gold, common resources, price anchor and live booster sync", () => {
+  assert.match(html, /id="inventoryResources"/);
+  assert.match(html, /id="priceAnchor"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /d\.profile\?\.gold\?\?d\.profile\?\.coins/);
+  assert.match(source, /d\.price_anchor/);
+  assert.match(source, /type:'sync_boosters'/);
+});

@@ -709,7 +709,7 @@ export class GameRoom {
     const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
     const playerX = restored ? Number(savedState.x) : spawnX;
     const playerY = restored ? Number(savedState.y) : spawnY;
-    const playerColor = restored ? safeName(savedState.color) || defaultColor : defaultColor;
+    const playerColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
     const playerCells = restored && Array.isArray(savedState.cells)
       ? savedState.cells.map(cell => ({ ...cell, vx: 0, vy: 0 }))
       : [{
@@ -746,6 +746,7 @@ export class GameRoom {
       cell_sequence: restored ? Number(savedState.cell_sequence) || 0 : 0,
       reconnected: restored
     };
+    if (restored && player.cells.length && player.eliminated !== true) syncPlayerTotals(player);
 
     server.serializeAttachment(player);
     this.ctx.acceptWebSocket(server);

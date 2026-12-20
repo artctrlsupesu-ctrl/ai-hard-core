@@ -36,12 +36,12 @@ The model and base URL may instead be configured as non-secret Worker variables 
 
 ```json
 [
-  {"id":"openai","api_key_binding":"OPENAI_API_KEY","base_url":"https://api.openai.com/v1","model":"gpt-6-luna","priority":10},
-  {"id":"groq","api_key_binding":"GROQ_API_KEY","base_url":"https://api.groq.com/openai/v1","model":"openai/gpt-oss-120b","priority":20}
+  {"id":"openai","api_key_binding":"OPENAI_API_KEY","base_url":"https://api.openai.com/v1","model":"gpt-6-luna","max_tokens_field":"max_completion_tokens","priority":10},
+  {"id":"groq","api_key_binding":"GROQ_API_KEY","base_url":"https://api.groq.com/openai/v1","model":"openai/gpt-oss-120b","max_tokens_field":"max_tokens","priority":20}
 ]
 ```
 
-Lower numeric priority is attempted first. Only providers with configured keys and valid HTTPS endpoints are considered. Use each provider's exact model name and API base URL. Providers must support the OpenAI Chat Completions request/response shape, including tool calling for full Imperator tool-loop continuity.
+Lower numeric priority is attempted first. `max_tokens_field` may be set to `max_completion_tokens` for providers that require the newer parameter; otherwise it defaults to `max_tokens`. Only providers with configured keys and valid HTTPS endpoints are considered. Use each provider's exact model name and API base URL. Providers must support the OpenAI Chat Completions request/response shape, including tool calling for full Imperator tool-loop continuity.
 
 ## Current limits — not yet complete
 

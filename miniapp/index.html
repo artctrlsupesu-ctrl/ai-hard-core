@@ -98,6 +98,12 @@
 .questbar{height:7px;overflow:hidden;border-radius:99px;background:#132b40;margin:8px 0 12px}
 .questbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#36c8ff,#69ffc3)}
 </style>
+<style>
+.joystick{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease;touch-action:none}
+.joystick.visible{opacity:1;visibility:visible;pointer-events:auto}
+body.hud-editing #joystick{opacity:1;visibility:visible;pointer-events:auto}
+#game{overscroll-behavior:none;touch-action:none}
+</style>
 </head>
 <body>
 <canvas id="space"></canvas>
@@ -232,7 +238,7 @@ function fitGame(){if(!gc||!ctx)return;const dpr=Math.min(window.devicePixelRati
 function resetGame(){player={x:1300,y:900,r:18,color:'#6be7ff',mass:10};pellets=[];bots=[];viruses=[];remotePlayers=[];roundEndsAt=0;roundEnded=false;$('#roundEnd').classList.remove('active');$('#roundClock').textContent='РАУНД 05:00';cam={x:player.x,y:player.y};}
 function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';}
 function launchGame(){if(gameOn)return;if(!ctx){$('#gameStatus').textContent='ГРАФІЧНИЙ РУШІЙ НЕДОСТУПНИЙ НА ЦЬОМУ ПРИСТРОЇ';window.__voidShowStartupError?.('Браузер не зміг створити 2D Canvas-контекст. Закрий зайві вкладки та повтори запуск.');return;}$('#gameMode').hidden=true;$('#gameSettingsToggle').hidden=false;gameOn=true;updateGlobalNav();last=0;fpsAt=0;frames=0;fitGame();raf=requestAnimationFrame(loop);}
-function stopGame(){gameOn=false;cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#gameSettingsPanel').classList.remove('active');if(roomSocket){try{roomSocket.close(1000,'Leaving room');}catch{}roomSocket=null;}multiplayer=false;viruses=[];remotePlayers=[];updateGlobalNav();}
+function stopGame(){if(joystick.active)releaseJoystick({pointerId:joystick.pointerId});gameOn=false;cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#gameSettingsPanel').classList.remove('active');if(roomSocket){try{roomSocket.close(1000,'Leaving room');}catch{}roomSocket=null;}multiplayer=false;viruses=[];remotePlayers=[];updateGlobalNav();}
 $('#modeBack').onclick=()=>show('home');
 $('#roundAgain').onclick=()=>{stopGame();$('#roundEnd').classList.remove('active');$('#gameSettingsPanel').classList.remove('active');$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';};
 $('#multiStart').onclick=()=>connectMultiplayer(false);$('#guestStart').onclick=()=>connectMultiplayer(true);
@@ -339,7 +345,7 @@ const joy=$('#joystick'),knob=$('#joystickKnob');
 let hudEditing=false,hudDrag=null;
 function loadHudLayout(){try{const layout=JSON.parse(localStorage.getItem('void_hud_layout')||'{}');for(const [id,pos] of Object.entries(layout)){const el=document.getElementById(id);if(el&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)){el.style.position='fixed';el.style.left=pos.x+'px';el.style.top=pos.y+'px';el.style.right='auto';el.style.bottom='auto';}}}catch{}}
 function saveHudLayout(){const layout={};for(const id of ['joystick','splitBtn','ejectBtn','boostBtn']){const el=document.getElementById(id);if(el&&el.style.left&&el.style.top)layout[id]={x:parseFloat(el.style.left),y:parseFloat(el.style.top)};}try{localStorage.setItem('void_hud_layout',JSON.stringify(layout));}catch{}}
-function setHudEditing(value){hudEditing=!!value;document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn').forEach(el=>{el.style.outline=hudEditing?'2px dashed #8ceaff':'';el.style.cursor=hudEditing?'move':'';});}
+function setHudEditing(value){hudEditing=!!value;document.body.classList.toggle('hud-editing',hudEditing);document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn').forEach(el=>{el.style.outline=hudEditing?'2px dashed #8ceaff':'';el.style.cursor=hudEditing?'move':'';});}
 $('#hudEditToggle').onchange=e=>setHudEditing(e.target.checked);
 loadHudLayout();
 for(const el of [joy,$('#splitBtn'),$('#ejectBtn'),$('#boostBtn')]){
@@ -348,11 +354,17 @@ for(const el of [joy,$('#splitBtn'),$('#ejectBtn'),$('#boostBtn')]){
  el.addEventListener('pointerup',e=>{if(hudDrag?.el===el){hudDrag=null;saveHudLayout();}},{capture:true});
  el.addEventListener('pointercancel',()=>{if(hudDrag?.el===el)hudDrag=null;},{capture:true});
 }
+let joystickBaseStyle=null;
 function moveJoystick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let x=e.clientX-cx,y=e.clientY-cy;const d=Math.hypot(x,y)||1;if(d>limit){x=x/d*limit;y=y/d*limit;}joystick.dx=x/limit;joystick.dy=y/limit;knob.style.transform=`translate(${x}px,${y}px)`;}
-function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';}
-joy.addEventListener('pointerdown',e=>{e.preventDefault();joystick.active=true;joystick.pointerId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoystick(e);});
+function restoreJoystickPosition(){if(!joystickBaseStyle)return;for(const [key,value] of Object.entries(joystickBaseStyle))joy.style[key]=value;joystickBaseStyle=null;}
+function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';joy.classList.remove('visible');restoreJoystickPosition();}
+function spawnDynamicJoystick(e){if(!gameOn||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.25||e.clientY<innerHeight*.5)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
+joy.addEventListener('pointerdown',e=>{if(hudEditing||(joystick.active&&joystick.pointerId!==e.pointerId))return;e.preventDefault();if(!joystickBaseStyle)joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
+gc.addEventListener('pointerdown',spawnDynamicJoystick,{passive:false});
+addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId)moveJoystick(e);},{passive:false,capture:true});
+addEventListener('pointerup',releaseJoystick,true);addEventListener('pointercancel',releaseJoystick,true);
 function currentAim(){const dx=joystick.active?joystick.dx:mouse.x,dy=joystick.active?joystick.dy:mouse.y,len=Math.hypot(dx,dy);if(len<.001)return {...lastAim};lastAim={dx:dx/len,dy:dy/len};return {...lastAim};}
 function ejectMass(){if(hudEditing||!player||player.mass<15)return;const {dx,dy}=currentAim();if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){roomSocket.send(JSON.stringify({type:'eject',dx,dy}));return;}const pellet={x:player.x+dx*(player.r+16),y:player.y+dy*(player.r+16),r:6,color:player.color};player.mass-=5;player.r=Math.sqrt(Math.max(1,player.mass))*5.7;pellets.push(pellet);}
 function splitCells(){if(hudEditing||!player||player.mass<30)return;const {dx,dy}=currentAim();if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){roomSocket.send(JSON.stringify({type:'split',dx,dy}));return;}if(!Array.isArray(player.cells))player.cells=[{id:'local:0',x:player.x,y:player.y,mass:player.mass,color:player.color}];const next=[];for(const c of player.cells){if(c.mass<30||next.length>=15){next.push(c);continue;}next.push({...c,mass:c.mass/2});next.push({...c,id:'local:'+Date.now()+':'+next.length,x:c.x+dx*18,y:c.y+dy*18,mass:c.mass/2});}player.cells=next;player.mass=player.cells.reduce((sum,c)=>sum+c.mass,0);player.r=Math.sqrt(Math.max(1,largestCellMass(player.cells,player.mass)))*5.7;}

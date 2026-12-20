@@ -17,7 +17,7 @@ function createSocket(player) {
 
 function createRoom(players, now = 10_000) {
   const data = new Map([
-    ["round_started_at", 0],
+    ["round_started_at", now - 1000],
     ["pellets", [{ id: 1, x: 2500, y: 1700, r: 3, color: "#73dfff" }]],
     ["ai_bots", []]
   ]);

@@ -2,6 +2,48 @@ const DEFAULT_FALLBACK_BASE_URL = "https://api.openai.com/v1";
 const FALLBACK_TIMEOUT_MS = 12_000;
 const MAX_FALLBACK_PROVIDERS = 2;
 
+const DEPUTY_ALLOWED_TOOL_NAMES = new Set([
+  "github_list_directory",
+  "github_read_file",
+  "github_diagnostics",
+  "get_system_status",
+  "list_agents",
+  "list_tasks",
+  "create_task",
+  "run_task",
+  "delegate_to_agent",
+  "save_memory",
+  "read_memory",
+  "delegate_to_team",
+  "github_apply_patch",
+  "request_approval"
+]);
+
+export function isDeputyToolAllowed(name) {
+  return typeof name === "string" && DEPUTY_ALLOWED_TOOL_NAMES.has(name);
+}
+
+export function filterDeputyTools(tools) {
+  if (!Array.isArray(tools)) return [];
+  return tools.filter(tool => isDeputyToolAllowed(
+    tool?.function?.name || tool?.name
+  ));
+}
+
+function restrictDeputyOptions(options = {}) {
+  const restricted = { ...options };
+  if (Array.isArray(options.tools)) {
+    const tools = filterDeputyTools(options.tools);
+    if (tools.length) {
+      restricted.tools = tools;
+    } else {
+      delete restricted.tools;
+      delete restricted.tool_choice;
+    }
+  }
+  return restricted;
+}
+
 function safeErrorMessage(error) {
   const raw = error instanceof Error ? error.message : "Provider request failed.";
   return String(raw)
@@ -170,8 +212,8 @@ async function callFallbackProvider(config, options) {
   if (Number.isFinite(maxTokens) && maxTokens > 0) {
     payload[config.maxTokensField || "max_tokens"] = Math.floor(maxTokens);
   }
-  if (Array.isArray(options?.tools)) payload.tools = options.tools;
-  if (options?.tool_choice !== undefined) payload.tool_choice = options.tool_choice;
+  if (Array.isArray(options?.tools) && options.tools.length > 0) payload.tools = options.tools;
+  if (payload.tools && options?.tool_choice !== undefined) payload.tool_choice = options.tool_choice;
   if (typeof options?.parallel_tool_calls === "boolean") {
     payload.parallel_tool_calls = options.parallel_tool_calls;
   }
@@ -263,7 +305,8 @@ export async function runAI(env, model, options = {}) {
   const providerErrors = [];
   for (const config of providers) {
     try {
-      const result = await callFallbackProvider(config, options);
+      const deputyOptions = restrictDeputyOptions(options);
+      const result = await callFallbackProvider(config, deputyOptions);
       const event = {
         from: "cloudflare_workers_ai",
         to: config.id,
@@ -274,7 +317,11 @@ export async function runAI(env, model, options = {}) {
       };
       console.warn(JSON.stringify({ event: "ai_provider_failover", ...event }));
       await recordFailoverEvent(env, "success", event);
-      return result;
+      return {
+        ...result,
+        __imperator_ai_provider: config.id,
+        __imperator_ai_role: "deputy"
+      };
     } catch (fallbackError) {
       providerErrors.push({
         provider: config.id,

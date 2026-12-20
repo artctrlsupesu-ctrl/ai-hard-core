@@ -275,7 +275,8 @@ async function connectMultiplayer(asGuest=false){
  finally{$('#multiStart').disabled=false;$('#guestStart').disabled=false;}
 }
 
-function pointer(e){const r=gc.getBoundingClientRect();mouse.x=e.clientX-r.left-r.width/2;mouse.y=e.clientY-r.top-r.height/2;}
+const mouseAimEnabled=window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches===true;
+function pointer(e){if(!mouseAimEnabled)return;const r=gc.getBoundingClientRect();mouse.x=e.clientX-r.left-r.width/2;mouse.y=e.clientY-r.top-r.height/2;}
 gc.addEventListener('pointermove',pointer);gc.addEventListener('pointerdown',pointer);addEventListener('resize',fitGame);
 const joy=$('#joystick'),knob=$('#joystickKnob');
 let hudEditing=false,hudDrag=null;
@@ -304,11 +305,11 @@ $('#gameSettingsToggle').onclick=()=>$('#gameSettingsPanel').classList.add('acti
 $('#gameSettingsClose').onclick=()=>$('#gameSettingsPanel').classList.remove('active');
 $('#adminBotsToggle').onclick=()=>{if(!isGameOwner||roomSocket?.readyState!==WebSocket.OPEN)return;adminBotsEnabled=!adminBotsEnabled;roomSocket.send(JSON.stringify({type:'admin_bots',enabled:adminBotsEnabled}));$('#adminBotsToggle').textContent=adminBotsEnabled?'AI БОТИ · РУЧНИЙ РЕЖИМ':'AI БОТИ · АВТО';};
 function loop(now){if(!gameOn)return;const dt=Math.min((now-last)/16.67||1,2);last=now;frames++;if(now-fpsAt>1000){$('#fps').textContent=$('#fpsToggle').checked?'FPS '+frames:'VOID / SECTOR 01';frames=0;fpsAt=now;}if(roundEndsAt){const remaining=Math.max(0,roundEndsAt-Date.now());$('#roundClock').textContent='РАУНД '+String(Math.floor(remaining/60000)).padStart(2,'0')+':'+String(Math.floor((remaining%60000)/1000)).padStart(2,'0');if(remaining<=0&&!roundEnded){roundEnded=true;gameOn=false;cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#gameSettingsPanel').classList.remove('active');$('#roundEnd').classList.add('active');return;}}
-const dx=joystick.active?joystick.dx*100:mouse.x,dy=joystick.active?joystick.dy*100:mouse.y,len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0,boost}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}
+const dx=joystick.active?joystick.dx*100:(mouseAimEnabled?mouse.x:0),dy=joystick.active?joystick.dy*100:(mouseAimEnabled?mouse.y:0),len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0,boost}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}
 
 if(multiplayer){player.x+=(player.targetX-player.x)*.28;player.y+=(player.targetY-player.y)*.28;for(const p of remotePlayers){p.renderX+=(p.targetX-p.renderX)*.24;p.renderY+=(p.targetY-p.renderY)*.24;}}cam.x+=(player.x-cam.x)*.08;cam.y+=(player.y-cam.y)*.08;$('#mass').textContent=Math.floor(player.mass);
 drawGame();raf=requestAnimationFrame(loop);}
-function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='rgba(5,13,29,.7)';ctx.fillRect(0,0,w,h);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
+function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#050d1d';ctx.fillRect(0,0,w,h);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
 ctx.strokeStyle='rgba(92,157,214,.1)';ctx.lineWidth=1;for(let x=0;x<=world.w;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}for(let y=0;y<=world.h;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
 for(const p of pellets){ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.shadowBlur=0;
 if(!multiplayer)for(const b of bots){cell(b.x,b.y,b.r,b.color,b.name);}for(const p of remotePlayers){cell(p.renderX??p.x,p.renderY??p.y,Math.sqrt(p.mass)*5.7,p.color,p.name||'PILOT');}cell(player.x,player.y,player.r,player.color,'YOU');ctx.restore();drawMinimap();}

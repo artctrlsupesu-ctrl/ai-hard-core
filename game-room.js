@@ -1,4 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { PLAYER_RECOVERY_TTL_MS, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
@@ -90,6 +91,7 @@ export class GameRoom {
     this.roundEndsAt = null;
     this.simulationTimer = null;
     this.lastSimulationAt = 0;
+    this.lastPlayerPersistAt = 0;
   }
 
   runSerial(task) {
@@ -384,7 +386,7 @@ export class GameRoom {
   getPlayers() {
     return this.ctx.getWebSockets().map(socket => {
       try { return socket.deserializeAttachment(); } catch { return null; }
-    }).filter(player => player && player.id);
+    }).filter(player => player && player.id && player.removed !== true);
   }
 
   async getBots(realPlayerCount = this.getPlayers().length) {
@@ -429,13 +431,43 @@ export class GameRoom {
   async getRoundTimes() {
     const now = Date.now();
     let startedAt = await this.ctx.storage.get("round_started_at");
+    const roomEmptyAt = await this.ctx.storage.get("room_empty_at");
+    if (Number.isFinite(roomEmptyAt) && now - roomEmptyAt > PLAYER_RECOVERY_TTL_MS) {
+      startedAt = null;
+      await this.ctx.storage.put("round_started_at", null);
+      await this.ctx.storage.put("room_empty_at", null);
+      await this.ctx.storage.put("ai_bots", []);
+    }
     if (!Number.isFinite(startedAt) || startedAt + ROUND_DURATION_MS <= now) {
       startedAt = now;
       await this.ctx.storage.put("round_started_at", startedAt);
     }
+    await this.ctx.storage.put("room_empty_at", null);
     this.roundStartedAt = startedAt;
     this.roundEndsAt = startedAt + ROUND_DURATION_MS;
     return { round_started_at: startedAt, round_ends_at: this.roundEndsAt };
+  }
+
+  async persistPlayerState(player, now = Date.now()) {
+    if (!player?.id || player.leaving === true) {
+      if (player?.id) await this.ctx.storage.delete("player_state:" + player.id);
+      return;
+    }
+    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(roundStartedAt)) return;
+    await this.ctx.storage.put(
+      "player_state:" + player.id,
+      createRecoverablePlayerState(player, roundStartedAt, now)
+    );
+  }
+
+  async persistConnectedPlayers(now = Date.now()) {
+    if (now - this.lastPlayerPersistAt < 5000) return;
+    this.lastPlayerPersistAt = now;
+    for (const player of this.getPlayers()) {
+      try { await this.persistPlayerState(player, now); }
+      catch (error) { console.error("Player recovery snapshot failed:", error); }
+    }
   }
 
   async finishRound() {

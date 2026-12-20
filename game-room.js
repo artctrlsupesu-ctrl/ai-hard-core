@@ -323,6 +323,26 @@ export class GameRoom {
     await this.updateBots(now);
   }
 
+  async getViruses() {
+    const stored = await this.ctx.storage.get("viruses");
+    if (Array.isArray(stored) && stored.length) return stored;
+    const points = [
+      [260, 300], [820, 420], [1320, 260], [1880, 360],
+      [2320, 700], [360, 920], [920, 1320], [1460, 1080],
+      [2020, 1320], [2280, 1660], [620, 1660], [1780, 1740]
+    ];
+    const viruses = points.map(([x, y], index) => ({
+      id: index + 1,
+      x,
+      y,
+      r: GAMEPLAY_CONFIG.virusRadius,
+      feed_count: 0,
+      kind: "virus"
+    }));
+    await this.ctx.storage.put("viruses", viruses);
+    return viruses;
+  }
+
   async getPellets() {
     if (this.pellets) return this.pellets;
     if (!this.pelletsPromise) {
@@ -533,6 +553,7 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    const viruses = await this.getViruses();
     const round = await this.getRoundTimes();
     const pair = new WebSocketPair();
     const client = pair[0];
@@ -575,13 +596,14 @@ export class GameRoom {
       world: WORLD,
       players: [...players, player, ...bots],
       pellets,
+      viruses,
       ...round,
       bot_count: bots.length,
       real_player_count: players.length + 1,
       manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
     }));
     this.broadcast({ type: "player_joined", player }, server);
-    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], bot_count: bots.length, real_player_count: players.length + 1 }, server);
+    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);
     this.startSimulationLoop();
     return new Response(null, { status: 101, webSocket: client });
   }

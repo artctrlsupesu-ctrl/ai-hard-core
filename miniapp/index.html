@@ -88,7 +88,7 @@
 <style>
 .screen{padding-bottom:112px}
 #globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:250;display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:7px;background:rgba(3,10,22,.94);border:1px solid #8ddfff3b;border-radius:16px;backdrop-filter:blur(14px);scrollbar-width:none;overscroll-behavior-x:contain}
-#globalNav.bottomnav::-webkit-scrollbar{display:none}
+#globalNav.bottomnav[hidden]{display:none!important}#globalNav.bottomnav::-webkit-scrollbar{display:none}
 #globalNav.bottomnav button{flex:0 0 64px;min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 3px;border:1px solid transparent;border-radius:10px;background:transparent;color:#b9d9ee;font-size:9px;font-weight:800;white-space:nowrap}
 #globalNav.bottomnav button span{font-size:16px;line-height:1}
 #globalNav.bottomnav button.active{border-color:#72d9ff77;background:#12304a;color:#fff}

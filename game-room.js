@@ -1,10 +1,12 @@
 import {
+  GAMEPLAY_CONFIG,
   cellRadius,
   ensurePlayerCells,
   mergePlayerCells,
   movePlayerCells,
   resolvePlayerAbsorption,
   splitPlayerCells,
+  splitCellByVirus,
   syncPlayerTotals
 } from "./game-simulation.js";
 
@@ -182,24 +184,91 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    const viruses = await this.getViruses();
     let pelletsChanged = false;
+    let virusesChanged = false;
+    const virusEvents = [];
+
+    for (const pellet of pellets) {
+      if (pellet.kind !== "ejected") continue;
+      const vx = Number(pellet.vx) || 0;
+      const vy = Number(pellet.vy) || 0;
+      if (Math.abs(vx) + Math.abs(vy) < 0.1) continue;
+      pellet.x = clamp(pellet.x + vx * deltaSeconds, 3, WORLD.width - 3);
+      pellet.y = clamp(pellet.y + vy * deltaSeconds, 3, WORLD.height - 3);
+      const drag = Math.exp(-3.5 * deltaSeconds);
+      pellet.vx = vx * drag;
+      pellet.vy = vy * drag;
+      pelletsChanged = true;
+    }
+
+    for (let index = pellets.length - 1; index >= 0; index--) {
+      const pellet = pellets[index];
+      if (pellet.kind !== "ejected") continue;
+      const virus = viruses.find(item =>
+        Math.hypot(item.x - pellet.x, item.y - pellet.y) <= item.r + pellet.r
+      );
+      if (!virus) continue;
+      pellets.splice(index, 1);
+      pelletsChanged = true;
+      virus.feed_count = (Number(virus.feed_count) || 0) + 1;
+      virusesChanged = true;
+      if (virus.feed_count >= GAMEPLAY_CONFIG.virusFeedCount && viruses.length < GAMEPLAY_CONFIG.maxViruses) {
+        const angle = Math.atan2(Number(pellet.vy) || 0, Number(pellet.vx) || 0);
+        const offset = virus.r * 2.2;
+        viruses.push({
+          id: viruses.reduce((max, item) => Math.max(max, item.id), 0) + 1,
+          x: clamp(virus.x + Math.cos(angle) * offset, 60, WORLD.width - 60),
+          y: clamp(virus.y + Math.sin(angle) * offset, 60, WORLD.height - 60),
+          r: GAMEPLAY_CONFIG.virusRadius,
+          feed_count: 0,
+          kind: "virus"
+        });
+        virus.feed_count = 0;
+        virusEvents.push({ type: "virus_created", virus_id: viruses[viruses.length - 1].id });
+      }
+    }
+
+    for (const player of activePlayers) {
+      const originalCellIds = ensurePlayerCells(player).map(cell => cell.id);
+      for (const cellId of originalCellIds) {
+        const cell = player.cells.find(item => item.id === cellId);
+        if (!cell || cell.mass < GAMEPLAY_CONFIG.virusTriggerMass) continue;
+        const virus = viruses.find(item =>
+          Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r
+        );
+        if (!virus) continue;
+        const fragments = splitCellByVirus(player, cellId, virus, now);
+        if (fragments) {
+          virusEvents.push({
+            type: "virus_split",
+            player_id: player.id,
+            virus_id: virus.id,
+            fragments
+          });
+        }
+      }
+    }
+
     const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
+      let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const radius = cellRadius(cell.mass);
         for (let index = pellets.length - 1; index >= 0; index--) {
           const pellet = pellets[index];
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
             pellets.splice(index, 1);
-            cell.mass += 0.16;
-            gained++;
+            cell.mass += Math.max(0.01, Number(pellet.mass) || 0.16);
+            massChanged = true;
+            if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
           }
         }
       }
+      if (massChanged) syncPlayerTotals(player);
       if (gained) {
-        syncPlayerTotals(player);
         try {
           const profile = await this.recordPelletRewards(player, gained);
           if (profile) profileUpdates.push({ playerId: player.id, profile });
@@ -235,6 +304,7 @@ export class GameRoom {
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
+    if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();
@@ -246,11 +316,33 @@ export class GameRoom {
         ...(pelletsChanged ? { pellets } : {}),
         bot_count: bots.length,
         real_player_count: statePlayers.length,
-        pvp_events: pvpEvents
+        pvp_events: pvpEvents,
+        viruses,
+        virus_events: virusEvents
       });
       this.lastBroadcastAt = now;
     }
     await this.updateBots(now);
+  }
+
+  async getViruses() {
+    const stored = await this.ctx.storage.get("viruses");
+    if (Array.isArray(stored) && stored.length) return stored;
+    const points = [
+      [260, 300], [820, 420], [1320, 260], [1880, 360],
+      [2320, 700], [360, 920], [920, 1320], [1460, 1080],
+      [2020, 1320], [2280, 1660], [620, 1660], [1780, 1740]
+    ];
+    const viruses = points.map(([x, y], index) => ({
+      id: index + 1,
+      x,
+      y,
+      r: GAMEPLAY_CONFIG.virusRadius,
+      feed_count: 0,
+      kind: "virus"
+    }));
+    await this.ctx.storage.put("viruses", viruses);
+    return viruses;
   }
 
   async getPellets() {
@@ -463,6 +555,7 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    const viruses = await this.getViruses();
     const round = await this.getRoundTimes();
     const pair = new WebSocketPair();
     const client = pair[0];
@@ -505,13 +598,14 @@ export class GameRoom {
       world: WORLD,
       players: [...players, player, ...bots],
       pellets,
+      viruses,
       ...round,
       bot_count: bots.length,
       real_player_count: players.length + 1,
       manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
     }));
     this.broadcast({ type: "player_joined", player }, server);
-    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], bot_count: bots.length, real_player_count: players.length + 1 }, server);
+    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);
     this.startSimulationLoop();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -612,7 +706,11 @@ export class GameRoom {
         x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
         y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
         r: 6,
-        color: player.color
+        mass: 5,
+        color: player.color,
+        kind: "ejected",
+        vx: nx * GAMEPLAY_CONFIG.ejectedMassSpeed,
+        vy: ny * GAMEPLAY_CONFIG.ejectedMassSpeed
       });
       primary.mass -= 5;
       syncPlayerTotals(player);

@@ -231,3 +231,16 @@ test("explicit leave deletes recovery snapshot and closes an empty round", async
   assert.equal(data.get("room_empty_at"), null);
   room.stopSimulationLoop();
 });
+
+
+test("an empty room starts a fresh round after the sixty-second recovery window", async () => {
+  const now = Date.now();
+  const { room, data } = createRoom([]);
+  data.set("round_started_at", now - 200_000);
+  data.set("room_empty_at", now - 60_001);
+  const round = await room.getRoundTimes();
+  assert.ok(round.round_started_at >= now);
+  assert.equal(data.get("room_empty_at"), null);
+  assert.deepEqual(data.get("ai_bots"), []);
+  room.stopSimulationLoop();
+});

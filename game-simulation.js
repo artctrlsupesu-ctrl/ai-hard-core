@@ -1,0 +1,183 @@
+export const GAMEPLAY_CONFIG = Object.freeze({
+  minSplitMass: 30,
+  maxCellsPerPlayer: 16,
+  splitImpulse: 420,
+  mergeDelayMs: 15_000,
+  baseSpeed: 230,
+  boostMultiplier: 1.25,
+  staleInputMs: 250,
+  eatMassRatio: 1.15,
+  eatDistanceFactor: 0.25
+});
+
+export function cellRadius(mass) {
+  return 10 + Math.sqrt(Math.max(1, Number(mass) || 1)) * 1.7;
+}
+
+export function cellSpeed(mass, boost = false, config = GAMEPLAY_CONFIG) {
+  const multiplier = boost ? config.boostMultiplier : 1;
+  return config.baseSpeed * multiplier /
+    Math.sqrt(Math.max(1, (Number(mass) || 1) / 10));
+}
+
+export function ensurePlayerCells(player) {
+  if (!Array.isArray(player.cells) || !player.cells.length) {
+    player.cells = [{
+      id: String(player.id) + ":0",
+      x: Number(player.x) || 0,
+      y: Number(player.y) || 0,
+      mass: Math.max(1, Number(player.mass) || 10),
+      color: player.color,
+      vx: 0,
+      vy: 0,
+      merge_ready_at: 0
+    }];
+  }
+  return player.cells;
+}
+
+export function syncPlayerTotals(player) {
+  const cells = ensurePlayerCells(player);
+  player.mass = cells.reduce((sum, cell) => sum + Math.max(0, Number(cell.mass) || 0), 0);
+  const primary = cells.reduce((largest, cell) =>
+    !largest || cell.mass > largest.mass ? cell : largest, null);
+  if (primary) {
+    player.x = primary.x;
+    player.y = primary.y;
+    player.primary_cell_id = primary.id;
+    player.radius = cellRadius(primary.mass);
+  }
+  return player;
+}
+
+export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAMEPLAY_CONFIG) {
+  const cells = ensurePlayerCells(player);
+  const magnitude = Math.hypot(dx, dy);
+  if (!Number.isFinite(magnitude) || magnitude < 0.001) return 0;
+  const nx = dx / magnitude;
+  const ny = dy / magnitude;
+  let splitCount = 0;
+  const originalCellCount = cells.length;
+
+  for (let index = 0; index < originalCellCount && cells.length < config.maxCellsPerPlayer; index++) {
+    const cell = cells[index];
+    if (cell.mass < config.minSplitMass) continue;
+    const halfMass = cell.mass / 2;
+    const radius = cellRadius(halfMass);
+    const offset = radius * 0.85;
+    const mergeReadyAt = now + config.mergeDelayMs;
+    cell.mass = halfMass;
+    cell.merge_ready_at = mergeReadyAt;
+    player.cell_sequence = (Number(player.cell_sequence) || 0) + 1;
+    const sequence = player.cell_sequence;
+    cells.push({
+      id: String(player.id) + ":" + now + ":" + sequence,
+      x: Math.max(0, cell.x + nx * offset),
+      y: Math.max(0, cell.y + ny * offset),
+      mass: halfMass,
+      color: cell.color || player.color,
+      vx: nx * config.splitImpulse,
+      vy: ny * config.splitImpulse,
+      merge_ready_at: mergeReadyAt
+    });
+    splitCount++;
+  }
+
+  syncPlayerTotals(player);
+  return splitCount;
+}
+
+export function movePlayerCells(player, input, deltaSeconds, now = Date.now(), world = { width: 2600, height: 1800 }, config = GAMEPLAY_CONFIG) {
+  const cells = ensurePlayerCells(player);
+  const dt = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
+  const inputIsFresh = input && now - (Number(input.updated_at) || 0) <= config.staleInputMs;
+  let dx = inputIsFresh ? Math.max(-1, Math.min(1, Number(input.dx) || 0)) : 0;
+  let dy = inputIsFresh ? Math.max(-1, Math.min(1, Number(input.dy) || 0)) : 0;
+  const magnitude = Math.hypot(dx, dy);
+  if (magnitude > 1) { dx /= magnitude; dy /= magnitude; }
+  const boost = inputIsFresh && input.boost === true;
+
+  for (const cell of cells) {
+    const speed = cellSpeed(cell.mass, boost, config);
+    cell.x = Math.max(0, Math.min(world.width, cell.x + dx * speed * dt + (Number(cell.vx) || 0) * dt));
+    cell.y = Math.max(0, Math.min(world.height, cell.y + dy * speed * dt + (Number(cell.vy) || 0) * dt));
+    const drag = Math.exp(-5 * dt);
+    cell.vx = (Number(cell.vx) || 0) * drag;
+    cell.vy = (Number(cell.vy) || 0) * drag;
+  }
+  syncPlayerTotals(player);
+  return player;
+}
+
+export function mergePlayerCells(player, now = Date.now()) {
+  const cells = ensurePlayerCells(player);
+  let merged = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const a = cells[i];
+    if (now < (Number(a.merge_ready_at) || 0)) continue;
+    for (let j = cells.length - 1; j > i; j--) {
+      const b = cells[j];
+      if (now < (Number(b.merge_ready_at) || 0)) continue;
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const mergeDistance = (cellRadius(a.mass) + cellRadius(b.mass)) * 0.42;
+      if (distance > mergeDistance) continue;
+      const massA = a.mass;
+      const massB = b.mass;
+      const totalMass = massA + massB;
+      a.x = (a.x * massA + b.x * massB) / totalMass;
+      a.y = (a.y * massA + b.y * massB) / totalMass;
+      a.vx = ((a.vx || 0) * massA + (b.vx || 0) * massB) / totalMass;
+      a.vy = ((a.vy || 0) * massA + (b.vy || 0) * massB) / totalMass;
+      a.mass = totalMass;
+      cells.splice(j, 1);
+      merged++;
+    }
+  }
+  syncPlayerTotals(player);
+  return merged;
+}
+
+export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
+  const events = [];
+  const consumed = new Set();
+  const cells = [];
+
+  for (const player of players) {
+    for (const cell of ensurePlayerCells(player)) {
+      cells.push({ player, cell });
+    }
+  }
+
+  for (let i = 0; i < cells.length; i++) {
+    const a = cells[i];
+    if (consumed.has(a.cell.id)) continue;
+    for (let j = i + 1; j < cells.length; j++) {
+      const b = cells[j];
+      if (consumed.has(b.cell.id) || a.player.id === b.player.id) continue;
+      const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
+      const aCanEat = a.cell.mass >= b.cell.mass * config.eatMassRatio &&
+        distance <= cellRadius(a.cell.mass) - cellRadius(b.cell.mass) * config.eatDistanceFactor;
+      const bCanEat = b.cell.mass >= a.cell.mass * config.eatMassRatio &&
+        distance <= cellRadius(b.cell.mass) - cellRadius(a.cell.mass) * config.eatDistanceFactor;
+      if (aCanEat && !bCanEat) {
+        a.cell.mass += b.cell.mass;
+        consumed.add(b.cell.id);
+        events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
+      } else if (bCanEat && !aCanEat) {
+        b.cell.mass += a.cell.mass;
+        consumed.add(a.cell.id);
+        events.push({ eater_id: b.player.id, eaten_id: a.player.id, mass_gained: a.cell.mass });
+        break;
+      }
+    }
+  }
+
+  if (consumed.size) {
+    for (const player of players) {
+      player.cells = ensurePlayerCells(player).filter(cell => !consumed.has(cell.id));
+      if (player.cells.length) syncPlayerTotals(player);
+      else player.eliminated = true;
+    }
+  }
+  return events;
+}

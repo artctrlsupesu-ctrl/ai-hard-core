@@ -106,3 +106,26 @@ test("cells belonging to the same player can never absorb one another", () => {
   assert.equal(p.cells.length, 2);
   assert.equal(p.mass, 100);
 });
+
+
+test("virus collision splits a large cell into fragments without losing mass", async () => {
+  const { splitCellByVirus } = await import("../game-simulation.js");
+  const p = player("virus-target", 200, 500, 500);
+  const count = splitCellByVirus(p, "virus-target:0", { id: 1, x: 500, y: 500, r: 34 }, 5000);
+  assert.equal(count, GAMEPLAY_CONFIG.virusFragments);
+  assert.equal(p.cells.length, GAMEPLAY_CONFIG.virusFragments);
+  assert.equal(p.mass, 200);
+  assert.ok(p.cells.every(cell => cell.mass === 25));
+  assert.ok(p.cells.every(cell => cell.merge_ready_at === 5000 + GAMEPLAY_CONFIG.mergeDelayMs));
+});
+
+test("virus does not split a small cell or a cell outside its collision radius", async () => {
+  const { splitCellByVirus } = await import("../game-simulation.js");
+  const small = player("small-virus-target", 80, 500, 500);
+  const far = player("far-virus-target", 200, 100, 100);
+  const virus = { id: 1, x: 500, y: 500, r: 34 };
+  assert.equal(splitCellByVirus(small, "small-virus-target:0", virus, 5000), 0);
+  assert.equal(splitCellByVirus(far, "far-virus-target:0", virus, 5000), 0);
+  assert.equal(small.cells.length, 1);
+  assert.equal(far.cells.length, 1);
+});

@@ -230,3 +230,81 @@ test("isFallbackConfigured requires a key, model, and secure endpoint", () => {
     AI_FALLBACK_BASE_URL: "http://insecure.example.test/v1"
   }), false);
 });
+
+
+test("runAI tries configured fallback providers once each in priority order", async () => {
+  const attempts = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    attempts.push({ url: String(url), auth: options.headers.Authorization });
+    if (attempts.length === 1) {
+      return new Response("temporarily unavailable", { status: 503 });
+    }
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "second provider recovered" } }]
+    }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      Imperator: { async run() { throw new Error("Primary unavailable."); } },
+      OPENAI_API_KEY: "openai-secret",
+      GROQ_API_KEY: "groq-secret",
+      AI_FALLBACK_PROVIDERS_JSON: JSON.stringify([
+        {
+          id: "groq",
+          api_key_binding: "GROQ_API_KEY",
+          base_url: "https://api.groq.com/openai/v1",
+          model: "openai/gpt-oss-120b",
+          priority: 20
+        },
+        {
+          id: "openai",
+          api_key_binding: "OPENAI_API_KEY",
+          base_url: "https://api.openai.com/v1",
+          model: "gpt-6-luna",
+          priority: 10
+        }
+      ])
+    }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] });
+
+    assert.equal(result.choices[0].message.content, "second provider recovered");
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].url, "https://api.openai.com/v1/chat/completions");
+    assert.equal(attempts[0].auth, "Bearer openai-secret");
+    assert.equal(attempts[1].url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(attempts[1].auth, "Bearer groq-secret");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAI rejects a fallback chain larger than the bounded provider limit", async () => {
+  let fallbackCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fallbackCalls++;
+    throw new Error("No fallback call expected.");
+  };
+  try {
+    const entries = [1, 2, 3].map(index => ({
+      id: "provider-" + index,
+      api_key_binding: "PROVIDER_" + index + "_KEY",
+      base_url: "https://provider" + index + ".example/v1",
+      model: "model-" + index,
+      priority: index
+    }));
+    await assert.rejects(
+      runAI({
+        Imperator: { async run() { throw new Error("Primary unavailable."); } },
+        PROVIDER_1_KEY: "one",
+        PROVIDER_2_KEY: "two",
+        PROVIDER_3_KEY: "three",
+        AI_FALLBACK_PROVIDERS_JSON: JSON.stringify(entries)
+      }, "@cf/test/model", { messages: [] }),
+      /must contain one or two entries/
+    );
+    assert.equal(fallbackCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -22,11 +22,21 @@ async function recordFailoverEvent(env, outcome, details) {
       "ai_provider_failover",
       outcome === "success"
         ? "Основний AI недоступний; запит передано резервному провайдеру."
-        : "Основний і резервний AI-провайдери недоступні.",
+        : outcome === "not_configured"
+          ? "Основний AI недоступний; резервний провайдер не налаштований."
+          : "Основний і резервний AI-провайдери недоступні.",
       JSON.stringify(details)
     ).run();
   } catch (error) {
     console.error("AI failover log write failed:", safeErrorMessage(error));
+  }
+}
+
+export function isFallbackConfigured(env) {
+  try {
+    return !!getFallbackConfig(env);
+  } catch {
+    return false;
   }
 }
 
@@ -150,7 +160,7 @@ export async function runAI(env, model, options = {}) {
 
   const config = getFallbackConfig(env);
   if (!config) {
-    await recordFailoverEvent(env, "failed", {
+    await recordFailoverEvent(env, "not_configured", {
       from: "cloudflare_workers_ai",
       to: null,
       outcome: "fallback_not_configured",

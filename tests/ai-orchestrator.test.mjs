@@ -172,7 +172,10 @@ test("runAI records a failover event in CoreLogs without storing credentials", a
       AI_FALLBACK_API_KEY: "must-not-be-logged",
       AI_FALLBACK_MODEL: "deputy-model",
       Allcore_Baza_dannih: db
-    }, "@cf/test/model", { messages: [{ role: "user", content: "test" }] });
+    }, "@cf/test/model", {
+      messages: [{ role: "user", content: "test" }],
+      max_completion_tokens: 321
+    });
 
     assert.equal(writes.length, 1);
     assert.equal(writes[0][0], "Imperator");
@@ -236,7 +239,7 @@ test("runAI tries configured fallback providers once each in priority order", as
   const attempts = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    attempts.push({ url: String(url), auth: options.headers.Authorization });
+    attempts.push({ url: String(url), auth: options.headers.Authorization, body: JSON.parse(options.body) });
     if (attempts.length === 1) {
       return new Response("temporarily unavailable", { status: 503 });
     }
@@ -262,6 +265,7 @@ test("runAI tries configured fallback providers once each in priority order", as
           api_key_binding: "OPENAI_API_KEY",
           base_url: "https://api.openai.com/v1",
           model: "gpt-6-luna",
+          max_tokens_field: "max_completion_tokens",
           priority: 10
         }
       ])
@@ -271,8 +275,11 @@ test("runAI tries configured fallback providers once each in priority order", as
     assert.equal(attempts.length, 2);
     assert.equal(attempts[0].url, "https://api.openai.com/v1/chat/completions");
     assert.equal(attempts[0].auth, "Bearer openai-secret");
+    assert.equal(attempts[0].body.max_completion_tokens, 321);
+    assert.equal(attempts[0].body.max_tokens, undefined);
     assert.equal(attempts[1].url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(attempts[1].auth, "Bearer groq-secret");
+    assert.equal(attempts[1].body.max_tokens, 321);
   } finally {
     globalThis.fetch = originalFetch;
   }

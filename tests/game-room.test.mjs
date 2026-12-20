@@ -181,6 +181,22 @@ test("GameRoom ejects a moving server-owned mass pellet and charges the source c
   const ejected = pellets.find(pellet => pellet.kind === "ejected");
   assert.ok(ejected);
   assert.equal(ejected.vx, 280);
+  assert.equal(ejected.mass, 5);
   assert.equal(sockets[0].attachment.mass, 95);
+  room.stopSimulationLoop();
+});
+
+
+test("reabsorbing ejected mass restores its full mass value without a pellet reward", async () => {
+  const now = 10_000;
+  const ejected = {
+    id: 1, x: 500, y: 500, r: 6, mass: 5, color: "#73dfff",
+    kind: "ejected", vx: 0, vy: 0
+  };
+  const { room, sockets } = createRoom([
+    makePlayer("reabsorber", 100, 500, 500)
+  ], now, [ejected]);
+  await room.simulationStep(now);
+  assert.equal(sockets[0].attachment.mass, 105);
   room.stopSimulationLoop();
 });

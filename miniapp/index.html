@@ -954,5 +954,38 @@ body[data-theme="ocean"] .gamebuttons button{border-radius:20px}
 body[data-theme="minimal"] .glass{backdrop-filter:none}
 body[data-theme="minimal"] .gamehud .hudbox,body[data-theme="minimal"] .boostmeter,body[data-theme="minimal"] #minimap{backdrop-filter:none;box-shadow:none}
 @media(prefers-reduced-motion:reduce){body[data-theme] *,body[data-theme] *:before,body[data-theme] *:after{transition:none!important;animation:none!important}}
+
+/* Distinct navigation compositions: these are layout systems, not palette swaps. */
+body[data-theme="imperium"] #globalNav.bottomnav{position:fixed;top:50%;bottom:auto;left:8px;right:auto;transform:translateY(-50%);width:76px;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 6px;border-radius:12px;overflow:visible}
+body[data-theme="imperium"] #globalNav.bottomnav button{flex:0 0 58px;min-width:0;width:100%;padding:7px 2px;border-radius:8px}
+body[data-theme="imperium"] .screen:not(#game){padding-left:96px;padding-right:16px}
+body[data-theme="imperium"] #navMorePanel{position:fixed;left:92px;right:auto;top:50%;bottom:auto;transform:translateY(-50%);width:min(250px,calc(100vw - 110px));max-height:72vh;overflow:auto}
+body[data-theme="imperium"] .header{padding:0 0 12px 12px;border-left:3px solid var(--ui-accent);border-bottom:1px solid var(--ui-border)}
+body[data-theme="imperium"] .panel{border-left:4px solid var(--ui-accent);border-radius:7px 14px 14px 7px}
+body[data-theme="neon"] #globalNav.bottomnav{position:fixed;top:calc(8px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(96vw,760px);justify-content:center;border-radius:8px}
+body[data-theme="neon"] #globalNav.bottomnav button{flex:1 1 0;min-width:54px;flex-direction:row;gap:6px;padding:10px 5px;border-radius:6px}
+body[data-theme="neon"] #globalNav.bottomnav button span{font-size:18px}
+body[data-theme="neon"] .screen:not(#game){padding-top:calc(92px + env(safe-area-inset-top))}
+body[data-theme="neon"] #navMorePanel{position:fixed;top:calc(64px + env(safe-area-inset-top));bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(94vw,620px)}
+body[data-theme="neon"] .header{justify-content:center;gap:14px;border-bottom:1px solid var(--ui-border);padding-bottom:14px}
+body[data-theme="neon"] .panel{border-top:2px solid var(--ui-accent);border-radius:7px}
+body[data-theme="ocean"] #globalNav.bottomnav{left:50%;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(94vw,720px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:11px 14px;border-radius:30px}
+body[data-theme="ocean"] #globalNav.bottomnav button{min-width:0;flex:initial;padding:10px 4px;border-radius:22px;gap:6px}
+body[data-theme="ocean"] #globalNav.bottomnav button span{font-size:23px}
+body[data-theme="ocean"] #globalNav.bottomnav button b{font-size:10px;letter-spacing:.02em}
+body[data-theme="ocean"] .screen:not(#game){padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+body[data-theme="ocean"] #navMorePanel{left:50%;right:auto;transform:translateX(-50%);width:min(94vw,620px);bottom:calc(92px + env(safe-area-inset-bottom))}
+body[data-theme="ocean"] .header{padding:8px 4px 14px;border-bottom:1px solid var(--ui-border)}
+body[data-theme="ocean"] .panel{border-radius:28px;padding:22px}
+body[data-theme="minimal"] #globalNav.bottomnav{left:0;right:0;bottom:0;transform:none;width:100%;border-left:0;border-right:0;border-bottom:0;border-radius:0;padding:5px 8px calc(5px + env(safe-area-inset-bottom));gap:0;box-shadow:none;backdrop-filter:none}
+body[data-theme="minimal"] #globalNav.bottomnav button{flex:1 1 0;min-width:0;padding:11px 2px;border-radius:0;border-right:1px solid var(--ui-border)}
+body[data-theme="minimal"] #globalNav.bottomnav button:last-child{border-right:0}
+body[data-theme="minimal"] #globalNav.bottomnav button span{display:none}
+body[data-theme="minimal"] #globalNav.bottomnav button.active{background:transparent;box-shadow:inset 0 -2px var(--ui-accent);border-color:transparent}
+body[data-theme="minimal"] .screen:not(#game){padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+body[data-theme="minimal"] #navMorePanel{left:8px;right:8px;bottom:calc(58px + env(safe-area-inset-bottom));border-radius:8px;box-shadow:none}
+body[data-theme="minimal"] .header{padding-bottom:10px;border-bottom:1px solid var(--ui-border)}
+body[data-theme="minimal"] .panel{border-radius:8px;box-shadow:none}
+@media(max-width:420px){body[data-theme="imperium"] #globalNav.bottomnav{left:4px;width:66px}body[data-theme="imperium"] .screen:not(#game){padding-left:82px;padding-right:10px}body[data-theme="imperium"] #navMorePanel{left:76px;width:calc(100vw - 84px)}body[data-theme="neon"] #globalNav.bottomnav{width:calc(100vw - 12px);gap:1px;padding:5px}body[data-theme="neon"] #globalNav.bottomnav button{font-size:8px;gap:3px}}
 </style>
 </body></html>

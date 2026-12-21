@@ -330,3 +330,65 @@ test("booster activation validates effect values before touching inventory", asy
   assert.deepEqual(result, { success: false, error: "Invalid booster duration." });
   assert.equal(called, false);
 });
+
+
+test("quest reward claim records the unique claim and credits gold in one batch", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const { claimQuestGoldReward } = await import("../game-economy.js");
+  const quest = QUEST_CONFIG.dailyQuests[0];
+  const result = await claimQuestGoldReward(db, "pilot-quest", "2026-12-21", quest);
+  assert.deepEqual(result, { success: true, reward_gold: quest.rewardGold });
+  assert.equal(submitted.length, 2);
+  assert.ok(submitted[0].sql.includes("INSERT OR IGNORE INTO VoidQuestClaims"));
+  assert.ok(submitted[1].sql.includes("changes() = 1"));
+  assert.deepEqual(submitted[0].args, ["pilot-quest", "2026-12-21", quest.id, quest.rewardGold]);
+  assert.deepEqual(submitted[1].args, [quest.rewardGold, "pilot-quest"]);
+});
+
+test("duplicate quest claims do not credit gold", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
+    }
+  };
+  const { claimQuestGoldReward } = await import("../game-economy.js");
+  const result = await claimQuestGoldReward(db, "pilot-quest", "2026-12-21", QUEST_CONFIG.dailyQuests[0]);
+  assert.deepEqual(result, { success: false, error: "Quest reward already claimed." });
+  assert.ok(submitted[1].sql.includes("changes() = 1"));
+});
+
+test("daily reward claim records the date and credits gold in one batch", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const { claimDailyGoldReward } = await import("../game-economy.js");
+  const result = await claimDailyGoldReward(db, "pilot-daily", "2026-12-21", QUEST_CONFIG.dailyRewardGold);
+  assert.deepEqual(result, { success: true, reward_gold: QUEST_CONFIG.dailyRewardGold });
+  assert.ok(submitted[0].sql.includes("INSERT OR IGNORE INTO VoidDailyClaims"));
+  assert.ok(submitted[1].sql.includes("changes() = 1"));
+});
+
+test("duplicate daily reward claims do not credit gold", async () => {
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch() { return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }]; }
+  };
+  const { claimDailyGoldReward } = await import("../game-economy.js");
+  const result = await claimDailyGoldReward(db, "pilot-daily", "2026-12-21", QUEST_CONFIG.dailyRewardGold);
+  assert.deepEqual(result, { success: false, error: "Daily reward already claimed." });
+});

@@ -118,6 +118,10 @@ test("VOID renders server-provided virus hazards in the game and minimap", () =>
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
   assert.match(source, /function drawVirus/);
+  assert.match(source, /function drawVirus\(x,y,r=34,feedCount=0\)/);
+  assert.match(source, /Math\.min\(7,Number\(feedCount\)\|\|0\)/);
+  assert.match(source, /ctx\.fillText\(fed\+'\\/7',0,0\)/);
+  assert.match(source, /drawVirus\(v\.x,v\.y,v\.r,v\.feed_count\)/);
   assert.match(source, /for\(const v of viruses\)\{drawVirus\(v\.x,v\.y,v\.r\);\}/);
   assert.match(source, /function drawMinimap\(\)/);
   assert.match(source, /const darkness=arenaEvent\?\.type==='space_darkness'/);

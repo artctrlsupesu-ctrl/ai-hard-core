@@ -3418,7 +3418,7 @@ test("Telegram Stars invoice payloads are signed, bound to a user and item, and 
 });
 
 
-test("Telegram Stars successful-payment webhook grants the verified cosmetic once even after invoice expiry", async () => {
+test("Telegram Stars successful-payment webhook credits gold and boosters once even after invoice expiry", async () => {
   const now = Date.now();
   const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", now - 60_000, "test-core-secret");
   const statements = [];

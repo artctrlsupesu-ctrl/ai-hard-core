@@ -7,42 +7,42 @@ export const ECONOMY_CONFIG = Object.freeze({
 export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: "boost_5m", name: "Імпульсний розгін", type: "booster",
-    description: "Швидкість +10% на 10 секунд.", price: 120, stars_price: 5,
+    description: "Швидкість +10% на 10 секунд.", price: 120,
     effect: "speed_boost", durationMs: 10000
   }),
   Object.freeze({
     id: "pellet_magnet", name: "Магніт частинок", type: "booster",
-    description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200, stars_price: 8,
+    description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200,
     effect: "pellet_magnet", durationMs: 10000
   }),
   Object.freeze({
     id: "eject_efficiency", name: "Ефективний викид", type: "booster",
-    description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200, stars_price: 8,
+    description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200,
     effect: "eject_efficiency", durationMs: 10000
   }),
   Object.freeze({
     id: "warp_drive", name: "Варп-прискорювач", type: "booster",
-    description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 300, stars_price: 10,
+    description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 300,
     effect: "speed_boost", durationMs: 20000
   }),
   Object.freeze({
     id: "singularity_magnet", name: "Магніт сингулярності", type: "booster",
-    description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 380, stars_price: 15,
+    description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 380,
     effect: "pellet_magnet", durationMs: 25000
   }),
   Object.freeze({
     id: "double_mass", name: "Подвійний метаболізм", type: "booster",
-    description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 320, stars_price: 12,
+    description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 320,
     effect: "double_mass", durationMs: 8000
   }),
   Object.freeze({
     id: "shield_pulse", name: "Фазовий щит", type: "booster",
-    description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 260, stars_price: 12,
+    description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 260,
     effect: "shield", durationMs: 6000
   }),
   Object.freeze({
     id: "absorb_lens", name: "Лінза поглинання", type: "booster",
-    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280, stars_price: 12,
+    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280,
     effect: "absorb_radius", durationMs: 7000
   }),
   Object.freeze({
@@ -57,13 +57,45 @@ export const GAME_SHOP_ITEMS = Object.freeze([
     id: "skin_solar", name: "Solar", type: "skin",
     description: "Золоте сонячне забарвлення.", price: 600
   }),
-  Object.freeze({ id: "trail_comet", name: "Comet Trail", type: "trail", description: "Блакитний слід за клітиною.", price: 280, stars_price: 20 }),
-  Object.freeze({ id: "trail_nebula", name: "Nebula Trail", type: "trail", description: "Фіолетовий космічний слід.", price: 420, stars_price: 30 }),
-  Object.freeze({ id: "absorb_pulse", name: "Pulse Absorption", type: "absorb_effect", description: "Короткий бірюзовий імпульс поглинання.", price: 320, stars_price: 25 }),
-  Object.freeze({ id: "absorb_nova", name: "Nova Absorption", type: "absorb_effect", description: "Золотий спалах під час поглинання.", price: 480, stars_price: 35 }),
-  Object.freeze({ id: "frame_cyan", name: "Cyan Frame", type: "profile_frame", description: "Блакитна рамка публічного профілю.", price: 350, stars_price: 25 }),
-  Object.freeze({ id: "frame_gold", name: "Solar Frame", type: "profile_frame", description: "Золота рамка публічного профілю.", price: 550, stars_price: 40 })
+  Object.freeze({ id: "trail_comet", name: "Comet Trail", type: "trail", description: "Блакитний слід за клітиною.", price: 280 }),
+  Object.freeze({ id: "trail_nebula", name: "Nebula Trail", type: "trail", description: "Фіолетовий космічний слід.", price: 420 }),
+  Object.freeze({ id: "absorb_pulse", name: "Pulse Absorption", type: "absorb_effect", description: "Короткий бірюзовий імпульс поглинання.", price: 320 }),
+  Object.freeze({ id: "absorb_nova", name: "Nova Absorption", type: "absorb_effect", description: "Золотий спалах під час поглинання.", price: 480 }),
+  Object.freeze({ id: "frame_cyan", name: "Cyan Frame", type: "profile_frame", description: "Блакитна рамка публічного профілю.", price: 350 }),
+  Object.freeze({ id: "frame_gold", name: "Solar Frame", type: "profile_frame", description: "Золота рамка публічного профілю.", price: 550 })
 ]);
+
+
+export const GAME_STARS_OFFERS = Object.freeze([
+  Object.freeze({ id: "gold_1", name: "Малий запас", description: "500 золота для перших покупок.", stars: 1, gold: 500, items: Object.freeze([]) }),
+  Object.freeze({ id: "gold_2", name: "Пілотський запас", description: "1200 золота з невеликим бонусом.", stars: 2, gold: 1200, items: Object.freeze([]) }),
+  Object.freeze({ id: "bundle_5", name: "Стартовий набір", description: "3000 золота та 5 різних бустерів. Акційна пропозиція.", stars: 5, gold: 3000, badge: "АКЦІЯ", items: Object.freeze([
+    Object.freeze({ id: "boost_5m", quantity: 1 }),
+    Object.freeze({ id: "pellet_magnet", quantity: 1 }),
+    Object.freeze({ id: "eject_efficiency", quantity: 1 }),
+    Object.freeze({ id: "double_mass", quantity: 1 }),
+    Object.freeze({ id: "shield_pulse", quantity: 1 })
+  ]) }),
+  Object.freeze({ id: "gold_5", name: "Золотий запас", description: "3000 золота для магазину та розвитку.", stars: 5, gold: 3000, items: Object.freeze([]) }),
+  Object.freeze({ id: "bundle_10", name: "Експедиційний набір", description: "7000 золота та 10 бустерів.", stars: 10, gold: 7000, items: Object.freeze([
+    Object.freeze({ id: "boost_5m", quantity: 2 }),
+    Object.freeze({ id: "pellet_magnet", quantity: 2 }),
+    Object.freeze({ id: "eject_efficiency", quantity: 2 }),
+    Object.freeze({ id: "double_mass", quantity: 2 }),
+    Object.freeze({ id: "shield_pulse", quantity: 2 })
+  ]) }),
+  Object.freeze({ id: "bundle_20", name: "Набір Супернової", description: "16000 золота та 20 бустерів — найбільша пропозиція магазину.", stars: 20, gold: 16000, badge: "МАКСІМУМ", items: Object.freeze([
+    Object.freeze({ id: "boost_5m", quantity: 4 }),
+    Object.freeze({ id: "pellet_magnet", quantity: 4 }),
+    Object.freeze({ id: "eject_efficiency", quantity: 4 }),
+    Object.freeze({ id: "double_mass", quantity: 4 }),
+    Object.freeze({ id: "shield_pulse", quantity: 4 })
+  ]) })
+]);
+
+export function getStarsOffer(offerId) {
+  return GAME_STARS_OFFERS.find(offer => offer.id === String(offerId || "")) || null;
+}
 
 export const BOOSTER_PRICE_TOTAL = GAME_SHOP_ITEMS
   .filter(item => item.type === "booster")

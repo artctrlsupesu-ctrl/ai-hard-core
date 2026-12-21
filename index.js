@@ -3649,8 +3649,13 @@ export default {
           )`)
         ]);
         await ensureNewPlayerEconomy(db, userId, displayName);
-        const stats = await db.prepare(`SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?`).bind(userId).first();
-        if (Number(stats?.rounds_played || 0) < 1) return error("Complete one full round before claiming the training reward.", 409);
+        const [stats, session] = await Promise.all([
+          db.prepare(`SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT started_at FROM VoidTutorialSessions WHERE user_id = ?`).bind(userId).first()
+        ]);
+        if (!session || Number(stats?.rounds_played || 0) < 1) {
+          return error("Start the academy and complete one full round before claiming the training reward.", 409);
+        }
         await db.batch([
           db.prepare(`INSERT OR IGNORE INTO VoidTutorialClaims (user_id) VALUES (?)`).bind(userId),
           db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + 500, xp = xp + 100, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND changes() = 1`).bind(userId),

@@ -597,6 +597,15 @@ test("Telegram expands before gameplay while preserving native close and minimiz
  assert.match(source,/safeTelegramCall\('expand'\)/);
 });
 
+test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
+ assert.match(html,/Release v1.0.014: compact controls, typography and responsive HUD spacing/);
+ assert.match(html,/#globalNav\.bottomnav button\{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px/);
+ assert.match(html,/\.gamebuttons\{right:13px;grid-template-columns:repeat\(3,52px\);gap:6px\}/);
+ assert.match(html,/\.gamebuttons button\{width:52px;height:52px/);
+ assert.match(html,/\.joystick\{left:18px;width:116px;height:116px\}/);
+ assert.match(html,/@media\(max-height:520px\) and \(orientation:landscape\)/);
+ assert.match(html,/\.gamebuttons button\{width:46px;height:46px/);
+});
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
  assert.match(source,/function resetHudLayout\(\)/);

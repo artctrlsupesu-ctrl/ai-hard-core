@@ -318,3 +318,20 @@ test("Asterion escapes dynamic economy and quest strings before HTML interpolati
   assert.ok(source.includes("escapeHtml(q.id)"));
 });
 
+
+test("desktop keyboard controls support WASD, arrows, split, eject, and boost without stealing form input", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function keyboardVector\(\)/);
+  for (const code of ["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","ShiftLeft"]) {
+    assert.ok(source.includes("'" + code + "'"), "Missing keyboard binding " + code);
+  }
+  assert.match(source, /function isTypingTarget/);
+  assert.match(source, /if\(!gameOn\|\|isTypingTarget\(e\.target\)\)return/);
+  assert.match(source, /document\.addEventListener\('keyup'/);
+  assert.match(source, /window\.addEventListener\('blur',clearGameKeys\)/);
+});
+test("game viewport responds to orientation and mobile browser viewport changes", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /addEventListener\('orientationchange',\(\)=>requestAnimationFrame\(fitGame\)\)/);
+  assert.match(source, /visualViewport\?\.addEventListener\('resize',fitGame\)/);
+});

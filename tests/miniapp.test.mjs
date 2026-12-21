@@ -628,7 +628,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 
 test("v1.1.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
  assert.match(html,/Release v1\.0\.017: compact Agar-style responsive home menu/);
- assert.ok(html.includes("ASTERION · v1.0.017"));
+ assert.ok(html.includes("ASTERION · v1.1.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 

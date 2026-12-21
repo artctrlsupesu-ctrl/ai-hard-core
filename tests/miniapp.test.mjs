@@ -363,3 +363,11 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
   assert.match(source, /if\\(!userExit&&!roundEnded\\)scheduleReconnect\\(\\)/);
   assert.match(source, /function stopGame\\(\\)\\{userExit=true;reconnectInProgress=false;connectionPending=false/);
 });
+
+
+test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /quality==='low'\?1:quality==='medium'\?1\.25:1\.5/);
+  assert.match(source, /gridStep=quality==='low'\?200:quality==='medium'\?150:100/);
+  assert.match(source, /shadowBlur=quality==='low'\?0:quality==='medium'\?3:8/);
+});

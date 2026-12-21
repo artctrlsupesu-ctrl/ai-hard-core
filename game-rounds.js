@@ -65,3 +65,63 @@ export function calculateRoundReward(participant, isWinner = false) {
       (isWinner ? config.winnerBonusCoins : 0)
   };
 }
+
+const DEFAULT_COMPETITIVE_RATING = 1000;
+const RATING_PROVISIONAL_ROUNDS = 10;
+const RATING_PROVISIONAL_K = 48;
+const RATING_ESTABLISHED_K = 32;
+
+function expectedHeadToHeadScore(rating, opponentRating) {
+  return 1 / (1 + (10 ** ((opponentRating - rating) / 400)));
+}
+
+/**
+ * Calculates zero-sum, placement-based Elo changes for one completed round.
+ * Lifetime XP and account level are deliberately not inputs.
+ */
+export function calculateRoundRatingChanges(participants = []) {
+  const normalized = participants
+    .map((participant, index) => ({
+      id: String(participant?.id || ""),
+      rank: Math.max(1, Math.floor(Number(participant?.rank) || index + 1)),
+      score: nonNegative(participant?.score ?? participant?.peak_mass),
+      rating: Math.max(100, Math.min(4000,
+        Math.floor(Number(participant?.rating) || DEFAULT_COMPETITIVE_RATING))),
+      rated_rounds: Math.max(0, Math.floor(Number(participant?.rated_rounds) || 0))
+    }))
+    .filter(participant => participant.id);
+  if (normalized.length < 2) {
+    return normalized.map(player => ({
+      id: player.id,
+      rating_before: player.rating,
+      rating_delta: 0,
+      rating_after: player.rating,
+      rated_rounds_after: player.rated_rounds
+    }));
+  }
+
+  return normalized.map(player => {
+    const kFactor = player.rated_rounds < RATING_PROVISIONAL_ROUNDS
+      ? RATING_PROVISIONAL_K
+      : RATING_ESTABLISHED_K;
+    let delta = 0;
+    for (const opponent of normalized) {
+      if (opponent.id === player.id) continue;
+      const actual = player.rank < opponent.rank
+        ? 1
+        : player.rank > opponent.rank
+          ? 0
+          : player.score > opponent.score ? 1 : player.score < opponent.score ? 0 : 0.5;
+      delta += (kFactor / (normalized.length - 1)) *
+        (actual - expectedHeadToHeadScore(player.rating, opponent.rating));
+    }
+    const ratingDelta = Math.round(Math.max(-kFactor, Math.min(kFactor, delta)));
+    return {
+      id: player.id,
+      rating_before: player.rating,
+      rating_delta: ratingDelta,
+      rating_after: Math.max(100, Math.min(4000, player.rating + ratingDelta)),
+      rated_rounds_after: player.rated_rounds + 1
+    };
+  });
+}

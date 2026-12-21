@@ -109,6 +109,20 @@ export async function createPlayerClan(db, userId, displayName, name, tag) {
   }
 }
 
+
+export async function joinPlayerClan(db, userId, clanId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(clanId || ""))) return { success: false, error: "Некоректний ідентифікатор клану." };
+  if (await getPlayerClan(db, userId)) return { success: false, error: "Ти вже перебуваєш у клані." };
+  const clan = await db.prepare("SELECT clan_id FROM VoidClans WHERE clan_id = ?").bind(clanId).first();
+  if (!clan) return { success: false, error: "Клан не знайдено." };
+  const result = await db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role)
+    SELECT ?, ?, 'member' WHERE (SELECT COUNT(*) FROM VoidClanMembers WHERE clan_id = ?) < ?`)
+    .bind(clanId, String(userId), clanId, CLAN_CONFIG.maxMembers).run();
+  return Number(result?.meta?.changes) === 1
+    ? { success: true, clan_id: clanId }
+    : { success: false, error: "Клан заповнений або ти вже перебуваєш в іншому клані." };
+}
+
 export async function postClanMessage(db, userId, displayName, message) {
   if (!cleanText(message, CLAN_CONFIG.maxMessageLength)) {
     return { success: false, error: "Повідомлення має містити 1–240 символів." };
@@ -133,22 +147,19 @@ export async function offerClanBooster(db, userId, displayName, itemId, quantity
       WHERE user_id = ? AND item_id = ? AND item_type = 'booster' AND quantity >= ?
         AND EXISTS (SELECT 1 FROM VoidClanMembers WHERE user_id = ?)`)
       .bind(qty, String(userId), itemId, qty, String(userId)),
-    db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ? AND quantity <= 0`)
-      .bind(String(userId), itemId),
     db.prepare(`INSERT INTO VoidClanMessages
       (message_id, clan_id, user_id, display_name, message, message_type, item_id, quantity)
       SELECT ?, m.clan_id, ?, ?, 'Передано бустер до спільного сховища. Хто забере?', 'booster_offer', ?, ?
-      FROM VoidClanMembers m WHERE m.user_id = ? AND changes() >= 0
-        AND EXISTS (SELECT 1 FROM VoidClanMembers WHERE user_id = ?)
-      AND EXISTS (SELECT 1 FROM VoidClanMessages WHERE message_id = ?)`)
-      .bind(id, String(userId), String(displayName || "Pilot").slice(0, 64), itemId, qty, String(userId), String(userId), id)
+      FROM VoidClanMembers m WHERE m.user_id = ? AND changes() = 1`)
+      .bind(id, String(userId), String(displayName || "Pilot").slice(0, 64), itemId, qty, String(userId)),
+    db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ? AND quantity <= 0`)
+      .bind(String(userId), itemId)
   ]);
   // The offer row is inserted only after the debit; if it is absent, no item was transferred.
-  if (Number(results?.[0]?.meta?.changes) !== 1 && Number(results?.[0]?.meta?.changes) !== qty) {
+  if (Number(results?.[0]?.meta?.changes) !== 1) {
     return { success: false, error: "Недостатньо бустерів у твоєму інвентарі або ти не в клані." };
   }
-  const offer = await db.prepare(`SELECT message_id FROM VoidClanMessages WHERE message_id = ?`).bind(id).first();
-  if (!offer) throw new Error("Booster debit completed without creating a clan offer.");
+  if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("Booster debit completed without creating a clan offer.");
   return { success: true, offer_id: id };
 }
 

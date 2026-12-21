@@ -1,4 +1,4 @@
-import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { calculateRoundResourceReward, ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
 import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
@@ -343,6 +343,7 @@ export class GameRoom {
     if (!db || !participant?.id || !roundId) return null;
     const userId = String(participant.id);
     const reward = calculateRoundReward(participant, isWinner);
+    const resourceReward = calculateRoundResourceReward(participant, isWinner);
     const claimToken = crypto.randomUUID();
     const statDate = getKyivDateKey();
     try {
@@ -464,7 +465,17 @@ export class GameRoom {
             SELECT 1 FROM VoidPlayerRoundClaims
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
-        `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
+        `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken),
+        ...Object.entries(resourceReward).map(([resourceKey, quantity]) => db.prepare(`
+          INSERT INTO VoidPlayerResources (user_id, resource_key, quantity)
+          SELECT ?, ?, ? WHERE EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+          ON CONFLICT(user_id, resource_key) DO UPDATE SET
+            quantity = MIN(999, VoidPlayerResources.quantity + excluded.quantity),
+            updated_at = CURRENT_TIMESTAMP
+        `).bind(userId, resourceKey, quantity, userId, String(roundId), claimToken))
       ]);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1 ||

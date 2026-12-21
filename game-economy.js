@@ -1,7 +1,7 @@
 export const ECONOMY_CONFIG = Object.freeze({
   // Temporary testing balance. Tune after gameplay and retention testing.
-  startingGold: 3000,
-  boosterPriceAnchor: 2060
+  startingGold: 1000,
+  boosterPriceAnchor: 2000
 });
 
 export const GAME_SHOP_ITEMS = Object.freeze([
@@ -42,7 +42,7 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   }),
   Object.freeze({
     id: "absorb_lens", name: "Лінза поглинання", type: "booster",
-    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280,
+    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 220,
     effect: "absorb_radius", durationMs: 7000
   }),
   Object.freeze({
@@ -76,7 +76,6 @@ export const GAME_STARS_OFFERS = Object.freeze([
     Object.freeze({ id: "double_mass", quantity: 1 }),
     Object.freeze({ id: "shield_pulse", quantity: 1 })
   ]) }),
-  Object.freeze({ id: "gold_5", name: "Золотий запас", description: "3000 золота для магазину та розвитку.", stars: 5, gold: 3000, items: Object.freeze([]) }),
   Object.freeze({ id: "bundle_10", name: "Експедиційний набір", description: "7000 золота та 10 бустерів.", stars: 10, gold: 7000, items: Object.freeze([
     Object.freeze({ id: "boost_5m", quantity: 2 }),
     Object.freeze({ id: "pellet_magnet", quantity: 2 }),

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, getEquippedSkinColor } from "../game-room.js";
+import { GameRoom, getEquippedSkinColor, getEquippedCosmetics } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -417,4 +417,21 @@ test("Equipped Asterion skins resolve to fixed server-approved colors", () => {
   assert.equal(getEquippedSkinColor("skin_nebula"), "#bd78ff");
   assert.equal(getEquippedSkinColor("skin_solar"), "#ffc857");
   assert.equal(getEquippedSkinColor("untrusted-color", "#123456"), "#123456");
+});
+
+
+test("equipped cosmetic slots accept only server catalog IDs and remain independent", () => {
+  const loadout = getEquippedCosmetics([
+    { item_type: "trail", item_id: "trail_comet" },
+    { item_type: "absorb_effect", item_id: "absorb_nova" },
+    { item_type: "profile_frame", item_id: "frame_gold" },
+    { item_type: "trail", item_id: "url(https://evil.test)" },
+    { item_type: "absorb_effect", item_id: "skin_solar" }
+  ]);
+  assert.equal(loadout.equipped_trail, "trail_comet");
+  assert.equal(loadout.trail_color, "#6fe7ff");
+  assert.equal(loadout.equipped_absorb_effect, "absorb_nova");
+  assert.equal(loadout.absorb_effect_color, "#ffc857");
+  assert.equal(loadout.equipped_profile_frame, "frame_gold");
+  assert.equal(loadout.trail_color.includes("url("), false);
 });

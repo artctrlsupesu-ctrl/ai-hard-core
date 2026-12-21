@@ -263,7 +263,8 @@ async function callFallbackProvider(config, options) {
  * OpenAI-compatible fallback attempts in configured priority order. No retry loops.
  *
  * Bindings/secrets expected for fallback:
- * - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY, OPENROUTER_API_KEY (optional secrets; auto-discovered)\n * - AI_FALLBACK_API_KEY (legacy secret)
+ * - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY, OPENROUTER_API_KEY (optional secrets; auto-discovered)
+ * - AI_FALLBACK_API_KEY (legacy secret)
  * - AI_FALLBACK_MODEL (text variable)
  * - AI_FALLBACK_BASE_URL (optional HTTPS base URL, defaults to OpenAI v1)
  */

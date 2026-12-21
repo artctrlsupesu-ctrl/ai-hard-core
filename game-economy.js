@@ -82,6 +82,39 @@ if (BOOSTER_PRICE_TOTAL !== ECONOMY_CONFIG.boosterPriceAnchor) {
   throw new Error("VOID economy price anchor mismatch.");
 }
 
+export async function purchaseInventoryItem(db, userId, item) {
+  if (!db || typeof db.batch !== "function" || !userId ||
+      !item || typeof item.id !== "string" || typeof item.type !== "string" ||
+      !Number.isSafeInteger(item.price) || item.price <= 0) {
+    return { success: false, error: "Invalid purchase request." };
+  }
+
+  // D1 batch runs both statements in one transaction. SQLite changes() gates
+  // the inventory credit on the immediately preceding conditional gold debit.
+  const results = await db.batch([
+    db.prepare(`
+      UPDATE VoidPlayerProfiles
+      SET coins = coins - ?, updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ? AND coins >= ?
+    `).bind(item.price, String(userId), item.price),
+    db.prepare(`
+      INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+      SELECT ?, ?, ?, 1
+      WHERE changes() = 1
+      ON CONFLICT(user_id, item_id) DO UPDATE
+      SET quantity = VoidInventory.quantity + 1
+    `).bind(String(userId), item.id, item.type)
+  ]);
+
+  if (Number(results?.[0]?.meta?.changes) !== 1) {
+    return { success: false, error: "Not enough gold." };
+  }
+  if (Number(results?.[1]?.meta?.changes) !== 1) {
+    throw new Error("Purchase debit completed without granting the inventory item.");
+  }
+  return { success: true, item_id: item.id };
+}
+
 export async function craftInventoryItem(db, userId, recipe, itemType = "booster") {
   if (!db || typeof db.batch !== "function" || !userId ||
       !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string") {

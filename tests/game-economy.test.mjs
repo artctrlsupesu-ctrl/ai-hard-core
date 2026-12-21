@@ -137,10 +137,10 @@ test("daily quest rollover follows Kyiv midnight across UTC year boundary", () =
 });
 
 test("daily quest rollover follows Kyiv daylight-saving offset", () => {
-  assert.equal(getKyivDateKey(new Date("2026-03-29T00:59:59.999Z")), "2026-03-29");
-  assert.equal(getKyivDateKey(new Date("2026-03-29T01:00:00.000Z")), "2026-03-29");
-  assert.equal(getKyivDateKey(new Date("2026-10-25T00:59:59.999Z")), "2026-10-25");
-  assert.equal(getKyivDateKey(new Date("2026-10-25T01:00:00.000Z")), "2026-10-25");
+  assert.equal(getKyivDateKey(new Date("2026-03-28T20:59:59.999Z")), "2026-03-28");
+  assert.equal(getKyivDateKey(new Date("2026-03-28T21:00:00.000Z")), "2026-03-29");
+  assert.equal(getKyivDateKey(new Date("2026-10-24T20:59:59.999Z")), "2026-10-24");
+  assert.equal(getKyivDateKey(new Date("2026-10-24T21:00:00.000Z")), "2026-10-25");
 });
 
 test("daily quest progress safely clamps negative and malformed statistics", () => {

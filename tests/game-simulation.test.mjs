@@ -16,10 +16,11 @@ function player(id, mass, x = 500, y = 500) {
   return { id, name: id, x, y, mass, color: "#73dfff" };
 }
 
-test("cell radius and speed follow the mass curve", () => {
+test("cell radius and speed follow the mass curve and the configured boost is exactly ten percent", () => {
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
-  assert.ok(cellSpeed(25, true) > cellSpeed(25, false));
+  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.1);
+  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.1) < 0.000001);
 });
 
 test("split conserves total mass and creates a delayed merge pair", () => {

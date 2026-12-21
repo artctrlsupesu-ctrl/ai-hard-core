@@ -154,6 +154,51 @@ export function createPelletSpatialIndex(pellets, requestedBucketSize = 128) {
   };
 }
 
+// Stable-order spatial index for virus collisions and ejected-mass feeding.
+export function createVirusSpatialIndex(viruses, requestedBucketSize = 128) {
+  const bucketSize = Math.max(32, Number(requestedBucketSize) || 128);
+  const buckets = new Map();
+  let maxVirusRadius = 0;
+  const key = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
+
+  const addAt = (virus, index) => {
+    const x = Number(virus?.x) || 0;
+    const y = Number(virus?.y) || 0;
+    maxVirusRadius = Math.max(maxVirusRadius, Math.max(0, Number(virus?.r) || 0));
+    const bucket = key(x, y);
+    if (!buckets.has(bucket)) buckets.set(bucket, []);
+    buckets.get(bucket).push(index);
+  };
+
+  for (let index = 0; index < viruses.length; index++) addAt(viruses[index], index);
+
+  return {
+    query(x, y, reach = 0) {
+      const px = Number(x) || 0;
+      const py = Number(y) || 0;
+      const range = Math.ceil((Math.max(0, Number(reach) || 0) + maxVirusRadius) / bucketSize);
+      const bx = Math.floor(px / bucketSize);
+      const by = Math.floor(py / bucketSize);
+      const candidates = [];
+      for (let ox = -range; ox <= range; ox++) {
+        for (let oy = -range; oy <= range; oy++) {
+          const nearby = buckets.get((bx + ox) + ":" + (by + oy));
+          if (nearby) candidates.push(...nearby);
+        }
+      }
+      candidates.sort((a, b) => a - b);
+      return candidates;
+    },
+    add(virus) {
+      const index = viruses.length - 1;
+      if (index < 0 || viruses[index] !== virus) {
+        throw new Error("Append the virus to the source array before indexing it.");
+      }
+      addAt(virus, index);
+    }
+  };
+}
+
 function randomPellet(id) {
   return {
     id,
@@ -965,6 +1010,7 @@ export class GameRoom {
     let pelletsChanged = false;
     let virusesChanged = false;
     const virusEvents = [];
+    const virusSpatialIndex = createVirusSpatialIndex(viruses);
 
     for (const pellet of pellets) {
       if (pellet.kind !== "ejected") continue;
@@ -982,9 +1028,11 @@ export class GameRoom {
     for (let index = pellets.length - 1; index >= 0; index--) {
       const pellet = pellets[index];
       if (pellet.kind !== "ejected") continue;
-      const virus = viruses.find(item =>
-        Math.hypot(item.x - pellet.x, item.y - pellet.y) <= item.r + pellet.r
-      );
+      const virusIndex = virusSpatialIndex.query(pellet.x, pellet.y, pellet.r).find(index => {
+        const item = viruses[index];
+        return Math.hypot(item.x - pellet.x, item.y - pellet.y) <= item.r + pellet.r;
+      });
+      const virus = virusIndex === undefined ? null : viruses[virusIndex];
       if (!virus) continue;
       pellets.splice(index, 1);
       pelletsChanged = true;
@@ -1001,6 +1049,7 @@ export class GameRoom {
           feed_count: 0,
           kind: "virus"
         });
+        virusSpatialIndex.add(viruses[viruses.length - 1]);
         virus.feed_count = 0;
         virusEvents.push({ type: "virus_created", virus_id: viruses[viruses.length - 1].id });
       }
@@ -1011,9 +1060,11 @@ export class GameRoom {
       for (const cellId of originalCellIds) {
         const cell = player.cells.find(item => item.id === cellId);
         if (!cell || cell.mass < GAMEPLAY_CONFIG.virusTriggerMass) continue;
-        const virus = viruses.find(item =>
-          Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r
-        );
+        const virusIndex = virusSpatialIndex.query(cell.x, cell.y, cellRadius(cell.mass)).find(index => {
+          const item = viruses[index];
+          return Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r;
+        });
+        const virus = virusIndex === undefined ? null : viruses[virusIndex];
         if (!virus) continue;
         const fragments = splitCellByVirus(player, cellId, virus, now);
         if (fragments) {

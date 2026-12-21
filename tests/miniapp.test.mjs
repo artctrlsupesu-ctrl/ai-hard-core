@@ -170,7 +170,7 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
   const moreStart = html.indexOf('<div id="navMorePanel"');
   const moreEnd = html.indexOf('<script>', moreStart);
   const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd) : "";
-  assert.equal((nav.match(/<button\\b/g) || []).length, 5);
+  assert.equal(nav.split("<button").length - 1, 5);
   assert.equal((nav.match(/data-menu=/g) || []).length, 4);
   assert.equal((nav.match(/data-go="game"/g) || []).length, 1);
   assert.equal((more.match(/data-go=/g) || []).length, 11);

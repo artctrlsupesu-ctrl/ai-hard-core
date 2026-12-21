@@ -1,11 +1,7 @@
 export const ECONOMY_CONFIG = Object.freeze({
+  // Temporary testing balance. Tune after gameplay and retention testing.
   startingGold: 3000,
-  commonResources: Object.freeze([
-    Object.freeze({ id: "biomass", name: "Біомаса", startingAmount: 5 }),
-    Object.freeze({ id: "alloy", name: "Сплав", startingAmount: 5 }),
-    Object.freeze({ id: "energy", name: "Енергія", startingAmount: 5 })
-  ]),
-  boosterPriceAnchor: 2540
+  boosterPriceAnchor: 2060
 });
 
 export const GAME_SHOP_ITEMS = Object.freeze([
@@ -15,12 +11,7 @@ export const GAME_SHOP_ITEMS = Object.freeze([
     effect: "speed_boost", durationMs: 10000
   }),
   Object.freeze({
-    id: "mass_kit", name: "Набір маси", type: "booster",
-    description: "+5 маси на наступний раунд.", price: 180,
-    effect: "next_round_mass", amount: 5
-  }),
-  Object.freeze({
-    id: "pellet_magnet", name: "Магніт біомаси", type: "booster",
+    id: "pellet_magnet", name: "Магніт частинок", type: "booster",
     description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200,
     effect: "pellet_magnet", durationMs: 10000
   }),
@@ -28,11 +19,6 @@ export const GAME_SHOP_ITEMS = Object.freeze([
     id: "eject_efficiency", name: "Ефективний викид", type: "booster",
     description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200,
     effect: "eject_efficiency", durationMs: 10000
-  }),
-  Object.freeze({
-    id: "respawn_reserve", name: "Резерв відродження", type: "booster",
-    description: "+3 стартової маси на наступний раунд.", price: 300,
-    effect: "next_round_mass", amount: 3
   }),
   Object.freeze({
     id: "warp_drive", name: "Варп-прискорювач", type: "booster",
@@ -78,31 +64,6 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({ id: "frame_cyan", name: "Cyan Frame", type: "profile_frame", description: "Блакитна рамка публічного профілю.", price: 350, stars_price: 25 }),
   Object.freeze({ id: "frame_gold", name: "Solar Frame", type: "profile_frame", description: "Золота рамка публічного профілю.", price: 550, stars_price: 40 })
 ]);
-
-export const GAME_CRAFT_RECIPES = Object.freeze([
-  Object.freeze({ id: "craft_speed_boost", item_id: "boost_5m", name: "Імпульсний бустер", cost: Object.freeze({ biomass: 2, alloy: 1, energy: 2 }) }),
-  Object.freeze({ id: "craft_mass_kit", item_id: "mass_kit", name: "Набір маси", cost: Object.freeze({ biomass: 4, alloy: 1, energy: 2 }) }),
-  Object.freeze({ id: "craft_pellet_magnet", item_id: "pellet_magnet", name: "Магніт біомаси", cost: Object.freeze({ biomass: 3, alloy: 1, energy: 2 }) }),
-  Object.freeze({ id: "craft_eject_efficiency", item_id: "eject_efficiency", name: "Ефективний викид", cost: Object.freeze({ biomass: 1, alloy: 3, energy: 2 }) }),
-  Object.freeze({ id: "craft_respawn_reserve", item_id: "respawn_reserve", name: "Резерв відродження", cost: Object.freeze({ biomass: 2, alloy: 2, energy: 2 }) }),
-  Object.freeze({ id: "craft_warp_drive", item_id: "warp_drive", name: "Варп-прискорювач", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) }),
-  Object.freeze({ id: "craft_singularity_magnet", item_id: "singularity_magnet", name: "Магніт сингулярності", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) }),
-  Object.freeze({ id: "craft_double_mass", item_id: "double_mass", name: "Подвійний метаболізм", cost: Object.freeze({ biomass: 4, alloy: 2, energy: 3 }) }),
-  Object.freeze({ id: "craft_shield_pulse", item_id: "shield_pulse", name: "Фазовий щит", cost: Object.freeze({ biomass: 2, alloy: 3, energy: 3 }) }),
-  Object.freeze({ id: "craft_absorb_lens", item_id: "absorb_lens", name: "Лінза поглинання", cost: Object.freeze({ biomass: 3, alloy: 3, energy: 2 }) })
-]);
-
-export function calculateRoundResourceReward(participant = {}, isWinner = false) {
-  const pellets = Math.max(0, Number(participant.pellets_collected) || 0);
-  const eaten = Math.max(0, Number(participant.players_eaten) || 0);
-  const events = Math.max(0, Number(participant.events_survived) || 0);
-  const hunterDefeats = Math.max(0, Number(participant.hunter_defeats) || 0);
-  return {
-    biomass: Math.min(8, 1 + Math.floor(pellets / 25)),
-    alloy: Math.min(5, Math.floor(eaten / 2) + (isWinner ? 2 : 0)),
-    energy: Math.min(5, 1 + Math.floor(events / 2) + Math.min(2, hunterDefeats))
-  };
-}
 
 export const BOOSTER_PRICE_TOTAL = GAME_SHOP_ITEMS
   .filter(item => item.type === "booster")
@@ -226,15 +187,6 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
         WHERE user_id = ? AND changes() = 1
       `).bind(now, item.durationMs, String(userId));
     }
-  } else if (item.effect === "next_round_mass") {
-    if (!Number.isSafeInteger(item.amount) || item.amount <= 0) {
-      return { success: false, error: "Invalid booster amount." };
-    }
-    effectStatement = db.prepare(`
-      UPDATE VoidPlayerBoosters
-      SET next_round_mass = MIN(90, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND changes() = 1
-    `).bind(item.amount, String(userId));
   } else {
     return { success: false, error: "Unsupported booster effect." };
   }
@@ -261,74 +213,13 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
   return { success: true, item_id: item.id };
 }
 
-export async function craftInventoryItem(db, userId, recipe, itemType = "booster") {
-  if (!db || typeof db.batch !== "function" || !userId ||
-      !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string" ||
-      typeof itemType !== "string") {
-    return { success: false, error: "Invalid crafting request." };
-  }
-  const ingredients = Object.entries(recipe.cost || {})
-    .filter(([key, amount]) => /^[a-z_]{1,24}$/.test(key) && Number.isSafeInteger(amount) && amount > 0);
-  if (!ingredients.length || ingredients.length !== Object.keys(recipe.cost || {}).length) {
-    return { success: false, error: "Invalid crafting recipe." };
-  }
-
-  const caseSql = ingredients.map(() => "WHEN ? THEN ?").join(" ");
-  const keySql = ingredients.map(() => "?").join(", ");
-  const updateArgs = [
-    ...ingredients.flatMap(([key, amount]) => [key, amount]),
-    String(userId),
-    ...ingredients.map(([key]) => key),
-    ...ingredients.flatMap(([key, amount]) => [key, amount]),
-    String(userId),
-    ...ingredients.map(([key]) => key),
-    ...ingredients.flatMap(([key, amount]) => [key, amount])
-  ];
-  const results = await db.batch([
-    db.prepare(`
-      UPDATE VoidPlayerResources
-      SET quantity = quantity - CASE resource_key ${caseSql} ELSE 0 END,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ?
-        AND resource_key IN (${keySql})
-        AND quantity >= CASE resource_key ${caseSql} ELSE 0 END
-        AND (SELECT COUNT(*) FROM VoidPlayerResources
-             WHERE user_id = ? AND resource_key IN (${keySql})
-               AND quantity >= CASE resource_key ${caseSql} ELSE 0 END) = ${ingredients.length}
-    `).bind(...updateArgs),
-    db.prepare(`
-      INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
-      SELECT ?, ?, ?, 1
-      WHERE changes() = ${ingredients.length}
-      ON CONFLICT(user_id, item_id) DO UPDATE
-      SET quantity = VoidInventory.quantity + 1
-    `).bind(String(userId), recipe.item_id, itemType)
-  ]);
-
-  if (Number(results?.[0]?.meta?.changes) !== ingredients.length) {
-    return { success: false, error: "Not enough crafting resources." };
-  }
-  if (Number(results?.[1]?.meta?.changes) !== 1) {
-    throw new Error("Crafting resources were consumed without granting the item.");
-  }
-  return { success: true, item_id: recipe.item_id };
-}
-
 export async function ensureNewPlayerEconomy(db, userId, displayName) {
   const result = await db.prepare(`
     INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name, coins)
     VALUES (?, ?, ?)
   `).bind(String(userId), String(displayName || "Pilot"), ECONOMY_CONFIG.startingGold).run();
 
-  const created = Number(result?.meta?.changes) === 1;
-  // Idempotent resource initialization also upgrades profiles created before the resource system existed.
-  for (const resource of ECONOMY_CONFIG.commonResources) {
-    await db.prepare(`
-      INSERT OR IGNORE INTO VoidPlayerResources (user_id, resource_key, quantity)
-      VALUES (?, ?, ?)
-    `).bind(String(userId), resource.id, resource.startingAmount).run();
-  }
-  return created;
+  return Number(result?.meta?.changes) === 1;
 }
 
 export function withGoldAlias(profile) {

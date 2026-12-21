@@ -51,7 +51,7 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 
 1. Run two independent Telegram accounts in the same room and verify real PvP, reconnect, round settlement and duplicate-reward protection end to end. Automated tests now cover restoring the round deadline after a Durable Object restart and finalizing the round at that deadline; deployed two-account behavior still needs a live test.
 2. Test the Mini App on physical Android devices at low, medium and high graphics settings; confirm cosmetic effects remain bounded on low-end hardware.
-3. A deterministic automated smoke test exercises one server tick with 32 players at 16 cells each, and PvP absorption now uses a spatial-bucket broad phase verified against the original all-pairs algorithm. Add sustained multi-minute load tests and extend spatial partitioning to remaining proximity checks before increasing room capacity.
+3. Automated coverage now includes 3,600 consecutive 20 Hz simulation ticks (three simulated minutes) with 32 players at 16 cells each. PvP absorption, pellet collection, virus collisions, and ejected-mass virus feeding use spatial-bucket broad phases; deterministic regression tests compare PvP and virus candidate ordering against their reference behavior. This synthetic test does not replace a sustained load test against deployed Durable Objects and real WebSockets: measure CPU time, storage pressure, latency, reconnects, and both rooms under concurrent load before increasing room capacity.
 4. Run a real Telegram Stars test transaction after deployment, verify the pre-checkout webhook subscription, duplicate webhook delivery and purchase restoration.
 5. Tune mass decay, progression and rewards only after collecting telemetry from real matches.
 

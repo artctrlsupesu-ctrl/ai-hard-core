@@ -370,7 +370,7 @@ test("game viewport responds to orientation and mobile browser viewport changes"
 test("game and star rendering pause in hidden tabs and resume without a stale frame delta", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(html, /function starFrame\(t\)\{if\(!sc\|\|document\.hidden\|\|gameOn\|\|!starOn\)return;/);
-  assert.match(html, /if\(!document\.hidden&&sc\)\{lastStarFrame=0;requestAnimationFrame\(starFrame\);\}/);
+  assert.match(html, /if\(!document\.hidden&&sc&&!gameOn&&starOn\)\{lastStarFrame=0;requestAnimationFrame\(starFrame\);\}/);
   assert.match(source, /if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
 });
 test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {

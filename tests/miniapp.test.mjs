@@ -358,10 +358,10 @@ test("guest identity storage gracefully falls back when browser storage is unava
 
 test("Asterion retries a failed initial multiplayer handshake and clears pending state on exit", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /connectionPending=false/);
-  assert.match(source, /gameOn\\|\\|multiplayer\\|\\|reconnectInProgress\\|\\|connectionPending/);
-  assert.match(source, /if\\(!userExit&&!roundEnded\\)scheduleReconnect\\(\\)/);
-  assert.match(source, /function stopGame\\(\\)\\{userExit=true;reconnectInProgress=false;connectionPending=false/);
+  assert.ok(source.includes("connectionPending=false"));
+  assert.ok(source.includes("gameOn||multiplayer||reconnectInProgress||connectionPending"));
+  assert.ok(source.includes("if(!userExit&&!roundEnded)scheduleReconnect()"));
+  assert.ok(source.includes("function stopGame(){userExit=true;reconnectInProgress=false;connectionPending=false"));
 });
 
 

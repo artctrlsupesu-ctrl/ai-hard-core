@@ -31,7 +31,7 @@ export function getStartingMassFromBonus(nextRoundMassBonus = 0) {
     : 0;
   return 10 + bonus;
 }
-const PELLET_COUNT = 260;
+const PELLET_COUNT = 200;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
@@ -1590,7 +1590,7 @@ export class GameRoom {
   }
 
   async updateBots(now = Date.now(), arenaEvent = null) {
-    if (now - this.lastBotUpdateAt < 100) return false;
+    if (now - this.lastBotUpdateAt < 150) return false;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);

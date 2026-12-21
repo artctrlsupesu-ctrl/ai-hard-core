@@ -57,7 +57,7 @@ jobs:
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
           command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
-remove Pages deployremove Pages check      - name: Verify ASTERION Mini App on the Worker hostname
+      - name: Verify ASTERION Mini App on the Worker hostname
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
         shell: bash
         run: |

@@ -207,13 +207,13 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 });
 
 
-test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
-  assert.ok(html.includes("Release v1.0.016: accurate version label and Agar-style responsive home menu"));
+test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
+  assert.ok(html.includes("Release v1.0.017: compact Agar-style responsive home menu"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
-test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
+test("v1.0.017 compact home menu preserves MOBA controls and five themes", () => {
   assert.match(html, /Release v1\.0\.016: accurate version label and Agar-style responsive home menu/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);

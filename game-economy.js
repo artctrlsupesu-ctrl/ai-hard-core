@@ -226,7 +226,8 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
 
 export async function craftInventoryItem(db, userId, recipe, itemType = "booster") {
   if (!db || typeof db.batch !== "function" || !userId ||
-      !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string") {
+      !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string" ||
+      typeof itemType !== "string") {
     return { success: false, error: "Invalid crafting request." };
   }
   const ingredients = Object.entries(recipe.cost || {})
@@ -234,38 +235,44 @@ export async function craftInventoryItem(db, userId, recipe, itemType = "booster
   if (!ingredients.length || ingredients.length !== Object.keys(recipe.cost || {}).length) {
     return { success: false, error: "Invalid crafting recipe." };
   }
-  const debits = ingredients.map(([resourceKey, amount]) => db.prepare(`
-    UPDATE VoidPlayerResources
-    SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP
-    WHERE user_id = ? AND resource_key = ? AND quantity >= ?
-  `).bind(amount, String(userId), resourceKey, amount));
-  const debitResults = await db.batch(debits);
-  const paid = ingredients.filter((_, index) => Number(debitResults?.[index]?.meta?.changes) === 1);
-  if (paid.length !== ingredients.length) {
-    if (paid.length) {
-      await db.batch(paid.map(([resourceKey, amount]) => db.prepare(`
-        UPDATE VoidPlayerResources
-        SET quantity = MIN(999, quantity + ?), updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ? AND resource_key = ?
-      `).bind(amount, String(userId), resourceKey)));
-    }
+
+  const caseSql = ingredients.map(() => "WHEN ? THEN ?").join(" ");
+  const keySql = ingredients.map(() => "?").join(", ");
+  const updateArgs = [
+    ...ingredients.flatMap(([key, amount]) => [key, amount]),
+    String(userId),
+    ...ingredients.map(([key]) => key),
+    ...ingredients.flatMap(([key, amount]) => [key, amount]),
+    String(userId),
+    ...ingredients.map(([key]) => key)
+  ];
+  const results = await db.batch([
+    db.prepare(`
+      UPDATE VoidPlayerResources
+      SET quantity = quantity - CASE resource_key ${caseSql} ELSE 0 END,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ?
+        AND resource_key IN (${keySql})
+        AND quantity >= CASE resource_key ${caseSql} ELSE 0 END
+        AND (SELECT COUNT(*) FROM VoidPlayerResources
+             WHERE user_id = ? AND resource_key IN (${keySql})) = ${ingredients.length}
+    `).bind(...updateArgs),
+    db.prepare(`
+      INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+      SELECT ?, ?, ?, 1
+      WHERE changes() = ${ingredients.length}
+      ON CONFLICT(user_id, item_id) DO UPDATE
+      SET quantity = VoidInventory.quantity + 1
+    `).bind(String(userId), recipe.item_id, itemType)
+  ]);
+
+  if (Number(results?.[0]?.meta?.changes) !== ingredients.length) {
     return { success: false, error: "Not enough crafting resources." };
   }
-  try {
-    await db.prepare(`
-      INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
-      VALUES (?, ?, ?, 1)
-      ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1
-    `).bind(String(userId), recipe.item_id, itemType).run();
-    return { success: true, item_id: recipe.item_id };
-  } catch (error) {
-    await db.batch(ingredients.map(([resourceKey, amount]) => db.prepare(`
-      UPDATE VoidPlayerResources
-      SET quantity = MIN(999, quantity + ?), updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND resource_key = ?
-    `).bind(amount, String(userId), resourceKey)));
-    throw error;
+  if (Number(results?.[1]?.meta?.changes) !== 1) {
+    throw new Error("Crafting resources were consumed without granting the item.");
   }
+  return { success: true, item_id: recipe.item_id };
 }
 
 export async function ensureNewPlayerEconomy(db, userId, displayName) {

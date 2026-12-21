@@ -1145,6 +1145,7 @@ export class GameRoom {
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
       player.life_peak_mass = Math.max(Number(player.life_peak_mass) || 0, Number(player.mass) || 0);
+      player.mass_before_absorption = Number(player.mass) || 0;
     }
     // Bots participate in the same authoritative absorption pass as human players.
     // Keep the bot objects shared with this.bots so their mass/cell changes persist.
@@ -1178,6 +1179,7 @@ export class GameRoom {
 
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
+      player.life_peak_mass = Math.max(Number(player.life_peak_mass) || 0, Number(player.mass) || 0);
       if (player.eliminated === true) {
         player.mass = 0;
         player.eliminated_at = now;
@@ -1194,7 +1196,7 @@ export class GameRoom {
           };
           player.death_summary = {
             survival_ms: Math.max(0, now - (Number(player.life_started_at) || now)),
-            final_mass: 0,
+            final_mass: Math.max(0, Number(player.mass_before_absorption) || 0),
             peak_mass: Math.max(10, Number(player.life_peak_mass) || 10),
             round_peak_mass: Math.max(10, Number(player.round_peak_mass) || 10),
             ...summaryStats,
@@ -2071,7 +2073,7 @@ export class GameRoom {
       const enabled = data.enabled === true;
       this.adminBotsOverride = enabled ? true : null;
       await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
-      await this.syncBots(this.getPlayers().length);
+      await this.syncBots(this.getAlivePlayers().length);
       return;
     }
     if (data.type === "respawn") {
@@ -2249,7 +2251,8 @@ export class GameRoom {
     socket.serializeAttachment(player);
     this.broadcast({ type: "player_left", user_id: player.id }, socket);
     const remaining = this.getPlayers().filter(item => item.id !== player.id);
-    const bots = await this.getBots(remaining.length);
+    const aliveRemaining = remaining.filter(item => item.eliminated !== true && Number(item.mass) > 0).length;
+    const bots = await this.getBots(aliveRemaining);
     if (!remaining.length) {
       this.stopSimulationLoop();
       if (player.leaving === true) {

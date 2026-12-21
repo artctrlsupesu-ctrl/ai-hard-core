@@ -366,6 +366,14 @@ test("guest identity storage gracefully falls back when browser storage is unava
 });
 
 
+test("stale multiplayer socket events cannot overwrite a replacement connection", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /socket\.onopen=\(\)=>\{if\(userExit\|\|roomSocket!==socket\)/);
+  assert.match(source, /socket\.onmessage=event=>\{\s*if\(userExit\|\|roomSocket!==socket\)return;/);
+  assert.match(source, /socket\.onerror=\(\)=>\{if\(roomSocket===socket\)/);
+  assert.match(source, /socket\.onclose=\(\)=>\{\s*if\(roomSocket!==socket\)return;/);
+});
+
 test("Asterion retries a failed initial multiplayer handshake and clears pending state on exit", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("connectionPending=false"));

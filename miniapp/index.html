@@ -255,7 +255,7 @@ function updateArenaEventHud(event){
  arenaEvent=event&&typeof event==='object'?event:null;
  const hud=$('#arenaEventHud');if(!hud)return;
  const now=Date.now();
- if(!arenaEvent||Number(arenaEvent.starts_at)>now||Number(arenaEvent.ends_at)<=now){hud.hidden=true;hud.innerHTML='';const effects=$('#activeEffectsHud');if(effects)effects.style.top='calc(104px + env(safe-area-inset-top))';return;}
+ if(!arenaEvent||Number(arenaEvent.starts_at)>now||Number(arenaEvent.ends_at)<=now){hud.hidden=true;hud.innerHTML='';const effects=$('#activeEffectsHud');if(effects)effects.style.top='calc(104px + env(safe-area-inset-top))';const standings=$('#liveStandings');if(standings)standings.style.top='calc(140px + env(safe-area-inset-top))';return;}
  const icons={gravity_anomaly:'🌀',double_energy:'✨',space_darkness:'🌑',meteor_shower:'☄️',hunter:'🛰️'};
  const escape=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  const title=arenaEvent.defeated_by?'МИСЛИВЦЯ ЗНИЩЕНО':(icons[arenaEvent.type]||'⚠️')+' '+escape(arenaEvent.title||'ПОДІЯ АРЕНИ');
@@ -263,7 +263,7 @@ function updateArenaEventHud(event){
  const seconds=Math.max(0,Math.ceil((Number(arenaEvent.ends_at)-now)/1000));
  const html='<b>'+title+'</b><span>'+description+'</span><small>ЗАЛИШИЛОСЯ '+seconds+' С</small>';
  if(hud.innerHTML!==html)hud.innerHTML=html;
- hud.hidden=false;const effects=$('#activeEffectsHud');if(effects)effects.style.top='calc(184px + env(safe-area-inset-top))';
+ hud.hidden=false;const effects=$('#activeEffectsHud');if(effects)effects.style.top='calc(184px + env(safe-area-inset-top))';const standings=$('#liveStandings');if(standings)standings.style.top='calc(184px + env(safe-area-inset-top))';
 }
 function updateActiveEffectsHud(source={}){
  const now=Date.now(),effects=[['⚡ ШВИДКІСТЬ',source.speed_boost_until],['🧲 МАГНІТ',source.pellet_magnet_until],['↗ ВИКИД',source.eject_efficiency_until]].filter(([,until])=>Number(until)>now);

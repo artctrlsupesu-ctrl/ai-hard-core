@@ -118,7 +118,7 @@ test("VOID renders server-provided virus hazards in the game and minimap", () =>
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
   assert.match(source, /function drawVirus/);
-  assert.match(source, /for\(const v of viruses\)dot/);
+  assert.match(source, /for\(const v of viruses\)if\(!darkness\|\|!player\|\|Math\.hypot\(v\.x-player\.x,v\.y-player\.y\)<=visibility\)dot/);
 });
 
 

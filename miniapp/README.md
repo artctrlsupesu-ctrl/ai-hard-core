@@ -1,39 +1,69 @@
-# VOID — Cosmic Agar.io Mini App
+# ASTERION — Жива арена
 
-Telegram Mini App prototype for the VOID space Agar.io game.
+Telegram Mini App та серверна гра Asterion. Інтерфейс оптимізований для мобільних пристроїв; ігрова симуляція та критичний прогрес контролюються сервером.
 
-## Included
-- Full-screen animated starfield, nebula-style backdrop and shooting stars.
-- VOID loading screen and four-section main menu.
-- Playable single-player arena prototype with pellets, AI cells, growth and touch/mouse steering.
-- Settings and local prototype leaderboard.
-- Development room with Imperator and the five AI workers.
-- Server-side Telegram Web App `initData` verification before chat access. The browser never receives `CORE_ACCESS_KEY` or the Telegram bot token.
+## Поточні можливості
+
+- Космічна арена з клітинами, частинками, вірусами, розділенням і викиданням маси.
+- Мультиплеєрні кімнати з короткоживучими квитками, підписаними на сервері.
+- Серверна симуляція руху, поглинання та збору частинок.
+- П'ятихвилинні раунди, AI-пілоти та відновлення короткочасної сесії після розриву з'єднання.
+- П'ять випадкових подій: гравітаційна аномалія, подвійна енергія, космічна темрява, метеоритний дощ і мисливець.
+- Серверні нагороди за участь у подіях із захистом від повторного отримання.
+- Профілі, досвід, золото, щоденні завдання, рейтинг, магазин і колекція.
+- Власницьке меню Імператора в грі. Воно відкривається лише для Telegram-акаунта, ID якого заданий у `IMPERATOR_OWNER_TELEGRAM_ID` або, як резервний варіант, у `TELEGRAM_ALLOWED_USER_ID`.
+- Доступ до Імператора на сервері залишається контрольованим наявною перевіркою власника та явно дозволених делегатів. Право власника на ігрові адміністративні дії перевіряється окремо.
+- Браузер не отримує `CORE_ACCESS_KEY`, токен Telegram або секрет підпису ігрових квитків.
+
+## Архітектура
+
+- `index.js` — Cloudflare Worker, Telegram Bot API, автентифікація та ігрові HTTP-маршрути.
+- `game-room.js` — кімнати Durable Objects, WebSocket і серверний цикл раунду.
+- `game-simulation.js` — фізика клітин і зіткнення.
+- `game-events.js` — випадкові події арени та їхні серверні ефекти.
+- `game-economy.js` — початкова економіка, магазин і щоденні завдання.
+- `game-session.js` — короткочасне відновлення стану гравця.
+- `miniapp/index.html` — мобільний інтерфейс і візуалізація гри.
+
+Для сумісності зі збереженими даними назви наявних таблиць D1 із префіксом `Void` поки не перейменовуються. Це внутрішні ідентифікатори, а не назва гри в інтерфейсі.
 
 ## Cloudflare Pages
-Create a Pages project connected to this repository:
-- Production branch: `feat/void-space-miniapp` for initial preview, or the eventual release branch.
-- Root directory: `miniapp`.
-- Framework preset: None.
-- Build command: leave empty.
-- Build output directory: `.`.
 
-The resulting Pages URL is the HTTPS URL to configure as the Telegram Mini App URL in BotFather.
+Поточна адреса Pages з історичною назвою проєкту: `https://void-agario.pages.dev`. Вміст Mini App уже використовує бренд ASTERION. Саму адресу Pages можна змінити окремо після налаштування нового Pages-проєкту та оновлення BotFather.
 
-## Worker secrets
-The Worker must be deployed with these secrets:
-- `TELEGRAM_BOT_TOKEN` — token from BotFather.
-- `TELEGRAM_ALLOWED_USER_ID` — the owner's numeric Telegram user ID.
-- Existing `CORE_ACCESS_KEY`, D1 binding and Workers AI binding remain required for the core.
+Параметри збірки:
+- Коренева директорія: `miniapp`.
+- Фреймворк: None.
+- Команда збірки: порожня.
+- Директорія результату: `.`.
 
-The Mini App sends Telegram's signed `initData` to:
-`https://ai-hard-core.artctrlsupesu.workers.dev/telegram/chat`
+Робоча гілка інтеграції: `feat/asterion-live-arena`. Вона не вважається опублікованою, доки окремо не завершено перевірку та розгортання.
 
-The Worker validates Telegram's HMAC signature, freshness and owner ID before invoking the existing Imperator tool loop.
+## Worker bindings і secrets
 
-## Current prototype limitations
-- Arena is local single-player with simulated bot cells; network multiplayer and global leaderboard are not implemented yet.
-- Telegram chat requires the Worker update and the two Telegram secrets above to be deployed.
-- No production deployment, PR merge, or BotFather configuration is performed by this repository change.
+Потрібні наявні production bindings:
+- `Allcore_Baza_dannih` — D1.
+- `GAME_ROOMS` — Durable Objects.
+- `Imperator` — Workers AI.
+- `CORE_ACCESS_KEY` — підпис ігрових квитків.
+- `TELEGRAM_BOT_TOKEN` або наявний сумісний alias `CosmosAsterionBot`.
+- `IMPERATOR_OWNER_TELEGRAM_ID` — основний числовий Telegram ID власника.
+- `TELEGRAM_ALLOWED_USER_ID` — збережений резервний параметр ID власника.
+- `IMPERATOR_DELEGATE_IDS` — за потреби список окремо дозволених делегатів.
 
-<!-- Cloudflare Pages deployment trigger: 2026-12-19 -->
+Не записувати числовий ID власника в код. Не змінювати наявні production secrets під час роботи з інтеграційною гілкою.
+
+## Перевірка перед випуском
+
+1. Автоматичні тести Worker, Mini App, симуляції, економіки та випадкових подій.
+2. Перевірка двох окремих Telegram-акаунтів у реальному мультиплеєрі.
+3. Перевірка, що меню Імператора та налаштування раунду бачить лише налаштований акаунт власника.
+4. Перевірка повторного підключення, завершення раунду та відсутності повторних виплат.
+5. Перевірка на фізичних Android-пристроях із різною роздільною здатністю.
+6. Окреме підтвердження успішного розгортання Worker і Pages.
+
+Telegram Stars підключатимуться після перевірки основного ігрового циклу та економіки.
+
+## Важлива сумісність
+
+Ідентифікатор бустера `boost_5m` збережено, щоб не зламати старі записи інвентарю. Його фактична тривалість у поточній конфігурації — 10 секунд. Не перейменовувати цей ID без окремої міграції даних.

@@ -532,6 +532,13 @@ test("Asterion client uses the authoritative server cell-radius curve for camera
 });
 
 
+test("camera zoom follows mass without cancelling cell growth",()=>{
+ const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+ assert.match(source,/function clientCellRadius\(mass\)\{return 8\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*3\.2;\}/);
+ assert.match(source,/function cameraZoomForMass\(mass\)/);
+ assert.match(source,/const scale=cameraZoomForMass\(largestCellMass\(player\.cells,player\.mass\)\)/);
+});
+
 test("client applies authoritative arena expansion updates",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
  assert.match(source,/if\(data\.world&&Number\.isFinite\(Number\(data\.world\.width\)\)&&Number\.isFinite\(Number\(data\.world\.height\)\)\)world=\{w:Number\(data\.world\.width\),h:Number\(data\.world\.height\)\}/);

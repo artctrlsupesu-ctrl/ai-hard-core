@@ -1644,6 +1644,27 @@ test("approved GitHub file update writes only the exact reviewed file version", 
 });
 
 
+test("Telegram setup rejects unauthenticated requests before calling the Bot API", async () => {
+  const originalFetch = globalThis.fetch;
+  let apiCalls = 0;
+  globalThis.fetch = async () => {
+    apiCalls++;
+    throw new Error("Telegram Bot API must not be called without setup authorization.");
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      { CosmosAsterionBot: "configured-bot-token", CORE_ACCESS_KEY: "core-test-key" }
+    );
+    assert.equal(response.status, 401);
+    const body = await response.json();
+    assert.equal(body.error, "Unauthorized Telegram setup request.");
+    assert.equal(apiCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Telegram webhook setup uses the existing bot token alias and a derived secret", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -1668,7 +1689,10 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
 
   try {
     const response = await worker.fetch(
-      new Request("https://worker.test/telegram/setup", { method: "POST" }),
+      new Request("https://worker.test/telegram/setup", {
+        method: "POST",
+        headers: { Authorization: "Bearer core-test-key" }
+      }),
       {
         CosmosAsterionBot: "configured-bot-token",
         CORE_ACCESS_KEY: "core-test-key"
@@ -2112,7 +2136,10 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
     const response = await worker.fetch(
       new Request("https://worker.test/telegram/setup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer core-test-key"
+        },
         body: JSON.stringify({ verify_imperator: true })
       }),
       env

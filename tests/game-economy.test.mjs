@@ -385,3 +385,16 @@ test("duplicate daily reward claims do not credit gold", async () => {
   const result = await claimDailyGoldReward(db, "pilot-daily", "2026-12-21", QUEST_CONFIG.dailyRewardGold);
   assert.deepEqual(result, { success: false, error: "Daily reward already claimed." });
 });
+
+
+test("player levels use an escalating XP curve and report bounded progress", async () => {
+  const { getPlayerLevelProgress } = await import("../game-economy.js");
+  assert.deepEqual(getPlayerLevelProgress(0), { level: 1, current_level_xp: 0, next_level_xp: 100, progress: 0, total_xp: 0 });
+  assert.equal(getPlayerLevelProgress(99).level, 1);
+  assert.deepEqual(getPlayerLevelProgress(100), { level: 2, current_level_xp: 0, next_level_xp: 150, progress: 0, total_xp: 100 });
+  assert.equal(getPlayerLevelProgress(249).level, 2);
+  assert.equal(getPlayerLevelProgress(250).level, 3);
+  assert.equal(getPlayerLevelProgress(250).next_level_xp, 200);
+  assert.equal(getPlayerLevelProgress(350).current_level_xp, 100);
+  assert.equal(getPlayerLevelProgress(-50).total_xp, 0);
+});

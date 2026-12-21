@@ -1470,6 +1470,24 @@ const IMPERATOR_WORKER_TEAM = [
     role: "AI Application Security Engineer",
     focus: "Security: автентифікація, авторизація, секрети, валідація, ін'єкції, межі дозволів, ізоляція інструментів і витоки даних.",
     description: "Перевіряє авторизацію, секрети, валідацію введення, ін'єкції, межі дозволів, ізоляцію інструментів, витоки даних і небезпечні сценарії."
+  },
+  {
+    name: "Game Designer AI",
+    role: "AI Game Systems Designer",
+    focus: "Геймдизайн: core loop, режими, цілі раунду, ризик/нагорода, прогресія, онбординг, утримання гравців і цілісність ігрового досвіду.",
+    description: "Проєктує повний ігровий цикл ASTERION/VOID: режими, цілі, події, прогресію, винагороди, навчання гравця та довгострокову мотивацію. Відрізняє цікаву механіку від декоративної кнопки й формулює перевірювані критерії приймання."
+  },
+  {
+    name: "Game Balance AI",
+    role: "AI Game Economy and Balance Designer",
+    focus: "Баланс: швидкість росту, маса, PvP, бустери, ресурси, ціни, винагороди, матчмейкінг і захист від домінантних стратегій.",
+    description: "Балансувальник ігрової економіки та механік. Розраховує тривалість ефектів, ціни, темп прогресії, силу бустерів, ресурсні потоки й ризик pay-to-win. Виявляє експлойти, інфляцію, нескінченні цикли фарму та нерівні стартові умови."
+  },
+  {
+    name: "UI Visual Designer AI",
+    role: "AI Game UI and Visual Experience Designer",
+    focus: "Візуальний дизайн: артдирекшн, HUD, меню, ігрові екрани, мобільна ергономіка, візуальна ієрархія, анімації, ефекти та доступність.",
+    description: "Відповідає за вигляд і відчуття гри: візуальну мову, композицію арени, кольори, форми, HUD, меню, іконки, стани кнопок, мікроанімації та мобільну зручність. Дає конкретні пропозиції, які можна реалізувати в HTML/CSS/Canvas без підміни працездатності декоративними макетами."
   }
 ];
 
@@ -1479,7 +1497,12 @@ async function ensureImperatorWorkerTeam(db) {
   for (const worker of IMPERATOR_WORKER_TEAM) {
     let agent = await getAgent(db, worker.name);
     if (agent) {
-      existing.push({ name: worker.name, active: !!agent.is_active });
+      await db.prepare(`
+        UPDATE Agents
+        SET role = ?, description = ?, is_active = 1, updated_at = CURRENT_TIMESTAMP
+        WHERE name = ?
+      `).bind(worker.role, worker.description, worker.name).run();
+      existing.push({ name: worker.name, active: true, profile_updated: true });
       continue;
     }
     try {
@@ -1831,8 +1854,8 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   let toolCallsMade = 0;
   let toolExecutionFailures = 0;
   const filesReviewed = [];
-  const maxToolCalls = 4;
-  const maxRounds = 3;
+  const maxToolCalls = 8;
+  const maxRounds = 4;
 
   for (let round = 0; round < maxRounds; round++) {
     const response = await runAI(env, resolveWorkersAIModel(model), {
@@ -1842,7 +1865,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       parallel_tool_calls: false,
       reasoning_effort: "high",
       chat_template_kwargs: { enable_thinking: true },
-      max_completion_tokens: 3072
+      max_completion_tokens: 4096
     });
     const choiceMessage = response?.choices?.[0]?.message;
     const topLevelCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];
@@ -2339,8 +2362,8 @@ ${JSON.stringify(memory)}
       const functionName = call.function.name;
       toolCallsMade++;
 
-      if (toolCallsMade > 12) {
-        toolResult = { success: false, error: "Досягнуто ліміт 12 викликів інструментів. Цей виклик не виконувався." };
+      if (toolCallsMade > 24) {
+        toolResult = { success: false, error: "Досягнуто ліміт 24 викликів інструментів. Цей виклик не виконувався." };
       } else {
         let args;
         try {

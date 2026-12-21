@@ -273,7 +273,7 @@ async function loadEconomy(){
   document.querySelectorAll('[data-stars]').forEach(btn=>btn.onclick=()=>purchaseWithStars(btn.dataset.stars));
   document.querySelectorAll('[data-equip]').forEach(btn=>btn.onclick=()=>equipItem(btn.dataset.equip));
   document.querySelectorAll('[data-activate]').forEach(btn=>btn.onclick=()=>activateBooster(btn.dataset.activate));
- }catch(e){for(const id of ['inventoryList','shopList','boosterList','activeBoosters','inventoryResources','economyOverview']){const el=$('#'+id);if(el)el.textContent=e.message;}}
+ }catch(e){for(const id of ['inventoryList','shopList','craftingList','boosterList','activeBoosters','inventoryResources','economyOverview']){const el=$('#'+id);if(el)el.textContent=e.message;}}
 }
 async function purchaseItem(itemId){
  try{const r=await fetch(API_BASE+'/game/purchase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',item_id:itemId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Покупка не вдалася.');await loadEconomy();}

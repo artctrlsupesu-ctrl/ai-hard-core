@@ -1,5 +1,5 @@
 export const ECONOMY_CONFIG = Object.freeze({
-  startingGold: 1000,
+  startingGold: 3000,
   commonResources: Object.freeze([
     Object.freeze({ id: "biomass", name: "Біомаса", startingAmount: 5 }),
     Object.freeze({ id: "alloy", name: "Сплав", startingAmount: 5 }),

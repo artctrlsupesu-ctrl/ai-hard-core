@@ -210,12 +210,12 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.1.0: complete booster shop, crafting and persistent active effects"));
+  assert.ok(html.includes("Release v1.2.0: two-currency economy, no crafting, match-only mass records"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
-test("v1.1.0 booster shop preserves MOBA controls and five themes", () => {
+test("v1.2.0 booster shop preserves MOBA controls and five themes", () => {
   assert.match(html, /Release v1\.1\.0: complete booster shop, crafting and persistent active effects/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
@@ -627,13 +627,13 @@ test("HUD editor can reset layout and does not retain stretched button dimension
  assert.match(source,/hudResetLayout/);
 });
 
-test("v1.1.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
+test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
  assert.match(html,/Release v1\.1\.0: complete booster shop, crafting and persistent active effects/);
- assert.ok(html.includes("ASTERION · v1.1.0"));
+ assert.ok(html.includes("ASTERION · v1.2.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("v1.1.0 booster shop uses only gold and Telegram Stars, with no crafting resources",()=>{
+test("v1.2.0 booster shop uses only gold and Telegram Stars, with no crafting resources",()=>{
  assert.match(html,/Release v1\.1\.0: complete booster shop, crafting and persistent active effects/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
@@ -641,5 +641,5 @@ test("v1.1.0 booster shop uses only gold and Telegram Stars, with no crafting re
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
  assert.doesNotMatch(html,/craftingList|data-craft|resourceBalances|Біомаса|Сплав|ВИРОБНИЦТВО БУСТЕРІВ/);
- assert.ok(html.includes("ASTERION · v1.1.0"));
+ assert.ok(html.includes("ASTERION · v1.2.0"));
 });

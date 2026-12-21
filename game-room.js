@@ -1071,7 +1071,7 @@ export class GameRoom {
         });
         const virus = virusIndex === undefined ? null : viruses[virusIndex];
         if (!virus) continue;
-        const fragments = splitCellByVirus(player, cellId, virus, now);
+        const fragments = splitCellByVirus(player, cellId, virus, now, undefined, WORLD);
         if (fragments) {
           virusEvents.push({
             type: "virus_split",
@@ -1833,7 +1833,7 @@ export class GameRoom {
     if (data.type === "split") {
       const splitDx = magnitude > 0.001 ? dx : Number(player.input_dx) || 0;
       const splitDy = magnitude > 0.001 ? dy : Number(player.input_dy) || 0;
-      const splitCount = splitPlayerCells(player, splitDx, splitDy, now);
+      const splitCount = splitPlayerCells(player, splitDx, splitDy, now, undefined, WORLD);
       player.last_input_at = now;
       if (splitCount) {
         socket.serializeAttachment(player);

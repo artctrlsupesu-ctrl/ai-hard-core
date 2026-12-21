@@ -134,8 +134,8 @@ test("VOID is a static HTML mini app and does not require a Vite build", () => {
 
 
 test("VOID exposes separate split and eject actions and renders authoritative cells", () => {
-  assert.match(html, /id="splitBtn" aria-label="Розділити клітину">РОЗДІЛ/);
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу">ВИКИД/);
+  assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>Ⅱ<\/span><small>РОЗДІЛ<\/small>/);
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>↗<\/span><small>ВИКИД<\/small>/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /type:'split'/);
   assert.match(source, /type:'eject'/);
@@ -207,8 +207,13 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 });
 
 
-test("v1.0.011 themes cover every interface surface, including the live arena controls", () => {
-  assert.match(html, /Release v1\.0\.011: complete five-theme coverage/);
+test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
+  assert.match(html, /Release v1\.0\.012: Mobile Legends-inspired ability HUD and lower-cost arena rendering/);
+  assert.match(html, /id="abilitySpeedBtn"/);
+  assert.match(html, /id="abilityMagnetBtn"/);
+  assert.match(html, /id="abilityWarpBtn"/);
+  assert.match(html, /function syncAbilitySlots/);
+  assert.match(html, /function spawnDynamicJoystick/);
   assert.match(html, /id="asterion-complete-theme-system"/);
   for (const selector of [
     ".glass", ".panel", ".field", ".action", ".back", ".gameitem", ".worker",
@@ -509,7 +514,7 @@ test("Asterion low graphics quality reduces canvas pixel ratio and expensive eff
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /quality==='low'\?1:quality==='medium'\?\(mobile\?1:1\.25\):\(mobile\?1\.15:1\.5\)/);
   assert.match(source, /gridStep=quality==='low'\?200:quality==='medium'\?150:100/);
-  assert.match(source, /shadowBlur=quality==='low'\?0:quality==='medium'\?3:8/);
+  assert.match(source, /shadowBlur=quality==='low'\?0:quality==='medium'\?1:3/);
 });
 
 

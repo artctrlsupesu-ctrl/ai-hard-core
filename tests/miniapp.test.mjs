@@ -213,6 +213,12 @@ test("live round standings rank the top five players and safely mark the current
   assert.match(html, /\.standing-row\.self/);
 });
 
+test("event banner moves live standings down to avoid mobile HUD overlap", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /standings\)standings\.style\.top='calc\(140px \+ env\(safe-area-inset-top\)\)'/);
+  assert.match(source, /standings\)standings\.style\.top='calc\(184px \+ env\(safe-area-inset-top\)\)'/);
+});
+
 test("arena HUD shows live speed, magnet and eject booster timers", () => {
   assert.match(html, /id="activeEffectsHud"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

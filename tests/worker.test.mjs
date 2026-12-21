@@ -2351,7 +2351,7 @@ test("run_task reports missing Worker GitHub token instead of hallucinating a re
   }
 });
 
-test("nine specialists can independently read GitHub files with read-only tools", async () => {
+test("nine specialists can read GitHub files and receive the scoped PR tool", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
   const specialistCallIds = new Map();
@@ -2413,7 +2413,7 @@ test("nine specialists can independently read GitHub files with read-only tools"
           assert.equal(options.tool_choice, calls === 0 ? "required" : "auto");
           assert.deepEqual(
             options.tools.map(tool => tool.function.name).sort(),
-            ["github_list_directory", "github_read_file"]
+            ["github_apply_patch", "github_list_directory", "github_read_file"]
           );
           if (calls === 0) {
             specialistToolCalls++;

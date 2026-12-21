@@ -28,6 +28,8 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - Cells become merge-eligible after a 15-second delay and merge when they overlap closely enough.
 - PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii.
 - Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
+- Multiplayer is restricted server-side to the two published rooms (`orbit-01` and `nebula-02`), with a 32-player cap per room; guest and Telegram tickets for arbitrary room names are rejected to prevent unbounded Durable Object allocation.
+- The active round deadline is reconstructed from persisted `round_started_at` whenever the Durable Object resumes, so a room restart cannot leave a round running indefinitely.
 - Speed decreases with the square root of cell mass; temporary speed boost uses the implemented 1.1 multiplier.
 - The room seeds 12 green virus hazards. A cell with mass 125 or more that collides with a virus is split into up to 8 fragments (subject to the 16-cell cap); smaller cells can use the virus as cover.
 - Ejected mass travels server-side. Seven ejected pellets fed into a virus create another virus, up to a room cap of 20.

@@ -455,6 +455,45 @@ test("failed PvP daily-stat batch remains queued for retry", async () => {
   room.stopSimulationLoop();
 });
 
+test("live pellet reward flush batches profile and daily-stat writes for all players", async () => {
+  let batchCalls = 0;
+  let batchStatements = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        sql, args: [],
+        bind(...args) { statement.args = args; return statement; },
+        async run() { return {}; },
+        async all() {
+          return { results: [
+            { user_id: "batch-a", display_name: "A", xp: 10, coins: 20 },
+            { user_id: "batch-b", display_name: "B", xp: 12, coins: 24 }
+          ] };
+        }
+      };
+      return statement;
+    },
+    async batch(statements) { batchCalls++; batchStatements = statements; return []; }
+  };
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return []; }
+  }, { Allcore_Baza_dannih: db });
+  room.profileTableReady = true;
+  room.dailyStatsTableReady = true;
+  room.queuePelletRewards({ id: "batch-a", name: "A" }, 3, 0.48);
+  room.queuePelletRewards({ id: "batch-b", name: "B" }, 4, 0.64);
+
+  const updates = await room.flushQueuedPelletRewards(11_000);
+  assert.equal(batchCalls, 1);
+  assert.equal(batchStatements.length, 4);
+  assert.equal(batchStatements.filter(item => item.sql.includes("INSERT INTO VoidPlayerProfiles")).length, 2);
+  assert.equal(batchStatements.filter(item => item.sql.includes("INSERT INTO VoidDailyStats")).length, 2);
+  assert.deepEqual(updates.map(item => item.playerId), ["batch-a", "batch-b"]);
+  assert.equal(room.pendingPelletRewards.size, 0);
+  room.stopSimulationLoop();
+});
+
 test("player mass-gained stats use actual event multipliers and include ejected mass", async () => {
   const statements = [];
   const db = {

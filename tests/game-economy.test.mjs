@@ -8,7 +8,10 @@ import {
   withGoldAlias,
   QUEST_CONFIG,
   getDailyQuestProgress,
-  getKyivDateKey
+  getKyivDateKey,
+  GAME_CRAFT_RECIPES,
+  calculateRoundResourceReward,
+  craftInventoryItem
 } from "../game-economy.js";
 
 test("new player economy starts with exactly 1000 gold and no more than five common resources each", () => {
@@ -152,4 +155,79 @@ test("daily quest progress safely clamps negative and malformed statistics", () 
   assert.equal(progress.find(item => item.id === "scavenger").progress, 0);
   assert.equal(progress.find(item => item.id === "growth").progress, 0);
   assert.equal(progress.find(item => item.id === "predator").progress, 1);
+});
+
+
+test("craft recipes are unique, affordable resource-only booster recipes", () => {
+  assert.equal(GAME_CRAFT_RECIPES.length, 5);
+  assert.equal(new Set(GAME_CRAFT_RECIPES.map(recipe => recipe.id)).size, 5);
+  assert.ok(GAME_CRAFT_RECIPES.every(recipe =>
+    recipe.item_id && Object.keys(recipe.cost).length === 3 &&
+    Object.values(recipe.cost).every(amount => Number.isSafeInteger(amount) && amount > 0)
+  ));
+});
+
+test("round resource rewards scale with measured play and stay capped", () => {
+  assert.deepEqual(calculateRoundResourceReward({}, false), {
+    biomass: 1, alloy: 0, energy: 1
+  });
+  assert.deepEqual(calculateRoundResourceReward({
+    pellets_collected: 75, players_eaten: 4, events_survived: 6, hunter_defeats: 3
+  }, true), { biomass: 4, alloy: 4, energy: 5 });
+  assert.deepEqual(calculateRoundResourceReward({
+    pellets_collected: 1000, players_eaten: 100, events_survived: 100, hunter_defeats: 100
+  }, true), { biomass: 8, alloy: 5, energy: 5 });
+});
+
+test("crafting consumes all required resources and adds one booster to inventory", async () => {
+  const calls = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...args) { return { sql, args, async run() { calls.push({ sql, args }); return { meta: { changes: 1 } }; } }; } };
+    },
+    async batch(statements) {
+      calls.push({ batch: statements.map(item => ({ sql: item.sql, args: item.args })) });
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    }
+  };
+  const recipe = GAME_CRAFT_RECIPES.find(item => item.id === "craft_speed_boost");
+  const result = await craftInventoryItem(db, "pilot-1", recipe);
+  assert.deepEqual(result, { success: true, item_id: "boost_5m" });
+  assert.equal(calls.filter(item => item.sql?.includes("UPDATE VoidPlayerResources")).length, 0);
+  assert.equal(calls[0].batch.length, 3);
+  assert.match(calls[1].sql, /INSERT INTO VoidInventory/);
+});
+
+test("failed crafting refunds every resource debit that succeeded", async () => {
+  const batches = [];
+  let batchCount = 0;
+  const db = {
+    prepare(sql) {
+      return { bind(...args) { return { sql, args, async run() { throw new Error("Inventory write should not run."); } }; } };
+    },
+    async batch(statements) {
+      batches.push(statements);
+      batchCount++;
+      return batchCount === 1
+        ? [{ meta: { changes: 1 } }, { meta: { changes: 0 } }, { meta: { changes: 1 } }]
+        : statements.map(() => ({ meta: { changes: 1 } }));
+    }
+  };
+  const result = await craftInventoryItem(db, "pilot-2", GAME_CRAFT_RECIPES[0]);
+  assert.equal(result.success, false);
+  assert.equal(result.error, "Not enough crafting resources.");
+  assert.equal(batches.length, 2);
+  assert.equal(batches[0].length, 3);
+  assert.equal(batches[1].length, 2);
+  assert.ok(batches[1].every(statement => statement.sql.includes("MIN(999, quantity + ?)")));
+});
+
+test("crafting rejects malformed recipes before touching the database", async () => {
+  let called = false;
+  const db = { async batch() { called = true; return []; } };
+  const result = await craftInventoryItem(db, "pilot-3", {
+    id: "bad", item_id: "boost_5m", cost: { biomass: -5 }
+  });
+  assert.equal(result.success, false);
+  assert.equal(called, false);
 });

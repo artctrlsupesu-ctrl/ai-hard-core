@@ -653,3 +653,35 @@ test("failed round rewards remain durable and retry without losing the participa
   assert.deepEqual(data.get("pending_round_rewards"), []);
   room.stopSimulationLoop();
 });
+
+
+test("failed arena-event rewards stay queued and retry idempotently", async () => {
+  const now = 95_000;
+  const { room, sockets, data } = createRoom([
+    makePlayer("pending-event-pilot", 45, 900, 900)
+  ], now);
+  await room.simulationStep(now);
+  const participant = { id: "pending-event-pilot", name: "Pilot" };
+  const event = { id: "pending-event-queue-01", type: "double_energy", ends_at: now + 20_000 };
+  room.arenaEventParticipants.set(participant.id, participant);
+  let attempts = 0;
+  room.recordArenaEventReward = async () => {
+    attempts++;
+    return attempts === 1 ? null : { reward: { xp: 5, coins: 10 } };
+  };
+
+  await room.completeArenaEvent(event, now + 20_000);
+  const pending = data.get("pending_arena_event_rewards");
+  assert.equal(attempts, 1);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].participant.id, participant.id);
+  assert.equal(pending[0].event.id, event.id);
+  assert.equal(pending[0].attempts, 1);
+  assert.equal(sockets[0].attachment.round_events_survived, 1);
+
+  await room.retryPendingArenaEventRewards(now + 35_000);
+  assert.equal(attempts, 2);
+  assert.deepEqual(data.get("pending_arena_event_rewards"), []);
+  assert.equal(sockets[0].attachment.round_events_survived, 1);
+  room.stopSimulationLoop();
+});

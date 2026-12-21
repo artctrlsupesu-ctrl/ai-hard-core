@@ -339,7 +339,6 @@ export class GameRoom {
           final_mass: item.final_mass,
           pellets_collected: item.pellets_collected,
           players_eaten: item.players_eaten,
-          mass_gained: item.mass_gained,
           events_survived: item.events_survived,
           hunter_defeats: item.hunter_defeats,
           completed_event_ids: Array.isArray(raw.completed_event_ids)
@@ -365,7 +364,6 @@ export class GameRoom {
       final_mass: player.mass,
       pellets_collected: player.round_pellets_collected,
       players_eaten: player.round_players_eaten,
-      mass_gained: player.round_mass_gained,
       events_survived: player.round_events_survived,
       hunter_defeats: player.round_hunter_defeats
     });
@@ -378,7 +376,6 @@ export class GameRoom {
       final_mass: normalized.final_mass,
       pellets_collected: Math.max(Number(previous.pellets_collected) || 0, normalized.pellets_collected),
       players_eaten: Math.max(Number(previous.players_eaten) || 0, normalized.players_eaten),
-      mass_gained: Math.max(Number(previous.mass_gained) || 0, normalized.mass_gained),
       events_survived: Math.max(Number(previous.events_survived) || 0, normalized.events_survived),
       hunter_defeats: Math.max(Number(previous.hunter_defeats) || 0, normalized.hunter_defeats),
       completed_event_ids: [...new Set([
@@ -410,8 +407,7 @@ export class GameRoom {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+              updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
         await db.prepare(`
@@ -728,8 +724,7 @@ export class GameRoom {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+              updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
         await db.prepare(`
@@ -1152,7 +1147,6 @@ export class GameRoom {
         player.round_pellets_collected = (Number(player.round_pellets_collected) || 0) + gained;
       }
       if (gainedMass > 0) {
-        player.round_mass_gained = (Number(player.round_mass_gained) || 0) + gainedMass;
       }
       if (gained || gainedMass > 0) this.queuePelletRewards(player, gained, gainedMass);
     }
@@ -1186,7 +1180,6 @@ export class GameRoom {
           eater.round_players_eaten = (Number(eater.round_players_eaten) || 0) + 1;
           eliminatedVictims.add(victimId);
         }
-        eater.round_mass_gained = (Number(eater.round_mass_gained) || 0) + (Number(event.mass_gained) || 0);
         const effectId = String(eater.equipped_absorb_effect || "");
         if (Object.prototype.hasOwnProperty.call(absorbPalette, effectId)) {
           event.effect_id = effectId;
@@ -1693,104 +1686,53 @@ export class GameRoom {
     const queued = [...this.pendingPelletRewards.entries()];
     this.pendingPelletRewards.clear();
     const db = this.env.Allcore_Baza_dannih;
-
-    // Normal live rooms initialize player tables during WebSocket admission.
-    // Batch profile and daily-stat writes rather than serially awaiting D1 per player.
-    if (this.profileTableReady && db?.batch) {
-      const requeue = () => {
-        for (const [id, entry] of queued) {
-          const current = this.pendingPelletRewards.get(id);
-          this.pendingPelletRewards.set(id, {
-            player: entry.player,
-            count: entry.count + (current?.count || 0),
-            massGained: entry.massGained + (current?.massGained || 0)
-          });
-        }
-      };
-      try {
-        if (!this.dailyStatsTableReady) {
-          await db.prepare(`
-            CREATE TABLE IF NOT EXISTS VoidDailyStats (
-              user_id TEXT NOT NULL,
-              stat_date TEXT NOT NULL,
-              pellets_collected INTEGER NOT NULL DEFAULT 0,
-              mass_gained REAL NOT NULL DEFAULT 0,
-              players_eaten INTEGER NOT NULL DEFAULT 0,
-              PRIMARY KEY(user_id, stat_date)
-            )
-          `).run();
-          this.dailyStatsTableReady = true;
-        }
-        const statDate = getKyivDateKey(now);
-        const statements = [];
-        for (const [id, entry] of queued) {
-          const count = Math.max(0, Math.floor(Number(entry.count) || 0));
-          const massGained = Math.max(0, Number(entry.massGained) || 0);
-          if (count <= 0 && massGained <= 0) continue;
-          statements.push(db.prepare(`
-            INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(user_id) DO UPDATE SET
-              display_name = excluded.display_name,
-              xp = VoidPlayerProfiles.xp + excluded.xp,
-              coins = VoidPlayerProfiles.coins + excluded.coins,
-              pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
-              mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
-              updated_at = CURRENT_TIMESTAMP
-          `).bind(id, entry.player.name, count, count * 2, count, massGained));
-          statements.push(db.prepare(`
-            INSERT INTO VoidDailyStats (user_id, stat_date, pellets_collected, mass_gained)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(user_id, stat_date) DO UPDATE SET
-              pellets_collected = VoidDailyStats.pellets_collected + excluded.pellets_collected,
-              mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
-          `).bind(id, statDate, count, massGained));
-        }
-        if (statements.length) await db.batch(statements);
-      } catch (error) {
-        requeue();
-        console.error("Batched pellet reward write failed:", error);
-        return [];
-      }
-
-      // A profile-read failure after a committed batch must not requeue rewards:
-      // that would credit the same pellets twice on the next flush.
-      try {
-        const ids = queued.map(([id]) => id);
-        const placeholders = ids.map(() => "?").join(", ");
-        const profiles = ids.length
-          ? await db.prepare(`
-              SELECT user_id, display_name, xp, coins, pellets_collected, mass_gained
-              FROM VoidPlayerProfiles WHERE user_id IN (${placeholders})
-            `).bind(...ids).all()
-          : { results: [] };
-        const byId = new Map((profiles.results || []).map(profile => [String(profile.user_id), profile]));
-        return queued.flatMap(([id]) => {
-          const profile = byId.get(String(id));
-          return profile ? [{ playerId: id, profile }] : [];
-        });
-      } catch (error) {
-        console.error("Batched pellet reward profile refresh failed:", error);
-        return [];
-      }
-    }
-
-    const updates = [];
-    for (const [id, entry] of queued) {
-      try {
-        const profile = await this.recordPelletRewards(entry.player, entry.count, entry.massGained);
-        if (profile) updates.push({ playerId: id, profile });
-      } catch (error) {
+    if (!db?.batch) return [];
+    const requeue = () => {
+      for (const [id, entry] of queued) {
         const current = this.pendingPelletRewards.get(id);
         this.pendingPelletRewards.set(id, {
           player: entry.player,
-          count: entry.count + (current?.count || 0),
-          massGained: entry.massGained + (current?.massGained || 0)
+          count: entry.count + (current?.count || 0)
         });
-        console.error("Queued pellet reward flush failed:", error);
       }
+    };
+    try {
+      const statements = [];
+      for (const [id, entry] of queued) {
+        const count = Math.max(0, Math.floor(Number(entry.count) || 0));
+        if (count <= 0) continue;
+        statements.push(db.prepare(`
+          INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, pellets_collected)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            display_name = excluded.display_name,
+            xp = VoidPlayerProfiles.xp + excluded.xp,
+            pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
+            updated_at = CURRENT_TIMESTAMP
+        `).bind(String(id), String(entry.player?.name || "Pilot"), count, count));
+      }
+      if (statements.length) await db.batch(statements);
+    } catch (error) {
+      requeue();
+      console.error("Batched pellet progress write failed:", error);
+      return [];
     }
-    return updates;
+    try {
+      const ids = queued.map(([id]) => String(id));
+      const placeholders = ids.map(() => "?").join(", ");
+      const profiles = ids.length ? await db.prepare(`
+        SELECT user_id, display_name, xp, coins, pellets_collected
+        FROM VoidPlayerProfiles WHERE user_id IN (${placeholders})
+      `).bind(...ids).all() : { results: [] };
+      const byId = new Map((profiles.results || []).map(profile => [String(profile.user_id), profile]));
+      return queued.flatMap(([id]) => {
+        const profile = byId.get(String(id));
+        return profile ? [{ playerId: id, profile }] : [];
+      });
+    } catch (error) {
+      console.error("Batched pellet profile refresh failed:", error);
+      return [];
+    }
   }
 
   async recordPelletRewards(player, count) {
@@ -1805,7 +1747,6 @@ export class GameRoom {
           xp INTEGER NOT NULL DEFAULT 0,
           coins INTEGER NOT NULL DEFAULT 0,
           pellets_collected INTEGER NOT NULL DEFAULT 0,
-          mass_gained REAL NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
       `).run();
@@ -1916,7 +1857,6 @@ export class GameRoom {
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
 
     let initialMass = 10;
-    let nextRoundMassBonus = 0;
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
@@ -1935,8 +1875,7 @@ export class GameRoom {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+              updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
         await db.prepare(`
@@ -1944,8 +1883,7 @@ export class GameRoom {
             user_id TEXT NOT NULL,
             stat_date TEXT NOT NULL,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
-            players_eaten INTEGER NOT NULL DEFAULT 0,
+              players_eaten INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(user_id, stat_date)
           )
         `).run();
@@ -2021,14 +1959,6 @@ export class GameRoom {
       await this.ctx.storage.delete("player_state:" + userId);
     } else {
       if (savedState) await this.ctx.storage.delete("player_state:" + userId);
-      if (nextRoundMassBonus > 0 && db) {
-        const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
-          SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ? AND next_round_mass = ?`).bind(userId, nextRoundMassBonus).run();
-        if (Number(consumed.meta?.changes) === 1) {
-          initialMass = getStartingMassFromBonus(nextRoundMassBonus);
-        }
-      }
     }
     const pair = new WebSocketPair();
     const client = pair[0];
@@ -2092,7 +2022,6 @@ export class GameRoom {
       round_hunter_defeats: restored ? Number(savedState.round_hunter_defeats) || 0 : 0,
       round_pellets_collected: restored ? Number(savedState.round_pellets_collected) || 0 : 0,
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
-      round_mass_gained: restored ? Number(savedState.round_mass_gained) || 0 : 0,
       round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
       round_joined_at: restored ? Number(savedState.round_joined_at) || Date.now() : Date.now(),
       life_started_at: restored ? Number(savedState.life_started_at) || Date.now() : Date.now(),
@@ -2235,7 +2164,7 @@ export class GameRoom {
       if (!db) return;
       try {
         const [boosts, effects] = await Promise.all([
-          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(player.id)).first(),
+          db.prepare(`SELECT speed_boost_until FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(player.id)).first(),
           db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(String(player.id)).first()
         ]);
         player.speed_boost_until = Number(boosts?.speed_boost_until) || 0;
@@ -2244,13 +2173,11 @@ export class GameRoom {
         player.double_mass_until = Number(effects?.double_mass_until) || 0;
         player.shield_until = Number(effects?.shield_until) || 0;
         player.absorb_radius_until = Number(effects?.absorb_radius_until) || 0;
-        player.next_round_mass = Math.max(0, Math.min(90, Number(boosts?.next_round_mass) || 0));
         socket.serializeAttachment(player);
         socket.send(JSON.stringify({
           type: "booster_state",
           active_boosters: {
             speed_boost_until: player.speed_boost_until,
-            next_round_mass: Number(boosts?.next_round_mass) || 0,
             pellet_magnet_until: player.pellet_magnet_until,
             eject_efficiency_until: player.eject_efficiency_until,
             double_mass_until: player.double_mass_until,

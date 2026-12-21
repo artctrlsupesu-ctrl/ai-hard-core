@@ -202,6 +202,17 @@ test("VOID workshop exposes resource crafting and calls the authenticated craft 
   assert.match(source, /data-craft/);
 });
 
+test("live round standings rank the top five players and safely mark the current pilot", () => {
+  assert.match(html, /id="liveStandings"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function updateLiveStandings\(players=\[\]\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>b\.mass-a\.mass\)\.slice\(0,5\)/);
+  assert.match(source, /String\(p\.id\)===String\(player\.id\)/);
+  assert.match(source, /name\.textContent=item\.name/);
+  assert.match(source, /updateLiveStandings\(data\.players\|\|\[\]\)/);
+  assert.match(html, /\.standing-row\.self/);
+});
+
 test("arena HUD shows live speed, magnet and eject booster timers", () => {
   assert.match(html, /id="activeEffectsHud"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

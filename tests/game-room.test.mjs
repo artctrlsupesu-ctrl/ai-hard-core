@@ -648,7 +648,18 @@ test("failed round rewards remain durable and retry without losing the participa
   assert.equal(pending[0].attempts, 1);
   assert.equal(pending[0].next_attempt_at, now + 16_000);
 
-  await room.retryPendingRoundRewards(now + 16_000);
+  const restartedRoom = new GameRoom({
+    storage: {
+      async get(key) { return data.get(key); },
+      async put(key, value) { data.set(key, structuredClone(value)); }
+    },
+    getWebSockets() { return []; }
+  }, {});
+  restartedRoom.recordRoundReward = async () => {
+    attempts++;
+    return { reward: { xp: 5, coins: 10 } };
+  };
+  await restartedRoom.retryPendingRoundRewards(now + 16_000);
   assert.equal(attempts, 2);
   assert.deepEqual(data.get("pending_round_rewards"), []);
   room.stopSimulationLoop();
@@ -679,7 +690,18 @@ test("failed arena-event rewards stay queued and retry idempotently", async () =
   assert.equal(pending[0].attempts, 1);
   assert.equal(sockets[0].attachment.round_events_survived, 1);
 
-  await room.retryPendingArenaEventRewards(now + 35_000);
+  const restartedRoom = new GameRoom({
+    storage: {
+      async get(key) { return data.get(key); },
+      async put(key, value) { data.set(key, structuredClone(value)); }
+    },
+    getWebSockets() { return []; }
+  }, {});
+  restartedRoom.recordArenaEventReward = async () => {
+    attempts++;
+    return { reward: { xp: 5, coins: 10 } };
+  };
+  await restartedRoom.retryPendingArenaEventRewards(now + 35_000);
   assert.equal(attempts, 2);
   assert.deepEqual(data.get("pending_arena_event_rewards"), []);
   assert.equal(sockets[0].attachment.round_events_survived, 1);

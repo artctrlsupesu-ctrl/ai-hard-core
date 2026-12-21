@@ -203,3 +203,50 @@ test("spatial PvP broad phase matches the original all-pairs absorption results 
     reference.map(current => ({ id: current.id, mass: current.mass, eliminated: current.eliminated, cells: current.cells }))
   );
 });
+
+
+test("32-player arena simulation sustains 1800 consecutive 20 Hz ticks without state corruption", () => {
+  const players = Array.from({ length: 32 }, (_, playerIndex) => {
+    const current = player("sustained-" + playerIndex, 160, 0, 0);
+    current.cells = Array.from({ length: GAMEPLAY_CONFIG.maxCellsPerPlayer }, (_, cellIndex) => ({
+      id: current.id + ":" + cellIndex,
+      x: 40 + ((playerIndex * 73 + cellIndex * 131) % 2500),
+      y: 40 + ((playerIndex * 97 + cellIndex * 79) % 1700),
+      mass: 10,
+      color: current.color,
+      vx: 0,
+      vy: 0,
+      merge_ready_at: 0
+    }));
+    syncPlayerTotals(current);
+    return current;
+  });
+  const inputs = players.map((_, index) => ({
+    dx: Math.cos(index * 0.37),
+    dy: Math.sin(index * 0.37),
+    boost: false
+  }));
+  const world = { width: 2600, height: 1800 };
+
+  for (let tick = 0; tick < 1800; tick++) {
+    const now = 1000 + tick * 50;
+    for (let index = 0; index < players.length; index++) {
+      movePlayerCells(players[index], {
+        ...inputs[index],
+        updated_at: now
+      }, 0.05, now, world);
+    }
+    assert.equal(resolvePlayerAbsorption(players).length, 0);
+  }
+
+  assert.equal(players.length, 32);
+  for (const current of players) {
+    assert.equal(current.cells.length, GAMEPLAY_CONFIG.maxCellsPerPlayer);
+    assert.ok(Math.abs(current.mass - 160) < 0.000001);
+    assert.ok(current.cells.every(cell =>
+      Number.isFinite(cell.x) && Number.isFinite(cell.y) &&
+      cell.x >= 0 && cell.x <= world.width &&
+      cell.y >= 0 && cell.y <= world.height
+    ));
+  }
+});

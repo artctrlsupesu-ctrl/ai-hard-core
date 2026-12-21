@@ -54,6 +54,26 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({ id: "frame_gold", name: "Solar Frame", type: "profile_frame", description: "Золота рамка публічного профілю.", price: 550, stars_price: 40 })
 ]);
 
+export const GAME_CRAFT_RECIPES = Object.freeze([
+  Object.freeze({ id: "craft_speed_boost", item_id: "boost_5m", name: "Імпульсний бустер", cost: Object.freeze({ biomass: 2, alloy: 1, energy: 2 }) }),
+  Object.freeze({ id: "craft_mass_kit", item_id: "mass_kit", name: "Набір маси", cost: Object.freeze({ biomass: 4, alloy: 1, energy: 2 }) }),
+  Object.freeze({ id: "craft_pellet_magnet", item_id: "pellet_magnet", name: "Магніт біомаси", cost: Object.freeze({ biomass: 3, alloy: 1, energy: 2 }) }),
+  Object.freeze({ id: "craft_eject_efficiency", item_id: "eject_efficiency", name: "Ефективний викид", cost: Object.freeze({ biomass: 1, alloy: 3, energy: 2 }) }),
+  Object.freeze({ id: "craft_respawn_reserve", item_id: "respawn_reserve", name: "Резерв відродження", cost: Object.freeze({ biomass: 2, alloy: 2, energy: 2 }) })
+]);
+
+export function calculateRoundResourceReward(participant = {}, isWinner = false) {
+  const pellets = Math.max(0, Number(participant.pellets_collected) || 0);
+  const eaten = Math.max(0, Number(participant.players_eaten) || 0);
+  const events = Math.max(0, Number(participant.events_survived) || 0);
+  const hunterDefeats = Math.max(0, Number(participant.hunter_defeats) || 0);
+  return {
+    biomass: Math.min(8, 1 + Math.floor(pellets / 25)),
+    alloy: Math.min(5, Math.floor(eaten / 2) + (isWinner ? 2 : 0)),
+    energy: Math.min(5, 1 + Math.floor(events / 2) + Math.min(2, hunterDefeats))
+  };
+}
+
 export const BOOSTER_PRICE_TOTAL = GAME_SHOP_ITEMS
   .filter(item => item.type === "booster")
   .reduce((sum, item) => sum + item.price, 0);
@@ -69,13 +89,12 @@ export async function ensureNewPlayerEconomy(db, userId, displayName) {
   `).bind(String(userId), String(displayName || "Pilot"), ECONOMY_CONFIG.startingGold).run();
 
   const created = Number(result?.meta?.changes) === 1;
-  if (created) {
-    for (const resource of ECONOMY_CONFIG.commonResources) {
-      await db.prepare(`
-        INSERT OR IGNORE INTO VoidPlayerResources (user_id, resource_key, quantity)
-        VALUES (?, ?, ?)
-      `).bind(String(userId), resource.id, resource.startingAmount).run();
-    }
+  // Idempotent resource initialization also upgrades profiles created before the resource system existed.
+  for (const resource of ECONOMY_CONFIG.commonResources) {
+    await db.prepare(`
+      INSERT OR IGNORE INTO VoidPlayerResources (user_id, resource_key, quantity)
+      VALUES (?, ?, ?)
+    `).bind(String(userId), resource.id, resource.startingAmount).run();
   }
   return created;
 }

@@ -98,6 +98,7 @@ export class GameRoom {
     this.nextArenaEventAt = null;
     this.arenaEventParticipants = new Map();
     this.lastArenaEventPersistAt = 0;
+    this.arenaRewardTablesReady = false;
   }
 
   runSerial(task) {
@@ -154,45 +155,51 @@ export class GameRoom {
     const hunterWinner = String(event.defeated_by || "") === userId;
     const reward = hunterWinner ? { xp: 15, coins: 30 } : { xp: 5, coins: 10 };
     try {
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
-          user_id TEXT PRIMARY KEY,
-          display_name TEXT NOT NULL DEFAULT 'Pilot',
-          xp INTEGER NOT NULL DEFAULT 0,
-          coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0,
-          mass_gained REAL NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-      `).run();
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL,
-          resource_key TEXT NOT NULL,
-          quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY(user_id, resource_key)
-        )
-      `).run();
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidPlayerEventClaims (
-          user_id TEXT NOT NULL,
-          event_id TEXT NOT NULL,
-          claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY(user_id, event_id)
-        )
-      `).run();
+      if (!this.arenaRewardTablesReady) {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+            user_id TEXT NOT NULL,
+            resource_key TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, resource_key)
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerEventClaims (
+            user_id TEXT NOT NULL,
+            event_id TEXT NOT NULL,
+            claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, event_id)
+          )
+        `).run();
+        this.arenaRewardTablesReady = true;
+      }
       await ensureNewPlayerEconomy(db, userId, player.name);
-      const claim = await db.prepare(`
-        INSERT OR IGNORE INTO VoidPlayerEventClaims (user_id, event_id)
-        VALUES (?, ?)
-      `).bind(userId, String(event.id)).run();
-      if (Number(claim?.meta?.changes) !== 1) return null;
-      await db.prepare(`
-        UPDATE VoidPlayerProfiles
-        SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `).bind(String(player.name || "Pilot"), reward.xp, reward.coins, userId).run();
+      const results = await db.batch([
+        db.prepare(`
+          INSERT OR IGNORE INTO VoidPlayerEventClaims (user_id, event_id)
+          VALUES (?, ?)
+        `).bind(userId, String(event.id)),
+        db.prepare(`
+          UPDATE VoidPlayerProfiles
+          SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND changes() = 1
+        `).bind(String(player.name || "Pilot"), reward.xp, reward.coins, userId)
+      ]);
+      if (Number(results?.[0]?.meta?.changes) !== 1 ||
+          Number(results?.[1]?.meta?.changes) !== 1) return null;
       const profile = await db.prepare(`
         SELECT display_name, xp, coins, pellets_collected, mass_gained
         FROM VoidPlayerProfiles WHERE user_id = ?

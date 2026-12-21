@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3509,9 +3509,8 @@ export default {
         const progress = getDailyQuestProgress(stats || {}, (claims.results || []).map(item => item.quest_id));
         const current = progress.find(item => item.id === quest.id);
         if (!current?.claimable) return error(current?.claimed ? "Quest reward already claimed." : "Quest is not complete yet.", 409);
-        const inserted = await db.prepare(`INSERT OR IGNORE INTO VoidQuestClaims (user_id, claim_date, quest_id, reward_gold) VALUES (?, ?, ?, ?)`).bind(userId, date, quest.id, quest.rewardGold).run();
-        if (Number(inserted?.meta?.changes) !== 1) return error("Quest reward already claimed.", 409);
-        await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(quest.rewardGold, userId).run();
+        const claim = await claimQuestGoldReward(db, userId, date, quest);
+        if (!claim.success) return error(claim.error, 409);
         const profile = await db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first();
         return json({ success: true, quest_id: quest.id, reward_gold: quest.rewardGold, profile: withGoldAlias(profile) });
       } catch (e) {
@@ -3544,9 +3543,8 @@ export default {
         const date = getKyivDateKey();
         let claimed = false;
         if (body?.action === "claim_daily") {
-          const inserted = await db.prepare(`INSERT OR IGNORE INTO VoidDailyClaims (user_id, claim_date, reward_gold) VALUES (?, ?, ?)`).bind(userId, date, QUEST_CONFIG.dailyRewardGold).run();
-          if (Number(inserted?.meta?.changes) !== 1) return error("Daily reward already claimed.", 409);
-          await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(QUEST_CONFIG.dailyRewardGold, userId).run();
+          const claim = await claimDailyGoldReward(db, userId, date, QUEST_CONFIG.dailyRewardGold);
+          if (!claim.success) return error(claim.error, 409);
           claimed = true;
         }
         const [claim, profile] = await Promise.all([

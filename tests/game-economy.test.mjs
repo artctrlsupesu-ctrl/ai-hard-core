@@ -116,14 +116,17 @@ test("cosmetic catalog exposes separate non-pay-to-win equipment categories", ()
 });
 
 
-test("Telegram Stars prices are integer XTR amounts for boosters and cosmetics", () => {
-  const priced = GAME_SHOP_ITEMS.filter(item => item.stars_price !== undefined);
-  assert.ok(priced.length >= 6);
-  assert.ok(priced.every(item =>
-    ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(item.type) &&
-    Number.isSafeInteger(item.stars_price) && item.stars_price > 0
-  ));
-  assert.equal(GAME_SHOP_ITEMS.filter(item => item.type === "booster" && item.stars_price !== undefined).length, 8);
+test("Telegram Stars are used only for gold packs and curated booster bundles", async () => {
+  const { GAME_STARS_OFFERS, getStarsOffer } = await import("../game-economy.js");
+  assert.deepEqual(GAME_STARS_OFFERS.map(offer => offer.stars), [1, 2, 5, 5, 10, 20]);
+  assert.ok(GAME_STARS_OFFERS.every(offer => offer.stars >= 1 && offer.stars <= 20));
+  assert.ok(GAME_SHOP_ITEMS.every(item => item.stars_price === undefined));
+  const promo = getStarsOffer("bundle_5");
+  assert.equal(promo.gold, 3000);
+  assert.equal(promo.items.reduce((sum, item) => sum + item.quantity, 0), 5);
+  assert.equal(promo.badge, "АКЦІЯ");
+  assert.equal(getStarsOffer("bundle_20").gold, 16000);
+  assert.equal(getStarsOffer("unknown"), null);
 });
 
 

@@ -975,7 +975,7 @@ test("Mini App Play command returns a game-launch signal without invoking AI", a
   const body = await response.json();
   assert.equal(body.command, "play");
   assert.equal(body.launch_game, true);
-  assert.equal(body.answer, "Запускаю VOID.");
+  assert.equal(body.answer, "Запускаю ASTERION.");
   assert.equal(body.tool_execution_status, "not_required");
   assert.equal(aiCalls, 0);
 });
@@ -1740,7 +1740,7 @@ test("Telegram bot answers /start through the Bot API", async () => {
     assert.match(request.url, /\/sendMessage$/);
     const payload = JSON.parse(request.options.body);
     assert.equal(payload.chat_id, 42);
-    assert.match(payload.text, /Вітаю у VOID/);
+    assert.match(payload.text, /Вітаю в ASTERION/);
     assert.match(payload.text, /\/play/);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
       "https://void-agario.pages.dev");

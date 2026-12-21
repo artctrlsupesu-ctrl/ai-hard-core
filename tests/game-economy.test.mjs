@@ -281,3 +281,52 @@ test("gold purchase rejects malformed item data before touching the database", a
   assert.deepEqual(result, { success: false, error: "Invalid purchase request." });
   assert.equal(called, false);
 });
+
+
+test("booster activation consumes one inventory unit and gates the effect in the same batch", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const { activateInventoryBooster } = await import("../game-economy.js");
+  const item = GAME_SHOP_ITEMS.find(entry => entry.id === "pellet_magnet");
+  const result = await activateInventoryBooster(db, "pilot-boost", item, 5000);
+  assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
+  assert.equal(submitted.length, 3);
+  assert.match(submitted[0].sql, /UPDATE VoidInventory[\\s\\S]*quantity >= 1/);
+  assert.match(submitted[1].sql, /UPDATE VoidPlayerBoosterEffects[\\s\\S]*changes\\(\\) = 1/);
+  assert.match(submitted[2].sql, /DELETE FROM VoidInventory[\\s\\S]*quantity <= 0/);
+  assert.deepEqual(submitted[0].args, ["pilot-boost", item.id]);
+  assert.deepEqual(submitted[1].args, [5000, item.durationMs, "pilot-boost"]);
+});
+
+test("booster activation does not apply an effect when inventory consumption affects no row", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }];
+    }
+  };
+  const { activateInventoryBooster } = await import("../game-economy.js");
+  const item = GAME_SHOP_ITEMS.find(entry => entry.id === "boost_5m");
+  const result = await activateInventoryBooster(db, "pilot-empty", item, 5000);
+  assert.deepEqual(result, { success: false, error: "Booster is not in your inventory." });
+  assert.equal(submitted.length, 3);
+  assert.match(submitted[1].sql, /changes\\(\\) = 1/);
+});
+
+test("booster activation validates effect values before touching inventory", async () => {
+  let called = false;
+  const { activateInventoryBooster } = await import("../game-economy.js");
+  const result = await activateInventoryBooster({ async batch() { called = true; } }, "pilot-invalid", {
+    id: "bad-booster", type: "booster", effect: "speed_boost", durationMs: -1
+  }, 5000);
+  assert.deepEqual(result, { success: false, error: "Invalid booster duration." });
+  assert.equal(called, false);
+});

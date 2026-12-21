@@ -280,6 +280,13 @@ test("desktop keyboard supports movement, split, mass ejection and dash without 
   assert.match(html, /Space — розділити · W — викинути масу · Shift — утримувати ривок\. A\/S\/D\/F\/G — п’ять бустерів/);
 });
 
+test("live booster HUD confirms queued next-round mass bonus", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /const queuedMass=Math\.max\(0,Math\.min\(90,Number\(source\.next_round_mass\)\|\|0\)\)/);
+  assert.match(source, /СТАРТ НАСТУПНОГО РАУНДУ \+'\+queuedMass/);
+  assert.match(source, /hud\.hidden=effects\.length===0&&queuedMass===0/);
+});
+
 test("arena HUD shows live speed, magnet and eject booster timers", () => {
   assert.match(html, /id="activeEffectsHud"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

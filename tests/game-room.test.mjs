@@ -804,6 +804,7 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   const first = await room.recordRoundReward(participant, "orbit-01:5000", false);
   const second = await room.recordRoundReward(participant, "orbit-01:5000", false);
   assert.deepEqual(first.reward, { xp: 14, coins: 25 });
+  assert.deepEqual(first.resource_reward, { biomass: 1, alloy: 0, energy: 2 });
   assert.equal(first.stats.best_score, 55);
   assert.deepEqual(second, { already_claimed: true });
   assert.equal(profileUpdates, 1);

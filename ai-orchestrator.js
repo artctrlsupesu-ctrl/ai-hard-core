@@ -64,13 +64,6 @@ function getFallbackConfigs(env) {
         priority: 30
       },
       {
-        id: "mistral_experiment",
-        api_key_binding: "MISTRAL_API_KEY",
-        base_url: "https://api.mistral.ai/v1",
-        model: "mistral-small-latest",
-        priority: 40
-      },
-      {
         id: "openrouter_free",
         api_key_binding: "OPENROUTER_API_KEY",
         base_url: "https://openrouter.ai/api/v1",
@@ -270,7 +263,7 @@ async function callFallbackProvider(config, options) {
  * OpenAI-compatible fallback attempts in configured priority order. No retry loops.
  *
  * Bindings/secrets expected for fallback:
- * - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY, MISTRAL_API_KEY, OPENROUTER_API_KEY (optional secrets; auto-discovered)\n * - AI_FALLBACK_API_KEY (legacy secret)
+ * - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY, OPENROUTER_API_KEY (optional secrets; auto-discovered)\n * - AI_FALLBACK_API_KEY (legacy secret)
  * - AI_FALLBACK_MODEL (text variable)
  * - AI_FALLBACK_BASE_URL (optional HTTPS base URL, defaults to OpenAI v1)
  */

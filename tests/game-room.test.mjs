@@ -411,9 +411,9 @@ test("PvP daily stats are coalesced and written in one D1 batch outside the hot 
   }, { Allcore_Baza_dannih: db });
   const now = 10_000;
   room.queuePvpDailyStats([
-    { eater_id: "pilot-a", mass_gained: 12 },
-    { eater_id: "pilot-a", mass_gained: 8 },
-    { eater_id: "pilot-b", mass_gained: 5 }
+    { eater_id: "pilot-a", mass_gained: 12, player_eliminated: true },
+    { eater_id: "pilot-a", mass_gained: 8, player_eliminated: true },
+    { eater_id: "pilot-b", mass_gained: 5, player_eliminated: true }
   ], now);
 
   assert.equal(await room.flushQueuedPvpDailyStats(now + 999), 0);
@@ -444,7 +444,7 @@ test("failed PvP daily-stat batch remains queued for retry", async () => {
     storage: { async get() {}, async put() {} },
     getWebSockets() { return []; }
   }, { Allcore_Baza_dannih: db });
-  room.queuePvpDailyStats([{ eater_id: "retry-pilot", mass_gained: 7 }], 20_000);
+  room.queuePvpDailyStats([{ eater_id: "retry-pilot", mass_gained: 7, player_eliminated: true }], 20_000);
 
   assert.equal(await room.flushQueuedPvpDailyStats(21_000, true), 0);
   assert.equal(room.pendingPvpDailyStats.size, 1);

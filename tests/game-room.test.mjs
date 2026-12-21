@@ -546,6 +546,33 @@ test("equipped cosmetic slots accept only server catalog IDs and remain independ
   assert.equal(loadout.trail_color.includes("url("), false);
 });
 
+test("arena event completion does not double-count survival after a replayed completion", async () => {
+  const now = 80_000;
+  const { room, sockets, data } = createRoom([
+    makePlayer("event-replay-pilot", 30, 900, 900)
+  ], now);
+  await room.simulationStep(now);
+  const participant = { id: "event-replay-pilot", name: "Pilot" };
+  const event = { id: "event-replay-01", type: "gravity" };
+  room.arenaEventParticipants.set(participant.id, participant);
+
+  await room.completeArenaEvent(event, now + 20_000);
+  const first = sockets[0].attachment;
+  assert.equal(first.round_events_survived, 1);
+  assert.equal(first.arena_events_survived, 1);
+  assert.deepEqual(first.round_completed_event_ids, [event.id]);
+
+  // Simulate a Durable Object restart with the pre-completion participant list still persisted.
+  room.arenaEventParticipants.set(participant.id, participant);
+  await room.completeArenaEvent(event, now + 21_000);
+  const second = sockets[0].attachment;
+  assert.equal(second.round_events_survived, 1);
+  assert.equal(second.arena_events_survived, 1);
+  assert.equal(room.roundParticipants.get(participant.id).events_survived, 1);
+  assert.deepEqual(data.get("round_participants")[0].completed_event_ids, [event.id]);
+  room.stopSimulationLoop();
+});
+
 test("GameRoom attaches only server-approved absorption cosmetics to PvP events", async () => {
   const now = 10_000;
   const eater = makePlayer("eater", 200, 500, 500);

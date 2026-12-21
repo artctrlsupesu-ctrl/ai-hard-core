@@ -644,5 +644,7 @@ test("v1.1.0 exposes ten purchasable boosters, duration labels and resource craf
  assert.match(html,/double_mass_until/);
  assert.match(html,/shield_until/);
  assert.match(html,/absorb_radius_until/);
+ assert.match(html,/data-booster-until/);
+ assert.match(html,/__asterionBoosterCountdown=setInterval/);
  assert.ok(html.includes("ASTERION · v1.1.0"));
 });

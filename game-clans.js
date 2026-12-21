@@ -1,0 +1,195 @@
+export const CLAN_CONFIG = Object.freeze({
+  startingTreasury: 6000,
+  maxMembers: 50,
+  maxMessageLength: 240,
+  maxTransferQuantity: 20,
+  historyLimit: 50
+});
+
+const cleanText = (value, max) => typeof value === "string" &&
+  value.trim().length > 0 && value.trim().length <= max;
+
+export async function ensureClanSchema(db) {
+  if (!db) throw new Error("Clan database is unavailable.");
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClans (
+      clan_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      tag TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      leader_user_id TEXT NOT NULL,
+      treasury INTEGER NOT NULL DEFAULT 6000 CHECK(treasury >= 0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanMembers (
+      clan_id TEXT NOT NULL,
+      user_id TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('leader','officer','member')),
+      joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(clan_id, user_id)
+    )`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_void_clan_members_clan ON VoidClanMembers(clan_id, joined_at)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanMessages (
+      message_id TEXT PRIMARY KEY,
+      clan_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      message TEXT NOT NULL DEFAULT '',
+      message_type TEXT NOT NULL DEFAULT 'chat' CHECK(message_type IN ('chat','booster_offer','booster_request')),
+      item_id TEXT,
+      quantity INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','claimed','cancelled')),
+      claimed_by TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_void_clan_messages ON VoidClanMessages(clan_id, created_at DESC)`)
+  ]);
+}
+
+export async function getPlayerClan(db, userId) {
+  return db.prepare(`
+    SELECT c.clan_id, c.name, c.tag, c.leader_user_id, c.treasury, c.created_at,
+           m.role, m.joined_at,
+           (SELECT COUNT(*) FROM VoidClanMembers cm WHERE cm.clan_id = c.clan_id) AS member_count
+    FROM VoidClanMembers m JOIN VoidClans c ON c.clan_id = m.clan_id
+    WHERE m.user_id = ? LIMIT 1
+  `).bind(String(userId)).first();
+}
+
+export async function getClanState(db, userId) {
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) {
+    const publicClans = await db.prepare(`
+      SELECT c.clan_id, c.name, c.tag, c.treasury,
+             COUNT(m.user_id) AS member_count
+      FROM VoidClans c LEFT JOIN VoidClanMembers m ON m.clan_id = c.clan_id
+      GROUP BY c.clan_id ORDER BY member_count DESC, c.created_at DESC LIMIT 20
+    `).all();
+    return { clan: null, members: [], messages: [], public_clans: publicClans.results || [] };
+  }
+  const [members, messages] = await Promise.all([
+    db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
+      FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
+      WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
+      .bind(clan.clan_id).all(),
+    db.prepare(`SELECT message_id, user_id, display_name, message, message_type,
+      item_id, quantity, status, claimed_by, created_at
+      FROM VoidClanMessages WHERE clan_id = ?
+      ORDER BY created_at DESC LIMIT ?`).bind(clan.clan_id, CLAN_CONFIG.historyLimit).all()
+  ]);
+  return { clan, members: members.results || [], messages: (messages.results || []).reverse(), public_clans: [] };
+}
+
+export async function createPlayerClan(db, userId, displayName, name, tag) {
+  if (!cleanText(name, 32) || !/^[A-Z0-9]{2,5}$/.test(String(tag || "").trim().toUpperCase())) {
+    return { success: false, error: "Назва: 1–32 символи; тег: 2–5 латинських літер або цифр." };
+  }
+  if (await getPlayerClan(db, userId)) return { success: false, error: "Ти вже перебуваєш у клані." };
+  const clanId = crypto.randomUUID();
+  const normalizedTag = String(tag).trim().toUpperCase();
+  try {
+    const results = await db.batch([
+      db.prepare(`INSERT INTO VoidClans (clan_id, name, tag, leader_user_id, treasury)
+        VALUES (?, ?, ?, ?, ?)`).bind(clanId, name.trim(), normalizedTag, String(userId), CLAN_CONFIG.startingTreasury),
+      db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role)
+        SELECT ?, ?, 'leader' WHERE changes() = 1`).bind(clanId, String(userId)),
+      db.prepare(`INSERT INTO VoidClanMessages
+        (message_id, clan_id, user_id, display_name, message, message_type)
+        SELECT ?, ?, ?, ?, 'Клан засновано. Вітаємо!', 'chat'
+        WHERE changes() = 1`).bind(crypto.randomUUID(), clanId, String(userId), String(displayName || "Pilot").slice(0, 64))
+    ]);
+    if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1) {
+      return { success: false, error: "Не вдалося створити клан. Можливо, назва або тег уже зайняті." };
+    }
+    return { success: true, clan_id: clanId, starting_treasury: CLAN_CONFIG.startingTreasury };
+  } catch (error) {
+    if (/unique|constraint/i.test(error.message || "")) {
+      return { success: false, error: "Назва або тег уже зайняті, або гравець уже в іншому клані." };
+    }
+    throw error;
+  }
+}
+
+export async function postClanMessage(db, userId, displayName, message) {
+  if (!cleanText(message, CLAN_CONFIG.maxMessageLength)) {
+    return { success: false, error: "Повідомлення має містити 1–240 символів." };
+  }
+  const id = crypto.randomUUID();
+  const result = await db.prepare(`INSERT INTO VoidClanMessages
+    (message_id, clan_id, user_id, display_name, message, message_type)
+    SELECT ?, m.clan_id, ?, ?, ?, 'chat'
+    FROM VoidClanMembers m WHERE m.user_id = ?`)
+    .bind(id, String(userId), String(displayName || "Pilot").slice(0, 64), message.trim(), String(userId)).run();
+  return Number(result?.meta?.changes) === 1
+    ? { success: true, message_id: id }
+    : { success: false, error: "Спочатку вступи до клану." };
+}
+
+export async function offerClanBooster(db, userId, displayName, itemId, quantity = 1) {
+  const qty = Math.max(1, Math.min(CLAN_CONFIG.maxTransferQuantity, Math.floor(Number(quantity) || 1)));
+  if (!/^[a-z0-9_]{2,48}$/.test(String(itemId || ""))) return { success: false, error: "Невідомий бустер." };
+  const id = crypto.randomUUID();
+  const results = await db.batch([
+    db.prepare(`UPDATE VoidInventory SET quantity = quantity - ?
+      WHERE user_id = ? AND item_id = ? AND item_type = 'booster' AND quantity >= ?
+        AND EXISTS (SELECT 1 FROM VoidClanMembers WHERE user_id = ?)`)
+      .bind(qty, String(userId), itemId, qty, String(userId)),
+    db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ? AND quantity <= 0`)
+      .bind(String(userId), itemId),
+    db.prepare(`INSERT INTO VoidClanMessages
+      (message_id, clan_id, user_id, display_name, message, message_type, item_id, quantity)
+      SELECT ?, m.clan_id, ?, ?, 'Передано бустер до спільного сховища. Хто забере?', 'booster_offer', ?, ?
+      FROM VoidClanMembers m WHERE m.user_id = ? AND changes() >= 0
+        AND EXISTS (SELECT 1 FROM VoidClanMembers WHERE user_id = ?)
+      AND EXISTS (SELECT 1 FROM VoidClanMessages WHERE message_id = ?)`)
+      .bind(id, String(userId), String(displayName || "Pilot").slice(0, 64), itemId, qty, String(userId), String(userId), id)
+  ]);
+  // The offer row is inserted only after the debit; if it is absent, no item was transferred.
+  if (Number(results?.[0]?.meta?.changes) !== 1 && Number(results?.[0]?.meta?.changes) !== qty) {
+    return { success: false, error: "Недостатньо бустерів у твоєму інвентарі або ти не в клані." };
+  }
+  const offer = await db.prepare(`SELECT message_id FROM VoidClanMessages WHERE message_id = ?`).bind(id).first();
+  if (!offer) throw new Error("Booster debit completed without creating a clan offer.");
+  return { success: true, offer_id: id };
+}
+
+export async function requestClanBooster(db, userId, displayName, itemId, quantity = 1, message = "") {
+  const qty = Math.max(1, Math.min(CLAN_CONFIG.maxTransferQuantity, Math.floor(Number(quantity) || 1)));
+  if (!/^[a-z0-9_]{2,48}$/.test(String(itemId || ""))) return { success: false, error: "Невідомий бустер." };
+  const id = crypto.randomUUID();
+  const result = await db.prepare(`INSERT INTO VoidClanMessages
+    (message_id, clan_id, user_id, display_name, message, message_type, item_id, quantity)
+    SELECT ?, m.clan_id, ?, ?, ?, 'booster_request', ?, ?
+    FROM VoidClanMembers m WHERE m.user_id = ?`)
+    .bind(id, String(userId), String(displayName || "Pilot").slice(0, 64),
+      cleanText(message, 120) ? message.trim() : "Потрібна допомога з бустерами.", itemId, qty, String(userId)).run();
+  return Number(result?.meta?.changes) === 1
+    ? { success: true, request_id: id }
+    : { success: false, error: "Спочатку вступи до клану." };
+}
+
+export async function claimClanBooster(db, userId, messageId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(messageId || ""))) return { success: false, error: "Некоректна пропозиція." };
+  const message = await db.prepare(`SELECT item_id, quantity FROM VoidClanMessages
+    WHERE message_id = ? AND message_type = 'booster_offer' AND status = 'open'
+      AND EXISTS (SELECT 1 FROM VoidClanMembers mine JOIN VoidClanMembers owner
+        ON owner.clan_id = mine.clan_id WHERE mine.user_id = ? AND owner.user_id = VoidClanMessages.user_id)
+  `).bind(messageId, String(userId)).first();
+  if (!message) return { success: false, error: "Пропозиція вже забрана або недоступна." };
+  const results = await db.batch([
+    db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+      SELECT ?, ?, 'booster', ? WHERE EXISTS (
+        SELECT 1 FROM VoidClanMessages msg JOIN VoidClanMembers mine ON mine.clan_id = msg.clan_id
+        WHERE msg.message_id = ? AND msg.status = 'open' AND msg.message_type = 'booster_offer'
+          AND mine.user_id = ? AND msg.user_id <> ?)
+      ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + excluded.quantity`)
+      .bind(String(userId), message.item_id, message.quantity, messageId, String(userId), String(userId)),
+    db.prepare(`UPDATE VoidClanMessages SET status = 'claimed', claimed_by = ?
+      WHERE message_id = ? AND status = 'open' AND message_type = 'booster_offer'
+        AND EXISTS (SELECT 1 FROM VoidClanMembers WHERE user_id = ? AND clan_id = VoidClanMessages.clan_id)`)
+      .bind(String(userId), messageId, String(userId))
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1) {
+    throw new Error("Clan booster claim could not be committed atomically.");
+  }
+  return { success: true, item_id: message.item_id, quantity: message.quantity };
+}

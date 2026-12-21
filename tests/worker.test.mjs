@@ -2413,7 +2413,9 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
           assert.equal(options.tool_choice, calls === 0 ? "required" : "auto");
           assert.deepEqual(
             options.tools.map(tool => tool.function.name).sort(),
-            ["github_apply_patch", "github_list_directory", "github_read_file"]
+            calls === 0
+              ? ["github_list_directory", "github_read_file"]
+              : ["github_apply_patch", "github_list_directory", "github_read_file"]
           );
           if (calls === 0) {
             specialistToolCalls++;

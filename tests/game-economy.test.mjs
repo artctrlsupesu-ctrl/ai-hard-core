@@ -195,7 +195,7 @@ test("crafting debits every required resource and grants the item in one atomic 
   assert.equal(submitted.length, 2);
   assert.ok(submitted[0].sql.includes("UPDATE VoidPlayerResources") && submitted[0].sql.includes("CASE resource_key"));
   assert.ok(submitted[1].sql.includes("INSERT INTO VoidInventory") && submitted[1].sql.includes("WHERE changes() = 3"));
-  assert.equal(submitted[0].args.length, 14);
+  assert.equal(submitted[0].args.length, 26);
   assert.deepEqual(submitted[1].args, ["pilot-1", "boost_5m", "booster"]);
 });
 
@@ -212,7 +212,7 @@ test("failed crafting does not debit partial resources or grant an item", async 
   assert.deepEqual(result, { success: false, error: "Not enough crafting resources." });
   assert.equal(submitted.length, 2);
   assert.ok(submitted[0].sql.includes("AND quantity >= CASE resource_key"));
-  assert.ok(submitted[0].sql.includes("COUNT(*)"));
+  assert.ok(submitted[0].sql.includes("COUNT(*)") && submitted[0].sql.includes("quantity >= CASE resource_key"));
   assert.ok(submitted[1].sql.includes("WHERE changes() = 3"));
 });
 

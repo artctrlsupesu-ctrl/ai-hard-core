@@ -32,6 +32,9 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     arena_events_survived: Number(player.arena_events_survived) || 0,
     arena_hunter_defeats: Number(player.arena_hunter_defeats) || 0,
     round_events_survived: Number(player.round_events_survived) || 0,
+    round_completed_event_ids: Array.isArray(player.round_completed_event_ids)
+      ? player.round_completed_event_ids.map(String).slice(-16)
+      : [],
     round_hunter_defeats: Number(player.round_hunter_defeats) || 0,
     round_pellets_collected: Number(player.round_pellets_collected) || 0,
     round_players_eaten: Number(player.round_players_eaten) || 0,

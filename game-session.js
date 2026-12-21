@@ -23,7 +23,8 @@ export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()
   if (!saved.id || saved.leaving === true) return false;
   if (expectedUserId !== null && String(saved.id) !== String(expectedUserId)) return false;
   if (!Number.isFinite(saved.saved_at) || !Number.isFinite(roundStartedAt)) return false;
-  if (!Number.isFinite(saved.x) || !Number.isFinite(saved.y) ||
+  if (!Number.isFinite(saved.x) || saved.x < 0 || saved.x > 2600 ||
+      !Number.isFinite(saved.y) || saved.y < 0 || saved.y > 1800 ||
       !Number.isFinite(saved.mass) || saved.mass < 0) return false;
   if (!Array.isArray(saved.cells) || saved.cells.length > 16) return false;
   const cellIds = new Set();

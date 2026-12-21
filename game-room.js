@@ -1,5 +1,6 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
+import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
 import { PLAYER_RECOVERY_TTL_MS, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
@@ -99,6 +100,11 @@ export class GameRoom {
     this.arenaEventParticipants = new Map();
     this.lastArenaEventPersistAt = 0;
     this.arenaRewardTablesReady = false;
+    this.roundParticipants = new Map();
+    this.roundParticipantsLoadedRound = null;
+    this.lastRoundParticipantsPersistAt = 0;
+    this.roundRewardTablesReady = false;
+    this.roomName = "unknown";
   }
 
   runSerial(task) {
@@ -123,6 +129,256 @@ export class GameRoom {
     if (this.simulationTimer !== null) clearTimeout(this.simulationTimer);
     this.simulationTimer = null;
     this.lastSimulationAt = 0;
+  }
+
+  async loadRoundParticipants(roundStartedAt) {
+    if (this.roundParticipantsLoadedRound === roundStartedAt) return this.roundParticipants;
+    const saved = await this.ctx.storage.get("round_participants");
+    this.roundParticipants = new Map(
+      Array.isArray(saved)
+        ? saved.map(item => normalizeRoundParticipant(item)).filter(Boolean).map(item => [item.id, {
+            id: item.id,
+            name: item.name,
+            peak_mass: item.score,
+            final_mass: item.final_mass,
+            pellets_collected: item.pellets_collected,
+            players_eaten: item.players_eaten,
+            mass_gained: item.mass_gained,
+            events_survived: item.events_survived,
+            hunter_defeats: item.hunter_defeats
+          }])
+        : []
+    );
+    this.roundParticipantsLoadedRound = roundStartedAt;
+    return this.roundParticipants;
+  }
+
+  async trackRoundParticipant(player, now = Date.now(), force = false) {
+    if (!player?.id) return null;
+    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(roundStartedAt)) return null;
+    await this.loadRoundParticipants(roundStartedAt);
+    const normalized = normalizeRoundParticipant({
+      ...player,
+      peak_mass: Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0),
+      final_mass: player.mass,
+      pellets_collected: player.round_pellets_collected,
+      players_eaten: player.round_players_eaten,
+      mass_gained: player.round_mass_gained,
+      events_survived: player.round_events_survived,
+      hunter_defeats: player.round_hunter_defeats
+    });
+    if (!normalized) return null;
+    const previous = this.roundParticipants.get(normalized.id) || {};
+    const participant = {
+      id: normalized.id,
+      name: normalized.name,
+      peak_mass: Math.max(Number(previous.peak_mass) || 0, normalized.score),
+      final_mass: normalized.final_mass,
+      pellets_collected: Math.max(Number(previous.pellets_collected) || 0, normalized.pellets_collected),
+      players_eaten: Math.max(Number(previous.players_eaten) || 0, normalized.players_eaten),
+      mass_gained: Math.max(Number(previous.mass_gained) || 0, normalized.mass_gained),
+      events_survived: Math.max(Number(previous.events_survived) || 0, normalized.events_survived),
+      hunter_defeats: Math.max(Number(previous.hunter_defeats) || 0, normalized.hunter_defeats)
+    };
+    this.roundParticipants.set(participant.id, participant);
+    if (force || now - this.lastRoundParticipantsPersistAt >= 5000) {
+      await this.ctx.storage.put("round_participants", [...this.roundParticipants.values()]);
+      this.lastRoundParticipantsPersistAt = now;
+    }
+    return participant;
+  }
+
+  async recordRoundReward(participant, roundId, isWinner, now = Date.now()) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db || !participant?.id || !roundId) return null;
+    const userId = String(participant.id);
+    const reward = calculateRoundReward(participant, isWinner);
+    const claimToken = crypto.randomUUID();
+    const statDate = getKyivDateKey();
+    try {
+      if (!this.roundRewardTablesReady) {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+            user_id TEXT NOT NULL,
+            resource_key TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, resource_key)
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerRoundClaims (
+            user_id TEXT NOT NULL,
+            round_id TEXT NOT NULL,
+            claim_token TEXT NOT NULL,
+            claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, round_id)
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0,
+            total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_mass_gained REAL NOT NULL DEFAULT 0,
+            total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidDailyRoundStats (
+            user_id TEXT NOT NULL,
+            stat_date TEXT NOT NULL,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            events_survived INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY(user_id, stat_date)
+          )
+        `).run();
+        this.roundRewardTablesReady = true;
+      }
+      await ensureNewPlayerEconomy(db, userId, participant.name);
+      const results = await db.batch([
+        db.prepare(`
+          INSERT OR IGNORE INTO VoidPlayerRoundClaims (user_id, round_id, claim_token)
+          VALUES (?, ?, ?)
+        `).bind(userId, String(roundId), claimToken),
+        db.prepare(`
+          UPDATE VoidPlayerProfiles
+          SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+        `).bind(String(participant.name || "Pilot"), reward.xp, reward.coins, userId, userId, String(roundId), claimToken),
+        db.prepare(`
+          INSERT OR IGNORE INTO VoidPlayerRoundStats (user_id)
+          SELECT ? WHERE EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+        `).bind(userId, userId, String(roundId), claimToken),
+        db.prepare(`
+          UPDATE VoidPlayerRoundStats SET
+            rounds_played = rounds_played + 1,
+            wins = wins + ?,
+            best_score = MAX(best_score, ?),
+            total_absorptions = total_absorptions + ?,
+            total_pellets = total_pellets + ?,
+            total_mass_gained = total_mass_gained + ?,
+            total_events_survived = total_events_survived + ?,
+            total_hunter_defeats = total_hunter_defeats + ?,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+        `).bind(
+          isWinner ? 1 : 0,
+          Number(participant.peak_mass) || 0,
+          Number(participant.players_eaten) || 0,
+          Number(participant.pellets_collected) || 0,
+          Number(participant.mass_gained) || 0,
+          Number(participant.events_survived) || 0,
+          Number(participant.hunter_defeats) || 0,
+          userId, userId, String(roundId), claimToken
+        ),
+        db.prepare(`
+          INSERT OR IGNORE INTO VoidDailyRoundStats (user_id, stat_date)
+          SELECT ?, ? WHERE EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+        `).bind(userId, statDate, userId, String(roundId), claimToken),
+        db.prepare(`
+          UPDATE VoidDailyRoundStats SET
+            rounds_played = rounds_played + 1,
+            best_score = MAX(best_score, ?)
+          WHERE user_id = ? AND stat_date = ? AND EXISTS (
+            SELECT 1 FROM VoidPlayerRoundClaims
+            WHERE user_id = ? AND round_id = ? AND claim_token = ?
+          )
+        `).bind(Number(participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
+      ]);
+      if (Number(results?.[0]?.meta?.changes) !== 1 ||
+          Number(results?.[1]?.meta?.changes) !== 1 ||
+          Number(results?.[3]?.meta?.changes) !== 1 ||
+          Number(results?.[5]?.meta?.changes) !== 1) return null;
+      const [profile, stats] = await Promise.all([
+        db.prepare(`
+          SELECT display_name, xp, coins, pellets_collected, mass_gained
+          FROM VoidPlayerProfiles WHERE user_id = ?
+        `).bind(userId).first(),
+        db.prepare(`
+          SELECT rounds_played, wins, best_score, total_absorptions, total_pellets,
+                 total_mass_gained, total_events_survived, total_hunter_defeats
+          FROM VoidPlayerRoundStats WHERE user_id = ?
+        `).bind(userId).first()
+      ]);
+      return { reward, profile, stats };
+    } catch (error) {
+      console.error("Round reward failed:", error);
+      return null;
+    }
+  }
+
+  async finalizeRound(roundStartedAt, now = Date.now()) {
+    if (!Number.isFinite(roundStartedAt)) return [];
+    await this.loadRoundParticipants(roundStartedAt);
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        const player = socket.deserializeAttachment();
+        if (player?.id) await this.trackRoundParticipant(player, now, true);
+      } catch {}
+    }
+    const ranked = rankRoundParticipants([...this.roundParticipants.values()]);
+    const roundId = String(this.roomName || "room") + ":" + String(roundStartedAt);
+    for (const participant of ranked) {
+      const result = await this.recordRoundReward(participant, roundId, participant.is_winner, now);
+      const socket = this.ctx.getWebSockets().find(candidate => {
+        try { return String(candidate.deserializeAttachment()?.id) === participant.id; }
+        catch { return false; }
+      });
+      if (socket) {
+        try {
+          socket.send(JSON.stringify({
+            type: "round_result",
+            round_id: roundId,
+            rank: participant.rank,
+            total_players: ranked.length,
+            is_winner: participant.is_winner,
+            score: participant.score,
+            stats: {
+              pellets_collected: participant.pellets_collected,
+              players_eaten: participant.players_eaten,
+              events_survived: participant.events_survived,
+              hunter_defeats: participant.hunter_defeats
+            },
+            reward: result?.reward || null,
+            profile: result?.profile || null
+          }));
+        } catch {}
+      }
+    }
+    await this.ctx.storage.put("round_participants", []);
+    this.roundParticipants.clear();
+    return ranked;
   }
 
   async loadArenaEventState(roundStartedAt) {

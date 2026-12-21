@@ -360,6 +360,6 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /connectionPending=false/);
   assert.match(source, /gameOn\\|\\|multiplayer\\|\\|reconnectInProgress\\|\\|connectionPending/);
-  assert.match(source, /if\\(!userExit\\&\\&!roundEnded\\)scheduleReconnect\\(\\)/);
+  assert.match(source, /if\\(!userExit&&!roundEnded\\)scheduleReconnect\\(\\)/);
   assert.match(source, /function stopGame\\(\\)\\{userExit=true;reconnectInProgress=false;connectionPending=false/);
 });

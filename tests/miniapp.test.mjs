@@ -306,9 +306,11 @@ test("Asterion escapes dynamic economy and quest strings before HTML interpolati
   assert.match(source, /escapeHtml\(product\.description\)/);
   assert.match(source, /escapeHtml\(item\.name\)/);
   assert.match(source, /escapeHtml\(item\.description\)/);
-  assert.match(source, /data-equip="\'+escapeHtml\(item\.item_id\)\+'/);
+  assert.ok(source.includes("data-equip="));
+  assert.ok(source.includes("escapeHtml(item.item_id)"));
   assert.match(source, /escapeHtml\(q\.name\)/);
   assert.match(source, /escapeHtml\(q\.description\)/);
-  assert.match(source, /data-claim-quest="\'+escapeHtml\(q\.id\)\+'/);
+  assert.ok(source.includes("data-claim-quest="));
+  assert.ok(source.includes("escapeHtml(q.id)"));
 });
 

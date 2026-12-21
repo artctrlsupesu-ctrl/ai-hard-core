@@ -132,12 +132,12 @@ test("VOID economy UI exposes gold, common resources, price anchor and live boos
 });
 
 
-test("VOID has eleven functional global navigation sections", () => {
+test("VOID has twelve functional global navigation sections", () => {
   const navStart = html.indexOf('<nav id="globalNav"');
   const navEnd = html.indexOf('</nav>', navStart);
   const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
-  assert.equal((nav.match(/data-go=/g) || []).length, 11);
-  for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","profile","economy","settings"]) {
+  assert.equal((nav.match(/data-go=/g) || []).length, 12);
+  for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","clans","profile","economy","settings"]) {
     assert.match(nav, new RegExp('data-go="' + id + '"'));
     assert.match(html, new RegExp('id="' + id + '"'));
   }

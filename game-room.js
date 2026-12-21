@@ -24,6 +24,13 @@ const MAX_PLAYERS = 32;
 const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 2600, height: 1800 };
+
+export function getStartingMassFromBonus(nextRoundMassBonus = 0) {
+  const bonus = Number.isFinite(Number(nextRoundMassBonus))
+    ? Math.max(0, Math.min(90, Number(nextRoundMassBonus)))
+    : 0;
+  return 10 + bonus;
+}
 const PELLET_COUNT = 260;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
@@ -1560,7 +1567,7 @@ export class GameRoom {
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
 
     let initialMass = 10;
-    let nextRoundMass = 10;
+    let nextRoundMassBonus = 0;
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
@@ -1636,7 +1643,7 @@ export class GameRoom {
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
         ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
-        nextRoundMass = Math.max(10, Math.min(100, Number(boosts?.next_round_mass) || 10));
+        nextRoundMassBonus = Math.max(0, Math.min(90, Number(boosts?.next_round_mass) || 0));
       } catch (e) {
         console.error("Game room booster load failed:", e);
       }
@@ -1653,11 +1660,13 @@ export class GameRoom {
       await this.ctx.storage.delete("player_state:" + userId);
     } else {
       if (savedState) await this.ctx.storage.delete("player_state:" + userId);
-      if (nextRoundMass > 10 && db) {
+      if (nextRoundMassBonus > 0 && db) {
         const consumed = await db.prepare(`UPDATE VoidPlayerBoosters
           SET next_round_mass = 0, updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ? AND next_round_mass = ?`).bind(userId, nextRoundMass).run();
-        if (Number(consumed.meta?.changes) === 1) initialMass = nextRoundMass;
+          WHERE user_id = ? AND next_round_mass = ?`).bind(userId, nextRoundMassBonus).run();
+        if (Number(consumed.meta?.changes) === 1) {
+          initialMass = getStartingMassFromBonus(nextRoundMassBonus);
+        }
       }
     }
     const pair = new WebSocketPair();
@@ -1819,6 +1828,7 @@ export class GameRoom {
         player.speed_boost_until = Number(boosts?.speed_boost_until) || 0;
         player.pellet_magnet_until = Number(effects?.pellet_magnet_until) || 0;
         player.eject_efficiency_until = Number(effects?.eject_efficiency_until) || 0;
+        player.next_round_mass = Math.max(0, Math.min(90, Number(boosts?.next_round_mass) || 0));
         socket.serializeAttachment(player);
         socket.send(JSON.stringify({
           type: "booster_state",

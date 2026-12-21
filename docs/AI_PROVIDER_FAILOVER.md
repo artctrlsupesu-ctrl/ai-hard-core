@@ -4,7 +4,7 @@
 
 - Cloudflare Workers AI remains the primary provider and continues to use the existing `Imperator` binding.
 - All six direct model execution call sites in `index.js` now go through `runAI` in `ai-orchestrator.js`.
-- Each request attempts the primary provider once. If it throws, the binding is unavailable, or the response is unusable, the adapter tries a prioritized fallback chain. The chain is capped at two providers and each provider is attempted once.
+- Each request attempts the primary provider once. If it throws, the binding is unavailable, or the response is unusable, the adapter tries a prioritized fallback chain. The chain is capped at eight providers and each provider is attempted once.
 - Each fallback uses an OpenAI-compatible `POST /chat/completions` endpoint. The preferred configuration is a JSON provider list with per-provider API-key binding names and numeric priorities; the original single-provider variables remain supported for compatibility.
 - The same messages, tools, tool choice, and token limit are forwarded. Workers-specific reasoning/template options are not sent to the fallback.
 - Each fallback call has a 12-second timeout. At most two fallback calls can occur, so the fallback portion is bounded. No recursive retry loop is used.
@@ -36,8 +36,8 @@ The model and base URL may instead be configured as non-secret Worker variables 
 
 ```json
 [
-  {"id":"openai","api_key_binding":"OPENAI_API_KEY","base_url":"https://api.openai.com/v1","model":"gpt-6-luna","max_tokens_field":"max_completion_tokens","priority":10},
-  {"id":"groq","api_key_binding":"GROQ_API_KEY","base_url":"https://api.groq.com/openai/v1","model":"openai/gpt-oss-120b","max_tokens_field":"max_tokens","priority":20}
+  {"id":"gemini","api_key_binding":"GEMINI_API_KEY","base_url":"https://generativelanguage.googleapis.com/v1beta/openai","model":"gemini-3.5-flash-lite","max_tokens_field":"max_tokens","priority":10},
+  {"id":"groq","api_key_binding":"GROQ_API_KEY","base_url":"https://api.groq.com/openai/v1","model":"openai/gpt-oss-20b","max_tokens_field":"max_tokens","priority":20}
 ]
 ```
 
@@ -55,3 +55,17 @@ Lower numeric priority is attempted first. `max_tokens_field` may be set to `max
 ## Verification
 
 Automated tests cover primary success, one-shot fallback, no configured fallback, HTTPS-only endpoint validation, and recovery from an unusable primary response. CI must pass the full Worker validation suite before merge or deployment.
+
+
+## Free-tier presets
+
+When `AI_FALLBACK_PROVIDERS_JSON` is not set, the Worker automatically detects these optional secrets and uses only providers whose key is present:
+
+| Secret binding | Provider preset | Model |
+|---|---|---|
+| `GEMINI_API_KEY` | Google Gemini API | `gemini-3.5-flash-lite` |
+| `GROQ_API_KEY` | GroqCloud | `openai/gpt-oss-20b` |
+| `SAMBANOVA_API_KEY` | SambaNova | `gpt-oss-120b` |
+| `OPENROUTER_API_KEY` | OpenRouter | `openrouter/free` |
+
+No key is embedded in source code. Create a provider key in its official console and add it to the Cloudflare Worker as a secret with the exact binding name above. Free-tier eligibility, quotas, and model availability are controlled by the provider and can change; the adapter does not bypass provider limits. Without at least one configured provider secret, the Worker correctly reports that fallback is not configured.

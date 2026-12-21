@@ -2167,6 +2167,9 @@ export class GameRoom {
       }
       return;
     }
+    // Dead pilots may only request a respawn or leave; split/eject/move must not
+    // recreate cells while the elimination screen is awaiting the player's choice.
+    if (player.eliminated === true) return;
     if (typeof data.dx !== "number" || !Number.isFinite(data.dx) ||
         typeof data.dy !== "number" || !Number.isFinite(data.dy)) return;
     const sinceLastInput = now - (Number(player.last_input_at ?? player.lastUpdate) || now);

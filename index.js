@@ -1534,7 +1534,7 @@ async function ensureImperatorWorkerTeam(db) {
   return { created, existing, total: IMPERATOR_WORKER_TEAM.length };
 }
 
-async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
+async function delegateToWorkerTeam(db, env, task, evidenceContext = "", allowWrites = true) {
   if (!validText(task, 4000)) {
     throw new Error("Потрібне конкретне завдання для команди.");
   }
@@ -1581,7 +1581,8 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
           { role: "user", content: specialistTask }
         ],
         requiresSourceEvidence,
-        worker.name
+        worker.name,
+        allowWrites
       );
       const result = specialistRun.answer;
       const saved = await db.prepare(`
@@ -1895,7 +1896,7 @@ function specialistCanApplyPatch(agentName, args) {
   return false;
 }
 
-async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false, workerName = "") {
+async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false, workerName = "", allowWrites = true) {
   let toolCallsMade = 0;
   let toolExecutionFailures = 0;
   const filesReviewed = [];
@@ -1906,7 +1907,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   for (let round = 0; round < maxRounds; round++) {
     const response = await runAI(env, resolveWorkersAIModel(model), {
       messages,
-      tools: filesReviewed.length
+      tools: allowWrites && filesReviewed.length
         ? IMPERATOR_SPECIALIST_TOOLS
         : IMPERATOR_SPECIALIST_TOOLS.filter(tool => tool.function.name !== "github_apply_patch"),
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
@@ -1989,6 +1990,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
               args.ref || "feat/asterion-live-arena"
             );
           } else if (call.function.name === "github_apply_patch") {
+            if (!allowWrites) {
+              throw new Error("У режимі пропозиції спеціалістам дозволено лише читання та аналіз.");
+            }
             const baseBranch = args.base_branch || "feat/asterion-live-arena";
             const reviewedFile = filesReviewed.find(file =>
               file.path === args.path && file.ref === baseBranch && file.sha === args.expected_sha
@@ -2051,7 +2055,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   };
 }
 
-async function executeImperatorTool(db, env, name, args) {
+async function executeImperatorTool(db, env, name, args, options = {}) {
   switch (name) {
     case "github_list_directory":
       return await githubListDirectory(env, args.path || "", args.ref || "feat/asterion-live-arena");
@@ -2195,7 +2199,7 @@ async function executeImperatorTool(db, env, name, args) {
 
     case "delegate_to_team": {
       const provisioning = await ensureImperatorWorkerTeam(db);
-      const result = await delegateToWorkerTeam(db, env, args.task, args.evidence_context || "");
+      const result = await delegateToWorkerTeam(db, env, args.task, args.evidence_context || "", options.allowWrites !== false);
       return { ...result, team_provisioning: provisioning };
     }
 
@@ -2460,7 +2464,7 @@ ${JSON.stringify(memory)}
             if (typeof functionName !== "string" || !functionName) {
               throw new Error("Модель не вказала назву інструмента.");
             }
-            toolResult = await executeImperatorTool(db, env, functionName, args);
+            toolResult = await executeImperatorTool(db, env, functionName, args, { allowWrites: !proposalMode });
           } catch (e) {
             toolResult = { success: false, error: e.message || "Tool execution failed." };
           }

@@ -1200,6 +1200,7 @@ export class GameRoom {
             hunter_defeats: Number(player.round_hunter_defeats) || 0
           };
           player.death_summary = {
+            round_time_ms: Math.max(0, now - (Number(player.round_joined_at) || now)),
             survival_ms: Math.max(0, now - (Number(player.life_started_at) || now)),
             final_mass: Math.max(0, Number(player.mass_before_absorption) || 0),
             peak_mass: Math.max(10, Number(player.life_peak_mass) || 10),
@@ -2009,6 +2010,7 @@ export class GameRoom {
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
       round_mass_gained: restored ? Number(savedState.round_mass_gained) || 0 : 0,
       round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
+      round_joined_at: restored ? Number(savedState.round_joined_at) || Date.now() : Date.now(),
       life_started_at: restored ? Number(savedState.life_started_at) || Date.now() : Date.now(),
       life_peak_mass: restored ? Math.max(initialMass, Number(savedState.life_peak_mass) || 0) : initialMass,
       death_summary: restored && savedState.death_summary && typeof savedState.death_summary === "object" ? savedState.death_summary : null,

@@ -46,6 +46,10 @@ test("New-player academy includes a full menu tour, guided practice, controls an
   }
   assert.match(html, /startTutorialMatch\(\)/);
   assert.match(html, /НАВЧАЛЬНИЙ МАТЧ · ТРЕНУВАННЯ ПРОТИ AI/);
+  assert.match(html, /tutorialBattleTip/);
+  assert.match(html, /tutorialBoosterBtn/);
+  assert.match(html, /KeyQ.*activateBooster/);
+  assert.match(html, /\/game\/tutorial\/start/);
   assert.match(html, /\/game\/tutorial\/claim/);
   assert.match(html, /500 золота · \+100 XP/);
 });

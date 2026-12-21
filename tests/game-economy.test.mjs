@@ -26,8 +26,8 @@ test("new player economy starts with exactly 1000 gold and no more than five com
 
 test("the five booster prices total exactly 1000 gold", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
-  assert.equal(boosters.length, 5);
-  assert.equal(BOOSTER_PRICE_TOTAL, 1000);
+  assert.equal(boosters.length, 7);
+  assert.equal(BOOSTER_PRICE_TOTAL, 1680);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 
@@ -38,6 +38,8 @@ test("booster effects remain bounded and time-limited", () => {
   assert.equal(byId.pellet_magnet.durationMs, 10000);
   assert.equal(byId.eject_efficiency.durationMs, 10000);
   assert.equal(byId.respawn_reserve.amount, 3);
+  assert.equal(byId.warp_drive.durationMs, 20000);
+  assert.equal(byId.singularity_magnet.durationMs, 25000);
 });
 
 test("new player profile receives starting gold and five units of each configured resource exactly once", async () => {

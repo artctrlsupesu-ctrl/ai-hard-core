@@ -263,6 +263,7 @@ export class GameRoom {
     this.pelletsPromise = null;
     this.viruses = null;
     this.arenaBoosters = null;
+    this.arenaCoins = null;
     this.bots = undefined;
     this.adminBotsOverride = undefined;
     this.lastBotPersistAt = 0;
@@ -359,7 +360,8 @@ export class GameRoom {
       pellets_collected: player.round_pellets_collected,
       players_eaten: player.round_players_eaten,
       events_survived: player.round_events_survived,
-      hunter_defeats: player.round_hunter_defeats
+      hunter_defeats: player.round_hunter_defeats,
+      coins_collected: player.round_coins_collected
     });
     if (!normalized) return null;
     const previous = this.roundParticipants.get(normalized.id) || {};
@@ -372,6 +374,7 @@ export class GameRoom {
       players_eaten: Math.max(Number(previous.players_eaten) || 0, normalized.players_eaten),
       events_survived: Math.max(Number(previous.events_survived) || 0, normalized.events_survived),
       hunter_defeats: Math.max(Number(previous.hunter_defeats) || 0, normalized.hunter_defeats),
+      coins_collected: Math.max(Number(previous.coins_collected) || 0, normalized.coins_collected),
       completed_event_ids: [...new Set([
         ...(Array.isArray(previous.completed_event_ids) ? previous.completed_event_ids : []),
         ...(Array.isArray(player.round_completed_event_ids) ? player.round_completed_event_ids.map(String) : [])
@@ -446,12 +449,12 @@ export class GameRoom {
         `).bind(userId, String(roundId), claimToken),
         db.prepare(`
           UPDATE VoidPlayerProfiles
-          SET display_name = ?, xp = xp + ?, updated_at = CURRENT_TIMESTAMP
+          SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
           WHERE user_id = ? AND EXISTS (
             SELECT 1 FROM VoidPlayerRoundClaims
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
-        `).bind(String(participant.name || "Pilot"), reward.xp, userId, userId, String(roundId), claimToken),
+        `).bind(String(participant.name || "Pilot"), reward.xp, reward.coins, userId, userId, String(roundId), claimToken),
         db.prepare(`
           INSERT OR IGNORE INTO VoidPlayerRoundStats (user_id)
           SELECT ? WHERE EXISTS (
@@ -1097,6 +1100,7 @@ export class GameRoom {
     }
 
     const arenaBoosters = await this.getArenaBoosters(activePlayers, now);
+    const arenaCoins = await this.getArenaCoins(activePlayers, now);
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     for (const player of activePlayers) {
       let gained = 0;
@@ -1256,6 +1260,8 @@ export class GameRoom {
         viruses,
         virus_events: virusEvents,
         arena_boosters: arenaBoosters,
+      arena_coins: arenaCoins,
+        arena_coins: arenaCoins,
         arena_event: arenaEvent || null
       });
       this.lastBroadcastAt = now;
@@ -1350,6 +1356,55 @@ export class GameRoom {
     }
     if (changed) await this.ctx.storage.put("arena_boosters", this.arenaBoosters);
     return this.arenaBoosters.filter(booster => !Number(booster.collected_at));
+  }
+
+  async getArenaCoins(activePlayers = [], now = Date.now()) {
+    const roundId = Number.isFinite(this.roundStartedAt)
+      ? this.roundStartedAt
+      : await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(roundId)) return [];
+    if (!this.arenaCoins || Number(this.arenaCoins.round_id) !== roundId) {
+      const randomPoint = () => ({
+        x: 100 + Math.random() * Math.max(1, this.world.width - 200),
+        y: 100 + Math.random() * Math.max(1, this.world.height - 200)
+      });
+      const first = randomPoint();
+      const second = randomPoint();
+      this.arenaCoins = {
+        round_id: roundId,
+        items: [
+          { id: "coin-" + roundId + "-1", ...first, r: 15, spawn_at: roundId + 60_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
+          { id: "coin-" + roundId + "-2", ...second, r: 15, spawn_at: roundId + 180_000 + Math.floor(Math.random() * 45_000), collected_at: 0 }
+        ]
+      };
+      await this.ctx.storage.put("arena_coins", this.arenaCoins);
+    }
+    let changed = false;
+    for (const coin of this.arenaCoins.items) {
+      if (Number(coin.collected_at) > 0 || now < Number(coin.spawn_at)) continue;
+      for (const player of activePlayers) {
+        if (!player || player.eliminated === true) continue;
+        const hit = ensurePlayerCells(player).some(cell =>
+          Math.hypot(cell.x - coin.x, cell.y - coin.y) <= cellRadius(cell.mass) + coin.r);
+        if (!hit) continue;
+        coin.collected_at = now;
+        coin.collected_by = String(player.id);
+        player.round_coins_collected = Math.min(2, (Number(player.round_coins_collected) || 0) + 1);
+        await this.trackRoundParticipant(player, now, true);
+        this.broadcast({
+          type: "coin_pickup",
+          player_id: String(player.id),
+          coin_id: coin.id,
+          amount: 1,
+          round_total: player.round_coins_collected
+        });
+        changed = true;
+        break;
+      }
+    }
+    if (changed) await this.ctx.storage.put("arena_coins", this.arenaCoins);
+    return this.arenaCoins.items.filter(coin =>
+      !Number(coin.collected_at) && now >= Number(coin.spawn_at));
   }
 
   async getPellets() {

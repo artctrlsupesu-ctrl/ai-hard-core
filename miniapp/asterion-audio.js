@@ -8,12 +8,13 @@ const MODES={
  drop:{root:36,chord:[0,3,7,10,14],level:1,pace:.92}
 };
 let ctx=null,master=null,musicGain=null,enabled=true,volume=.34,phase='menu',unlocked=false,phaseStartedAt=0;
+let motionTempo=1,targetMotionTempo=1;
 let bedNodes=[],bedGain=null,ambienceTimer=null,beatTimer=null,nextBeat=0,beat=0,noiseBuffer=null,activeChord=-1;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function boot(){
  if(ctx)return true;if(!AudioCtx)return false;
  ctx=new AudioCtx();master=ctx.createGain();musicGain=ctx.createGain();bedGain=ctx.createGain();
- master.gain.value=.82;musicGain.gain.value=0;bedGain.gain.value=0;
+ master.gain.value=.76;musicGain.gain.value=0;bedGain.gain.value=0;
  musicGain.connect(master);bedGain.connect(master);master.connect(ctx.destination);
  const length=ctx.sampleRate;noiseBuffer=ctx.createBuffer(1,length,ctx.sampleRate);
  const data=noiseBuffer.getChannelData(0);for(let i=0;i<length;i++)data[i]=Math.random()*2-1;
@@ -30,7 +31,7 @@ function makePad(){
  const now=ctx.currentTime;
  const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=720;filter.Q.value=.7;
  const amp=ctx.createGain();amp.gain.value=.0001;filter.connect(amp);amp.connect(bedGain);
- const lfo=ctx.createOscillator(),lfoGain=ctx.createGain();lfo.frequency.value=.07;lfoGain.gain.value=95;lfo.connect(lfoGain);lfoGain.connect(filter.frequency);lfo.start(now);
+ const lfo=ctx.createOscillator(),lfoGain=ctx.createGain();lfo.frequency.value=.045;lfoGain.gain.value=62;lfo.connect(lfoGain);lfoGain.connect(filter.frequency);lfo.start(now);
  bedNodes.push(lfo,lfoGain,filter,amp);
  setChord(0,true);
  const drone=ctx.createOscillator(),drone2=ctx.createOscillator(),droneGain=ctx.createGain(),droneFilter=ctx.createBiquadFilter();
@@ -52,7 +53,7 @@ function setChord(index,immediate=false){
   const freq=55*Math.pow(2,(base-36+chord[i])/12);
   osc.type=i===0?'triangle':'sawtooth';osc.frequency.value=freq;osc.detune.value=(i%2?5:-5);
   gain.gain.value=.0001;osc.connect(gain);gain.connect(bedGain);osc.start(now);
-  gain.gain.setTargetAtTime((i===0?.022:.008)*(phase==='menu'?.75:1),now,1.8);
+  gain.gain.setTargetAtTime((i===0?.014:.005)*(phase==='menu'?.75:1),now,2.2);
   osc.__chord=true;gain.__chord=true;bedNodes.push(osc,gain);
  }
 }
@@ -71,7 +72,7 @@ function warDrum(at,level=.18){
  f.type='lowpass';f.frequency.value=190;envelope(g,at,level,.025,0,.9);
  o.connect(f);f.connect(g);g.connect(musicGain);o.start(at);o.stop(at+1);
  const src=ctx.createBufferSource(),nf=ctx.createBiquadFilter(),ng=ctx.createGain();
- src.buffer=noiseBuffer;nf.type='lowpass';nf.frequency.value=430;envelope(ng,at,.045,.008,0,.28);
+ src.buffer=noiseBuffer;nf.type='lowpass';nf.frequency.value=430;envelope(ng,at,.012,.008,0,.22);
  src.connect(nf);nf.connect(ng);ng.connect(musicGain);src.start(at);src.stop(at+.3);
 }
 function whoosh(at,duration=3,level=.025){
@@ -91,6 +92,26 @@ function choir(at,level=.012,duration=7){
   o.connect(f);f.connect(g);g.connect(musicGain);o.start(at);o.stop(at+duration+.1);
  }
 }
+function pluck(freq,at,level=.012){
+ if(!ctx)return;
+ const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+ o.type='triangle';o2.type='sine';o.frequency.setValueAtTime(freq,at);o2.frequency.setValueAtTime(freq*2.003,at);o2.detune.value=3;
+ f.type='lowpass';f.frequency.value=2600;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(level,at+.018);g.gain.exponentialRampToValueAtTime(.0001,at+1.7);
+ o.connect(f);o2.connect(f);f.connect(g);g.connect(musicGain);o.start(at);o2.start(at);o.stop(at+1.8);o2.stop(at+1.8);
+}
+function bowedAccent(freq,at,level=.006,duration=4){
+ if(!ctx)return;
+ const o=ctx.createOscillator(),v=ctx.createOscillator(),vg=ctx.createGain(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+ o.type='sawtooth';o.frequency.value=freq;o.detune.value=-5;v.frequency.value=4.1;vg.gain.value=3;v.connect(vg);vg.connect(o.detune);
+ f.type='lowpass';f.frequency.value=920;f.Q.value=.8;
+ envelope(g,at,level,.8,Math.max(.2,duration-1.5),1.1);o.connect(f);f.connect(g);g.connect(musicGain);o.start(at);v.start(at);o.stop(at+duration+.1);v.stop(at+duration+.1);
+}
+function setMotion(mass=10,speed=0,boosted=false){
+ const m=clamp(Number(mass)||10,10,5000),move=clamp(Number(speed)||0,0,1);
+ const massFactor=clamp(Math.pow(10/m,.22),.36,1.08);
+ const movementFactor=.58+move*.42;
+ targetMotionTempo=clamp(massFactor*movementFactor*(boosted?1.14:1),.28,1.18);
+}
 function crossfade(target=volume,duration=2.5){
  if(!ctx||!musicGain)return;const now=ctx.currentTime;
  musicGain.gain.cancelScheduledValues(now);musicGain.gain.setValueAtTime(musicGain.gain.value,now);
@@ -105,33 +126,35 @@ function setPhase(next){
   bedGain.gain.cancelScheduledValues(now);bedGain.gain.setTargetAtTime(mode.level*.44,now,next==='countdown'?.25:2.8);
   crossfade(next==='menu'?volume:Math.min(.8,volume*1.08),next==='countdown'?.35:3.5);
   nextBeat=now+.08;if(!beatTimer)beatTimer=setInterval(tick,50);
-  if(next==='build'){choir(now+.4,.009,8);whoosh(now+1.5,5,.022);}
-  if(next==='countdown'){warDrum(now,.25);whoosh(now,.75,.05);}
-  if(next==='drop'){choir(now,.018,10);warDrum(now+.1,.32);bell(293.66,now+.45,.045,6);}
+  if(next==='build'){choir(now+.4,.009,8);bowedAccent(82.41,now+.65,.007,7);whoosh(now+1.5,5,.012);}
+  if(next==='countdown'){warDrum(now,.2);whoosh(now,.75,.028);}
+  if(next==='drop'){choir(now,.015,10);bowedAccent(73.42,now+.25,.009,8);warDrum(now+.1,.27);bell(293.66,now+.45,.04,6);}
  }
 }
 function tick(){
  if(!ctx||!enabled||ctx.state!=='running')return;
  const now=ctx.currentTime,lookAhead=.18;
+ motionTempo+=(targetMotionTempo-motionTempo)*.045;
  while(nextBeat<now+lookAhead){
   const at=nextBeat,mode=MODES[phase],bar=Math.floor(beat/4),within=beat%4;
   if(phase==='menu'){
    if(beat%8===0)bell([146.83,174.61,196,130.81][Math.floor(beat/8)%4],at,.018,6);
-   if(beat%16===0)choir(at,.006,8);
+   if(beat%16===0){choir(at,.006,8);bowedAccent(73.42,at+.18,.004,5);}
   }else if(phase==='build'){
    if(within===0&&bar%2===0)warDrum(at,.08+Math.min(.13,bar*.012));
    if(beat%4===2)bell([146.83,164.81,196,220][bar%4],at,.018+Math.min(.018,bar*.002),5);
    if(beat%8===7)whoosh(at,.9,.018+Math.min(.02,bar*.003));
-   if(beat%8===0)choir(at,.009+Math.min(.009,bar*.001),7);
+   if(beat%8===0){choir(at,.009+Math.min(.009,bar*.001),7);bowedAccent([73.42,82.41,65.41,98][bar%4],at+.22,.007,4.8);}
   }else if(phase==='countdown'){
    if(within===0)warDrum(at,.24);
    if(within===2)bell(130.81,at,.03,2.2);
   }else{
    if(within===0&&bar%2===0)warDrum(at,.16);
-   if(beat%8===4)bell([146.83,130.81,164.81,110][bar%4],at,.022,5.5);
+   if(beat%8===4){bell([146.83,130.81,164.81,110][bar%4],at,.022,5.5);pluck([293.66,261.63,329.63,220][bar%4],at+.12,.009);}
+   if(beat%16===8)bowedAccent([98,110,82.41,123.47][bar%4],at,.008,5);
    if(beat%16===0)choir(at,.014,9);
   }
-  beat++;nextBeat+=.72/MODES[phase].pace;
+  beat++;nextBeat+=.72/(MODES[phase].pace*motionTempo);
  }
 }
 function unlock(){
@@ -150,7 +173,7 @@ function setVolume(value){volume=clamp(Number(value)/100,0,1);if(ctx&&enabled)cr
 function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}
 function status(){return {phase,track:'THE FORGOTTEN KINGDOM',genre:'DARK FANTASY / CINEMATIC',bpm:0,enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=100)volume=saved/100;}catch{}
-window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,status};
+window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextBeat=(ctx?.currentTime||0)+.08;if(!beatTimer)beatTimer=setInterval(tick,50);}});
 })();

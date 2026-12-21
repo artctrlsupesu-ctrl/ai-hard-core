@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#030610">
+<meta name="theme-color" content="#030610" id="appThemeColor">
 <title>ASTERION — Жива арена</title>
-<!-- Release v1.0.010: centered Arena navigation and first-run tutorial -->
+<!-- Release v1.0.011: complete five-theme coverage across all interface and arena controls -->
 <!-- Release validation: Arena-first startup, five-tab navigation, and one-time tutorial -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
 <style>
@@ -337,7 +337,7 @@ function readLocal(key){try{return localStorage.getItem(key);}catch{return volat
 function writeLocal(key,value){const text=String(value);try{localStorage.setItem(key,text);}catch{volatileStorage.set(key,text);}}
 const themeNames={cosmos:'Космос',imperium:'Імперіум',neon:'Неон',ocean:'Океан',minimal:'Мінімалізм'};
 const themeDescriptions={cosmos:'Космічна панель керування: прозорі картки, холодне світіння та компактна нижня навігація.',imperium:'Тактичний командний місток: бронзові секції, рубані панелі, засічкові заголовки та чіткий порядок наказів.',neon:'Кіберпанк-консоль: моноширинні шрифти, неонові контури, компактний плаваючий док і яскравий активний розділ.',ocean:'Морська навігаційна система: м’які бірюзові поверхні, округлі вкладки, спокійна типографіка й великі зони натискання.',minimal:'Лаконічна панель: нейтральні кольори, чистий гротеск, пласкі списки та мінімум декоративних елементів.'};
-function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProperty.call(themeNames,theme)?theme:'cosmos';document.body.dataset.theme=selected;const picker=$('#interfaceTheme');if(picker)picker.value=selected;const description=$('#themeDescription');if(description)description.textContent=themeDescriptions[selected];writeLocal('void_interface_theme',selected);}
+function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProperty.call(themeNames,theme)?theme:'cosmos';document.body.dataset.theme=selected;const picker=$('#interfaceTheme');if(picker)picker.value=selected;const description=$('#themeDescription');if(description)description.textContent=themeDescriptions[selected];const themeColors={cosmos:'#020611',imperium:'#090603',neon:'#090313',ocean:'#021114',minimal:'#101216'};const color=themeColors[selected];const meta=$('#appThemeColor');if(meta)meta.content=color;if(tg){safeTelegramCall('setHeaderColor','6.1',color);safeTelegramCall('setBackgroundColor','6.1',color);}writeLocal('void_interface_theme',selected);}
 
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
@@ -886,5 +886,72 @@ updateGlobalNav();
 <style>
 .arena-event-banner{position:absolute;z-index:9;top:calc(112px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,460px);max-height:76px;overflow:hidden;padding:9px 12px;border:1px solid rgba(124,234,255,.42);border-radius:12px;background:rgba(4,14,30,.88);color:#eaf8ff;font:600 11px/1.4 system-ui,sans-serif;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.28);pointer-events:none}
 .arena-event-banner[hidden]{display:none}
+</style>
+
+<style id="asterion-complete-theme-system">
+/* v1.0.011 — one design system for every ASTERION interface surface */
+body[data-theme]{
+ --ui-bg:#02040b;--ui-surface:rgba(7,15,32,.92);--ui-surface-2:rgba(12,25,46,.96);
+ --ui-border:rgba(124,207,255,.30);--ui-text:#eaf5ff;--ui-muted:#8fa7c7;
+ --ui-accent:#7ceaff;--ui-accent-2:#4a8dff;--ui-control:linear-gradient(120deg,#17456d,#12304f);
+ --ui-control-text:#f4fbff;--ui-shadow:0 12px 38px #0008;--ui-radius:18px;
+ color:var(--ui-text);font-family:var(--ui-font,system-ui,-apple-system,"Segoe UI",sans-serif)
+}
+body[data-theme="cosmos"]{--ui-bg:#020611;--ui-surface:rgba(7,18,39,.94);--ui-surface-2:rgba(12,30,55,.97);--ui-border:#72cfff66;--ui-text:#eaf7ff;--ui-muted:#9bb5d3;--ui-accent:#7ceaff;--ui-accent-2:#4a8dff;--ui-control:linear-gradient(125deg,#174b75,#15365c);--ui-shadow:0 14px 44px #0009,0 0 22px #3eaeff18;--ui-radius:19px;--ui-font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-theme="imperium"]{--ui-bg:#090603;--ui-surface:rgba(31,20,12,.97);--ui-surface-2:rgba(48,31,15,.98);--ui-border:#c28a3e88;--ui-text:#fff0c7;--ui-muted:#c8b99a;--ui-accent:#ffd36b;--ui-accent-2:#b77a32;--ui-control:linear-gradient(120deg,#75451d,#3c2815);--ui-shadow:0 14px 40px #000b;--ui-radius:8px;--ui-font:Georgia,"Times New Roman",serif}
+body[data-theme="neon"]{--ui-bg:#090313;--ui-surface:rgba(18,7,32,.97);--ui-surface-2:rgba(37,10,48,.98);--ui-border:#ed65ff88;--ui-text:#fff0ff;--ui-muted:#c5a9df;--ui-accent:#ff59e8;--ui-accent-2:#7b5cff;--ui-control:linear-gradient(120deg,#61226f,#29205f);--ui-shadow:0 12px 42px #000a,0 0 22px #d54dff28;--ui-radius:7px;--ui-font:"Courier New",monospace}
+body[data-theme="ocean"]{--ui-bg:#021114;--ui-surface:rgba(4,27,31,.97);--ui-surface-2:rgba(5,48,51,.98);--ui-border:#54e6d288;--ui-text:#e7fffb;--ui-muted:#9bcacb;--ui-accent:#64ffe0;--ui-accent-2:#168b9a;--ui-control:linear-gradient(120deg,#075d61,#104b6b);--ui-shadow:0 12px 36px #0008;--ui-radius:24px;--ui-font:"Trebuchet MS",Arial,sans-serif}
+body[data-theme="minimal"]{--ui-bg:#101216;--ui-surface:rgba(25,28,34,.99);--ui-surface-2:rgba(42,47,56,.99);--ui-border:#858d9b77;--ui-text:#f0f2f5;--ui-muted:#b0b7c2;--ui-accent:#e4e8ef;--ui-accent-2:#8793a6;--ui-control:#343a44;--ui-shadow:none;--ui-radius:10px;--ui-font:Arial,Helvetica,sans-serif}
+body[data-theme]{background:var(--ui-bg);color:var(--ui-text)}
+body[data-theme] .screen,body[data-theme] .panel,body[data-theme] .glass,body[data-theme] .modecard,body[data-theme] .game-settings-card,body[data-theme] .tutorial-card{color:var(--ui-text)}
+body[data-theme] .glass{background:linear-gradient(145deg,var(--ui-surface-2),var(--ui-surface));border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);backdrop-filter:blur(14px)}
+body[data-theme] .panel h2,body[data-theme] h1,body[data-theme] h2,body[data-theme] h3,body[data-theme] .brand{color:var(--ui-text);font-family:var(--ui-font)}
+body[data-theme] .muted,body[data-theme] .foot,body[data-theme] .setting,body[data-theme] .pref-row label{color:var(--ui-muted)}
+body[data-theme] .tag,body[data-theme] .agent,body[data-theme] .pref-value{color:var(--ui-accent);border-color:var(--ui-border)}
+body[data-theme] .field,body[data-theme] input:not([type=checkbox]):not([type=range]),body[data-theme] textarea,body[data-theme] select{background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:var(--ui-radius);font-family:var(--ui-font);accent-color:var(--ui-accent)}
+body[data-theme] .field:focus,body[data-theme] input:focus,body[data-theme] textarea:focus,body[data-theme] select:focus{outline:2px solid color-mix(in srgb,var(--ui-accent) 55%,transparent);outline-offset:1px;border-color:var(--ui-accent)}
+body[data-theme] option{background:var(--ui-surface-2);color:var(--ui-text)}
+body[data-theme] button{font-family:var(--ui-font);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+body[data-theme] .action,body[data-theme] .gameitem button,body[data-theme] .primary{background:var(--ui-control);color:var(--ui-control-text);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow)}
+body[data-theme] .back,body[data-theme] .menu button{background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:none}
+body[data-theme] .menu button:active,body[data-theme] .action:active,body[data-theme] .back:active{border-color:var(--ui-accent);filter:brightness(1.12)}
+body[data-theme] .setting,body[data-theme] .pref-row,body[data-theme] .leader{border-color:var(--ui-border)}
+body[data-theme] .toggle,body[data-theme] input[type=checkbox],body[data-theme] input[type=range]{accent-color:var(--ui-accent)}
+body[data-theme] .gameitem,body[data-theme] .worker,body[data-theme] .msg.ai,body[data-theme] .msg.user,body[data-theme] .chatlog{background:var(--ui-surface-2);color:var(--ui-text);border-color:var(--ui-border)}
+body[data-theme] .gameitem b,body[data-theme] .worker b,body[data-theme] .leader,body[data-theme] .msg{color:var(--ui-text)}
+body[data-theme] .gameitem p,body[data-theme] .leader small{color:var(--ui-muted)}
+body[data-theme] .questbar{background:var(--ui-surface-2)}
+body[data-theme] .questbar i{background:linear-gradient(90deg,var(--ui-accent-2),var(--ui-accent))}
+body[data-theme] #globalNav.bottomnav{background:var(--ui-surface);border:1px solid var(--ui-border);box-shadow:var(--ui-shadow);border-radius:var(--ui-radius);backdrop-filter:blur(18px)}
+body[data-theme] #globalNav.bottomnav button{color:var(--ui-muted);border:1px solid transparent;border-radius:calc(var(--ui-radius) - 5px);font-family:var(--ui-font)}
+body[data-theme] #globalNav.bottomnav button span{color:var(--ui-accent)}
+body[data-theme] #globalNav.bottomnav button.active{background:var(--ui-surface-2);border-color:var(--ui-accent);color:var(--ui-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ui-accent) 18%,transparent)}
+body[data-theme] .nav-more{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);color:var(--ui-text)}
+body[data-theme] .nav-more-head button,body[data-theme] .nav-more-grid button{background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) - 4px);font-family:var(--ui-font)}
+body[data-theme] .nav-more-grid button span{color:var(--ui-accent)}
+body[data-theme] .gamehud .hudbox,body[data-theme] .boostmeter,body[data-theme] #minimap,body[data-theme] .roundclock,body[data-theme] .tutorial-battle-tip,body[data-theme] .desktop-controls-hint,body[data-theme] .arena-event-banner{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) - 5px);box-shadow:var(--ui-shadow);backdrop-filter:blur(12px)}
+body[data-theme] .hudbox b,body[data-theme] .boostmeter-head,body[data-theme] .boostmeter-head b{color:var(--ui-accent)}
+body[data-theme] .boostmeter-track{background:var(--ui-surface-2)}
+body[data-theme] .boostmeter-fill{background:linear-gradient(90deg,var(--ui-accent-2),var(--ui-accent))}
+body[data-theme] .joystick{background:radial-gradient(circle,var(--ui-surface-2),var(--ui-surface));border:1px solid var(--ui-accent);box-shadow:inset 0 0 24px color-mix(in srgb,var(--ui-accent) 20%,transparent),var(--ui-shadow)}
+body[data-theme] .joystick:after{border-color:color-mix(in srgb,var(--ui-accent) 65%,transparent)}
+body[data-theme] .joystick-knob{background:linear-gradient(145deg,var(--ui-accent),var(--ui-accent-2));border:1px solid var(--ui-border);box-shadow:0 4px 18px color-mix(in srgb,var(--ui-accent) 30%,transparent)}
+body[data-theme] .joystick-label{color:var(--ui-text)}
+body[data-theme] .gamebuttons button,body[data-theme] #gameSettingsToggle,body[data-theme] .gameback{background:var(--ui-control);color:var(--ui-control-text);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);font-family:var(--ui-font)}
+body[data-theme] .gamebuttons button{border-radius:50%;border-width:2px}
+body[data-theme] .gamebuttons button:disabled{opacity:.38;filter:grayscale(1)}
+body[data-theme] #tutorialBoosterBtn{background:linear-gradient(145deg,var(--ui-accent-2),var(--ui-accent));color:#101216}
+body[data-theme] #gameMode,body[data-theme] .round-end,body[data-theme] .tutorial-guide{background:color-mix(in srgb,var(--ui-bg) 86%,transparent);backdrop-filter:blur(12px)}
+body[data-theme] .round-end .glass,body[data-theme] .tutorial-guide .glass{background:var(--ui-surface);border-color:var(--ui-border)}
+body[data-theme] .game-settings-card button,body[data-theme] .modecard button,body[data-theme] .tutorial-actions button{font-family:var(--ui-font)}
+body[data-theme] #startupError{background:radial-gradient(ellipse at 50% 35%,var(--ui-surface-2),var(--ui-bg) 72%);color:var(--ui-text)}
+body[data-theme] #startupError h2,body[data-theme] #startupError p{color:var(--ui-text)}
+body[data-theme] .gameback,body[data-theme] .game-settings-toggle{font-weight:800;letter-spacing:.04em}
+body[data-theme="imperium"] .gamebuttons button{border-radius:12px}
+body[data-theme="neon"] .gamebuttons button{box-shadow:0 0 18px color-mix(in srgb,var(--ui-accent) 30%,transparent),var(--ui-shadow)}
+body[data-theme="ocean"] .gamebuttons button{border-radius:20px}
+body[data-theme="minimal"] .glass{backdrop-filter:none}
+body[data-theme="minimal"] .gamehud .hudbox,body[data-theme="minimal"] .boostmeter,body[data-theme="minimal"] #minimap{backdrop-filter:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){body[data-theme] *,body[data-theme] *:before,body[data-theme] *:after{transition:none!important;animation:none!important}}
 </style>
 </body></html>

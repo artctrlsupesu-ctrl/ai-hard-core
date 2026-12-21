@@ -5,7 +5,7 @@ import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, ensureNewPlayerEconomy, 
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const VOID_MINI_APP_URL = "https://void-agario.pages.dev";
+const ASTERION_MINI_APP_URL = "https://void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().
@@ -2668,17 +2668,17 @@ async function handleTelegramWebhook(request, env) {
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "🚀 Вітаю у VOID — космічній грі Asterion!\n\nНатисни «ГРАТИ У VOID» або введи /play чи /game. Запуск гри працює незалежно від AI-лімітів Імператора.\n\nДля звернення до AI-команди використовуй /imperator.",
+        "🚀 Вітаю в ASTERION — космічній грі!\n\nНатисни «ГРАТИ В ASTERION» або введи /play чи /game. Запуск гри працює незалежно від AI-лімітів Імператора.\n\nДля звернення до AI-команди використовуй /imperator.",
         { inline_keyboard: [[{
-          text: "🚀 ГРАТИ У VOID",
-          web_app: { url: VOID_MINI_APP_URL }
+          text: "🚀 ГРАТИ В ASTERION",
+          web_app: { url: ASTERION_MINI_APP_URL }
         }]] }
       );
       return json({ ok: true, command: "start", launch_button: true });
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "🚀 ГРА: /play або /game — відкрити VOID.\n🤖 AI: /imperator — режим Імператора; звичайні повідомлення доступні лише власнику й авторизованим делегатам.");
+        "🚀 ГРА: /play або /game — відкрити ASTERION.\n🤖 AI: /imperator — режим Імператора; звичайні повідомлення доступні лише власнику й авторизованим делегатам.");
       return json({ ok: true, command: "help" });
     }
     if (/^\/imperator(?:@\w+)?(?:\s|$)/i.test(text)) {
@@ -2693,13 +2693,13 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^(?:play|\/play(?:@\w+)?|\/game(?:@\w+)?|плей|грати|почати гру)$/iu.test(text)) {
       await sendTelegramText(env, chatId,
-        "🚀 VOID готовий. Натисни кнопку нижче, щоб відкрити гру.",
+        "🚀 ASTERION готовий. Натисни кнопку нижче, щоб відкрити гру.",
         { inline_keyboard: [[{
-          text: "ГРАТИ У VOID",
-          web_app: { url: VOID_MINI_APP_URL }
+          text: "ГРАТИ В ASTERION",
+          web_app: { url: ASTERION_MINI_APP_URL }
         }]] }
       );
-      return json({ ok: true, command: "play", mini_app_url: VOID_MINI_APP_URL });
+      return json({ ok: true, command: "play", mini_app_url: ASTERION_MINI_APP_URL });
     }
 
     const senderId = message.from?.id;
@@ -3522,7 +3522,7 @@ export default {
           success: true,
           system: "AI HARD CORE",
           agent: "Imperator",
-          answer: "Запускаю VOID.",
+          answer: "Запускаю ASTERION.",
           command: "play",
           launch_game: true,
           tool_calls_made: 0,

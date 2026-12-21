@@ -3345,3 +3345,55 @@ test("Telegram Stars successful-payment webhook grants the verified cosmetic onc
   assert.match(db.batchStatements[2].sql, /INSERT OR IGNORE INTO VoidInventory/);
 });
 
+
+
+test("Telegram Stars duplicate successful-payment webhook cannot grant the same charge twice", async () => {
+  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() - 60_000, "test-core-secret");
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        sql,
+        args: [],
+        bind(...args) { this.args = args; return this; },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+      statements.push(statement);
+      return statement;
+    },
+    async batch(batch) {
+      this.batchStatements = batch;
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }, { meta: { changes: 0 } }];
+    }
+  };
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+      },
+      body: JSON.stringify({
+        update_id: 9003,
+        message: {
+          from: { id: 12345 },
+          chat: { id: 12345 },
+          successful_payment: {
+            currency: "XTR",
+            total_amount: 20,
+            invoice_payload: payload,
+            telegram_payment_charge_id: "telegram-charge-duplicate"
+          }
+        }
+      })
+    }),
+    { TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret", CORE_ACCESS_KEY: "test-core-secret", Allcore_Baza_dannih: db }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.payment_processed, false);
+  assert.equal(body.duplicate, true);
+  assert.equal(db.batchStatements.length, 3);
+  assert.match(db.batchStatements[1].sql, /claim_token = \?/);
+  assert.match(db.batchStatements[2].sql, /claim_token = \?/);
+});

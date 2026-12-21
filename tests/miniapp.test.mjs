@@ -211,3 +211,23 @@ test("Asterion exposes live arena event state and mobile event visuals", () => {
   assert.match(source, /drawArenaEventDarkness\(w,h,scale\)/);
   assert.match(source, /arena_event_reward/);
 });
+
+
+test("Asterion displays round placement, performance and verified rewards", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(html, /id="roundResult"/);
+  assert.match(source, /data\.type==='round_result'/);
+  assert.match(source, /function renderRoundResult\(data\)/);
+  assert.match(source, /Найбільша маса/);
+  assert.match(source, /Серверну нагороду не підтверджено/);
+  assert.match(source, /id="roundAgain"/);
+});
+
+test("Asterion provides global and daily leaderboards", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(html, /id="ratingGlobal"/);
+  assert.match(html, /id="ratingDaily"/);
+  assert.match(source, /game\/daily-leaderboard/);
+  assert.match(source, /loadLeaderboard\('daily'\)/);
+  assert.match(source, /round_stats/);
+});

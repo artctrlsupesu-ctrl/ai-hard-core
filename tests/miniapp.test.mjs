@@ -531,6 +531,11 @@ test("Asterion client uses the authoritative server cell-radius curve for camera
 });
 
 
+test("client applies authoritative arena expansion updates",()=>{
+ const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+ assert.match(source,/if\(data\.world&&Number\.isFinite\(Number\(data\.world\.width\)\)&&Number\.isFinite\(Number\(data\.world\.height\)\)\)world=\{w:Number\(data\.world\.width\),h:Number\(data\.world\.height\)\}/);
+});
+
 test("Compact and landscape layouts reserve safe areas and keep menus scrollable", () => {
   assert.match(html, /\.screen\{padding-bottom:calc\(112px \+ env\(safe-area-inset-bottom\)\)\}/);
   assert.match(html, /\.nav-more\{max-height:calc\(100dvh - 100px\);overflow-y:auto/);

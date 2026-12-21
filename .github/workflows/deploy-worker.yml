@@ -4,30 +4,198 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/imperator-ai-worker-team
+      - feat/asterion-live-arena
+    paths:
+      - "index.js"
+      - "ai-orchestrator.js"
+      - "game-*.js"
+      - "request-auth.js"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-worker.yml"
 
 permissions:
   contents: read
 
 concurrency:
   group: imperator-worker-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    name: Deploy ai-hard-core to Cloudflare Production
+  validate-and-deploy:
+    name: Validate and deploy ai-hard-core to Cloudflare
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout Worker branch
+      - name: Checkout active Worker branch
         uses: actions/checkout@v4
         with:
-          ref: feat/imperator-ai-worker-team
+          ref: feat/asterion-live-arena
 
-      - name: Deploy Worker with preserved production bindings
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Worker JavaScript syntax
+        run: node --input-type=module --check < index.js
+
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+
+      - name: Run Worker regression tests
+        run: node --test
+
+      - name: Deploy active Worker branch to Cloudflare production
+        if: github.event_name == 'workflow_dispatch'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: deploy --config wrangler.toml
+          command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
+      - name: Deploy ASTERION Mini App to Cloudflare Pages production
+        if: github.event_name == 'workflow_dispatch'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+          command: pages deploy miniapp --project-name void-agario --branch main
+          wranglerVersion: "4"
+      - name: Verify Telegram bot webhook and persistent launch menu
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          base='https://ai-hard-core.artctrlsupesu.workers.dev'
+          expected="$base/telegram/webhook"
+          status="$(curl --fail --silent --show-error "$base/telegram/status")"
+          current="$(node -e 'const x=JSON.parse(process.argv[1]); process.stdout.write(String(x.webhook?.url || ""))' "$status")"
+          if [ "$current" != "$expected" ]; then
+            if [ -z "$CORE_ACCESS_KEY" ]; then
+              echo "::error::Telegram webhook is not configured. Add the existing Worker CORE_ACCESS_KEY as the GitHub Actions secret CORE_ACCESS_KEY, then rerun this workflow."
+              exit 1
+            fi
+            curl --fail --silent --show-error --request POST "$base/telegram/setup" \
+              --header "Authorization: Bearer $CORE_ACCESS_KEY" \
+              --header 'Content-Type: application/json' \
+              --data '{}'
+            status="$(curl --fail --silent --show-error "$base/telegram/status")"
+          fi
+          node -e '
+            const x=JSON.parse(process.argv[1]);
+            const expected=process.argv[2];
+            if (!x.success || x.webhook?.url !== expected) {
+              console.error("Telegram webhook verification failed:", JSON.stringify(x));
+              process.exit(1);
+            }
+            console.log("Telegram bot:", x.bot?.username || x.bot?.id);
+            console.log("Webhook:", x.webhook.url);
+            console.log("Pending updates:", x.webhook.pending_update_count ?? 0);
+          ' "$status" "$expected"
+      - name: Smoke-test live multiplayer Worker and Durable Object
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+
+          const base = 'https://ai-hard-core.artctrlsupesu.workers.dev';
+          const healthResponse = await fetch(base + '/health');
+          const health = await healthResponse.json();
+          if (!healthResponse.ok || health.status !== 'ready' || health.version !== '2.2') {
+            throw new Error('Worker health check failed: ' + JSON.stringify(health));
+          }
+
+          async function issueTicket() {
+            const response = await fetch(base + '/game/guest-ticket', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                room: 'orbit-01',
+                device_key: randomBytes(32).toString('hex')
+              })
+            });
+            const data = await response.json();
+            if (!response.ok || data.success !== true || typeof data.ticket !== 'string') {
+              throw new Error('Guest ticket endpoint failed: HTTP ' + response.status + ' ' + JSON.stringify(data));
+            }
+            return data.ticket;
+          }
+
+          function waitFor(socket, predicate, label, timeoutMs = 15000) {
+            return new Promise((resolve, reject) => {
+              const timeout = setTimeout(() => {
+                socket.removeEventListener('message', onMessage);
+                reject(new Error('Timed out waiting for ' + label + '.'));
+              }, timeoutMs);
+              function onMessage(event) {
+                let message;
+                try { message = JSON.parse(String(event.data)); } catch { return; }
+                if (!predicate(message)) return;
+                clearTimeout(timeout);
+                socket.removeEventListener('message', onMessage);
+                resolve(message);
+              }
+              socket.addEventListener('message', onMessage);
+              socket.addEventListener('error', () => {
+                clearTimeout(timeout);
+                socket.removeEventListener('message', onMessage);
+                reject(new Error('WebSocket failed while waiting for ' + label + '.'));
+              }, { once: true });
+            });
+          }
+
+          const [ticketA, ticketB] = await Promise.all([issueTicket(), issueTicket()]);
+          const makeSocket = ticket => new WebSocket(
+            'wss://ai-hard-core.artctrlsupesu.workers.dev/game/room-connect?room=orbit-01&ticket=' +
+            encodeURIComponent(ticket)
+          );
+          const socketA = makeSocket(ticketA);
+          const socketB = makeSocket(ticketB);
+          try {
+            const [welcomeA, welcomeB] = await Promise.all([
+              waitFor(socketA, message => message.type === 'welcome', 'first player welcome'),
+              waitFor(socketB, message => message.type === 'welcome', 'second player welcome')
+            ]);
+            const idA = String(welcomeA.self?.id || '');
+            const idB = String(welcomeB.self?.id || '');
+            const initialA = { x: Number(welcomeA.self?.x), y: Number(welcomeA.self?.y) };
+            const initialB = { x: Number(welcomeB.self?.x), y: Number(welcomeB.self?.y) };
+            if (!idA || !idB || idA === idB ||
+                ![initialA.x, initialA.y, initialB.x, initialB.y].every(Number.isFinite)) {
+              throw new Error('Two-player welcome messages omitted unique identities or finite coordinates.');
+            }
+
+            const movedA = waitFor(socketA, message => {
+              if (message.type !== 'state' || !Array.isArray(message.players)) return false;
+              const mine = message.players.find(player => String(player.id) === idA);
+              const other = message.players.find(player => String(player.id) === idB);
+              return !!mine && !!other &&
+                (Math.abs(Number(mine.x) - initialA.x) > 0.1 ||
+                 Math.abs(Number(mine.y) - initialA.y) > 0.1);
+            }, 'first player authoritative movement and second-player visibility');
+            const movedB = waitFor(socketB, message => {
+              if (message.type !== 'state' || !Array.isArray(message.players)) return false;
+              const mine = message.players.find(player => String(player.id) === idB);
+              const other = message.players.find(player => String(player.id) === idA);
+              return !!mine && !!other &&
+                (Math.abs(Number(mine.x) - initialB.x) > 0.1 ||
+                 Math.abs(Number(mine.y) - initialB.y) > 0.1);
+            }, 'second player authoritative movement and first-player visibility');
+            socketA.send(JSON.stringify({ type: 'move', dx: 1, dy: 0, boost: false }));
+            socketB.send(JSON.stringify({ type: 'move', dx: 0, dy: 1, boost: false }));
+            await Promise.all([movedA, movedB]);
+          } finally {
+            for (const socket of [socketA, socketB]) {
+              try { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+            }
+            await new Promise(resolve => setTimeout(resolve, 250));
+            for (const socket of [socketA, socketB]) {
+              try { socket.close(1000, 'Smoke test complete'); } catch {}
+            }
+          }
+          console.log('Worker health, two guest tickets, two-player room visibility, independent authoritative movement: OK');
+          NODE

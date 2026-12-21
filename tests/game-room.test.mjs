@@ -435,3 +435,21 @@ test("equipped cosmetic slots accept only server catalog IDs and remain independ
   assert.equal(loadout.equipped_profile_frame, "frame_gold");
   assert.equal(loadout.trail_color.includes("url("), false);
 });
+
+test("GameRoom attaches only server-approved absorption cosmetics to PvP events", async () => {
+  const now = 10_000;
+  const eater = makePlayer("eater", 200, 500, 500);
+  eater.equipped_absorb_effect = "absorb_nova";
+  const prey = makePlayer("prey", 50, 500, 500);
+  const { room, sockets } = createRoom([eater, prey], now);
+  await room.simulationStep(now);
+  const states = sockets.flatMap(socket => socket.messages).filter(message => message.type === "state");
+  const event = states.flatMap(message => message.pvp_events || []).find(item => item.eater_id === "eater");
+  assert.ok(event);
+  assert.equal(event.effect_id, "absorb_nova");
+  assert.equal(event.effect_color, "#ffc857");
+  assert.equal(event.x, 500);
+  assert.equal(event.y, 500);
+  room.stopSimulationLoop();
+});
+

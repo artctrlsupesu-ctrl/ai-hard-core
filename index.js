@@ -2,6 +2,7 @@ import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { CLAN_CONFIG, claimClanBooster, createPlayerClan, ensureClanSchema, getClanState, joinPlayerClan, offerClanBooster, postClanMessage, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3561,6 +3562,71 @@ export default {
       } catch (e) {
         console.error("Daily reward request failed:", e);
         return error("Could not load or claim daily reward.", 500);
+      }
+    }
+
+
+    if (path === "/game/clans" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.batch([
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+            user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+            user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id)
+          )`)
+        ]);
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        await ensureClanSchema(db);
+        let result = { success: true };
+        switch (body?.action) {
+          case "create":
+            result = await createPlayerClan(db, userId, displayName, body.name, body.tag);
+            break;
+          case "join":
+            result = await joinPlayerClan(db, userId, body.clan_id);
+            break;
+          case "chat":
+            result = await postClanMessage(db, userId, displayName, body.message);
+            break;
+          case "offer":
+            result = await offerClanBooster(db, userId, displayName, body.item_id, body.quantity);
+            break;
+          case "request":
+            result = await requestClanBooster(db, userId, displayName, body.item_id, body.quantity, body.message);
+            break;
+          case "claim":
+            result = await claimClanBooster(db, userId, body.message_id);
+            break;
+          case "state":
+          case undefined:
+            break;
+          default:
+            return error("Unknown clan action.", 400);
+        }
+        if (!result.success) return error(result.error || "Clan action failed.", 409);
+        const state = await getClanState(db, userId);
+        return json({ success: true, action: body?.action || "state", result, state,
+          config: { max_members: CLAN_CONFIG.maxMembers, max_message_length: CLAN_CONFIG.maxMessageLength } });
+      } catch (e) {
+        console.error("Clan operation failed:", e);
+        return error("Unable to process clan operation.", 503);
       }
     }
 

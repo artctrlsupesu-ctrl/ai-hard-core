@@ -4229,6 +4229,7 @@ export default {
             if (!/duplicate column/i.test(String(error?.message || error))) throw error;
           }
         }
+        await migrateTwoCurrencyEconomy(db);
         await ensureNewPlayerEconomy(db, userId, displayName);
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();

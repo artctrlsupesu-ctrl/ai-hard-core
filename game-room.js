@@ -1526,10 +1526,19 @@ export class GameRoom {
     this.pendingPelletRewards.clear();
     const db = this.env.Allcore_Baza_dannih;
 
-    // Normal live rooms have already initialized the player tables during
-    // WebSocket admission. Batch profile + daily-stat writes for all players
-    // instead of awaiting several D1 round-trips per player on the game tick.
+    // Normal live rooms initialize player tables during WebSocket admission.
+    // Batch profile and daily-stat writes rather than serially awaiting D1 per player.
     if (this.profileTableReady && db?.batch) {
+      const requeue = () => {
+        for (const [id, entry] of queued) {
+          const current = this.pendingPelletRewards.get(id);
+          this.pendingPelletRewards.set(id, {
+            player: entry.player,
+            count: entry.count + (current?.count || 0),
+            massGained: entry.massGained + (current?.massGained || 0)
+          });
+        }
+      };
       try {
         if (!this.dailyStatsTableReady) {
           await db.prepare(`
@@ -1576,8 +1585,8 @@ export class GameRoom {
         return [];
       }
 
-      // A profile-read failure after a committed batch must not requeue rewards,
-      // otherwise the next flush would credit the same pellets a second time.
+      // A profile-read failure after a committed batch must not requeue rewards:
+      // that would credit the same pellets twice on the next flush.
       try {
         const ids = queued.map(([id]) => id);
         const placeholders = ids.map(() => "?").join(", ");
@@ -1594,18 +1603,6 @@ export class GameRoom {
         });
       } catch (error) {
         console.error("Batched pellet reward profile refresh failed:", error);
-        return [];
-      }
-{
-        for (const [id, entry] of queued) {
-          const current = this.pendingPelletRewards.get(id);
-          this.pendingPelletRewards.set(id, {
-            player: entry.player,
-            count: entry.count + (current?.count || 0),
-            massGained: entry.massGained + (current?.massGained || 0)
-          });
-        }
-        console.error("Batched pellet reward flush failed:", error);
         return [];
       }
     }

@@ -18,6 +18,7 @@ Telegram Mini App prototype for the VOID space Agar.io game.
 - Coin shop boosters are consumable from inventory; the speed booster, pellet magnet, efficient eject and next-round mass kits are applied server-side.
 - The manual dash has a server-authoritative 100-point stamina reserve: it drains while held and regenerates after release; the arena HUD shows the current charge.
 - A resource workshop crafts all five consumable boosters from biomass, alloy and energy. Round settlement grants bounded resources from measured activity, with idempotent claims.
+- Arena events are surfaced in the HUD with a live countdown. Gravity anomalies, meteor warning/impact zones, the hunter drone, and space-darkness visibility are rendered in the arena; active booster timers are visible during play.
 - Cosmetic items in all four equipment slots can be equipped from inventory; cosmetic purchases also expose Telegram Stars checkout and purchase restoration.
 
 ## Cloudflare Pages

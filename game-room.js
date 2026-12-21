@@ -1465,7 +1465,7 @@ export class GameRoom {
       return this.bots;
     }
     // Migrate older rooms from the previous 3-bot setup and keep exactly 24 active pilots.
-    bots = bots.slice(0, BOT_COUNT);
+    if (bots.length > BOT_COUNT) bots = bots.slice(0, BOT_COUNT);
     while (bots.length < BOT_COUNT) {
       const index = bots.length;
       const columns = 6;

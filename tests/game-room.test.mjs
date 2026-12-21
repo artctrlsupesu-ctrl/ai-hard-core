@@ -497,7 +497,7 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
     assert.equal(socket.attachment.cells.length, 16);
     const state = socket.messages.find(message => message.type === "state");
     assert.equal(state.real_player_count, 32);
-    assert.equal(state.players.length, 32);
+    assert.equal(state.players.length, 56, "32 human pilots plus 24 AI opponents");
   }
   room.stopSimulationLoop();
 });
@@ -1508,7 +1508,7 @@ test("AI bots hunt weaker bots and evade stronger bots independently", async () 
   room.bots = [larger, smaller];
   await room.updateBots(now + 200);
   assert.ok(larger.x > 400, "larger bot should pursue the weaker bot");
-  assert.ok(smaller.x < 520, "smaller bot should flee the stronger bot");
+  assert.ok(smaller.x > 520, "smaller bot should flee away from the stronger bot");
   room.stopSimulationLoop();
 });
 
@@ -1526,7 +1526,7 @@ test("bots evade nearby stronger players before pursuing pellets", async () => {
   await room.updateBots(now + 200);
 
   const bots = data.get("ai_bots");
-  assert.equal(bots.length, 1);
+  assert.equal(bots.length, 24);
   assert.ok(bots[0].x < 400, "bot should move away from the stronger player");
   room.stopSimulationLoop();
 });

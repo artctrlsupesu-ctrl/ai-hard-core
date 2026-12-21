@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -74,6 +74,35 @@ test("pellet spatial index preserves reverse-scan collection order and excludes 
   assert.equal(pellets.length, 520 - consumed.size);
 });
 
+
+test("virus spatial index preserves source order, avoids distant candidates and indexes newly spawned viruses", () => {
+  const viruses = Array.from({ length: 120 }, (_, index) => ({
+    id: index + 1,
+    x: (index * 193 + 17) % 2600,
+    y: (index * 107 + 29) % 1800,
+    r: index % 11 === 0 ? 42 : 34
+  }));
+  const index = createVirusSpatialIndex(viruses);
+  for (let step = 0; step < 160; step++) {
+    const x = (step * 313 + 91) % 2600;
+    const y = (step * 211 + 53) % 1800;
+    const reach = 8 + (step % 9) * 37;
+    const expected = viruses.map((virus, i) => i).filter(i =>
+      Math.hypot(x - viruses[i].x, y - viruses[i].y) <= reach + viruses[i].r
+    );
+    const actual = index.query(x, y, reach).filter(i =>
+      Math.hypot(x - viruses[i].x, y - viruses[i].y) <= reach + viruses[i].r
+    );
+    assert.deepEqual(actual, expected);
+  }
+
+  const spawned = { id: 121, x: 640, y: 720, r: 55 };
+  viruses.push(spawned);
+  index.add(spawned);
+  assert.deepEqual(index.query(640, 720, 0).filter(i =>
+    Math.hypot(640 - viruses[i].x, 720 - viruses[i].y) <= viruses[i].r
+  ), [120]);
+});
 
 test("booster synchronization is rate-limited per player before querying D1", async () => {
   let reads = 0;

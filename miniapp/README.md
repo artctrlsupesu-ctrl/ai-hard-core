@@ -4,7 +4,9 @@ Telegram Mini App prototype for the VOID space Agar.io game.
 
 ## Included
 - Full-screen animated starfield, nebula backdrop, shooting stars and responsive VOID menu.
-- Multiplayer-only arena with two fixed rooms, collectible pellets, growth and a mobile virtual joystick.
+- Multiplayer-only arena with two fixed rooms, collectible pellets, growth and an always-visible mobile virtual joystick during active play.
+- Touch movement by holding the joystick or pressing and holding anywhere on the arena in the desired direction; desktop movement follows the pointer.
+- Split, eject-mass and boost controls are grouped on the right side of the arena.
 - Multiplayer rooms using Telegram-authenticated short-lived tickets and a Durable Object WebSocket endpoint.
 - Server-authoritative movement, pellet collection and mass rewards; persistent D1-backed XP and coins.
 - Multiplayer player interpolation, five-minute server-authoritative rounds, room occupancy HUD and minimap.
@@ -37,12 +39,14 @@ The Mini App sends Telegram's signed `initData` to:
 The Worker validates Telegram's HMAC signature, freshness and owner ID before invoking the existing Imperator tool loop.
 
 ## Release status and remaining checks
-- The multiplayer client and Durable Object room implementation are present in the development branches; they are not considered production-ready until the Worker and SQLite migration are deployed and tested with two separate Telegram accounts.
+- The Worker is deployed to Cloudflare production. Automated smoke tests verify health, guest-ticket issuance, Durable Object WebSocket handshake and authoritative player movement from a WebSocket `move` input.
+- The Pages client is deployed to `https://void-agario.pages.dev/`; the latest verified deployment includes the visible joystick and direct touch-to-move fallback.
+- Full multiplayer acceptance is still pending: test with two separate real Telegram accounts/devices, verify player-to-player movement, collision/eating, round completion and persistence. A single guest smoke test is not a substitute for that acceptance test.
 - Configure `IMPERATOR_OWNER_TELEGRAM_ID` as a Worker secret before enabling owner-only Imperator access.
 - The Pages source branch is `feat/void-space-miniapp`. A successful GitHub Actions run is required to publish it; a source commit alone does not update the public Pages site.
 - BotFather's Mini App URL must point to the successfully published Pages URL.
 - Do not treat the current Pages deployment as updated until the deployment workflow completes successfully.
 
-<!-- Cloudflare Pages production deployment trigger: 2026-12-20 -->
+<!-- Cloudflare Pages production deployment trigger: 2026-12-21 -->
 
 Release source: `feat/void-space-miniapp`. The app is a multiplayer-only Agar.io-style game with five-minute rounds; server AI pilots adapt to the number of real users.

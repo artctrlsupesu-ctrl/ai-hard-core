@@ -115,6 +115,67 @@ export async function purchaseInventoryItem(db, userId, item) {
   return { success: true, item_id: item.id };
 }
 
+export async function activateInventoryBooster(db, userId, item, now = Date.now()) {
+  if (!db || typeof db.batch !== "function" || !userId ||
+      !item || typeof item.id !== "string" || item.type !== "booster") {
+    return { success: false, error: "Invalid booster activation request." };
+  }
+
+  let effectStatement;
+  if (item.effect === "speed_boost" || item.effect === "pellet_magnet" || item.effect === "eject_efficiency") {
+    if (!Number.isSafeInteger(item.durationMs) || item.durationMs <= 0 ||
+        !Number.isFinite(now) || now < 0) {
+      return { success: false, error: "Invalid booster duration." };
+    }
+    if (item.effect === "speed_boost") {
+      effectStatement = db.prepare(`
+        UPDATE VoidPlayerBoosters
+        SET speed_boost_until = MAX(speed_boost_until, ?) + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND changes() = 1
+      `).bind(now, item.durationMs, String(userId));
+    } else {
+      const column = item.effect === "pellet_magnet" ? "pellet_magnet_until" : "eject_efficiency_until";
+      effectStatement = db.prepare(`
+        UPDATE VoidPlayerBoosterEffects
+        SET ${column} = MAX(${column}, ?) + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND changes() = 1
+      `).bind(now, item.durationMs, String(userId));
+    }
+  } else if (item.effect === "next_round_mass") {
+    if (!Number.isSafeInteger(item.amount) || item.amount <= 0) {
+      return { success: false, error: "Invalid booster amount." };
+    }
+    effectStatement = db.prepare(`
+      UPDATE VoidPlayerBoosters
+      SET next_round_mass = MIN(90, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ? AND changes() = 1
+    `).bind(item.amount, String(userId));
+  } else {
+    return { success: false, error: "Unsupported booster effect." };
+  }
+
+  const results = await db.batch([
+    db.prepare(`
+      UPDATE VoidInventory
+      SET quantity = quantity - 1
+      WHERE user_id = ? AND item_id = ? AND item_type = 'booster' AND quantity >= 1
+    `).bind(String(userId), item.id),
+    effectStatement,
+    db.prepare(`
+      DELETE FROM VoidInventory
+      WHERE user_id = ? AND item_id = ? AND item_type = 'booster' AND quantity <= 0
+    `).bind(String(userId), item.id)
+  ]);
+
+  if (Number(results?.[0]?.meta?.changes) !== 1) {
+    return { success: false, error: "Booster is not in your inventory." };
+  }
+  if (Number(results?.[1]?.meta?.changes) !== 1) {
+    throw new Error("Booster was consumed but its effect was not applied.");
+  }
+  return { success: true, item_id: item.id };
+}
+
 export async function craftInventoryItem(db, userId, recipe, itemType = "booster") {
   if (!db || typeof db.batch !== "function" || !userId ||
       !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string") {

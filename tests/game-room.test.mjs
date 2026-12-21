@@ -607,6 +607,8 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(sockets[1].attachment.mass, 10);
   assert.equal(sockets[1].attachment.life_peak_mass, 10);
   assert.equal(sockets[1].messages.some(message => message.type === "respawn"), true);
+  const respawnState = sockets[1].messages.filter(message => message.type === "state").at(-1);
+  assert.equal(respawnState.bot_count, 0, "automatic bots disappear immediately when two pilots are alive");
   room.stopSimulationLoop();
 });
 

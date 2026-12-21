@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom } from "../game-room.js";
+import { GameRoom, getEquippedSkinColor } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -409,4 +409,12 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   assert.equal(profileUpdates, 1);
   assert.equal(roundStatUpdates, 1);
   assert.ok(statements.some(item => item.sql.includes("UPDATE VoidPlayerRoundStats") && item.args[1] === 55));
+});
+
+
+test("Equipped Asterion skins resolve to fixed server-approved colors", () => {
+  assert.equal(getEquippedSkinColor("skin_azure"), "#45cfff");
+  assert.equal(getEquippedSkinColor("skin_nebula"), "#bd78ff");
+  assert.equal(getEquippedSkinColor("skin_solar"), "#ffc857");
+  assert.equal(getEquippedSkinColor("untrusted-color", "#123456"), "#123456");
 });

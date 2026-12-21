@@ -1041,7 +1041,6 @@ export class GameRoom {
       socketsByPlayerId.set(player.id, socket);
     }
 
-    const worldExpanded = await this.updateWorldBounds(activePlayers);
     const arenaEvent = await this.updateArenaEvent(now, roundStartedAt);
     if (arenaEvent) {
       for (const player of activePlayers) {
@@ -1293,6 +1292,8 @@ export class GameRoom {
     await this.persistConnectedPlayers(now);
     const bots = await this.getBots(this.getAlivePlayers().length);
     const statePlayers = this.getPlayers();
+    // Include AI pilots and all mass gained during this tick; expand before broadcasting.
+    const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({
         type: "state",
@@ -1679,9 +1680,10 @@ export class GameRoom {
           pellets.splice(i, 1);
           pelletsChanged = true;
           const storedMass = Number(pellet.mass);
-          const pelletMass = pellet.kind === "ejected" && Number.isFinite(storedMass) && storedMass > 0
-            ? storedMass
-            : arenaEvent?.type === "double_energy" ? 0.32 : 0.16;
+          const baseMass = Number.isFinite(storedMass) && storedMass > 0 ? storedMass : 1;
+          const pelletMass = pellet.kind !== "ejected" && arenaEvent?.type === "double_energy"
+            ? baseMass * Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
+            : baseMass;
           primaryCell.mass = Math.min(100000, Number(primaryCell.mass) + pelletMass);
           syncPlayerTotals(bot);
         }

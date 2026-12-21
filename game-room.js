@@ -383,6 +383,46 @@ export class GameRoom {
     }
   }
 
+  async schedulePendingRewardAlarm(now = Date.now()) {
+    const [roundRewards, eventRewards] = await Promise.all([
+      this.ctx.storage.get("pending_round_rewards"),
+      this.ctx.storage.get("pending_arena_event_rewards")
+    ]);
+    const pending = [
+      ...(Array.isArray(roundRewards) ? roundRewards : []),
+      ...(Array.isArray(eventRewards) ? eventRewards : [])
+    ];
+    if (!pending.length) {
+      if (typeof this.ctx.storage.deleteAlarm === "function") {
+        await this.ctx.storage.deleteAlarm();
+      }
+      return false;
+    }
+    const nextAttempt = pending.reduce((earliest, entry) => {
+      const at = Number(entry?.next_attempt_at) || now;
+      return Math.min(earliest, at);
+    }, Infinity);
+    if (typeof this.ctx.storage.setAlarm === "function") {
+      await this.ctx.storage.setAlarm(Math.max(now + 1000, nextAttempt));
+      return true;
+    }
+    return false;
+  }
+
+  async alarm() {
+    const now = Date.now();
+    try {
+      await this.retryPendingRoundRewards(now);
+      await this.retryPendingArenaEventRewards(now);
+      await this.schedulePendingRewardAlarm(Date.now());
+    } catch (error) {
+      console.error("Pending reward alarm failed:", error);
+      if (typeof this.ctx.storage.setAlarm === "function") {
+        await this.ctx.storage.setAlarm(Date.now() + 30_000);
+      }
+    }
+  }
+
   async retryPendingRoundRewards(now = Date.now()) {
     const pending = await this.ctx.storage.get("pending_round_rewards");
     if (!Array.isArray(pending) || !pending.length) return 0;
@@ -424,6 +464,7 @@ export class GameRoom {
       remaining.push({ ...entry, attempts, next_attempt_at: now + delay });
     }
     await this.ctx.storage.put("pending_round_rewards", remaining);
+    await this.schedulePendingRewardAlarm(now);
     return completed;
   }
 
@@ -455,6 +496,7 @@ export class GameRoom {
     }
     // Persist the complete reward worklist before touching D1. A restart cannot erase unpaid rewards.
     await this.ctx.storage.put("pending_round_rewards", [...queue.values()]);
+    await this.schedulePendingRewardAlarm(now);
     for (const participant of ranked) {
       const key = roundId + ":" + participant.id;
       const result = await this.recordRoundReward(participant, roundId, participant.is_winner, now);
@@ -652,6 +694,7 @@ export class GameRoom {
       remaining.push({ ...entry, attempts, next_attempt_at: now + delay });
     }
     await this.ctx.storage.put("pending_arena_event_rewards", remaining);
+    await this.schedulePendingRewardAlarm(now);
     return completed;
   }
 
@@ -673,6 +716,7 @@ export class GameRoom {
     }
     // Persist the reward worklist before D1 writes; event completion must not discard unpaid claims.
     await this.ctx.storage.put("pending_arena_event_rewards", [...queue.values()]);
+    await this.schedulePendingRewardAlarm(now);
     for (const participant of participants) {
       const result = await this.recordArenaEventReward(participant, event);
       const key = String(event.id) + ":" + String(participant.id);

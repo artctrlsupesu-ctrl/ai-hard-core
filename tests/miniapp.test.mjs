@@ -214,7 +214,7 @@ test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
 });
 
 test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
-  assert.match(html, /Release v1\.0\.015: Agar-style simple responsive home menu/);
+  assert.match(html, /Release v1\.0\.016: accurate version label and Agar-style responsive home menu/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);
@@ -598,7 +598,7 @@ test("Telegram expands before gameplay while preserving native close and minimiz
 });
 
 test("v1.0.015 home menu follows the supplied clean Agar-style layout in landscape and portrait",()=>{
- assert.match(html,/Release v1\.0\.015: Agar-style simple responsive home menu/);
+  assert.match(html, /Release v1\.0\.016: accurate version label and Agar-style responsive home menu/);
  assert.match(html,/<section id="home" class="screen home-screen">/);
  for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(html,/class="home-main-actions"/);
@@ -611,7 +611,7 @@ test("v1.0.015 home menu follows the supplied clean Agar-style layout in landsca
  assert.match(html,/nav\.hidden=!!gameOn\|\|active==='home'/);
 });
 test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
- assert.match(html,/Release v1.0.016: accurate version label and Agar-style responsive home menu/);
+ assert.match(html,/Release v1\.0\.016: accurate version label and Agar-style responsive home menu/);
  assert.match(html,/#globalNav\.bottomnav button\{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px/);
  assert.match(html,/\.gamebuttons\{right:13px;grid-template-columns:repeat\(3,52px\);gap:6px\}/);
  assert.match(html,/\.gamebuttons button\{width:52px;height:52px/);
@@ -627,7 +627,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.0.016 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\\.0\\.016: accurate version label and Agar-style responsive home menu/);
+ assert.match(html,/Release v1\.0\.016: accurate version label and Agar-style responsive home menu/);
  assert.ok(html.includes("ASTERION · v1.0.016"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });

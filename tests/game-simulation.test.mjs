@@ -9,18 +9,46 @@ import {
   movePlayerCells,
   resolvePlayerAbsorption,
   splitPlayerCells,
-  syncPlayerTotals
+  syncPlayerTotals,
+  updateBoostEnergy
 } from "../game-simulation.js";
 
 function player(id, mass, x = 500, y = 500) {
   return { id, name: id, x, y, mass, color: "#73dfff" };
 }
 
-test("cell radius and speed follow the mass curve and the configured boost is exactly ten percent", () => {
+test("cell radius and speed follow mass; dash and purchased speed boosts are separate", () => {
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
-  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.1);
-  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.1) < 0.000001);
+  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.55);
+  assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
+  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.55) < 0.000001);
+  const normal = player("normal", 25, 100, 100);
+  const boosted = player("boosted", 25, 100, 100);
+  movePlayerCells(normal, { dx: 1, dy: 0, updated_at: 1000 }, 0.1, 1000);
+  movePlayerCells(boosted, { dx: 1, dy: 0, speed_boost: true, updated_at: 1000 }, 0.1, 1000);
+  assert.ok(Math.abs((boosted.x - 100) / (normal.x - 100) - 1.1) < 0.000001);
+});
+
+test("dash drains server-owned energy, requires directional fresh input, and regenerates on release", () => {
+  const pilot = player("dash", 10);
+  pilot.boost_energy = 100;
+  const input = { dx: 1, dy: 0, boost: true, updated_at: 1000 };
+  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1000), true);
+  assert.equal(pilot.boost_energy, 95);
+  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1100), true);
+  assert.equal(pilot.boost_energy, 90);
+  assert.equal(updateBoostEnergy(pilot, { ...input, dx: 0, dy: 0 }, 0.1, 1200), false);
+  assert.equal(pilot.boost_energy, 92);
+  assert.equal(updateBoostEnergy(pilot, input, 0.1, 2000), false);
+  assert.equal(pilot.boost_energy, 94);
+  pilot.boost_energy = 2;
+  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1300), true);
+  assert.equal(pilot.boost_energy, 0);
+  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1400), false);
+  assert.equal(pilot.boost_energy, 0);
+  assert.equal(updateBoostEnergy(pilot, { ...input, boost: false }, 0.1, 1500), false);
+  assert.equal(pilot.boost_energy, 2);
 });
 
 test("split conserves total mass and creates a delayed merge pair", () => {

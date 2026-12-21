@@ -142,6 +142,41 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
   room.stopSimulationLoop();
 });
 
+test("player mass-gained stats use actual event multipliers and include ejected mass", async () => {
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      const statement = {
+        args: [],
+        bind(...args) { statement.args = args; return statement; },
+        async run() { statements.push({ sql, args: statement.args }); return { meta: { changes: 1 } }; },
+        async first() { return { display_name: "Pilot", xp: 2, coins: 4, pellets_collected: 2, mass_gained: 0.64 }; }
+      };
+      return statement;
+    }
+  };
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return []; }
+  }, { Allcore_Baza_dannih: db });
+  room.profileTableReady = true;
+
+  await room.recordPelletRewards({ id: "mass-stat-pilot", name: "Pilot" }, 2, 0.64);
+  const profile = statements.find(item => item.sql.includes("INSERT INTO VoidPlayerProfiles"));
+  const daily = statements.find(item => item.sql.includes("INSERT INTO VoidDailyStats"));
+  assert.deepEqual(profile.args, ["mass-stat-pilot", "Pilot", 2, 4, 2, 0.64]);
+  assert.equal(daily.args[2], 2);
+  assert.equal(daily.args[3], 0.64);
+
+  statements.length = 0;
+  await room.recordPelletRewards({ id: "mass-stat-pilot", name: "Pilot" }, 0, 5);
+  const ejectedProfile = statements.find(item => item.sql.includes("INSERT INTO VoidPlayerProfiles"));
+  const ejectedDaily = statements.find(item => item.sql.includes("INSERT INTO VoidDailyStats"));
+  assert.deepEqual(ejectedProfile.args, ["mass-stat-pilot", "Pilot", 0, 0, 0, 5]);
+  assert.equal(ejectedDaily.args[2], 0);
+  assert.equal(ejectedDaily.args[3], 5);
+});
+
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {
   const now = 10_000;
   const { room, sockets } = createRoom([

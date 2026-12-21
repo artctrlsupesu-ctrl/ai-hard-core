@@ -219,6 +219,18 @@ test("event banner moves live standings down to avoid mobile HUD overlap", () =>
   assert.match(source, /standings\)standings\.style\.top='calc\(184px \+ env\(safe-area-inset-top\)\)'/);
 });
 
+test("desktop keyboard supports movement, split, mass ejection and dash without hijacking text inputs", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /keyboardAim=\{active:false,dx:0,dy:0\}/);
+  assert.match(source, /heldKeys\.has\('arrowright'\)/);
+  assert.match(source, /heldKeys\.has\('arrowup'\)/);
+  assert.match(source, /if\(e\.code==='Space'\).*splitCells\(\)/);
+  assert.match(source, /if\(key==='w'\).*ejectMass\(\)/);
+  assert.match(source, /if\(key==='shift'\)\{e\.preventDefault\(\);boost=true;\}/);
+  assert.match(source, /function keyboardTarget\(e\)/);
+  assert.match(html, /Space — розділити · W — викинути масу · Shift — утримувати ривок/);
+});
+
 test("arena HUD shows live speed, magnet and eject booster timers", () => {
   assert.match(html, /id="activeEffectsHud"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

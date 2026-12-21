@@ -7,42 +7,42 @@ export const ECONOMY_CONFIG = Object.freeze({
 export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: "boost_5m", name: "Імпульсний розгін", type: "booster",
-    description: "Швидкість +10% на 10 секунд.", price: 120,
+    description: "Швидкість +10% на 10 секунд.", price: 120, stars_price: 5,
     effect: "speed_boost", durationMs: 10000
   }),
   Object.freeze({
     id: "pellet_magnet", name: "Магніт частинок", type: "booster",
-    description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200,
+    description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200, stars_price: 8,
     effect: "pellet_magnet", durationMs: 10000
   }),
   Object.freeze({
     id: "eject_efficiency", name: "Ефективний викид", type: "booster",
-    description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200,
+    description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 200, stars_price: 8,
     effect: "eject_efficiency", durationMs: 10000
   }),
   Object.freeze({
     id: "warp_drive", name: "Варп-прискорювач", type: "booster",
-    description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 300,
+    description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 300, stars_price: 10,
     effect: "speed_boost", durationMs: 20000
   }),
   Object.freeze({
     id: "singularity_magnet", name: "Магніт сингулярності", type: "booster",
-    description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 380,
+    description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 380, stars_price: 15,
     effect: "pellet_magnet", durationMs: 25000
   }),
   Object.freeze({
     id: "double_mass", name: "Подвійний метаболізм", type: "booster",
-    description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 320,
+    description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 320, stars_price: 12,
     effect: "double_mass", durationMs: 8000
   }),
   Object.freeze({
     id: "shield_pulse", name: "Фазовий щит", type: "booster",
-    description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 260,
+    description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 260, stars_price: 12,
     effect: "shield", durationMs: 6000
   }),
   Object.freeze({
     id: "absorb_lens", name: "Лінза поглинання", type: "booster",
-    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280,
+    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280, stars_price: 12,
     effect: "absorb_radius", durationMs: 7000
   }),
   Object.freeze({
@@ -233,19 +233,11 @@ export const QUEST_CONFIG = Object.freeze({
   dailyQuests: Object.freeze([
     Object.freeze({
       id: "scavenger",
-      name: "Планктонний збір",
+      name: "Збір частинок",
       description: "Збери 20 частинок за день.",
       stat: "pellets_collected",
       target: 20,
       rewardGold: 25
-    }),
-    Object.freeze({
-      id: "growth",
-      name: "Нарощування маси",
-      description: "Набери 5 одиниць маси за день.",
-      stat: "mass_gained",
-      target: 5,
-      rewardGold: 30
     }),
     Object.freeze({
       id: "predator",

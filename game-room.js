@@ -1117,7 +1117,7 @@ export class GameRoom {
             const storedPelletMass = Number(pellet.mass);
             const pelletMass = Number.isFinite(storedPelletMass) && storedPelletMass > 0
               ? storedPelletMass
-              : 0.16;
+              : 0.22;
             const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
               : 1;
@@ -1573,7 +1573,7 @@ export class GameRoom {
     return pelletsChanged;
   }
 
-  queuePelletRewards(player, count, massGained = count * 0.16) {
+  queuePelletRewards(player, count, massGained = count * 0.22) {
     const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
     const actualMassGained = Math.max(0, Number(massGained) || 0);
     if (!player?.id || (pelletsCollected <= 0 && actualMassGained <= 0)) return;

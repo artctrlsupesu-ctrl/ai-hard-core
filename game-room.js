@@ -587,8 +587,8 @@ export class GameRoom {
           )
         `).bind(userId, statDate, userId, String(event.id), claimToken)
       ]);
-      if (Number(results?.[0]?.meta?.changes) !== 1 ||
-          Number(results?.[1]?.meta?.changes) !== 1 ||
+      if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
+      if (Number(results?.[1]?.meta?.changes) !== 1 ||
           Number(results?.[3]?.meta?.changes) !== 1) return null;
       const profile = await db.prepare(`
         SELECT display_name, xp, coins, pellets_collected, mass_gained
@@ -601,10 +601,58 @@ export class GameRoom {
     }
   }
 
+  async retryPendingArenaEventRewards(now = Date.now()) {
+    const pending = await this.ctx.storage.get("pending_arena_event_rewards");
+    if (!Array.isArray(pending) || !pending.length) return 0;
+    const remaining = [];
+    let completed = 0;
+    for (const entry of pending) {
+      if (!entry?.participant?.id || !entry.event?.id) continue;
+      if (Number(entry.next_attempt_at) > now) {
+        remaining.push(entry);
+        continue;
+      }
+      const result = await this.recordArenaEventReward(entry.participant, entry.event);
+      if (result) {
+        completed++;
+        continue;
+      }
+      const attempts = Math.min(10, (Number(entry.attempts) || 0) + 1);
+      const delay = Math.min(300_000, 15_000 * (2 ** Math.min(4, attempts - 1)));
+      remaining.push({ ...entry, attempts, next_attempt_at: now + delay });
+    }
+    await this.ctx.storage.put("pending_arena_event_rewards", remaining);
+    return completed;
+  }
+
   async completeArenaEvent(event, now = Date.now()) {
     const participants = [...this.arenaEventParticipants.values()];
+    const storedPending = await this.ctx.storage.get("pending_arena_event_rewards");
+    const queue = new Map((Array.isArray(storedPending) ? storedPending : []).map(entry => [
+      String(entry.event?.id || "") + ":" + String(entry.participant?.id || ""),
+      entry
+    ]));
+    for (const participant of participants) {
+      const key = String(event.id) + ":" + String(participant.id);
+      if (!queue.has(key)) queue.set(key, {
+        event,
+        participant,
+        attempts: 0,
+        next_attempt_at: now
+      });
+    }
+    // Persist the reward worklist before D1 writes; event completion must not discard unpaid claims.
+    await this.ctx.storage.put("pending_arena_event_rewards", [...queue.values()]);
     for (const participant of participants) {
       const result = await this.recordArenaEventReward(participant, event);
+      const key = String(event.id) + ":" + String(participant.id);
+      if (result) queue.delete(key);
+      else {
+        const entry = queue.get(key);
+        const attempts = Math.min(10, (Number(entry?.attempts) || 0) + 1);
+        const delay = Math.min(300_000, 15_000 * (2 ** Math.min(4, attempts - 1)));
+        queue.set(key, { ...entry, attempts, next_attempt_at: now + delay });
+      }
       const participantId = String(participant.id);
       const socket = this.ctx.getWebSockets().find(candidate => {
         try { return String(candidate.deserializeAttachment()?.id) === participantId; }
@@ -648,11 +696,13 @@ export class GameRoom {
             event_type: event.type,
             reward: result?.reward || null,
             profile: result?.profile || null,
+            reward_pending: !result,
             completed_at: now
           }));
         } catch {}
       }
     }
+    await this.ctx.storage.put("pending_arena_event_rewards", [...queue.values()]);
     this.arenaEventParticipants.clear();
     await this.ctx.storage.put("arena_event_participants", []);
   }
@@ -687,6 +737,7 @@ export class GameRoom {
       return;
     }
     await this.retryPendingRoundRewards(now);
+    await this.retryPendingArenaEventRewards(now);
 
     const roundStartedAt = await this.ctx.storage.get("round_started_at");
     this.roundStartedAt = Number.isFinite(roundStartedAt) ? roundStartedAt : null;

@@ -10,6 +10,17 @@
   "ai": {
     "binding": "Imperator"
   },
+  "previews": {
+    "ai": {
+      "binding": "Imperator"
+    },
+    "d1_databases": [
+      {
+        "binding": "Allcore_Baza_dannih",
+        "database_id": "a9fdd9c9-d3fc-480e-ae1d-45ed287ad2aa"
+      }
+    ]
+  },
   "d1_databases": [
     {
       "binding": "Allcore_Baza_dannih",

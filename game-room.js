@@ -1547,8 +1547,12 @@ export class GameRoom {
     if (player.leaving === true) {
       await this.ctx.storage.delete("player_state:" + player.id);
     } else {
-      try { await this.persistPlayerState(player, now); }
-      catch (error) { console.error("Disconnect state save failed:", error); }
+      try {
+        await this.trackRoundParticipant(player, now, true);
+        await this.persistPlayerState(player, now);
+      } catch (error) {
+        console.error("Disconnect state save failed:", error);
+      }
     }
     player.removed = true;
     socket.serializeAttachment(player);

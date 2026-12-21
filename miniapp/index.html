@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#030610" id="appThemeColor">
 <title>ASTERION — Жива арена</title>
-<!-- Release v1.0.013: configurable MOBA ability slots and responsive HUD editor -->
+<!-- Release v1.0.014: compact controls, typography and responsive HUD spacing -->
 <!-- Release validation: Arena-first startup, five-tab navigation, and one-time tutorial -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
 <style>
@@ -280,6 +280,52 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 .nav-more[hidden]{display:none!important}
 .nav-more-grid button[hidden]{display:none!important}
 @media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(760px,calc(100% - 32px));transform:translateX(-50%)}}
+</style>
+
+<style>
+/* v1.0.014 — compact, less crowded gameplay HUD */
+.gamehud{gap:7px}
+.hudbox{padding:7px 9px;font-size:11px;border-radius:10px}
+.boostmeter{top:48px;width:min(154px,42vw);padding:7px 8px}
+.boostmeter-head{font-size:8px;letter-spacing:.07em}
+.boostmeter-track{height:5px;margin-top:5px}
+#minimap{top:48px;width:100px;height:70px}
+.joystick{left:18px;width:116px;height:116px}
+.joystick:after{width:74px;height:74px}
+.joystick-knob{width:48px;height:48px}
+.joystick-label{font-size:8px;bottom:-17px}
+.gamebuttons{right:13px;grid-template-columns:repeat(3,52px);gap:6px}
+.gamebuttons button{width:52px;height:52px;border-radius:15px;font-size:17px;gap:2px}
+.gamebuttons button small{font-size:6.5px;letter-spacing:.01em}
+.roundclock{padding:6px 9px;font-size:10px}
+.tutorial-battle-tip{width:min(90vw,340px);padding:8px 10px;font-size:9px}
+.game-settings-toggle{padding:8px 11px;font-size:10px}
+#globalNav.bottomnav{gap:3px;padding:6px}
+#globalNav.bottomnav button{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px;gap:2px}
+#globalNav.bottomnav button span{font-size:15px}
+@media(max-width:380px){
+ .gamebuttons{right:9px;grid-template-columns:repeat(3,48px);gap:5px}
+ .gamebuttons button{width:48px;height:48px;font-size:16px}
+ .joystick{left:13px;width:108px;height:108px}
+ .joystick:after{width:68px;height:68px}
+ .joystick-knob{width:44px;height:44px}
+ .hudbox{padding:6px 7px;font-size:10px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .gamebuttons{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,46px);gap:5px}
+ .gamebuttons button{width:46px;height:46px;border-radius:13px;font-size:15px}
+ .gamebuttons button small{font-size:6px}
+ .joystick{left:14px;bottom:calc(12px + env(safe-area-inset-bottom));width:100px;height:100px}
+ .joystick:after{width:64px;height:64px}
+ .joystick-knob{width:42px;height:42px}
+ .gamehud{left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));gap:5px}
+ .gamehud{padding-left:92px}
+ .hudbox{padding:5px 7px;font-size:9px}
+ .boostmeter{top:42px}
+ #minimap{top:42px;width:84px;height:58px}
+ .roundclock{top:calc(54px + env(safe-area-inset-top));font-size:9px;padding:5px 7px}
+ .tutorial-battle-tip{top:calc(80px + env(safe-area-inset-top));max-width:300px;font-size:8px;padding:6px 8px}
+}
 </style>
 </head>
 <body>

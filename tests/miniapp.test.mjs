@@ -354,3 +354,12 @@ test("guest identity storage gracefully falls back when browser storage is unava
   assert.match(source, /let deviceKey=readLocal\('void_guest_device_key'\)/);
   assert.match(source, /writeLocal\('void_guest_device_key',deviceKey\)/);
 });
+
+
+test("Asterion retries a failed initial multiplayer handshake and clears pending state on exit", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /connectionPending=false/);
+  assert.match(source, /gameOn\\|\\|multiplayer\\|\\|reconnectInProgress\\|\\|connectionPending/);
+  assert.match(source, /if\\(!userExit\\&\\&!roundEnded\\)scheduleReconnect\\(\\)/);
+  assert.match(source, /function stopGame\\(\\)\\{userExit=true;reconnectInProgress=false;connectionPending=false/);
+});

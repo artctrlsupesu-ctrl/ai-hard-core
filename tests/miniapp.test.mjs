@@ -22,6 +22,7 @@ test("Asterion presents elimination stats and waits for explicit continue or exi
   assert.ok(html.includes('id="eliminatedExit"'));
   assert.ok(source.includes("data.type==='player_eliminated'"));
   assert.ok(source.includes("JSON.stringify({type:'respawn'})"));
+  assert.ok(source.includes("summary.round_time_ms"));
   assert.ok(source.includes("summary.survival_ms"));
   assert.ok(source.includes("summary.xp_estimate"));
 });

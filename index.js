@@ -3290,7 +3290,7 @@ function detectFileMetadata(bytes,fileName,options={}) {
 // --------------------------------------------------
 
 async function migrateTwoCurrencyEconomy(db) {
-  await migrateTwoCurrencyEconomy(db);
+  await db.prepare("DROP TABLE IF EXISTS VoidPlayerResources").run();
   for (const [table, column] of [
     ["VoidPlayerProfiles", "mass_gained"],
     ["VoidDailyStats", "mass_gained"],

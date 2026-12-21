@@ -393,7 +393,7 @@ async function connectMultiplayer(asGuest=false,isReconnect=false){
    }
    endpoint='/game/guest-ticket';payload={room,device_key:deviceKey};
   }
-  const response=await fetch(API_BASE+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const ticketController=new AbortController(),ticketRequestTimer=setTimeout(()=>ticketController.abort(),10000);let response;try{response=await fetch(API_BASE+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:ticketController.signal});}finally{clearTimeout(ticketRequestTimer);}
   const ticketData=await response.json();if(!response.ok||!ticketData.ticket)throw new Error(ticketData.error||'Не вдалося отримати квиток до кімнати.');
   if(userExit)return;
   const wsUrl=API_BASE.replace(/^http/,'ws')+'/game/room-connect?room='+encodeURIComponent(room)+'&ticket='+encodeURIComponent(ticketData.ticket);
@@ -427,7 +427,7 @@ async function connectMultiplayer(asGuest=false,isReconnect=false){
    if(shouldReconnect){status.textContent='ЗВ’ЯЗОК ВТРАЧЕНО. ГОТУЮ ВІДНОВЛЕННЯ...';scheduleReconnect();}
    else{if(!roundEnded&&!userExit){$('#gameMode').hidden=false;status.textContent='З’ЄДНАННЯ ВТРАТЕНО. СПРОБУЙ ЩЕ РАЗ.';}updateGlobalNav();}
   };
- }catch(error){status.textContent=String(error.message||error).slice(0,160);if(!userExit&&!roundEnded)scheduleReconnect();}
+ }catch(error){status.textContent=error?.name==='AbortError'?'СЕРВЕР НЕ ВІДПОВІВ ВЧАСНО. ПОВТОРЮЮ ПІДКЛЮЧЕННЯ...':String(error.message||error).slice(0,160);if(!userExit&&!roundEnded)scheduleReconnect();}
  finally{if(!reconnectInProgress){$('#multiStart').disabled=false;$('#guestStart').disabled=false;}}
 }
 

@@ -771,7 +771,7 @@ test("final round result sends the pilot rank, stats, currency and resource rewa
   assert.equal(sent[0].rank, 1);
   assert.equal(sent[0].total_players, 1);
   assert.deepEqual(sent[0].reward, { xp: 14, coins: 25 });
-  assert.deepEqual(sent[0].resource_reward, { biomass: 1, alloy: 0, energy: 2 });
+  assert.deepEqual(sent[0].resource_reward, { biomass: 1, alloy: 2, energy: 2 });
   assert.equal(sent[0].stats.pellets_collected, 20);
 });
 

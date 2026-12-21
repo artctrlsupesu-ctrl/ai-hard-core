@@ -436,26 +436,58 @@ export class GameRoom {
           CREATE TABLE IF NOT EXISTS VoidPlayerEventClaims (
             user_id TEXT NOT NULL,
             event_id TEXT NOT NULL,
+            claim_token TEXT NOT NULL DEFAULT '',
             claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY(user_id, event_id)
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidDailyRoundStats (
+            user_id TEXT NOT NULL,
+            stat_date TEXT NOT NULL,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            events_survived INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY(user_id, stat_date)
           )
         `).run();
         this.arenaRewardTablesReady = true;
       }
       await ensureNewPlayerEconomy(db, userId, player.name);
+      const claimToken = crypto.randomUUID();
+      const statDate = getKyivDateKey();
       const results = await db.batch([
         db.prepare(`
-          INSERT OR IGNORE INTO VoidPlayerEventClaims (user_id, event_id)
-          VALUES (?, ?)
-        `).bind(userId, String(event.id)),
+          INSERT OR IGNORE INTO VoidPlayerEventClaims (user_id, event_id, claim_token)
+          VALUES (?, ?, ?)
+        `).bind(userId, String(event.id), claimToken),
         db.prepare(`
           UPDATE VoidPlayerProfiles
           SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
-          WHERE user_id = ? AND changes() = 1
-        `).bind(String(player.name || "Pilot"), reward.xp, reward.coins, userId)
+          WHERE user_id = ? AND EXISTS (
+            SELECT 1 FROM VoidPlayerEventClaims
+            WHERE user_id = ? AND event_id = ? AND claim_token = ?
+          )
+        `).bind(String(player.name || "Pilot"), reward.xp, reward.coins, userId, userId, String(event.id), claimToken),
+        db.prepare(`
+          INSERT OR IGNORE INTO VoidDailyRoundStats (user_id, stat_date)
+          SELECT ?, ? WHERE EXISTS (
+            SELECT 1 FROM VoidPlayerEventClaims
+            WHERE user_id = ? AND event_id = ? AND claim_token = ?
+          )
+        `).bind(userId, statDate, userId, String(event.id), claimToken),
+        db.prepare(`
+          UPDATE VoidDailyRoundStats
+          SET events_survived = events_survived + 1
+          WHERE user_id = ? AND stat_date = ? AND EXISTS (
+            SELECT 1 FROM VoidPlayerEventClaims
+            WHERE user_id = ? AND event_id = ? AND claim_token = ?
+          )
+        `).bind(userId, statDate, userId, String(event.id), claimToken)
       ]);
       if (Number(results?.[0]?.meta?.changes) !== 1 ||
-          Number(results?.[1]?.meta?.changes) !== 1) return null;
+          Number(results?.[1]?.meta?.changes) !== 1 ||
+          Number(results?.[3]?.meta?.changes) !== 1) return null;
       const profile = await db.prepare(`
         SELECT display_name, xp, coins, pellets_collected, mass_gained
         FROM VoidPlayerProfiles WHERE user_id = ?
@@ -475,12 +507,18 @@ export class GameRoom {
         try { return String(candidate.deserializeAttachment()?.id) === String(participant.id); }
         catch { return false; }
       });
+      const roundParticipant = this.roundParticipants.get(String(participant.id));
+      if (roundParticipant) {
+        roundParticipant.events_survived = (Number(roundParticipant.events_survived) || 0) + 1;
+      }
       if (socket) {
         try {
           const connectedPlayer = socket.deserializeAttachment();
           if (connectedPlayer) {
             connectedPlayer.arena_events_survived = (Number(connectedPlayer.arena_events_survived) || 0) + 1;
+            connectedPlayer.round_events_survived = (Number(connectedPlayer.round_events_survived) || 0) + 1;
             socket.serializeAttachment(connectedPlayer);
+            await this.trackRoundParticipant(connectedPlayer, now, true);
           }
           socket.send(JSON.stringify({
             type: "arena_event_reward",

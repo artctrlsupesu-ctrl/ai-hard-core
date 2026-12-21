@@ -36,6 +36,8 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - The first event is scheduled 18–26 seconds after a round begins; later events are scheduled 28–42 seconds after the previous event ends. Each event lasts up to 20 seconds.
 - Gravity anomaly applies a bounded pull toward a 250-unit zone. Double energy doubles the mass gained from normal pellets; ejected mass is not multiplied. Space darkness applies a client-side visibility vignette. Meteor shower warns about three impact zones and can damage each player at most once per meteor without reducing a starter cell below 10 mass. Hunter pursues nearby pilots; a sufficiently large cell can defeat it.
 - Event participation is tracked in Durable Object storage. Completion awards 5 XP and 10 coins to participants; defeating the hunter awards 15 XP and 30 coins. A unique `VoidPlayerEventClaims` key prevents duplicate claims. Legacy `Void*` D1 table names remain unchanged for data compatibility.
+- Cosmetic equipment is split into independent `skin`, `trail`, `absorb_effect`, and `profile_frame` slots. Equip operations clear only the matching item type. Server-side allowlists map item IDs to fixed colors; clients cannot supply CSS or arbitrary color values.
+- Trails use at most eight client-side position samples per player and are disabled at minimum graphics quality. Absorption bursts are short-lived visual-only effects derived from server-generated PvP events. Profile frames are rendered only from two fixed frame IDs in public profiles.
 - These are ASTERION's initial balance constants, not claims about the reference game's source formulas.
 
 ## Next mechanics stages

@@ -193,6 +193,27 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
   assert.match(source, /async function claimDailyReward/);
 });
 
+
+test("v1.0.011 themes cover every interface surface, including the live arena controls", () => {
+  assert.match(html, /Release v1\.0\.011: complete five-theme coverage/);
+  assert.match(html, /id="asterion-complete-theme-system"/);
+  for (const selector of [
+    ".glass", ".panel", ".field", ".action", ".back", ".gameitem", ".worker",
+    "#globalNav.bottomnav", ".nav-more", ".nav-more-grid button", ".gamehud .hudbox",
+    ".boostmeter", "#minimap", ".roundclock", ".joystick", ".joystick-knob",
+    ".gamebuttons button", "#gameSettingsToggle", ".round-end", ".tutorial-guide", "#startupError"
+  ]) {
+    assert.ok(html.includes(selector), "Theme system is missing coverage for " + selector);
+  }
+  for (const theme of ["cosmos","imperium","neon","ocean","minimal"]) {
+    assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
+  }
+  assert.match(html, /function applyInterfaceTheme\(theme\)/);
+  assert.match(html, /setHeaderColor/);
+  assert.match(html, /setBackgroundColor/);
+  assert.match(html, /writeLocal\('void_interface_theme',selected\)/);
+});
+
 test("each Asterion interface theme has its own typography and navigation treatment", () => {
   for (const theme of ["cosmos","imperium","neon","ocean","minimal"]) {
     assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));

@@ -40,3 +40,11 @@ test("invalid or expired snapshots cannot restore player identity or state", () 
   assert.equal(isRecoverablePlayerState({ id: "x", saved_at: 1 }, 1, 2), false);
   assert.equal(isRecoverablePlayerState({ id: "x", saved_at: 5000, round_started_at: 1 }, 1, 2), false);
 });
+
+test("recovery snapshots must belong to the Telegram identity requesting the restore", () => {
+  const snapshot = createRecoverablePlayerState({
+    id: "owner-123", x: 10, y: 20, mass: 10, cells: []
+  }, 5000, 10000);
+  assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "owner-123"), true);
+  assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "attacker-456"), false);
+});

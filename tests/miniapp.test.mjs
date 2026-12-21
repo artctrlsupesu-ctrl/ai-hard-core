@@ -597,6 +597,19 @@ test("Telegram expands before gameplay while preserving native close and minimiz
  assert.match(source,/safeTelegramCall\('expand'\)/);
 });
 
+test("v1.0.015 home menu follows the supplied clean Agar-style layout in landscape and portrait",()=>{
+ assert.match(html,/Release v1\.0\.015: Agar-style simple responsive home menu/);
+ assert.match(html,/<section id="home" class="screen home-screen">/);
+ for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/class="home-main-actions"/);
+ assert.match(html,/class="home-play" data-go="game"/);
+ assert.match(html,/class="home-other" data-go="profile"/);
+ for(const target of ["shop","boosters","quests","inventory","settings","profile"])assert.match(html,new RegExp('data-go="'+target+'"'));
+ assert.match(html,/\.home-main-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(html,/@media\(max-width:600px\),\(orientation:portrait\)/);
+ assert.match(html,/\.home-main-actions\{grid-template-columns:1fr/);
+ assert.match(html,/nav\.hidden=!!gameOn\|\|active==='home'/);
+});
 test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
  assert.match(html,/Release v1.0.014: compact controls, typography and responsive HUD spacing/);
  assert.match(html,/#globalNav\.bottomnav button\{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px/);

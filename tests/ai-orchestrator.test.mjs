@@ -296,22 +296,26 @@ test("runAI rejects a fallback chain larger than the bounded provider limit", as
     throw new Error("No fallback call expected.");
   };
   try {
-    const entries = [1, 2, 3].map(index => ({
-      id: "provider-" + index,
-      api_key_binding: "PROVIDER_" + index + "_KEY",
-      base_url: "https://provider" + index + ".example/v1",
-      model: "model-" + index,
-      priority: index
-    }));
+    const entries = Array.from({ length: 9 }, (_, offset) => {
+      const index = offset + 1;
+      return {
+        id: "provider-" + index,
+        api_key_binding: "PROVIDER_" + index + "_KEY",
+        base_url: "https://provider" + index + ".example/v1",
+        model: "model-" + index,
+        priority: index
+      };
+    });
     await assert.rejects(
       runAI({
         Imperator: { async run() { throw new Error("Primary unavailable."); } },
-        PROVIDER_1_KEY: "one",
-        PROVIDER_2_KEY: "two",
-        PROVIDER_3_KEY: "three",
+        ...Object.fromEntries(entries.map((entry, index) => [
+          entry.api_key_binding,
+          "test-key-" + (index + 1)
+        ])),
         AI_FALLBACK_PROVIDERS_JSON: JSON.stringify(entries)
       }, "@cf/test/model", { messages: [] }),
-      /must contain one or two entries/
+      /must contain one to eight entries/
     );
     assert.equal(fallbackCalls, 0);
   } finally {

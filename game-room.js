@@ -1824,6 +1824,7 @@ export class GameRoom {
             PRIMARY KEY(user_id, stat_date)
           )
         `).run();
+        this.dailyStatsTableReady = true;
         const playerDisplayName = safeName(identity.name) || "Pilot";
         await ensureNewPlayerEconomy(db, userId, playerDisplayName);
         this.profileTableReady = true;

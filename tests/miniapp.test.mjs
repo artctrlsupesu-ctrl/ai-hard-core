@@ -46,9 +46,9 @@ test("Splash transition opens the Arena first and starts the tutorial only once"
   assert.match(html, /<section id="loading" class="screen active">/);
   assert.match(html, /<section id="game" class="screen">/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /setTimeout\\(\\(\\)=>\\{show\\(['"]game['"]\\);if\\(!readLocal\\(['"]void_tutorial_seen['"]\\)\\)beginTutorial\\(\\);\\},2450\\)/);
-  assert.match(source, /function beginTutorial\\(\\)/);
-  assert.match(source, /writeLocal\\(['"]void_tutorial_seen['"],['"]1['"]\\)/);
+  assert.ok(source.includes("setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450)"));
+  assert.ok(source.includes("function beginTutorial()"));
+  assert.ok(source.includes("writeLocal('void_tutorial_seen','1')"));
 });
 
 test("New-player academy includes a full menu tour, guided practice, controls and completion reward", () => {
@@ -183,7 +183,7 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
     assert.match(more, new RegExp('data-group="' + group + '"'));
   }
   assert.match(html, /id="navMoreClose"/);
-  const source = scriptBlocks.map(([, , block]) => block).join("\\\\n");
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function updateGlobalNav/);
   assert.match(source, /navMorePanel/);
   assert.match(source, /async function loadQuests/);

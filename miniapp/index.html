@@ -43,9 +43,9 @@
 #startupError[hidden]{display:none!important}#startupError{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#102b4d,#02040b 72%);text-align:center}#startupError .glass{width:min(100%,420px);padding:26px}#startupError h2{margin:12px 0;color:#eaf5ff;letter-spacing:.08em}#startupError p{color:#9cb4d4;font-size:13px;line-height:1.55;overflow-wrap:anywhere}#startupRetry{width:100%;margin-top:12px;border:0;border-radius:12px;padding:14px;background:linear-gradient(100deg,#2465a6,#327fb1);font-weight:800;letter-spacing:.08em;color:white}
 </style>
 <nav id="globalNav" class="bottomnav" aria-label="Головна навігація">
- <button data-go="game" aria-label="Арена"><span>◉</span><b>АРЕНА</b></button>
  <button data-menu="development" aria-expanded="false"><span>✦</span><b>РОЗВИТОК</b></button>
  <button data-menu="missions" aria-expanded="false"><span>☷</span><b>МІСІЇ</b></button>
+ <button data-go="game" aria-label="Арена"><span>◉</span><b>АРЕНА</b></button>
  <button data-menu="community" aria-expanded="false"><span>♜</span><b>СПІЛЬНОТА</b></button>
  <button data-menu="profile" aria-expanded="false"><span>●</span><b>ПРОФІЛЬ</b></button>
 </nav>
@@ -267,6 +267,10 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 #globalNav.bottomnav button{min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border:1px solid transparent;border-radius:11px;background:transparent;color:#b9d9ee;font:800 9px/1.1 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}
 #globalNav.bottomnav button span{font-size:19px;line-height:1.1}
 #globalNav.bottomnav button b{font-size:8px;letter-spacing:.02em}
+#globalNav.bottomnav button[data-go="game"]{min-height:64px;margin-top:-10px;align-self:center;border:1px solid #8de8ffbb;border-radius:15px;background:linear-gradient(155deg,#236b91,#12375d 70%);color:#fff;box-shadow:0 0 22px #55dfff44,inset 0 0 16px #8ceaff22;transform:scale(1.04)}
+#globalNav.bottomnav button[data-go="game"] span{font-size:27px;line-height:1}
+#globalNav.bottomnav button[data-go="game"] b{font-size:10px;letter-spacing:.08em}
+#globalNav.bottomnav button[data-go="game"].active{background:linear-gradient(155deg,#318db5,#164875);box-shadow:0 0 26px #55dfff66,inset 0 0 18px #b4f5ff33}
 #globalNav.bottomnav button.active{border-color:#72d9ff88;background:linear-gradient(145deg,#173d5b,#0b1d35);color:#fff;box-shadow:inset 0 0 14px #55d9ff18}
 .nav-more{position:fixed;z-index:260;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));width:auto;max-width:740px;margin:0 auto;padding:15px;border:1px solid #72cfff66;border-radius:20px;background:rgba(5,14,30,.98);box-shadow:0 18px 60px #000b;backdrop-filter:blur(20px)}
 .nav-more[hidden]{display:none!important}
@@ -343,7 +347,7 @@ let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
 function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',!$('#navMorePanel')?.hidden&&button.dataset.menu===$('#navMorePanel')?.dataset.group));const more=$('#navMorePanel');if(more&&gameOn){more.hidden=true;more.dataset.group='';more.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
- {screen:'home',title:'ГОЛОВНЕ МЕНЮ',text:'Це стартовий екран. Звідси відкривається арена та всі розділи ASTERION.'},
+ {screen:'game',title:'АРЕНА',text:'Це головний екран ASTERION. Тут обирається сектор і запускається матч. Натисни «Далі», щоб познайомитися з іншими можливостями.'},
  {screen:'shop',title:'МАГАЗИН',text:'Тут купуються бустери й косметика за золото. Перед покупкою перевіряй ціну та опис ефекту.'},
  {screen:'boosters',title:'БУСТЕРИ',text:'Тут видно активні підсилення та предмети, які можна використати під час матчу.'},
  {screen:'inventory',title:'ІНВЕНТАР',text:'Твоє золото, ресурси та придбані предмети. Новий пілот отримує стартовий запас.'},
@@ -359,7 +363,7 @@ const tutorialSteps=[
 let tutorialStep=0;
 function renderTutorialStep(){const step=tutorialSteps[tutorialStep];show(step.screen);$('#tutorialProgress').textContent='ЕКСКУРСІЯ · '+(tutorialStep+1)+' / '+tutorialSteps.length;$('#tutorialTitle').textContent=step.title;$('#tutorialText').textContent=step.text;$('#tutorialNext').textContent=tutorialStep===tutorialSteps.length-1?'ДО ТРЕНУВАННЯ →':'ДАЛІ →';$('#tutorialGuide').hidden=false;}
 function beginTutorial(){tutorialStep=0;tutorialMode=false;tutorialRewardDone=false;renderTutorialStep();}
-function endTutorialTour(){writeLocal('void_tutorial_seen','1');$('#tutorialGuide').hidden=true;show('home');}
+function endTutorialTour(){writeLocal('void_tutorial_seen','1');$('#tutorialGuide').hidden=true;show('game');}
 async function startTutorialMatch(){writeLocal('void_tutorial_seen','1');$('#tutorialGuide').hidden=true;tutorialMode=true;tutorialRewardDone=false;show('game');$('#gameStatus').textContent='НАВЧАЛЬНИЙ МАТЧ · ТРЕНУВАННЯ ПРОТИ AI';if(tg?.initData){try{const r=await fetch(API_BASE+'/game/tutorial/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося підготувати навчальний бустер.');}catch(e){$('#gameStatus').textContent='ТРЕНУВАННЯ · БУСТЕР НЕ ПІДГОТОВЛЕНО: '+e.message;}}connectMultiplayer(!tg?.initData);}
 async function completeTutorialReward(){
  if(!tutorialMode||tutorialRewardBusy||tutorialRewardDone)return;
@@ -398,7 +402,7 @@ document.addEventListener('keyup',e=>{gameKeys.delete(e.code);if(e.code==='Shift
 window.addEventListener('blur',clearGameKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameKeys();});
 $('#imperatorSettingsToggle').onclick=()=>{$('#imperatorPrefs').hidden=!$('#imperatorPrefs').hidden;};
-setTimeout(()=>show('home'),2450);if(!readLocal('void_tutorial_seen'))setTimeout(beginTutorial,2550);
+setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450);
 let gameAdminAccess=false,gameAdminPermissions=[];
  async function revealImperatorForOwner(){
   const entry=$('#imperatorEntry'),adminEntry=$('#gameAdminEntry');

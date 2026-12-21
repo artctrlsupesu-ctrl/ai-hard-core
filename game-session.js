@@ -61,6 +61,7 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     mass: Math.max(0, Number(player.mass) || 0),
     color: String(player.color || "#73dfff"),
     speed_boost_until: Number(player.speed_boost_until) || 0,
+    boost_energy: Math.max(0, Math.min(100, Number.isFinite(Number(player.boost_energy)) ? Number(player.boost_energy) : 100)),
     pellet_magnet_until: Number(player.pellet_magnet_until) || 0,
     eject_efficiency_until: Number(player.eject_efficiency_until) || 0,
     cells: Array.isArray(player.cells) ? player.cells.map(cell => ({

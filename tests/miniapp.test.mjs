@@ -189,7 +189,8 @@ test("VOID renders server-provided virus hazards in the game without a minimap",
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
   assert.match(source, /function drawVirus/);
-  assert.match(source, /for\(const v of viruses\)if\(isArenaPointVisible\(v\.x,v\.y,v\.r\)\)drawVirus/);\n  assert.doesNotMatch(html, /id="minimap"/);
+  assert.match(source, /for\(const v of viruses\)if\(isArenaPointVisible\(v\.x,v\.y,v\.r\)\)drawVirus/);
+  assert.doesNotMatch(html, /id="minimap"/);
 });
 
 

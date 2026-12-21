@@ -226,6 +226,14 @@ test("booster activation waits beyond the server sync throttle and cancels pendi
   assert.match(source, /clearTimeout\(boosterSyncTimer\);boosterSyncTimer=null/);
 });
 
+test("in-match booster buttons expose accessible labels and prevent duplicate activation taps", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /button\.setAttribute\('aria-label',String\(product\?\.name\|\|item\.item_id\)\+' · кількість '\+Number\(item\.quantity\)\)/);
+  assert.match(source, /const button=Array\.from\(document\.querySelectorAll\('\[data-game-activate\]'\)\)\.find/);
+  assert.match(source, /if\(button\)button\.disabled=true/);
+  assert.match(source, /if\(button\)button\.disabled=false/);
+});
+
 test("live round standings rank the top five players and safely mark the current pilot", () => {
   assert.match(html, /id="liveStandings"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

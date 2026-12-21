@@ -3165,3 +3165,19 @@ test("public health response reports fallback readiness without exposing configu
   });
   assert.doesNotMatch(JSON.stringify(body), /health-secret-must-not-leak|deputy-model/);
 });
+
+
+test("POST /game/daily-leaderboard requires Telegram authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/daily-leaderboard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({})
+    }),
+    {}
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.error, /Telegram authentication is not configured/i);
+});

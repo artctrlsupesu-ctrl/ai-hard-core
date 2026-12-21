@@ -231,3 +231,12 @@ test("Asterion provides global and daily leaderboards", () => {
   assert.match(source, /loadLeaderboard\('daily'\)/);
   assert.match(source, /round_stats/);
 });
+
+
+test("Asterion exposes privacy-safe public profiles from leaderboard entries", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(html, /id="publicProfile"/);
+  assert.match(source, /game\/public-profile/);
+  assert.match(source, /loadPublicProfile\(p\.user_id\)/);
+  assert.match(source, /Досягнення:/);
+});

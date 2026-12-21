@@ -282,3 +282,9 @@ test("Asterion changes arena backdrop by room and active event theme", () => {
   assert.match(source, /quality==='low'\?34/);
   assert.match(source, /ctx\.ellipse\(/);
 });
+
+
+test("Asterion tells players when an arena-event reward is queued for retry", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /data\.reward_pending\?'ПОДІЮ ЗАВЕРШЕНО · НАГОРОДА ОЧІКУЄ ЗАРАХУВАННЯ'/);
+});

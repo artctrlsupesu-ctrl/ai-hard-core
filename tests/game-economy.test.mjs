@@ -180,47 +180,40 @@ test("round resource rewards scale with measured play and stay capped", () => {
   }, true), { biomass: 8, alloy: 5, energy: 5 });
 });
 
-test("crafting consumes all required resources and adds one booster to inventory", async () => {
-  const calls = [];
+test("crafting debits every required resource and grants the item in one atomic batch", async () => {
+  let submitted;
   const db = {
-    prepare(sql) {
-      return { bind(...args) { return { sql, args, async run() { calls.push({ sql, args }); return { meta: { changes: 1 } }; } }; } };
-    },
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
     async batch(statements) {
-      calls.push({ batch: statements.map(item => ({ sql: item.sql, args: item.args })) });
-      return statements.map(() => ({ meta: { changes: 1 } }));
+      submitted = statements;
+      return [{ meta: { changes: 3 } }, { meta: { changes: 1 } }];
     }
   };
   const recipe = GAME_CRAFT_RECIPES.find(item => item.id === "craft_speed_boost");
   const result = await craftInventoryItem(db, "pilot-1", recipe);
   assert.deepEqual(result, { success: true, item_id: "boost_5m" });
-  assert.equal(calls.filter(item => item.sql?.includes("UPDATE VoidPlayerResources")).length, 0);
-  assert.equal(calls[0].batch.length, 3);
-  assert.match(calls[1].sql, /INSERT INTO VoidInventory/);
+  assert.equal(submitted.length, 2);
+  assert.ok(submitted[0].sql.includes("UPDATE VoidPlayerResources") && submitted[0].sql.includes("CASE resource_key"));
+  assert.ok(submitted[1].sql.includes("INSERT INTO VoidInventory") && submitted[1].sql.includes("WHERE changes() = 3"));
+  assert.equal(submitted[0].args.length, 14);
+  assert.deepEqual(submitted[1].args, ["pilot-1", "boost_5m", "booster"]);
 });
 
-test("failed crafting refunds every resource debit that succeeded", async () => {
-  const batches = [];
-  let batchCount = 0;
+test("failed crafting does not debit partial resources or grant an item", async () => {
+  let submitted;
   const db = {
-    prepare(sql) {
-      return { bind(...args) { return { sql, args, async run() { throw new Error("Inventory write should not run."); } }; } };
-    },
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
     async batch(statements) {
-      batches.push(statements);
-      batchCount++;
-      return batchCount === 1
-        ? [{ meta: { changes: 1 } }, { meta: { changes: 0 } }, { meta: { changes: 1 } }]
-        : statements.map(() => ({ meta: { changes: 1 } }));
+      submitted = statements;
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
     }
   };
   const result = await craftInventoryItem(db, "pilot-2", GAME_CRAFT_RECIPES[0]);
-  assert.equal(result.success, false);
-  assert.equal(result.error, "Not enough crafting resources.");
-  assert.equal(batches.length, 2);
-  assert.equal(batches[0].length, 3);
-  assert.equal(batches[1].length, 2);
-  assert.ok(batches[1].every(statement => statement.sql.includes("MIN(999, quantity + ?)")));
+  assert.deepEqual(result, { success: false, error: "Not enough crafting resources." });
+  assert.equal(submitted.length, 2);
+  assert.ok(submitted[0].sql.includes("AND quantity >= CASE resource_key"));
+  assert.ok(submitted[0].sql.includes("COUNT(*)"));
+  assert.ok(submitted[1].sql.includes("WHERE changes() = 3"));
 });
 
 test("crafting rejects malformed recipes before touching the database", async () => {

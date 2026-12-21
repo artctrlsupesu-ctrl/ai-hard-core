@@ -1204,7 +1204,8 @@ export class GameRoom {
             peak_mass: Math.max(10, Number(player.life_peak_mass) || 10),
             round_peak_mass: Math.max(10, Number(player.round_peak_mass) || 10),
             ...summaryStats,
-            xp_estimate: calculateRoundReward({
+            xp_estimate: summaryStats.pellets_collected + calculateRoundReward({
+              id: player.id,
               pellets_collected: summaryStats.pellets_collected,
               players_eaten: summaryStats.players_eaten,
               events_survived: summaryStats.events_survived

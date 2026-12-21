@@ -49,6 +49,24 @@ test("split does not recursively split newly created cells and respects the cell
   assert.equal(p.cells.length, GAMEPLAY_CONFIG.maxCellsPerPlayer);
 });
 
+test("manual and virus splits keep every fragment inside world bounds", async () => {
+  const world = { width: 2600, height: 1800 };
+  const edge = player("edge-split", 100, 2599, 1799);
+  splitPlayerCells(edge, 1, 1, 1000, GAMEPLAY_CONFIG, world);
+  assert.ok(edge.cells.every(cell => cell.x >= 0 && cell.x <= world.width));
+  assert.ok(edge.cells.every(cell => cell.y >= 0 && cell.y <= world.height));
+
+  const { splitCellByVirus } = await import("../game-simulation.js");
+  const virusEdge = player("edge-virus", 200, 2599, 1799);
+  splitCellByVirus(virusEdge, "edge-virus:0", {
+    id: 1, x: 2599, y: 1799, r: 34
+  }, 2000, GAMEPLAY_CONFIG, world);
+  assert.ok(virusEdge.cells.every(cell => cell.x >= 0 && cell.x <= world.width));
+  assert.ok(virusEdge.cells.every(cell => cell.y >= 0 && cell.y <= world.height));
+  assert.equal(edge.mass, 100);
+  assert.equal(virusEdge.mass, 200);
+});
+
 test("movement normalizes diagonal input and stale input stops the cell", () => {
   const p = player("p3", 10, 100, 100);
   ensurePlayerCells(p);

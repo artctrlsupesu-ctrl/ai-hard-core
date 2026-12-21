@@ -132,6 +132,30 @@ test("booster synchronization is rate-limited per player before querying D1", as
   room.stopSimulationLoop();
 });
 
+test("removed or leaving WebSocket sessions cannot mutate the live room", async () => {
+  const now = Date.now();
+  const removedPlayer = makePlayer("stale-removed", 80, 500, 500);
+  removedPlayer.removed = true;
+  const leavingPlayer = makePlayer("stale-leaving", 80, 700, 700);
+  leavingPlayer.leaving = true;
+  const { room, sockets, data } = createRoom([removedPlayer, leavingPlayer], now);
+  const beforePellets = structuredClone(data.get("pellets"));
+
+  await room.processWebSocketMessage(sockets[0], JSON.stringify({
+    type: "move", dx: 1, dy: 0, boost: true
+  }));
+  await room.processWebSocketMessage(sockets[1], JSON.stringify({
+    type: "eject", dx: 1, dy: 0
+  }));
+
+  assert.equal(sockets[0].attachment.input_dx, 0);
+  assert.equal(sockets[0].attachment.input_dy, 0);
+  assert.equal(sockets[1].attachment.mass, 80);
+  assert.deepEqual(data.get("pellets"), beforePellets);
+  assert.equal(room.simulationTimer, null);
+  room.stopSimulationLoop();
+});
+
 test("movement and action inputs reject missing or non-numeric direction vectors", async () => {
   const now = Date.now();
 

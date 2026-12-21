@@ -283,36 +283,6 @@ export async function runAI(env, model, options = {}) {
     primaryError = new Error("Primary Workers AI binding Imperator is unavailable.");
   }
 
-  // Keyless model failover within the same Cloudflare Workers AI free allocation.
-  const workersModelErrors = [];
-  if (env?.Imperator && typeof env.Imperator.run === "function") {
-    const modelAlternatives = [
-      "@cf/google/gemma-4-26b-a4b-it",
-      "@cf/nvidia/nemotron-3-120b-a12b"
-    ];
-    for (const alternativeModel of modelAlternatives) {
-      if (alternativeModel === model) continue;
-      try {
-        const result = await env.Imperator.run(alternativeModel, options);
-        if (!hasUsableResponse(result)) {
-          throw new Error("Workers AI model returned no usable response.");
-        }
-        await recordFailoverEvent(env, "success", {
-          from: "cloudflare_workers_ai",
-          to: "cloudflare_workers_ai",
-          model: alternativeModel,
-          outcome: "success",
-          providers_attempted: workersModelErrors.length + 2
-        });
-        return result;
-      } catch (error) {
-        workersModelErrors.push({
-          model: alternativeModel,
-          error: safeErrorMessage(error)
-        });
-      }
-    }
-  }
 
   let providers;
   try {
@@ -342,11 +312,7 @@ export async function runAI(env, model, options = {}) {
   }
 
   const startedAt = Date.now();
-  const providerErrors = workersModelErrors.map(item => ({
-    provider: "cloudflare_workers_ai",
-    model: item.model,
-    error: item.error
-  }));
+  const providerErrors = [];
   for (const config of providers) {
     try {
       const result = await callFallbackProvider(config, options);

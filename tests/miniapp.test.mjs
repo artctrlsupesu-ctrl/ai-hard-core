@@ -212,6 +212,8 @@ test("round completion shows server rank, match statistics and currency/resource
   assert.match(source, /data\.type==='round_reward_settled'/);
   assert.match(source, /data\.resource_reward/);
   assert.match(source, /result\.reward_pending/);
+  assert.match(source, /result\.already_claimed&&!reward/);
+  assert.match(source, /already_claimed:data\.already_claimed===true/);
   assert.match(source, /renderRoundResult\(lastRoundResult\)/);
   assert.match(source, /loadPlayerProfile\(\);loadEconomy\(\);gameOn=false/);
 });

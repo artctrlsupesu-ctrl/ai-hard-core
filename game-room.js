@@ -1301,7 +1301,7 @@ export class GameRoom {
       const override = await this.ctx.storage.get("admin_bots_override");
       this.adminBotsOverride = override === true ? true : override === false ? false : null;
     }
-    const bots = this.bots;
+    let bots = this.bots;
     const shouldRun = this.adminBotsOverride === true ||
       (this.adminBotsOverride !== false && realPlayerCount === 1);
     if (!shouldRun) {

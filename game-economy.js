@@ -244,7 +244,8 @@ export async function craftInventoryItem(db, userId, recipe, itemType = "booster
     ...ingredients.map(([key]) => key),
     ...ingredients.flatMap(([key, amount]) => [key, amount]),
     String(userId),
-    ...ingredients.map(([key]) => key)
+    ...ingredients.map(([key]) => key),
+    ...ingredients.flatMap(([key, amount]) => [key, amount])
   ];
   const results = await db.batch([
     db.prepare(`
@@ -255,7 +256,8 @@ export async function craftInventoryItem(db, userId, recipe, itemType = "booster
         AND resource_key IN (${keySql})
         AND quantity >= CASE resource_key ${caseSql} ELSE 0 END
         AND (SELECT COUNT(*) FROM VoidPlayerResources
-             WHERE user_id = ? AND resource_key IN (${keySql})) = ${ingredients.length}
+             WHERE user_id = ? AND resource_key IN (${keySql})
+               AND quantity >= CASE resource_key ${caseSql} ELSE 0 END) = ${ingredients.length}
     `).bind(...updateArgs),
     db.prepare(`
       INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)

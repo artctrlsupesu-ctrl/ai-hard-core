@@ -47,6 +47,16 @@ test("arena world expands by 800x600 at every 500 total player mass and persists
  room.stopSimulationLoop();second.stopSimulationLoop();
 });
 
+test("arena size responds to active pilot population as well as combined mass",async()=>{
+  const {room,data}=createRoom([makePlayer("human-pilot",10,500,500)]);
+  const bots=Array.from({length:24},(_,index)=>makePlayer("ai-"+(index+1),10,600+index*5,600));
+  const changed=await room.updateWorldBounds([...room.getPlayers(),...bots]);
+  assert.equal(changed,true);
+  assert.deepEqual(room.world,{width:6600,height:4800});
+  assert.equal(data.get("arena_world").mass_tier,5);
+  room.stopSimulationLoop();
+});
+
 test("arena expansion includes combined human and AI pilot mass",async()=>{
  const {room,data}=createRoom([makePlayer("human-pilot",240,500,500)]);
  const bot={...makePlayer("ai-pilot",260,900,900),is_bot:true};
@@ -507,8 +517,8 @@ test("two connected players resolve server-authoritative PvP in the same room ti
 
   const state = sockets[0].messages.find(message => message.type === "state");
   assert.equal(state.real_player_count, 2);
-  assert.equal(state.players.length, 5, "three AI pilots fill the room after one of two players is eliminated");
-  assert.equal(state.bot_count, 3);
+  assert.equal(state.players.length, 26, "24 AI pilots remain active alongside the two connected players");
+  assert.equal(state.bot_count, 24);
   assert.deepEqual(state.pvp_events.map(event => ({
     eater_id: event.eater_id,
     eaten_id: event.eaten_id,
@@ -680,7 +690,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(death.summary.players_eaten, 1);
   assert.equal(death.summary.xp_estimate, 30, "includes live pellet XP and the estimated round bonus");
   const eliminationState = sockets[0].messages.filter(message => message.type === "state").at(-1);
-  assert.equal(eliminationState.bot_count, 3, "bots return once only one human pilot remains alive");
+  assert.equal(eliminationState.bot_count, 24, "24 bots remain active after a pilot is eliminated");
   await room.simulationStep(now + 5000);
   assert.equal(sockets[1].attachment.eliminated, true, "elimination must not auto-respawn");
   await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "split", dx: 1, dy: 0 }));
@@ -693,7 +703,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(sockets[1].attachment.life_peak_mass, 10);
   assert.equal(sockets[1].messages.some(message => message.type === "respawn"), true);
   const respawnState = sockets[1].messages.filter(message => message.type === "state").at(-1);
-  assert.equal(respawnState.bot_count, 0, "automatic bots disappear immediately when two pilots are alive");
+  assert.equal(respawnState.bot_count, 24, "bots remain active when a second pilot respawns");
   room.stopSimulationLoop();
 });
 
@@ -875,15 +885,17 @@ test("an empty room starts a fresh round after the sixty-second recovery window"
   room.stopSimulationLoop();
 });
 
-test("AI bot policy counts living players rather than eliminated connected sockets", async () => {
+test("24 AI bots remain active regardless of the number of living human pilots", async () => {
   const alive = makePlayer("living-pilot", 30, 500, 500);
   const dead = makePlayer("eliminated-pilot", 0, 700, 700);
   dead.eliminated = true;
   dead.cells = [];
   const { room, sockets } = createRoom([alive, dead]);
   sockets[1].serializeAttachment(dead);
-  assert.equal((await room.getBots()).length, 3, "one living pilot receives AI opponents");
-  assert.equal((await room.getBots(2)).length, 0, "two living pilots disable automatic bots");
+  const bots = await room.getBots();
+  assert.equal(bots.length, 24);
+  assert.equal((await room.getBots(2)).length, 24);
+  assert.equal(new Set(bots.map(bot => bot.id)).size, 24);
   room.stopSimulationLoop();
 });
 
@@ -1483,6 +1495,20 @@ test("GameRoom ejects mass from the largest cell and keeps the player total sync
   assert.equal(after.cells.find(cell => cell.id.endsWith(":b")).mass, 20);
   assert.equal(after.mass, 45);
   assert.equal(after.mass, after.cells.reduce((sum, cell) => sum + cell.mass, 0));
+  room.stopSimulationLoop();
+});
+
+test("AI bots hunt weaker bots and evade stronger bots independently", async () => {
+  const now = 41_000;
+  const larger = { id: "ai-1", name: "HUNTER", x: 400, y: 400, mass: 100, color: "#8e91ff", is_bot: true, ai_style: "aggressive" };
+  const smaller = { id: "ai-2", name: "PREY", x: 520, y: 400, mass: 10, color: "#73dfff", is_bot: true, ai_style: "aggressive" };
+  const { room, data } = createRoom([], now, [{ id: 1, x: 2400, y: 1600, r: 3, mass: 1, color: "#73dfff" }]);
+  data.set("admin_bots_override", true);
+  data.set("ai_bots", [larger, smaller]);
+  room.bots = [larger, smaller];
+  await room.updateBots(now + 200);
+  assert.ok(larger.x > 400, "larger bot should pursue the weaker bot");
+  assert.ok(smaller.x < 520, "smaller bot should flee the stronger bot");
   room.stopSimulationLoop();
 });
 

@@ -27,7 +27,8 @@ const WORLD = { width: 2600, height: 1800 };
 
 const PELLET_COUNT = 200;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
-const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
+const BOT_COUNT = 24;
+const BOT_NAMES = Array.from({ length: BOT_COUNT }, (_, index) => `ASTERION-${String(index + 1).padStart(2, "0")}`);
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 
 export function getEquippedSkinColor(skinId, fallback = "#6be7ff") {
@@ -1304,10 +1305,12 @@ export class GameRoom {
         this.worldMassTier = 0;
       }
     }
-    const totalMass = players.filter(player => player && player.eliminated !== true)
-      .reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
-    const nextTier = Math.min(20, Math.floor(totalMass / 500));
-    if (nextTier <= this.worldMassTier) return false;
+    const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
+    const totalMass = activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
+    const massTier = Math.floor(totalMass / 500);
+    const populationTier = Math.floor(Math.max(0, activePlayers.length - 4) / 4);
+    const nextTier = Math.min(20, Math.max(massTier, populationTier));
+    if (nextTier === this.worldMassTier) return false;
     this.worldMassTier = nextTier;
     this.world.width = WORLD.width + nextTier * 800;
     this.world.height = WORLD.height + nextTier * 600;
@@ -1453,8 +1456,7 @@ export class GameRoom {
       this.adminBotsOverride = override === true ? true : override === false ? false : null;
     }
     let bots = this.bots;
-    const shouldRun = this.adminBotsOverride === true ||
-      (this.adminBotsOverride !== false && realPlayerCount === 1);
+    const shouldRun = this.adminBotsOverride !== false;
     if (!shouldRun) {
       if (bots.length) {
         this.bots = [];
@@ -1462,21 +1464,28 @@ export class GameRoom {
       }
       return this.bots;
     }
-    if (!bots.length) {
-      bots = BOT_NAMES.slice(0, 3).map((name, index) => ({
+    // Migrate older rooms from the previous 3-bot setup and keep exactly 24 active pilots.
+    bots = bots.slice(0, BOT_COUNT);
+    while (bots.length < BOT_COUNT) {
+      const index = bots.length;
+      const columns = 6;
+      const rows = Math.ceil(BOT_COUNT / columns);
+      const x = 180 + (index % columns) * (this.world.width - 360) / (columns - 1);
+      const y = 180 + Math.floor(index / columns) * (this.world.height - 360) / Math.max(1, rows - 1);
+      bots.push({
         id: "ai-" + (index + 1),
-        name,
-        x: 360 + index * 760,
-        y: 360 + (index % 2) * 900,
-        mass: 10 + index * 2,
+        name: BOT_NAMES[index],
+        x,
+        y,
+        mass: 10 + (index % 5),
         color: COLORS[(index + 1) % COLORS.length],
         is_bot: true,
         ai_style: ["cautious", "balanced", "aggressive"][index % 3],
         last_ai_update: 0
-      }));
-      this.bots = bots;
-      await this.ctx.storage.put("ai_bots", bots);
+      });
     }
+    this.bots = bots;
+    await this.ctx.storage.put("ai_bots", bots);
     return this.bots;
   }
 
@@ -1625,7 +1634,9 @@ export class GameRoom {
       let threatDistance = Infinity;
       let nearestPrey = null;
       let preyDistance = Infinity;
-      for (const player of realPlayers) {
+      // Every AI pilot treats every other AI pilot and every human pilot as prey or danger.
+      const opponents = [...realPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
+      for (const player of opponents) {
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells
           : [{ x: player.x, y: player.y, mass: player.mass }];
@@ -1669,7 +1680,7 @@ export class GameRoom {
       }
 
       const distance = Math.hypot(dx, dy) || 1;
-      const step = Math.min(distance, 10);
+      const step = Math.min(distance, 24);
       bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);
@@ -2156,7 +2167,7 @@ export class GameRoom {
     if (data.type === "admin_bots") {
       if (player.is_owner !== true) return;
       const enabled = data.enabled === true;
-      this.adminBotsOverride = enabled ? true : null;
+      this.adminBotsOverride = enabled;
       await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
       await this.syncBots(this.getAlivePlayers().length);
       return;

@@ -1867,18 +1867,37 @@ const IMPERATOR_SPECIALIST_TOOLS = [
       }
     }
   },
-  (() => {
-    const patchTool = IMPERATOR_TOOLS.find(tool => tool.name === "github_apply_patch");
-    return patchTool ? {
-      type: "function",
-      function: {
-        name: patchTool.name,
-        description: patchTool.description,
-        parameters: patchTool.parameters
+  {
+    type: "function",
+    function: {
+      name: "github_apply_patch",
+      description: "Створити вузький PR лише у межах ролі. Перед цим прочитай файл і використай точний SHA; PR не зливається автоматично.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          expected_sha: { type: "string" },
+          base_branch: { type: "string", enum: ["feat/asterion-live-arena", "feat/void-space-miniapp"] },
+          severity: { type: "string", enum: ["small", "medium"] },
+          replacements: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                old_string: { type: "string" },
+                new_string: { type: "string" }
+              },
+              required: ["old_string", "new_string"]
+            }
+          },
+          title: { type: "string" },
+          body: { type: "string" }
+        },
+        required: ["path", "expected_sha", "severity", "replacements", "title", "body"]
       }
-    } : null;
-  })()
-].filter(Boolean);
+    }
+  }
+];
 
 function specialistCanApplyPatch(agentName, args) {
   const branch = args?.base_branch || "feat/asterion-live-arena";
@@ -1914,7 +1933,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   for (let round = 0; round < maxRounds; round++) {
     const response = await runAI(env, resolveWorkersAIModel(model), {
       messages,
-      tools: allowWrites && filesReviewed.length
+      tools: allowWrites && toolCallsMade > 0
         ? IMPERATOR_SPECIALIST_TOOLS
         : IMPERATOR_SPECIALIST_TOOLS.filter(tool => tool.function.name !== "github_apply_patch"),
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",

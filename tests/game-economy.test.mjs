@@ -9,35 +9,25 @@ import {
   QUEST_CONFIG,
   getDailyQuestProgress,
   getKyivDateKey,
-  GAME_CRAFT_RECIPES,
-  calculateRoundResourceReward,
-  craftInventoryItem
 } from "../game-economy.js";
 
-test("new player economy starts with 3000 gold and no more than five common resources each", () => {
+test("new player testing balance is gold only; there are no crafting resources", () => {
   assert.equal(ECONOMY_CONFIG.startingGold, 3000);
-  assert.ok(ECONOMY_CONFIG.commonResources.length > 0);
-  assert.ok(ECONOMY_CONFIG.commonResources.every(resource =>
-    Number.isInteger(resource.startingAmount) &&
-    resource.startingAmount >= 0 &&
-    resource.startingAmount <= 5
-  ));
+  assert.equal("commonResources" in ECONOMY_CONFIG, false);
 });
 
-test("the ten booster prices total exactly 2540 gold", () => {
+test("the eight booster prices total exactly 2060 gold", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
-  assert.equal(boosters.length, 10);
-  assert.equal(BOOSTER_PRICE_TOTAL, 2540);
+  assert.equal(boosters.length, 8);
+  assert.equal(BOOSTER_PRICE_TOTAL, 2060);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 
 test("booster effects remain bounded and time-limited", () => {
   const byId = Object.fromEntries(GAME_SHOP_ITEMS.map(item => [item.id, item]));
   assert.equal(byId.boost_5m.durationMs, 10000);
-  assert.equal(byId.mass_kit.amount, 5);
   assert.equal(byId.pellet_magnet.durationMs, 10000);
   assert.equal(byId.eject_efficiency.durationMs, 10000);
-  assert.equal(byId.respawn_reserve.amount, 3);
   assert.equal(byId.warp_drive.durationMs, 20000);
   assert.equal(byId.singularity_magnet.durationMs, 25000);
   assert.equal(byId.double_mass.durationMs, 8000);
@@ -48,7 +38,7 @@ test("booster effects remain bounded and time-limited", () => {
   assert.equal(byId.absorb_lens.effect, "absorb_radius");
 });
 
-test("new player profile receives starting gold and five units of each configured resource exactly once", async () => {
+test("new player profile receives only the temporary testing gold balance exactly once", async () => {
   const statements = [];
   const db = {
     prepare(sql) {
@@ -68,12 +58,10 @@ test("new player profile receives starting gold and five units of each configure
   const created = await ensureNewPlayerEconomy(db, "user-1", "Pilot");
   assert.equal(created, true);
   assert.deepEqual(statements[0].args, ["user-1", "Pilot", 3000]);
-  const resourceRows = statements.filter(item => item.sql.includes("VoidPlayerResources"));
-  assert.equal(resourceRows.length, 3);
-  assert.ok(resourceRows.every(item => item.args[2] === 5));
+  assert.equal(statements.some(item => item.sql.includes("VoidPlayerResources")), false);
 });
 
-test("existing player is not granted starting gold or resources again", async () => {
+test("existing player is not granted starting gold again", async () => {
   let resourceWrites = 0;
   const db = {
     prepare(sql) {
@@ -92,8 +80,7 @@ test("existing player is not granted starting gold or resources again", async ()
   };
   const created = await ensureNewPlayerEconomy(db, "user-2", "Pilot");
   assert.equal(created, false);
-  // Legacy profiles are backfilled idempotently; INSERT OR IGNORE cannot overwrite earned balances.
-  assert.equal(resourceWrites, 3);
+  assert.equal(resourceWrites, 0);
 });
 
 test("profile exposes a gold alias without breaking legacy coins consumers", () => {
@@ -107,14 +94,11 @@ test("profile exposes a gold alias without breaking legacy coins consumers", () 
 test("daily quest progress is capped, claimable once, and uses configured rewards", () => {
   const progress = getDailyQuestProgress({
     pellets_collected: 25,
-    mass_gained: 7.5,
     players_eaten: 1
   }, ["growth"]);
-  assert.equal(progress.length, 3);
+  assert.equal(progress.length, 2);
   assert.equal(progress.find(item => item.id === "scavenger").claimable, true);
   assert.equal(progress.find(item => item.id === "scavenger").progress, 20);
-  assert.equal(progress.find(item => item.id === "growth").claimed, true);
-  assert.equal(progress.find(item => item.id === "growth").claimable, false);
   assert.equal(progress.find(item => item.id === "predator").rewardGold, 40);
   assert.equal(QUEST_CONFIG.dailyRewardGold, 50);
 });
@@ -132,14 +116,14 @@ test("cosmetic catalog exposes separate non-pay-to-win equipment categories", ()
 });
 
 
-test("Telegram Stars prices are integer XTR amounts and apply only to cosmetics", () => {
+test("Telegram Stars prices are integer XTR amounts for boosters and cosmetics", () => {
   const priced = GAME_SHOP_ITEMS.filter(item => item.stars_price !== undefined);
   assert.ok(priced.length >= 6);
   assert.ok(priced.every(item =>
-    ["skin", "trail", "absorb_effect", "profile_frame"].includes(item.type) &&
+    ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(item.type) &&
     Number.isSafeInteger(item.stars_price) && item.stars_price > 0
   ));
-  assert.equal(GAME_SHOP_ITEMS.filter(item => item.type === "booster" && item.stars_price !== undefined).length, 0);
+  assert.equal(GAME_SHOP_ITEMS.filter(item => item.type === "booster" && item.stars_price !== undefined).length, 8);
 });
 
 
@@ -158,80 +142,11 @@ test("daily quest rollover follows Kyiv daylight-saving offset", () => {
 test("daily quest progress safely clamps negative and malformed statistics", () => {
   const progress = getDailyQuestProgress({
     pellets_collected: -10,
-    mass_gained: "not-a-number",
     players_eaten: Number.POSITIVE_INFINITY
   });
   assert.equal(progress.find(item => item.id === "scavenger").progress, 0);
   assert.equal(progress.find(item => item.id === "growth").progress, 0);
   assert.equal(progress.find(item => item.id === "predator").progress, 1);
-});
-
-
-test("craft recipes are unique, affordable resource-only booster recipes", () => {
-  assert.equal(GAME_CRAFT_RECIPES.length, 10);
-  assert.equal(new Set(GAME_CRAFT_RECIPES.map(recipe => recipe.id)).size, 10);
-  assert.ok(GAME_CRAFT_RECIPES.every(recipe =>
-    recipe.item_id && Object.keys(recipe.cost).length === 3 &&
-    Object.values(recipe.cost).every(amount => Number.isSafeInteger(amount) && amount > 0)
-  ));
-});
-
-test("round resource rewards scale with measured play and stay capped", () => {
-  assert.deepEqual(calculateRoundResourceReward({}, false), {
-    biomass: 1, alloy: 0, energy: 1
-  });
-  assert.deepEqual(calculateRoundResourceReward({
-    pellets_collected: 75, players_eaten: 4, events_survived: 6, hunter_defeats: 3
-  }, true), { biomass: 4, alloy: 4, energy: 5 });
-  assert.deepEqual(calculateRoundResourceReward({
-    pellets_collected: 1000, players_eaten: 100, events_survived: 100, hunter_defeats: 100
-  }, true), { biomass: 8, alloy: 5, energy: 5 });
-});
-
-test("crafting debits every required resource and grants the item in one atomic batch", async () => {
-  let submitted;
-  const db = {
-    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
-    async batch(statements) {
-      submitted = statements;
-      return [{ meta: { changes: 3 } }, { meta: { changes: 1 } }];
-    }
-  };
-  const recipe = GAME_CRAFT_RECIPES.find(item => item.id === "craft_speed_boost");
-  const result = await craftInventoryItem(db, "pilot-1", recipe);
-  assert.deepEqual(result, { success: true, item_id: "boost_5m" });
-  assert.equal(submitted.length, 2);
-  assert.ok(submitted[0].sql.includes("UPDATE VoidPlayerResources") && submitted[0].sql.includes("CASE resource_key"));
-  assert.ok(submitted[1].sql.includes("INSERT INTO VoidInventory") && submitted[1].sql.includes("WHERE changes() = 3"));
-  assert.equal(submitted[0].args.length, 26);
-  assert.deepEqual(submitted[1].args, ["pilot-1", "boost_5m", "booster"]);
-});
-
-test("failed crafting does not debit partial resources or grant an item", async () => {
-  let submitted;
-  const db = {
-    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
-    async batch(statements) {
-      submitted = statements;
-      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
-    }
-  };
-  const result = await craftInventoryItem(db, "pilot-2", GAME_CRAFT_RECIPES[0]);
-  assert.deepEqual(result, { success: false, error: "Not enough crafting resources." });
-  assert.equal(submitted.length, 2);
-  assert.ok(submitted[0].sql.includes("AND quantity >= CASE resource_key"));
-  assert.ok(submitted[0].sql.includes("COUNT(*)") && submitted[0].sql.includes("quantity >= CASE resource_key"));
-  assert.ok(submitted[1].sql.includes("WHERE changes() = 3"));
-});
-
-test("crafting rejects malformed recipes before touching the database", async () => {
-  let called = false;
-  const db = { async batch() { called = true; return []; } };
-  const result = await craftInventoryItem(db, "pilot-3", {
-    id: "bad", item_id: "boost_5m", cost: { biomass: -5 }
-  });
-  assert.equal(result.success, false);
-  assert.equal(called, false);
 });
 
 

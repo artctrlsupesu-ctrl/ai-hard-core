@@ -1643,7 +1643,7 @@ export class GameRoom {
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
         ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
-        nextRoundMassBonus = Math.max(0, Math.min(90, Number(boosts?.next_round_mass) || 0));
+        nextRoundMassBonus = Math.max(0, Number(boosts?.next_round_mass) || 0);
       } catch (e) {
         console.error("Game room booster load failed:", e);
       }

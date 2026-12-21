@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,14 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("world pellets carry visible mass rewards from one to ten",()=>{
+ const light=randomPellet(1,()=>0);
+ const heavy=randomPellet(2,()=>0.999999);
+ assert.equal(light.mass,1);
+ assert.equal(heavy.mass,10);
+ assert.ok(light.r>2.5&&heavy.r>light.r);
+});
 
 test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {
   const booster = createArenaBooster("test-speed", "speed", () => 0.5);

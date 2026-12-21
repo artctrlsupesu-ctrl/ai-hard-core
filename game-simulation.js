@@ -188,7 +188,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
 
   for (let i = 0; i < cells.length; i++) {
     const a = cells[i];
-    if (consumed.has(a.cell.id)) continue;
+    if (consumed.has(a.cell)) continue;
     const bucketX = Math.floor(a.cell.x / bucketSize);
     const bucketY = Math.floor(a.cell.y / bucketSize);
     const candidates = [];
@@ -203,7 +203,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     candidates.sort((left, right) => left - right);
     for (const j of candidates) {
       const b = cells[j];
-      if (consumed.has(b.cell.id) || a.player.id === b.player.id) continue;
+      if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
       const aCanEat = a.cell.mass >= b.cell.mass * config.eatMassRatio &&
         distance <= cellRadius(a.cell.mass) - cellRadius(b.cell.mass) * config.eatDistanceFactor;
@@ -211,11 +211,11 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         distance <= cellRadius(b.cell.mass) - cellRadius(a.cell.mass) * config.eatDistanceFactor;
       if (aCanEat && !bCanEat) {
         a.cell.mass += b.cell.mass;
-        consumed.add(b.cell.id);
+        consumed.add(b.cell);
         events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
       } else if (bCanEat && !aCanEat) {
         b.cell.mass += a.cell.mass;
-        consumed.add(a.cell.id);
+        consumed.add(a.cell);
         events.push({ eater_id: b.player.id, eaten_id: a.player.id, mass_gained: a.cell.mass });
         break;
       }
@@ -224,7 +224,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
 
   if (consumed.size) {
     for (const player of players) {
-      player.cells = ensurePlayerCells(player).filter(cell => !consumed.has(cell.id));
+      player.cells = ensurePlayerCells(player).filter(cell => !consumed.has(cell));
       if (player.cells.length) syncPlayerTotals(player);
       else player.eliminated = true;
     }

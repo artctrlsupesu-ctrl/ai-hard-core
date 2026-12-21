@@ -228,6 +228,8 @@ test("Asterion displays round placement, performance and verified rewards", () =
   assert.match(source, /function renderRoundResult\(data\)/);
   assert.match(source, /Найбільша маса/);
   assert.match(source, /Серверну нагороду не підтверджено/);
+  assert.match(source, /data\.reward_pending/);
+  assert.match(source, /Нагорода очікує зарахування/);
   assert.match(html, /id="roundAgain"/);
 });
 

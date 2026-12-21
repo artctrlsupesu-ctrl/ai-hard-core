@@ -815,7 +815,11 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   assert.deepEqual(resourceRewards.slice(0, 3).map(item => [item.args[1], item.args[2]]), [
     ["biomass", 1], ["alloy", 0], ["energy", 2]
   ]);
-  assert.ok(resourceRewards.every(item => item.args[5] === statements[0].args[2] || item.args[5] !== statements[0].args[2]));
+  assert.ok(resourceRewards.every(item =>
+    item.args[0] === "123456" && item.args[3] === "123456" &&
+    item.args[4] === "orbit-01:5000" && typeof item.args[5] === "string"
+  ));
+  assert.equal(new Set(resourceRewards.map(item => item.args[5])).size, 2);
 });
 
 

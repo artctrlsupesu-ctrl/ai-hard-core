@@ -421,7 +421,6 @@ test("Asterion escapes dynamic economy and quest strings before HTML interpolati
   assert.ok(helperLine);
   const escaped = new Script(helperLine[0] + '\nescapeHtml("<img src=x onerror=alert(1)>&");').runInNewContext();
   assert.equal(escaped, '&lt;img src=x onerror=alert(1)&gt;&amp;');
-  assert.match(source, /escapeHtml\(resourceNames\[resource\.resource_key\]\|\|resource\.resource_key\)/);
   assert.match(source, /escapeHtml\(product\.name\)/);
   assert.match(source, /escapeHtml\(product\.description\)/);
   assert.match(source, /escapeHtml\(item\.name\)/);

@@ -259,7 +259,7 @@ body[data-theme="minimal"] #game .gamebuttons button{border-radius:10px;border:1
 <section id="home" class="screen">
  <div class="header"><div class="brand">ASTERION <span class="tag">/ ЖИВА АРЕНА</span></div><div class="tag">SECTOR 001 · v1.0.007</div></div>
  <div class="welcome"><div class="tag">A NEW UNIVERSE AWAITS</div><h1>ВІТАЄМО В ASTERION</h1><p>Твій всесвіт починається тут.</p>
- <div class="menu"><button id="tutorialStart" type="button">НАВЧАННЯ НОВАЧКА <span>✦</span></button><button data-go="game">РОЗПОЧАТИ ПОДОРОЖ <span>↗</span></button><button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР <span>⌘</span></button></div></div>
+ <div class="menu"><button id="tutorialStart" type="button">НАВЧАННЯ НОВАЧКА <span>✦</span></button><button data-go="game">РОЗПОЧАТИ ПОДОРОЖ <span>↗</span></button><button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР <span>⌘</span></button><button data-go="gameAdmin" id="gameAdminEntry" hidden>АДМІНІСТРУВАННЯ ГРИ <span>⚙</span></button></div></div>
  <div class="foot">EXPLORE • GROW • DOMINATE</div>
 
 </section>
@@ -275,7 +275,21 @@ body[data-theme="minimal"] #game .gamebuttons button{border-radius:10px;border:1
 <section id="profile" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ПРОФІЛЬ ПІЛОТА</div></div><div class="glass panel"><h2>ОСОБИСТІ ДАНІ</h2><div id="profileCard" class="itemlist">Завантаження...</div></div><div class="glass panel"><h2>ЗАПРОСИ ДРУЗІВ</h2><p class="muted">Поділися посиланням. Друг отримує 250 золота, ти — 500 золота після першого зарахованого запрошення. Один акаунт — одне запрошення.</p><div id="referralCard" class="itemlist">Завантаження реферального коду...</div></div></section>
 <section id="economy" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ЕКОНОМІКА</div></div><div class="glass panel"><h2>РЕСУРСИ СЕКТОРУ</h2><div id="economyOverview" class="itemlist">Завантаження...</div><p class="muted">Кланова спільнота допомагає обмінюватися бустерами. Ефекти обмежені за силою та часом.</p><button class="action" data-go="shop">ВІДКРИТИ МАГАЗИН</button></div></section>
 
-<section id="dev" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ІМПЕРАТОР · COMMAND</div><button class="back" id="imperatorSettingsToggle" type="button">⚙ НАЛАШТ.</button></div><div class="glass panel"><div class="tag">AI HARD CORE / COMMAND CHANNEL</div><h2>IMPERATOR</h2><p class="muted">Центральний координатор. Спочатку готує фантомну версію змін; реалізація — лише після твого затвердження.</p><div class="workers" id="agentChoices"><label class="worker agent-pick"><input type="checkbox" data-agent="Architect AI" checked><span><b>Architect AI</b>Архітектура</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Programmer AI" checked><span><b>Programmer AI</b>Програмування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Backend Developer AI" checked><span><b>Backend Developer AI</b>Серверна розробка</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Frontend Developer AI" checked><span><b>Frontend Developer AI</b>Інтерфейси</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="QA Engineer AI" checked><span><b>QA Engineer AI</b>Тестування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Security Engineer AI" checked><span><b>Security Engineer AI</b>Безпека</span></label></div></div><div id="imperatorPrefs" class="glass pref-panel" hidden><h2>ПОВЕДІНКА ІМПЕРАТОРА</h2><div class="pref-row"><label for="toneRange"><span>Манера спілкування</span><span class="pref-value" id="toneValue">70% · культурно</span></label><input id="toneRange" type="range" min="0" max="100" value="70"><div class="muted">0% — грубіше · 100% — максимально культурно</div></div><div class="pref-row"><label for="lengthRange"><span>Довжина відповіді</span><span class="pref-value" id="lengthValue">55% · збалансовано</span></label><input id="lengthRange" type="range" min="0" max="100" value="55"><div class="muted">0% — коротко · 100% — докладно</div></div><div class="pref-row"><label><span>Власні ідеї ІІ щодо проєкту</span><input id="projectIdeas" type="checkbox" checked></label><div class="muted">Дозволити Імператору самостійно пропонувати покращення.</div></div><div class="pref-row"><label><span>Додавати власні задуми до моїх запитів</span><input id="addIdeas" type="checkbox" checked></label></div><div class="pref-row"><label><span>Використовувати знайдені в інтернеті ідеї</span><input id="webIdeas" type="checkbox" checked></label><div class="muted">Перевага зберігається; реальний вебпошук Імператора ще потребує підключення пошукового інструмента.</div></div><div class="pref-row"><label><span>Показувати варіанти агентів до рішення Імператора</span><input id="showAgentWork" type="checkbox" checked></label></div><div class="pref-row"><label><span>Показувати ризики та план перевірки</span><input id="showRiskAssessment" type="checkbox" checked></label></div><div class="muted">Налаштування зберігаються на цьому пристрої та передаються Імператору разом із дорученням.</div></div><div id="chatlog" class="glass chatlog"><div class="msg ai"><div class="agent">IMPERATOR</div>Система очікує на доручення. Спочатку підготую пропозицію, а зміни внесу лише після твого затвердження.</div></div><form id="chatform" class="row"><input id="chatinput" class="field grow" maxlength="4000" placeholder="Доручення Імператору..." autocomplete="off"><button class="action" type="submit">➤</button></form><div id="proposalActions"></div><div id="chatstatus" class="tag" style="padding:10px 2px">CHANNEL READY</div></section>
+<section id="gameAdmin" class="screen">
+ <div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ASTERION · АДМІН ПАНЕЛЬ</div></div>
+ <div class="glass panel"><div class="tag">PRIVATE GAME CONTROL</div><h2>КЕРУВАННЯ ГРАВЦЯМИ</h2><p class="muted">Дії виконуються сервером і записуються в журнал. Для адресата потрібен Telegram ID його ігрового акаунта.</p>
+ <div class="itemlist"><label class="muted" for="adminTargetId">Telegram ID гравця</label><input id="adminTargetId" class="field" inputmode="numeric" placeholder="Наприклад: 123456789">
+ <label class="muted" for="adminAction">Дія</label><select id="adminAction" class="field"><option value="grant_resources">Видати ресурс</option><option value="grant_currency">Видати золото</option><option value="grant_xp">Видати досвід</option><option value="grant_items">Видати предмет / бустер</option></select>
+ <div id="adminResourceFields"><select id="adminResourceKey" class="field"><option value="biomass">Біомаса</option><option value="alloy">Сплав</option><option value="energy">Енергія</option></select></div>
+ <div id="adminItemFields" hidden><select id="adminItemId" class="field"><option value="boost_5m">Імпульсний бустер</option><option value="mass_kit">Набір маси</option><option value="pellet_magnet">Магніт біомаси</option><option value="eject_efficiency">Ефективний викид</option><option value="respawn_reserve">Резерв відродження</option><option value="warp_drive">Варп-прискорювач</option><option value="singularity_magnet">Магніт сингулярності</option></select></div>
+ <label class="muted" for="adminAmount">Кількість</label><input id="adminAmount" class="field" type="number" min="1" max="1000000" value="100">
+ <button id="adminExecute" class="action" type="button">ВИКОНАТИ НАКАЗ</button><div id="adminActionStatus" class="muted" aria-live="polite"></div></div></div>
+ <div class="glass panel" id="adminManagerPanel" hidden><h2>ПРИЗНАЧЕННЯ АДМІНІСТРАТОРІВ</h2><p class="muted">Лише головний адміністратор може призначати та відкликати доступ. Помічникам не можна передавати право призначати інших адміністраторів.</p>
+ <input id="adminNewId" class="field" inputmode="numeric" placeholder="Telegram ID нового адміністратора">
+ <div class="workers"><label class="worker"><input type="checkbox" data-admin-permission="grant_resources"><span><b>Ресурси</b>Видавати біомасу, сплав та енергію</span></label><label class="worker"><input type="checkbox" data-admin-permission="grant_currency"><span><b>Золото</b>Видавати ігрову валюту</span></label><label class="worker"><input type="checkbox" data-admin-permission="grant_items"><span><b>Предмети</b>Видавати бустери й косметику</span></label><label class="worker"><input type="checkbox" data-admin-permission="manage_progress"><span><b>Досвід</b>Коригувати XP гравців</span></label></div>
+ <button id="adminGrantRole" class="action" type="button">НАДАТИ ДОСТУП</button><div id="adminRoster" class="itemlist">Завантаження...</div></div>
+ </section>
+ <section id="dev" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ІМПЕРАТОР · COMMAND</div><button class="back" id="imperatorSettingsToggle" type="button">⚙ НАЛАШТ.</button></div><div class="glass panel"><div class="tag">AI HARD CORE / COMMAND CHANNEL</div><h2>IMPERATOR</h2><p class="muted">Центральний координатор. Спочатку готує фантомну версію змін; реалізація — лише після твого затвердження.</p><div class="workers" id="agentChoices"><label class="worker agent-pick"><input type="checkbox" data-agent="Architect AI" checked><span><b>Architect AI</b>Архітектура</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Programmer AI" checked><span><b>Programmer AI</b>Програмування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Backend Developer AI" checked><span><b>Backend Developer AI</b>Серверна розробка</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Frontend Developer AI" checked><span><b>Frontend Developer AI</b>Інтерфейси</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="QA Engineer AI" checked><span><b>QA Engineer AI</b>Тестування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Security Engineer AI" checked><span><b>Security Engineer AI</b>Безпека</span></label></div></div><div id="imperatorPrefs" class="glass pref-panel" hidden><h2>ПОВЕДІНКА ІМПЕРАТОРА</h2><div class="pref-row"><label for="toneRange"><span>Манера спілкування</span><span class="pref-value" id="toneValue">70% · культурно</span></label><input id="toneRange" type="range" min="0" max="100" value="70"><div class="muted">0% — грубіше · 100% — максимально культурно</div></div><div class="pref-row"><label for="lengthRange"><span>Довжина відповіді</span><span class="pref-value" id="lengthValue">55% · збалансовано</span></label><input id="lengthRange" type="range" min="0" max="100" value="55"><div class="muted">0% — коротко · 100% — докладно</div></div><div class="pref-row"><label><span>Власні ідеї ІІ щодо проєкту</span><input id="projectIdeas" type="checkbox" checked></label><div class="muted">Дозволити Імператору самостійно пропонувати покращення.</div></div><div class="pref-row"><label><span>Додавати власні задуми до моїх запитів</span><input id="addIdeas" type="checkbox" checked></label></div><div class="pref-row"><label><span>Використовувати знайдені в інтернеті ідеї</span><input id="webIdeas" type="checkbox" checked></label><div class="muted">Перевага зберігається; реальний вебпошук Імператора ще потребує підключення пошукового інструмента.</div></div><div class="pref-row"><label><span>Показувати варіанти агентів до рішення Імператора</span><input id="showAgentWork" type="checkbox" checked></label></div><div class="pref-row"><label><span>Показувати ризики та план перевірки</span><input id="showRiskAssessment" type="checkbox" checked></label></div><div class="muted">Налаштування зберігаються на цьому пристрої та передаються Імператору разом із дорученням.</div></div><div id="chatlog" class="glass chatlog"><div class="msg ai"><div class="agent">IMPERATOR</div>Система очікує на доручення. Спочатку підготую пропозицію, а зміни внесу лише після твого затвердження.</div></div><form id="chatform" class="row"><input id="chatinput" class="field grow" maxlength="4000" placeholder="Доручення Імператору..." autocomplete="off"><button class="action" type="submit">➤</button></form><div id="proposalActions"></div><div id="chatstatus" class="tag" style="padding:10px 2px">CHANNEL READY</div></section>
 <section id="game" class="screen"><div id="gameMode"><div class="glass modecard"><div class="tag">ASTERION / MULTIPLAYER ARENA</div><h2>ОБЕРИ КІМНАТУ</h2><p class="muted">Лише мультиплеєр. Обери один із двох секторів і грай разом з іншими пілотами.</p><select id="roomName" class="field"><option value="orbit-01">ОРБІТА · 01</option><option value="nebula-02">ТУМАННІСТЬ · 02</option></select><button class="action" id="multiStart">УВІЙТИ В МУЛЬТИПЛЕЄР</button><button class="back" id="guestStart" type="button">УВІЙТИ ЯК ГІСТЬ · ЦЕЙ ПРИСТРІЙ</button><p class="muted">Гостьовий профіль зберігається локально в цьому браузері.</p><div id="gameStatus" class="tag" style="padding-top:12px">ОБЕРИ КІМНАТУ</div><button class="back" id="modeBack">← НАЗАД</button></div></div><canvas id="gameCanvas"></canvas><div class="gamehud"><div class="hudbox">MASS <b id="mass">10</b></div><div class="hudbox" id="rewardHud">XP 0 · ◈ 0</div><div class="hudbox" id="roomHud">ROOM · --</div><div class="hudbox" id="fps">FPS --</div><div id="boostEnergyHud" class="boostmeter" aria-label="Енергія ривка"><div class="boostmeter-head"><span>ЕНЕРГІЯ РИВКА</span><b id="boostEnergyValue">100%</b></div><div class="boostmeter-track"><div id="boostEnergyFill" class="boostmeter-fill"></div></div></div><canvas id="minimap" width="112" height="78"></canvas></div><div id="roundClock" class="roundclock">РАУНД 05:00</div><div id="tutorialBattleTip" class="tutorial-battle-tip" hidden>РУХ · WASD / СТРІЛКИ / ДЖОЙСТИК<br>РОЗДІЛ · SPACE &nbsp; ВИКИД · E<br>РИВОК · SHIFT &nbsp; БУСТЕР · Q / ⚡</div><div class="desktop-controls-hint" aria-hidden="true">РУХ · WASD / ↑ ↓ ← → &nbsp; РОЗДІЛ · SPACE &nbsp; ВИКИД · E &nbsp; РИВОК · SHIFT</div><div id="arenaEventBanner" class="arena-event-banner" role="status" aria-live="polite" hidden></div><button class="gameback" id="exitGame">← НАЗАД</button><button id="gameSettingsToggle" class="game-settings-toggle" hidden>⚙ НАЛАШТ.</button><div id="gameSettingsPanel" class="round-end"><div class="glass game-settings-card"><div class="tag">ASTERION / ADMIN CONTROLS</div><h2>НАЛАШТУВАННЯ РАУНДУ</h2><p class="muted">Керування доступне адміністратору під час активного матчу.</p><button id="adminBotsToggle" class="action" hidden>ДОДАТИ AI-БОТІВ</button><button id="gameSettingsClose" class="back">ЗАКРИТИ</button></div></div><div id="roundEnd" class="round-end"><div class="glass modecard"><div class="tag">ROUND COMPLETE</div><h2>РАУНД ЗАВЕРШЕНО</h2><p class="muted">П'ять хвилин минули. Результат і нагороди цього раунду.</p><div id="roundResult" class="itemlist" aria-live="polite"></div><button class="action" id="roundAgain">ДО КІМНАТ</button></div></div><div id="joystick" class="joystick" aria-label="Віртуальний джойстик"><div id="joystickKnob" class="joystick-knob"></div><span class="joystick-label">MOVE</span></div><div class="gamebuttons"><button id="splitBtn" aria-label="Розділити клітину">РОЗДІЛ</button><button id="ejectBtn" aria-label="Викинути масу">ВИКИД</button><button id="boostBtn" aria-label="Ривок">РИВОК</button><button id="tutorialBoosterBtn" aria-label="Використати навчальний бустер" hidden>⚡</button></div></section>
 <div id="tutorialGuide" class="tutorial-guide" hidden role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
  <div class="glass tutorial-card">
@@ -335,7 +349,7 @@ async function completeTutorialReward(){
  finally{tutorialRewardBusy=false;}
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
-const show=id=>{if(id==='dev'&&!imperatorOwner){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}show(b.dataset.go);});
 $('#navMoreToggle')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;panel.hidden=!panel.hidden;panel.classList.toggle('open',!panel.hidden);$('#navMoreToggle').setAttribute('aria-expanded',String(!panel.hidden));});
 $('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}$('#navMoreToggle')?.setAttribute('aria-expanded','false');});
@@ -360,85 +374,54 @@ window.addEventListener('blur',clearGameKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameKeys();});
 $('#imperatorSettingsToggle').onclick=()=>{$('#imperatorPrefs').hidden=!$('#imperatorPrefs').hidden;};
 setTimeout(()=>show('home'),2450);if(!readLocal('void_tutorial_seen'))setTimeout(beginTutorial,2550);
-async function revealImperatorForOwner(){
- const entry=$('#imperatorEntry');
- if(!entry||!tg?.initData)return;
- try{
-  const response=await fetch(API_BASE+'/telegram/access-check',{
-   method:'POST',headers:{'Content-Type':'text/plain'},
-   body:JSON.stringify({initData:tg.initData})
-  });
-  if(!response.ok)return;
-  const result=await response.json();
-  if(result.success&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;}
- }catch{}
-}
-
-const starCanvas=$('#space'),sc=starCanvas?.getContext?.('2d')||null;let stars=[],shooters=[],starOn=true,graphicsQuality='high',lastStarFrame=0;
-function resizeStars(){if(!starCanvas||!sc)return;const dpr=Math.min(window.devicePixelRatio||1,1.5);starCanvas.width=Math.max(1,Math.floor(innerWidth*dpr));starCanvas.height=Math.max(1,Math.floor(innerHeight*dpr));starCanvas.style.width=innerWidth+'px';starCanvas.style.height=innerHeight+'px';sc.setTransform(dpr,0,0,dpr,0,0);const qualityFactor=graphicsQuality==='low'?.25:graphicsQuality==='medium'?.55:1;const mobile=matchMedia('(max-width: 700px)').matches;const cap=mobile?140:260;stars=Array.from({length:Math.min(cap,Math.floor(innerWidth*innerHeight/4200*qualityFactor))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,v:Math.random()*.22+.04,p:Math.random()*6.28}));}
-function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;if(t-lastStarFrame<33){requestAnimationFrame(starFrame);return;}lastStarFrame=t;sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
-try{applyInterfaceTheme(readLocal('void_interface_theme')||'cosmos');starOn=localStorage.getItem('void_stars')!=='0';$('#starsToggle').checked=starOn;$('#soundToggle').checked=localStorage.getItem('void_sound')==='1';$('#fpsToggle').checked=localStorage.getItem('void_fps')==='1';graphicsQuality=localStorage.getItem('void_quality')||(matchMedia('(max-width: 700px)').matches?'medium':'high');$('#graphicsQuality').value=graphicsQuality;}catch{}
-if(sc){resizeStars();addEventListener('resize',resizeStars);addEventListener('orientationchange',resizeStars);requestAnimationFrame(starFrame);}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sc&&!gameOn&&starOn){lastStarFrame=0;requestAnimationFrame(starFrame);}});
-$('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}if(starOn&&!gameOn&&!document.hidden){lastStarFrame=0;requestAnimationFrame(starFrame);}else sc?.clearRect(0,0,innerWidth,innerHeight);};
-$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
-$('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
-$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
-$('#interfaceTheme').onchange=e=>applyInterfaceTheme(e.target.value);
-$('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
-$('#ratingGlobal').onclick=()=>loadLeaderboard('global');
-$('#ratingDaily').onclick=()=>loadLeaderboard('daily');
-async function loadLeaderboard(mode='global'){
- const target=$('#leaders');target.textContent='Завантаження рейтингу...';const publicPanel=$('#publicProfile');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
- const daily=mode==='daily';$('#ratingGlobal').classList.toggle('action',!daily);$('#ratingGlobal').classList.toggle('back',daily);$('#ratingDaily').classList.toggle('action',daily);$('#ratingDaily').classList.toggle('back',!daily);$('#ratingDescription').textContent=daily?'Результати пілотів за сьогоднішній день.':'Глобальний рейтинг за досвідом і золотом.';
- if(!tg?.initData){target.textContent='Відкрий ASTERION через Telegram, щоб переглянути рейтинг.';return;}
- try{
-  const r=await fetch(API_BASE+(daily?'/game/daily-leaderboard':'/game/leaderboard'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||'Рейтинг недоступний.');
-  target.replaceChildren();
-  if(!d.leaders?.length){target.textContent='Рейтинг поки порожній. Збери перші зоряні частинки!';return;}
-  d.leaders.forEach((p,i)=>{
-   const row=document.createElement('div');row.className='leader';
-   const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' · '+(p.display_name||'Pilot');
-   const score=document.createElement('small');score.textContent=daily?(Math.floor(Number(p.best_score)||0)+' МАСИ · '+(Number(p.rounds_played)||0)+' РАУНДІВ · '+(Number(p.events_survived)||0)+' ПОДІЙ'):(Number(p.xp)||0)+' XP · ◈ '+(Number(p.coins)||0);
-   row.append(name,score);if(p.user_id){row.tabIndex=0;row.setAttribute('role','button');row.addEventListener('click',()=>loadPublicProfile(p.user_id));row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();loadPublicProfile(p.user_id);}});}target.append(row);
-  });
- }catch(error){target.textContent=String(error.message||error).slice(0,140);}
-}
-async function loadPublicProfile(userId){
- const panel=$('#publicProfile');if(!panel||!tg?.initData)return;panel.hidden=false;panel.textContent='Завантаження профілю пілота...';
- try{
-  const response=await fetch(API_BASE+'/game/public-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,user_id:String(userId)})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||'Публічний профіль недоступний.');
-  const profile=data.profile||{},stats=profile.round_stats||{};panel.replaceChildren();
-  const heading=document.createElement('h3');heading.textContent='ПРОФІЛЬ · '+String(profile.display_name||'Pilot');
-  const framePalette={frame_cyan:'#55dfff',frame_gold:'#ffc857'},frameColor=framePalette[String(profile.equipped_profile_frame||'')];
-  if(frameColor){panel.style.border='2px solid '+frameColor;panel.style.boxShadow='0 0 18px '+frameColor+'55';}else{panel.style.border='';panel.style.boxShadow='';}
-  const overview=document.createElement('p');overview.textContent='Рівень '+(levelProgress(Number(profile.xp)||0).level)+' · '+(Number(profile.xp)||0)+' XP · Частинки '+(Number(profile.pellets_collected)||0);
-  const rounds=document.createElement('p');rounds.textContent='Раундів '+(Number(stats.rounds_played)||0)+' · Перемог '+(Number(stats.wins)||0)+' · Найкраща маса '+Math.floor(Number(stats.best_score)||0);
-  const combat=document.createElement('p');combat.textContent='Поглинань '+(Number(stats.total_absorptions)||0)+' · Подій пережито '+(Number(stats.total_events_survived)||0)+' · Мисливців подолано '+(Number(stats.total_hunter_defeats)||0);
-  const achievements=document.createElement('p');const names={first_steps:'Перші кроки',collector:'Збирач',cosmic_collector:'Космічний колекціонер',growth_master:'Майстер зростання',sector_veteran:'Ветеран сектору',first_victory:'Перша перемога',predator:'Мисливець на пілотів',event_survivor:'Стійкість до хаосу',hunter_slayer:'Переможець мисливця'};achievements.textContent='Досягнення: '+((profile.achievements||[]).map(item=>names[item.achievement_id]||'Досягнення').join(', ')||'Поки немає');
-  panel.append(heading,overview,rounds,combat,achievements);
- }catch(error){panel.textContent=String(error.message||error).slice(0,160);}
-}
-const log=$('#chatlog'),status=$('#chatstatus');
-const preferenceDefaults={tone:70,length:55,projectIdeas:true,addIdeas:true,webIdeas:true,showAgentWork:true,showRiskAssessment:true,agents:['Architect AI','Programmer AI','Backend Developer AI','Frontend Developer AI','QA Engineer AI','Security Engineer AI']};
-function getImperatorPreferences(){try{return {...preferenceDefaults,...JSON.parse(localStorage.getItem('void_imperator_preferences')||'{}')};}catch{return {...preferenceDefaults};}}
-let imperatorPreferences=getImperatorPreferences(),approvalPending=false;
-function saveImperatorPreferences(){imperatorPreferences={tone:Number($('#toneRange').value),length:Number($('#lengthRange').value),projectIdeas:$('#projectIdeas').checked,addIdeas:$('#addIdeas').checked,webIdeas:$('#webIdeas').checked,showAgentWork:$('#showAgentWork').checked,showRiskAssessment:$('#showRiskAssessment').checked,agents:[...document.querySelectorAll('[data-agent]:checked')].map(x=>x.dataset.agent)};try{localStorage.setItem('void_imperator_preferences',JSON.stringify(imperatorPreferences));}catch{}$('#toneValue').textContent=imperatorPreferences.tone+'% · '+(imperatorPreferences.tone<35?'різко':imperatorPreferences.tone<70?'стримано':'культурно');$('#lengthValue').textContent=imperatorPreferences.length+'% · '+(imperatorPreferences.length<35?'коротко':imperatorPreferences.length<70?'збалансовано':'докладно');}
-function initImperatorPreferences(){for(const [id,key] of [['toneRange','tone'],['lengthRange','length'],['projectIdeas','projectIdeas'],['addIdeas','addIdeas'],['webIdeas','webIdeas'],['showAgentWork','showAgentWork']]){const el=$('#'+id);if(el)el.type==='range'?el.value=imperatorPreferences[key]:el.checked=!!imperatorPreferences[key];}document.querySelectorAll('[data-agent]').forEach(el=>el.checked=imperatorPreferences.agents.includes(el.dataset.agent));saveImperatorPreferences();}
-['toneRange','lengthRange','projectIdeas','addIdeas','webIdeas','showAgentWork','showRiskAssessment'].forEach(id=>$('#'+id).addEventListener('input',saveImperatorPreferences));document.querySelectorAll('[data-agent]').forEach(el=>el.addEventListener('change',saveImperatorPreferences));
-initImperatorPreferences();
-function showProposalApproval(){const host=$('#proposalActions');host.replaceChildren();const button=document.createElement('button');button.className='proposal-action';button.type='button';button.textContent='✓ ЗАТВЕРДИТИ ФАНТОМНУ ВЕРСІЮ';button.onclick=()=>{approvalPending=true;const input=$('#chatinput');input.value='ЗАТВЕРДЖУЮ останню фантомну версію. Перевір узгоджені зміни й виконай погоджену реалізацію. Не виходь за межі цієї пропозиції.';$('#chatform').requestSubmit();host.replaceChildren();};host.append(button);}
-function appendInlineMarkdown(parent,text){
- const normalized=String(text).replace(/\\([\\*_#|\-])/g,'$1');
- const parts=normalized.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
- for(const part of parts){
-  if(part.startsWith('**')&&part.endsWith('**')){const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);parent.append(strong);}
-  else if(part.startsWith('*')&&part.endsWith('*')){const em=document.createElement('em');em.textContent=part.slice(1,-1);parent.append(em);}
-  else parent.append(document.createTextNode(part));
+let gameAdminAccess=false,gameAdminPermissions=[];
+ async function revealImperatorForOwner(){
+  const entry=$('#imperatorEntry'),adminEntry=$('#gameAdminEntry');
+  if(!tg?.initData)return;
+  try{
+   const response=await fetch(API_BASE+'/telegram/access-check',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData})});
+   if(!response.ok)return;
+   const result=await response.json();
+   if(result.success&&result.is_owner===true){imperatorOwner=true;if(entry)entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;}
+   if(result.success&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;}
+  }catch{}
  }
-}
+ async function gameAdminApi(payload){
+  if(!tg?.initData)throw new Error('Відкрий гру через Telegram.');
+  const response=await fetch(API_BASE+'/game/admin',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...payload,initData:tg.initData})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Адміністративну дію відхилено.');return data;
+ }
+ async function loadGameAdmin(){
+  const status=$('#adminActionStatus');if(status)status.textContent='Перевірка прав доступу...';
+  try{
+   const data=await gameAdminApi({action:'status'});
+   $('#adminManagerPanel').hidden=!data.is_owner;
+   $('#adminAction').querySelectorAll('option').forEach(option=>{
+    const required={grant_resources:'grant_resources',grant_currency:'grant_currency',grant_items:'grant_items',grant_xp:'manage_progress'}[option.value];
+    option.disabled=!data.is_owner&&!data.permissions.includes(required);
+   });
+   if(data.is_owner)renderGameAdminRoster(data.admins||[]);
+   if(status)status.textContent='ДОСТУП ПІДТВЕРДЖЕНО · '+(data.is_owner?'ГОЛОВНИЙ АДМІНІСТРАТОР':'АДМІНІСТРАТОР');
+  }catch(error){if(status)status.textContent=error.message;}
+ }
+ function renderGameAdminRoster(admins){
+  const box=$('#adminRoster');if(!box)return;
+  box.innerHTML=admins.map(admin=>'<div class="gameitem"><b>'+escapeHtml(admin.display_name||'Адміністратор')+'</b><p>ID · '+escapeHtml(admin.telegram_id)+'<br>Права · '+escapeHtml((admin.permissions||[]).join(', '))+'</p><button type="button" data-admin-revoke="'+escapeHtml(admin.telegram_id)+'">ВІДКЛИКАТИ ДОСТУП</button></div>').join('')||'<p class="muted">Призначених адміністраторів поки немає.</p>';
+  box.querySelectorAll('[data-admin-revoke]').forEach(button=>button.onclick=async()=>{if(!confirm('Відкликати адміністративний доступ?'))return;try{await gameAdminApi({action:'revoke_admin',telegram_id:button.dataset.adminRevoke});await loadGameAdmin();}catch(error){alert(error.message);}});
+ }
+ $('#adminAction')?.addEventListener('change',()=>{const action=$('#adminAction').value;$('#adminResourceFields').hidden=action!=='grant_resources';$('#adminItemFields').hidden=action!=='grant_items';});
+ $('#adminExecute')?.addEventListener('click',async()=>{
+  const action=$('#adminAction').value,payload={action,telegram_id:$('#adminTargetId').value.trim(),amount:Number($('#adminAmount').value)};
+  if(action==='grant_resources')payload.resource_key=$('#adminResourceKey').value;
+  if(action==='grant_items')payload.item_id=$('#adminItemId').value;
+  try{const result=await gameAdminApi(payload);$('#adminActionStatus').textContent='ВИКОНАНО · '+(result.target_name||result.target_id);}
+  catch(error){$('#adminActionStatus').textContent=error.message;}
+ });
+ $('#adminGrantRole')?.addEventListener('click',async()=>{
+  const permissions=[...document.querySelectorAll('[data-admin-permission]:checked')].map(input=>input.dataset.adminPermission);
+  try{await gameAdminApi({action:'grant_admin',telegram_id:$('#adminNewId').value.trim(),permissions});$('#adminNewId').value='';document.querySelectorAll('[data-admin-permission]').forEach(input=>input.checked=false);await loadGameAdmin();}
+  catch(error){$('#adminActionStatus').textContent=error.message;}
+ });}
 function renderMarkdown(target,source){
  const lines=String(source||'').replace(/\r/g,'').split('\n');let i=0;
  while(i<lines.length){

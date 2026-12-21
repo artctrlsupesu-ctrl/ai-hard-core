@@ -14,8 +14,8 @@ import {
   craftInventoryItem
 } from "../game-economy.js";
 
-test("new player economy starts with exactly 1000 gold and no more than five common resources each", () => {
-  assert.equal(ECONOMY_CONFIG.startingGold, 1000);
+test("new player economy starts with 3000 gold and no more than five common resources each", () => {
+  assert.equal(ECONOMY_CONFIG.startingGold, 3000);
   assert.ok(ECONOMY_CONFIG.commonResources.length > 0);
   assert.ok(ECONOMY_CONFIG.commonResources.every(resource =>
     Number.isInteger(resource.startingAmount) &&

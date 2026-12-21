@@ -321,3 +321,34 @@ test("PvP absorption tracks consumed cell objects rather than potentially collid
   assert.equal(unrelated.cells[0].id, "shared-cell-id");
   assert.equal(unrelated.mass, 20);
 });
+
+
+test("AI bots can absorb weaker human players through the shared PvP resolver", () => {
+  const bot = player("ai-hunter", 100, 500, 500);
+  bot.is_bot = true;
+  const human = player("human-pilot", 50, 500, 500);
+
+  const events = resolvePlayerAbsorption([human, bot]);
+
+  assert.equal(events.length, 1);
+  assert.equal(events[0].eater_id, bot.id);
+  assert.equal(events[0].eaten_id, human.id);
+  assert.equal(bot.mass, 150);
+  assert.equal(human.eliminated, true);
+  assert.equal(human.cells.length, 0);
+});
+
+test("human players can still absorb weaker AI bots", () => {
+  const human = player("human-hunter", 100, 500, 500);
+  const bot = player("ai-victim", 50, 500, 500);
+  bot.is_bot = true;
+
+  const events = resolvePlayerAbsorption([bot, human]);
+
+  assert.equal(events.length, 1);
+  assert.equal(events[0].eater_id, human.id);
+  assert.equal(events[0].eaten_id, bot.id);
+  assert.equal(human.mass, 150);
+  assert.equal(bot.eliminated, true);
+  assert.equal(bot.cells.length, 0);
+});

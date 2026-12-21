@@ -412,11 +412,11 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
 
 test("Asterion caches static arena background, pauses hidden star animation during matches, and reuses minimap context", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /backdropCacheKey===key/);
-  assert.match(source, /ctx\\.drawImage\\(backdropCanvas,0,0,w,h\\)/);
-  assert.match(source, /function starFrame\\(t\\)\\{if\\(!sc\\|\\|document.hidden\\|\\|gameOn\\|\\|!starOn\\)return;/);
-  assert.match(source, /minimapCtx=minimapCanvas\\?\\.getContext/);
-  assert.match(source, /graphicsQuality==='low'\\?0:graphicsQuality==='medium'\\?6:12/);
+  assert.ok(source.includes("backdropCacheKey===key"));
+  assert.ok(source.includes("ctx.drawImage(backdropCanvas,0,0,w,h)"));
+  assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;"));
+  assert.ok(source.includes("minimapCtx=minimapCanvas?.getContext('2d')"));
+  assert.ok(source.includes("ctx.shadowBlur=graphicsQuality==='low'?0:graphicsQuality==='medium'?6:12"));
 });
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {

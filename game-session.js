@@ -28,6 +28,7 @@ export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()
       !Number.isFinite(saved.mass) || saved.mass < 0) return false;
   if (!Array.isArray(saved.cells) || saved.cells.length > 16) return false;
   const cellIds = new Set();
+  let cellMass = 0;
   if (!saved.cells.every(cell => {
     if (!cell || typeof cell !== "object" ||
         typeof cell.id !== "string" || !cell.id || cell.id.length > 128 ||
@@ -36,8 +37,16 @@ export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()
         !Number.isFinite(cell.y) || cell.y < 0 || cell.y > 1800 ||
         !Number.isFinite(cell.mass) || cell.mass < 0) return false;
     cellIds.add(cell.id);
-    return true;
+    cellMass += cell.mass;
+    return Number.isFinite(cellMass);
   })) return false;
+  if (saved.cells.length === 0) {
+    if (saved.eliminated !== true || saved.mass !== 0) return false;
+  } else {
+    if (saved.eliminated === true) return false;
+    const massTolerance = Math.max(1e-6, Math.abs(saved.mass) * 1e-9);
+    if (Math.abs(cellMass - saved.mass) > massTolerance) return false;
+  }
   const age = now - saved.saved_at;
   return age >= 0 && age <= PLAYER_RECOVERY_TTL_MS &&
     saved.round_started_at === roundStartedAt;

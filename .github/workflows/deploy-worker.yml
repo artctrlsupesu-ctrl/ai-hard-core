@@ -4,7 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/imperator-ai-worker-team
+      - feat/asterion-live-arena
+    paths:
+      - "index.js"
+      - "ai-orchestrator.js"
+      - "game-*.js"
+      - "request-auth.js"
+      - "wrangler.jsonc"
+      - ".github/workflows/deploy-worker.yml"
 
 permissions:
   contents: read
@@ -14,20 +21,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    name: Deploy ai-hard-core to Cloudflare Production
+  validate-and-deploy:
+    name: Validate and deploy ai-hard-core to Cloudflare
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout Worker branch
+      - name: Checkout active Worker branch
         uses: actions/checkout@v4
         with:
-          ref: feat/imperator-ai-worker-team
+          ref: feat/asterion-live-arena
 
-      - name: Deploy Worker with preserved production bindings
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Worker JavaScript syntax
+        run: node --input-type=module --check < index.js
+
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+
+      - name: Run Worker regression tests
+        run: node --test
+
+      - name: Deploy active Worker branch to Cloudflare production
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: deploy --config wrangler.toml
+          command: deploy --config wrangler.jsonc
           wranglerVersion: "4"

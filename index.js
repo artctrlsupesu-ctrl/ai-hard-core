@@ -4271,14 +4271,153 @@ export default {
       }
     }
 
-    // Owner-only access check for the private Imperator menu entry.
+    // Server-authoritative ASTERION game-admin access. The owner is fixed by
+    // the existing Telegram owner secret; delegates are stored in D1.
     if (path === "/telegram/access-check" && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
-      const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
-      const isOwner = !!ownerId && String(auth.user?.id) === String(ownerId);
-      return json({ success: true, is_owner: isOwner, imperator_access: hasImperatorAccess(auth.user, env) });
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidGameAdmins (
+          telegram_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT '',
+          permissions TEXT NOT NULL DEFAULT '[]', granted_by TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "");
+        const isOwner = !!ownerId && String(auth.user?.id) === ownerId;
+        const row = isOwner ? null : await db.prepare(
+          "SELECT permissions FROM VoidGameAdmins WHERE telegram_id = ?"
+        ).bind(String(auth.user.id)).first();
+        let permissions = [];
+        try { permissions = JSON.parse(row?.permissions || "[]"); } catch { permissions = []; }
+        const validPermissions = ["grant_resources", "grant_currency", "grant_items", "manage_progress", "manage_admins"];
+        permissions = Array.isArray(permissions) ? permissions.filter(value => validPermissions.includes(value)) : [];
+        return json({ success: true, is_owner: isOwner, is_admin: isOwner || permissions.length > 0,
+          permissions: isOwner ? validPermissions : permissions,
+          imperator_access: hasImperatorAccess(auth.user, env) });
+      } catch (e) {
+        console.error("Game admin access check failed:", e);
+        return error("Could not verify game-admin access.", 503);
+      }
+    }
+
+    // Private ASTERION control desk. Every action is checked against the
+    // signed Telegram identity and the permission stored in D1.
+    if (path === "/game/admin" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const actorId = String(auth.user.id);
+      const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "");
+      const isOwner = !!ownerId && actorId === ownerId;
+      const allowed = ["grant_resources", "grant_currency", "grant_items", "manage_progress", "manage_admins"];
+      const validTarget = value => typeof value === "string" && /^\d{5,20}$/.test(value);
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidGameAdmins (
+          telegram_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT '',
+          permissions TEXT NOT NULL DEFAULT '[]', granted_by TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidGameAdminAudit (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL,
+          target_id TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        const adminRow = isOwner ? null : await db.prepare(
+          "SELECT permissions FROM VoidGameAdmins WHERE telegram_id = ?"
+        ).bind(actorId).first();
+        let permissions = [];
+        try { permissions = JSON.parse(adminRow?.permissions || "[]"); } catch { permissions = []; }
+        if (!Array.isArray(permissions)) permissions = [];
+        const can = permission => isOwner || permissions.includes(permission);
+        const action = String(body.action || "status");
+
+        if (action === "status") {
+          if (!isOwner && permissions.length === 0) return error("Game-admin access denied.", 403);
+          const admins = isOwner ? await db.prepare(
+            "SELECT telegram_id, display_name, permissions, created_at FROM VoidGameAdmins ORDER BY created_at DESC LIMIT 100"
+          ).all() : { results: [] };
+          const safeAdmins = (admins.results || []).map(row => {
+            let perms = []; try { perms = JSON.parse(row.permissions || "[]"); } catch {}
+            return { telegram_id: row.telegram_id, display_name: row.display_name,
+              permissions: Array.isArray(perms) ? perms.filter(x => allowed.includes(x)) : [], created_at: row.created_at };
+          });
+          return json({ success: true, is_owner: isOwner,
+            permissions: isOwner ? allowed : permissions.filter(x => allowed.includes(x)), admins: safeAdmins });
+        }
+
+        if (action === "grant_admin" || action === "revoke_admin") {
+          if (!isOwner) return error("Only the game owner can appoint or revoke administrators.", 403);
+          const targetId = String(body.telegram_id || "");
+          if (!validTarget(targetId) || targetId === ownerId) return error("Enter a valid Telegram numeric ID (the owner cannot be changed).", 400);
+          if (action === "revoke_admin") {
+            await db.prepare("DELETE FROM VoidGameAdmins WHERE telegram_id = ?").bind(targetId).run();
+          } else {
+            const selected = Array.isArray(body.permissions) ? [...new Set(body.permissions.filter(x => allowed.includes(x) && x !== "manage_admins"))] : [];
+            if (!selected.length) return error("Select at least one permission.", 400);
+            const displayName = String(body.display_name || "").trim().slice(0, 80);
+            await db.prepare(`INSERT INTO VoidGameAdmins (telegram_id, display_name, permissions, granted_by)
+              VALUES (?, ?, ?, ?) ON CONFLICT(telegram_id) DO UPDATE SET
+              display_name = excluded.display_name, permissions = excluded.permissions,
+              granted_by = excluded.granted_by, updated_at = CURRENT_TIMESTAMP`)
+              .bind(targetId, displayName, JSON.stringify(selected), actorId).run();
+          }
+          await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
+            .bind(actorId, targetId, action, JSON.stringify({ permissions: body.permissions || [] })).run();
+          return json({ success: true, action, telegram_id: targetId });
+        }
+
+        const targetId = String(body.telegram_id || "");
+        if (!validTarget(targetId)) return error("Enter a valid target Telegram numeric ID.", 400);
+        const target = await db.prepare("SELECT display_name FROM VoidPlayerProfiles WHERE user_id = ?").bind(targetId).first();
+        if (!target) return error("Player account was not found. The player must open ASTERION at least once.", 404);
+
+        if (action === "grant_resources") {
+          if (!can("grant_resources")) return error("Missing permission: grant_resources.", 403);
+          const key = String(body.resource_key || ""), amount = Number(body.amount);
+          if (!["biomass", "alloy", "energy"].includes(key) || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000)
+            return error("Invalid resource or amount (1–100000).", 400);
+          await db.prepare(`INSERT INTO VoidPlayerResources (user_id, resource_key, quantity)
+            VALUES (?, ?, ?) ON CONFLICT(user_id, resource_key) DO UPDATE SET
+            quantity = MIN(100000000, VoidPlayerResources.quantity + excluded.quantity),
+            updated_at = CURRENT_TIMESTAMP`).bind(targetId, key, amount).run();
+        } else if (action === "grant_currency") {
+          if (!can("grant_currency")) return error("Missing permission: grant_currency.", 403);
+          const amount = Number(body.amount);
+          if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) return error("Invalid gold amount (1–1000000).", 400);
+          await db.prepare("UPDATE VoidPlayerProfiles SET coins = MIN(2000000000, coins + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?")
+            .bind(amount, targetId).run();
+        } else if (action === "grant_items") {
+          if (!can("grant_items")) return error("Missing permission: grant_items.", 403);
+          const item = GAME_SHOP_ITEMS.find(entry => entry.id === body.item_id);
+          const quantity = Number(body.amount);
+          if (!item || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return error("Invalid item or quantity (1–1000).", 400);
+          await db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+            VALUES (?, ?, ?, ?) ON CONFLICT(user_id, item_id) DO UPDATE SET
+            quantity = MIN(1000000, VoidInventory.quantity + excluded.quantity)`)
+            .bind(targetId, item.id, item.type, quantity).run();
+        } else if (action === "grant_xp") {
+          if (!can("manage_progress")) return error("Missing permission: manage_progress.", 403);
+          const amount = Number(body.amount);
+          if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) return error("Invalid XP amount (1–1000000).", 400);
+          await db.prepare("UPDATE VoidPlayerProfiles SET xp = MIN(2000000000, xp + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?")
+            .bind(amount, targetId).run();
+        } else {
+          return error("Unknown game-admin action.", 400);
+        }
+        await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
+          .bind(actorId, targetId, action, JSON.stringify({ amount: body.amount, resource_key: body.resource_key, item_id: body.item_id })).run();
+        return json({ success: true, action, target_id: targetId, target_name: target.display_name });
+      } catch (e) {
+        console.error("Game admin action failed:", e);
+        return error("Could not complete game-admin action.", 503);
+      }
     }
 
     // Private Telegram Mini App chat; initData is verified server-side.

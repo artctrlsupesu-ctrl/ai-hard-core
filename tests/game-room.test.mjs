@@ -440,6 +440,7 @@ test("queued mass boosters add their bonus above the ten-mass starting cell and 
 test("GameRoom caches room entities and batches pellet reward persistence", async () => {
   const now = 20_000;
   const { room } = createRoom([makePlayer("cache-pilot", 10, 100, 100, { dx: 0, updated_at: now })], now);
+  room.lastPelletRewardFlushAt = now;
   const firstViruses = await room.getViruses();
   assert.equal(await room.getViruses(), firstViruses);
   const firstBots = await room.getBots(1);

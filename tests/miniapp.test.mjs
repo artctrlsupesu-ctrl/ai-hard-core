@@ -159,6 +159,7 @@ test("mobile joystick floats on first lower-left touch and stops immediately on 
   assert.match(source, /joy\.classList\.remove\('visible'\)/);
   assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
   assert.match(html, /\.joystick\.visible/);
+  assert.match(html, /\.joystick\{opacity:1;visibility:visible;pointer-events:auto/);
   assert.match(html, /touch-action:none/);
 });
 

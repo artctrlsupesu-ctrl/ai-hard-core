@@ -132,6 +132,27 @@ test("booster synchronization is rate-limited per player before querying D1", as
   room.stopSimulationLoop();
 });
 
+test("removed and leaving sockets are excluded from players, simulation, and broadcasts", async () => {
+  const now = 20_000;
+  const removed = makePlayer("removed-session", 80, 500, 500, { dx: 1, updated_at: now });
+  removed.removed = true;
+  const leaving = makePlayer("leaving-session", 90, 700, 700, { dx: 1, updated_at: now });
+  leaving.leaving = true;
+  const active = makePlayer("active-session", 40, 900, 900, { dx: 1, updated_at: now });
+  const { room, sockets } = createRoom([removed, leaving, active], now);
+
+  assert.deepEqual(room.getPlayers().map(player => player.id), ["active-session"]);
+  await room.simulationStep(now);
+
+  assert.equal(sockets[0].attachment.x, 500);
+  assert.equal(sockets[1].attachment.x, 700);
+  assert.ok(sockets[2].attachment.x > 900);
+  assert.equal(sockets[0].messages.some(message => message.type === "state"), false);
+  assert.equal(sockets[1].messages.some(message => message.type === "state"), false);
+  assert.equal(sockets[2].messages.some(message => message.type === "state"), true);
+  room.stopSimulationLoop();
+});
+
 test("removed or leaving WebSocket sessions cannot mutate the live room", async () => {
   const now = Date.now();
   const removedPlayer = makePlayer("stale-removed", 80, 500, 500);

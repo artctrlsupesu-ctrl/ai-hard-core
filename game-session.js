@@ -8,14 +8,26 @@ export async function consumeGameTicket(storage, ticketId, expiresAt, now = Date
       !Number.isFinite(expiresAt) || expiresAt <= now ||
       expiresAt > now + GAME_TICKET_REPLAY_WINDOW_MS + 5_000) return false;
 
-  const stored = await storage.get("used_game_tickets");
-  const active = Array.isArray(stored)
-    ? stored.filter(entry => entry && Number.isFinite(entry.expires_at) && entry.expires_at > now)
-    : [];
-  if (active.some(entry => entry.id === ticketId)) return false;
-  active.push({ id: ticketId, expires_at: expiresAt });
-  await storage.put("used_game_tickets", active);
-  return true;
+  const consume = async (store) => {
+    const stored = await store.get("used_game_tickets");
+    const active = Array.isArray(stored)
+      ? stored.filter(entry => entry && Number.isFinite(entry.expires_at) && entry.expires_at > now)
+      : [];
+    if (active.some(entry => entry.id === ticketId)) return false;
+    active.push({ id: ticketId, expires_at: expiresAt });
+    await store.put("used_game_tickets", active);
+    return true;
+  };
+
+  // The check-and-write must share one Durable Object transaction. Otherwise
+  // two concurrent WebSocket upgrades could both observe an unused ticket.
+  if (typeof storage.transaction === "function") {
+    return storage.transaction(consume);
+  }
+
+  // Compatibility for lightweight test doubles and non-DO adapters. Production
+  // GameRoom storage exposes transaction(), so the replay guard is atomic there.
+  return consume(storage);
 }
 
 export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now(), expectedUserId = null) {

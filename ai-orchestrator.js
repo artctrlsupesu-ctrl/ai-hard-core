@@ -46,14 +46,14 @@ function getFallbackConfigs(env) {
         id: "google_gemini_free",
         api_key_binding: "GEMINI_API_KEY",
         base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
-        model: "gemini-3.8-flash",
+        model: "gemini-3.5-flash-lite",
         priority: 10
       },
       {
         id: "groq_free",
         api_key_binding: "GROQ_API_KEY",
         base_url: "https://api.groq.com/openai/v1",
-        model: "openai/gpt-oss-120b",
+        model: "openai/gpt-oss-20b",
         priority: 20
       },
       {

@@ -205,6 +205,19 @@ test("arena HUD shows live speed, magnet and eject booster timers", () => {
   assert.match(source, /updateActiveEffectsHud\(mine\)/);
 });
 
+test("arena events are announced and their hazards are visible in the game world", () => {
+  assert.match(html, /id="arenaEventHud"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function updateArenaEventHud\(event\)/);
+  assert.match(source, /updateArenaEventHud\(data\.arena_event\)/);
+  assert.match(source, /function drawArenaEventMarkers\(\)/);
+  assert.match(source, /event\.type==='gravity_anomaly'/);
+  assert.match(source, /event\.type==='meteor_shower'/);
+  assert.match(source, /event\.type==='hunter'/);
+  assert.match(source, /function drawDarknessOverlay\(\)/);
+  assert.match(source, /arenaEvent\?\.type!=='space_darkness'/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

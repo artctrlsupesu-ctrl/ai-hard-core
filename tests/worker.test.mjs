@@ -3397,3 +3397,89 @@ test("Telegram Stars duplicate successful-payment webhook cannot grant the same 
   assert.match(db.batchStatements[1].sql, /claim_token = \?/);
   assert.match(db.batchStatements[2].sql, /claim_token = \?/);
 });
+
+
+test("Telegram Stars pre-checkout approves only the signed user's exact cosmetic price", async () => {
+  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() + 60_000, "test-core-secret");
+  const originalFetch = globalThis.fetch;
+  let telegramCall;
+  globalThis.fetch = async (url, options) => {
+    telegramCall = { url: String(url), body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+        },
+        body: JSON.stringify({
+          update_id: 9004,
+          pre_checkout_query: {
+            id: "checkout-9004",
+            from: { id: 12345 },
+            currency: "XTR",
+            total_amount: 20,
+            invoice_payload: payload
+          }
+        })
+      }),
+      {
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+        TELEGRAM_BOT_TOKEN: "test-bot-token",
+        CORE_ACCESS_KEY: "test-core-secret"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).approved, true);
+    assert.match(telegramCall.url, /answerPreCheckoutQuery$/);
+    assert.deepEqual(telegramCall.body, { pre_checkout_query_id: "checkout-9004", ok: true });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Telegram Stars pre-checkout rejects a mismatched amount and tells Telegram why", async () => {
+  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() + 60_000, "test-core-secret");
+  const originalFetch = globalThis.fetch;
+  let telegramCall;
+  globalThis.fetch = async (url, options) => {
+    telegramCall = { url: String(url), body: JSON.parse(options.body) };
+    return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+        },
+        body: JSON.stringify({
+          update_id: 9005,
+          pre_checkout_query: {
+            id: "checkout-9005",
+            from: { id: 12345 },
+            currency: "XTR",
+            total_amount: 1,
+            invoice_payload: payload
+          }
+        })
+      }),
+      {
+        TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+        TELEGRAM_BOT_TOKEN: "test-bot-token",
+        CORE_ACCESS_KEY: "test-core-secret"
+      }
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).approved, false);
+    assert.equal(telegramCall.body.ok, false);
+    assert.equal(telegramCall.body.pre_checkout_query_id, "checkout-9005");
+    assert.match(telegramCall.body.error_message, /Платіж не пройшов перевірку/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

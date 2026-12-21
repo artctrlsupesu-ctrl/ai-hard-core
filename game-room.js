@@ -1,7 +1,7 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
-import { PLAYER_RECOVERY_TTL_MS, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
+import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
@@ -1506,6 +1506,14 @@ export class GameRoom {
     }
     if (!identity || identity.room !== room) {
       return new Response("Invalid or expired game ticket", { status: 401 });
+    }
+    const ticketAccepted = await consumeGameTicket(
+      this.ctx.storage,
+      identity.ticket_id,
+      identity.exp
+    );
+    if (!ticketAccepted) {
+      return new Response("Game ticket was already used or is invalid", { status: 401 });
     }
     this.roomName = room;
 

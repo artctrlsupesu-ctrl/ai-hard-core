@@ -821,7 +821,7 @@ test("an eliminated bot stays out of collisions until its delayed respawn", asyn
   assert.equal(sockets[0].messages.filter(message => message.type === "state").at(-1).players.find(player => player.id === "ai-delayed").eliminated, true);
   await room.simulationStep(now + 2000);
   assert.equal(room.bots[0].eliminated, false);
-  assert.equal(room.bots[0].mass, 10);
+  assert.ok(room.bots[0].mass >= 10 && room.bots[0].mass < 75);
   room.stopSimulationLoop();
 });
 

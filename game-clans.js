@@ -80,9 +80,12 @@ export async function getClanState(db, userId) {
     db.prepare(`SELECT message_id, user_id, display_name, message, message_type,
       item_id, quantity, status, claimed_by, created_at
       FROM VoidClanMessages WHERE clan_id = ?
-      ORDER BY created_at DESC LIMIT ?`).bind(clan.clan_id, CLAN_CONFIG.historyLimit).all()
+      ORDER BY created_at DESC LIMIT ?`).bind(clan.clan_id, CLAN_CONFIG.historyLimit).all(),
+    db.prepare(`SELECT item_id, item_type, quantity FROM VoidClanInventory
+      WHERE clan_id = ? AND quantity > 0 ORDER BY item_id`).bind(clan.clan_id).all()
   ]);
-  return { clan, members: members.results || [], messages: (messages.results || []).reverse(), public_clans: [] };
+  return { clan, members: members.results || [], messages: (messages.results || []).reverse(),
+    shared_inventory: sharedInventory.results || [], public_clans: [] };
 }
 
 export async function createPlayerClan(db, userId, displayName, name, tag) {

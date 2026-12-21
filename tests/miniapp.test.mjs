@@ -16,11 +16,11 @@ test("VOID inline JavaScript parses without syntax errors", () => {
   }
 });
 
-test("Asterion original soundtrack engine parses and defines menu plus arena music", () => {
+test("Asterion dark-fantasy soundtrack engine parses and defines cinematic phases", () => {
   new Script(audioSource, { filename: "miniapp/asterion-audio.js" });
-  assert.match(audioSource, /const MENU=\[/);
-  assert.match(audioSource, /const ARENA=\[/);
-  assert.match(audioSource, /NEUROFUNK \/ JUMP UP/);
+  assert.match(audioSource, /const MODES=\{/);
+  assert.match(audioSource, /DARK FANTASY \/ CINEMATIC/);
+  assert.match(audioSource, /THE FORGOTTEN KINGDOM/);
   assert.match(audioSource, /phase==='countdown'/);
   assert.match(audioSource, /phase==='drop'/);
   assert.match(html, /asterion-audio\.js/);

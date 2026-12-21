@@ -150,6 +150,16 @@ test("VOID has eleven functional global navigation sections", () => {
 });
 
 
+test("all cosmetic slots use equip flow and achievements render server-authoritative progress", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /\['skin','trail','absorb_effect','profile_frame'\]\.includes\(item\.item_type\)/);
+  assert.match(source, /document\.querySelectorAll\('\[data-equip\]'\)/);
+  assert.match(source, /Array\.isArray\(p\.achievements\)/);
+  assert.match(source, /item\.unlocked===true/);
+  assert.match(source, /p\.round_stats/);
+  assert.doesNotMatch(source, /const milestones=\[\{name:'Перші кроки'/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

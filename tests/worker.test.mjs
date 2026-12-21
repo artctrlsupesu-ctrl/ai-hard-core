@@ -2056,7 +2056,9 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
         headers: { "Content-Type": "application/json" }
       });
     }
-    if (String(url).endsWith("/setWebhook")) {
+    if (String(url).endsWith("/setMyCommands") ||
+        String(url).endsWith("/setChatMenuButton") ||
+        String(url).endsWith("/setWebhook")) {
       return new Response(JSON.stringify({ ok: true, result: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" }
@@ -2123,7 +2125,9 @@ test("Telegram deployment setup verifies a real Imperator tool call against D1 a
     assert.equal(body.checks.imperator_tool_call, true);
     assert.equal(body.checks.tool_calls_made, 1);
     assert.equal(aiCalls, 2);
-    assert.equal(telegramCalls.length, 2);
+    assert.equal(telegramCalls.length, 4);
+    assert.ok(telegramCalls.some(call => call.url.endsWith("/setMyCommands")));
+    assert.ok(telegramCalls.some(call => call.url.endsWith("/setChatMenuButton")));
   } finally {
     globalThis.fetch = originalFetch;
   }

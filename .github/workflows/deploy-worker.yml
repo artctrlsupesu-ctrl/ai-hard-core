@@ -82,14 +82,38 @@ jobs:
           const wsUrl = 'wss://ai-hard-core.artctrlsupesu.workers.dev/game/room-connect?room=orbit-01&ticket=' + encodeURIComponent(ticketData.ticket);
           const socket = new WebSocket(wsUrl);
           await new Promise((resolve, reject) => {
+            let playerId = null;
+            let initialX = null;
+            let initialY = null;
+            let welcomed = false;
             const timeout = setTimeout(() => {
               try { socket.close(); } catch {}
-              reject(new Error('Timed out waiting for Durable Object welcome message.'));
+              reject(new Error(welcomed
+                ? 'Timed out waiting for authoritative movement after WebSocket input.'
+                : 'Timed out waiting for Durable Object welcome message.'));
             }, 10000);
             socket.addEventListener('message', event => {
               let message;
               try { message = JSON.parse(String(event.data)); } catch { return; }
-              if (message.type !== 'welcome') return;
+              if (message.type === 'welcome' && !welcomed) {
+                welcomed = true;
+                playerId = String(message.self?.id || '');
+                initialX = Number(message.self?.x);
+                initialY = Number(message.self?.y);
+                if (!playerId || !Number.isFinite(initialX) || !Number.isFinite(initialY)) {
+                  clearTimeout(timeout);
+                  reject(new Error('Durable Object welcome omitted player identity or coordinates.'));
+                  return;
+                }
+                socket.send(JSON.stringify({ type: 'move', dx: 1, dy: 0, boost: false }));
+                return;
+              }
+              if (message.type !== 'state' || !welcomed) return;
+              const mine = (message.players || []).find(player => String(player.id) === playerId);
+              if (!mine) return;
+              const moved = Math.abs(Number(mine.x) - initialX) > 0.1 ||
+                Math.abs(Number(mine.y) - initialY) > 0.1;
+              if (!moved) return;
               clearTimeout(timeout);
               try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
               setTimeout(() => { try { socket.close(); } catch {} }, 200);
@@ -100,11 +124,11 @@ jobs:
               reject(new Error('Durable Object WebSocket connection failed.'));
             });
             socket.addEventListener('close', event => {
-              if (event.code !== 1000) {
+              if (!welcomed || event.code !== 1000) {
                 clearTimeout(timeout);
-                reject(new Error('Durable Object closed before welcome: ' + event.code));
+                reject(new Error('Durable Object closed before movement verification: ' + event.code));
               }
             });
           });
-          console.log('Worker health, guest ticket, Durable Object WebSocket welcome: OK');
+          console.log('Worker health, guest ticket, Durable Object WebSocket, authoritative movement input: OK');
           NODE

@@ -1801,6 +1801,8 @@ export class GameRoom {
       }
       return;
     }
+    if (typeof data.dx !== "number" || !Number.isFinite(data.dx) ||
+        typeof data.dy !== "number" || !Number.isFinite(data.dy)) return;
     const sinceLastInput = now - (Number(player.last_input_at ?? player.lastUpdate) || now);
     const minimumInterval = data.type === "move" ? 30 : 250;
     if (sinceLastInput < minimumInterval) return;

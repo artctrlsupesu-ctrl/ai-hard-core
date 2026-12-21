@@ -96,11 +96,11 @@ test("virus spatial index preserves source order, avoids distant candidates and 
     assert.deepEqual(actual, expected);
   }
 
-  const spawned = { id: 121, x: 640, y: 720, r: 55 };
+  const spawned = { id: 121, x: 2500, y: 1700, r: 55 };
   viruses.push(spawned);
   index.add(spawned);
-  assert.deepEqual(index.query(640, 720, 0).filter(i =>
-    Math.hypot(640 - viruses[i].x, 720 - viruses[i].y) <= viruses[i].r
+  assert.deepEqual(index.query(2500, 1700, 0).filter(i =>
+    Math.hypot(2500 - viruses[i].x, 1700 - viruses[i].y) <= viruses[i].r
   ), [120]);
 });
 

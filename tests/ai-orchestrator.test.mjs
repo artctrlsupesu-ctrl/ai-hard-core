@@ -380,10 +380,10 @@ test("runAI auto-discovers only configured provider secrets and tries them in st
     assert.equal(attempts.length, 2);
     assert.equal(attempts[0].url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
     assert.equal(attempts[0].auth, "Bearer gemini-test-secret");
-    assert.equal(attempts[0].body.model, "gemini-3.8-flash");
+    assert.equal(attempts[0].body.model, "gemini-3.5-flash-lite");
     assert.equal(attempts[1].url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(attempts[1].auth, "Bearer groq-test-secret");
-    assert.equal(attempts[1].body.model, "openai/gpt-oss-120b");
+    assert.equal(attempts[1].body.model, "openai/gpt-oss-20b");
   } finally {
     globalThis.fetch = originalFetch;
   }

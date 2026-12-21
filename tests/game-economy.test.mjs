@@ -61,7 +61,7 @@ test("new player profile receives starting gold and five units of each configure
   };
   const created = await ensureNewPlayerEconomy(db, "user-1", "Pilot");
   assert.equal(created, true);
-  assert.deepEqual(statements[0].args, ["user-1", "Pilot", 1000]);
+  assert.deepEqual(statements[0].args, ["user-1", "Pilot", 3000]);
   const resourceRows = statements.filter(item => item.sql.includes("VoidPlayerResources"));
   assert.equal(resourceRows.length, 3);
   assert.ok(resourceRows.every(item => item.args[2] === 5));

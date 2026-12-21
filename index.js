@@ -4153,7 +4153,7 @@ export default {
           FROM VoidStarsPayments WHERE user_id = ? AND currency = 'XTR'`).bind(String(auth.user.id)).all();
         const statements = (purchases.results || []).filter(purchase =>
           GAME_SHOP_ITEMS.some(item => item.id === purchase.item_id && item.type === purchase.item_type &&
-            ["skin", "trail", "absorb_effect", "profile_frame"].includes(item.type))
+            ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(item.type))
         ).map(purchase => db.prepare(`INSERT OR IGNORE INTO VoidInventory
           (user_id, item_id, item_type, quantity) VALUES (?, ?, ?, 1)`).bind(String(auth.user.id), purchase.item_id, purchase.item_type));
         if (statements.length) await db.batch(statements);

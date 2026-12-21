@@ -101,21 +101,25 @@ export function calculateRoundRatingChanges(participants = []) {
   }
 
   return normalized.map(player => {
-    const kFactor = player.rated_rounds < RATING_PROVISIONAL_ROUNDS
+    const playerK = player.rated_rounds < RATING_PROVISIONAL_ROUNDS
       ? RATING_PROVISIONAL_K
       : RATING_ESTABLISHED_K;
     let delta = 0;
     for (const opponent of normalized) {
       if (opponent.id === player.id) continue;
+      const opponentK = opponent.rated_rounds < RATING_PROVISIONAL_ROUNDS
+        ? RATING_PROVISIONAL_K
+        : RATING_ESTABLISHED_K;
+      const pairK = (playerK + opponentK) / 2;
       const actual = player.rank < opponent.rank
         ? 1
         : player.rank > opponent.rank
           ? 0
           : player.score > opponent.score ? 1 : player.score < opponent.score ? 0 : 0.5;
-      delta += (kFactor / (normalized.length - 1)) *
+      delta += (pairK / (normalized.length - 1)) *
         (actual - expectedHeadToHeadScore(player.rating, opponent.rating));
     }
-    const ratingDelta = Math.round(Math.max(-kFactor, Math.min(kFactor, delta)));
+    const ratingDelta = Math.round(Math.max(-RATING_PROVISIONAL_K, Math.min(RATING_PROVISIONAL_K, delta)));
     return {
       id: player.id,
       rating_before: player.rating,

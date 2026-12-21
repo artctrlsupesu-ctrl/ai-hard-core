@@ -49,6 +49,7 @@ jobs:
       - name: Send repository task to Imperator
         env:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+          GH_TOKEN: ${{ github.token }}
           WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
           TASK_FILE: ${{ steps.validate.outputs.task_file }}
           TASK_NAME: ${{ steps.validate.outputs.task_name }}
@@ -64,6 +65,7 @@ jobs:
           status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
             --request POST "${WORKER_URL}/chat" \
             --header "Authorization: Bearer ${CORE_ACCESS_KEY}" \
+            --header "X-Imperator-GitHub-Token: ${GH_TOKEN}" \
             --header "Content-Type: application/json" \
             --data "$payload")"
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
@@ -71,14 +73,19 @@ jobs:
             cat "$response_file"
             exit 1
           fi
-          jq -r '.answer // .error // "Worker returned no answer field."' "$response_file" > "imperator/outbox/${TASK_NAME}.md"
           {
+            echo "# Imperator report: ${TASK_NAME}"
             echo
-            echo "---"
-            echo "- Processed by: Imperator Worker"
-            echo "- Source commit: $GITHUB_SHA"
-            echo "- Processed at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          } >> "imperator/outbox/${TASK_NAME}.md"
+            jq -r '.answer // .error // "Worker returned no answer field."' "$response_file"
+            echo
+            echo "## Execution metadata"
+            echo "- Tool execution status: `$(jq -r '.tool_execution_status // "unknown"' "$response_file")`"
+            echo "- Tool calls: `$(jq -r '.tool_calls_made // 0' "$response_file")`"
+            echo "- Agent runs: `$(jq -r '.agent_runs_made // 0' "$response_file")`"
+            echo "- External actions: `$(jq -r '.external_actions_performed // false' "$response_file")`"
+            echo "- Source commit: `$GITHUB_SHA`"
+            echo "- Processed at: `$(date -u +%Y-%m-%dT%H:%M:%SZ)`"
+          } > "imperator/outbox/${TASK_NAME}.md"
 
       - name: Commit Imperator response
         env:

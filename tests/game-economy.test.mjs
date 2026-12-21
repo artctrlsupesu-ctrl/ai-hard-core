@@ -24,7 +24,7 @@ test("new player economy starts with 3000 gold and no more than five common reso
   ));
 });
 
-test("the five booster prices total exactly 1000 gold", () => {
+test("the seven booster prices total exactly 1680 gold", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
   assert.equal(boosters.length, 7);
   assert.equal(BOOSTER_PRICE_TOTAL, 1680);

@@ -566,6 +566,8 @@ export class GameRoom {
     }
 
     const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    this.roundStartedAt = Number.isFinite(roundStartedAt) ? roundStartedAt : null;
+    if (Number.isFinite(roundStartedAt)) await this.loadRoundParticipants(roundStartedAt);
     if (Number.isFinite(roundStartedAt) && now >= roundStartedAt + ROUND_DURATION_MS) {
       await this.finishRound();
       return;
@@ -642,6 +644,7 @@ export class GameRoom {
             !largest || cell.mass > largest.mass ? cell : largest, null);
           if (primary) primary.mass += 25;
           winner.arena_hunter_defeats = (Number(winner.arena_hunter_defeats) || 0) + 1;
+          winner.round_hunter_defeats = (Number(winner.round_hunter_defeats) || 0) + 1;
           syncPlayerTotals(winner);
         }
       }
@@ -722,6 +725,7 @@ export class GameRoom {
     const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
+      let gainedMass = 0;
       let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const baseRadius = cellRadius(cell.mass);
@@ -735,6 +739,7 @@ export class GameRoom {
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
               : 1;
             cell.mass += pelletMass * energyMultiplier;
+            gainedMass += pelletMass * energyMultiplier;
             massChanged = true;
             if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
@@ -742,6 +747,12 @@ export class GameRoom {
         }
       }
       if (massChanged) syncPlayerTotals(player);
+      if (gained) {
+        player.round_pellets_collected = (Number(player.round_pellets_collected) || 0) + gained;
+      }
+      if (gainedMass > 0) {
+        player.round_mass_gained = (Number(player.round_mass_gained) || 0) + gainedMass;
+      }
       if (gained) {
         try {
           const profile = await this.recordPelletRewards(player, gained);
@@ -752,7 +763,17 @@ export class GameRoom {
       }
     }
 
+    for (const player of activePlayers) {
+      player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
+    }
     const pvpEvents = resolvePlayerAbsorption(activePlayers);
+    for (const event of pvpEvents) {
+      const eater = activePlayers.find(player => String(player.id) === String(event.eater_id));
+      if (eater) {
+        eater.round_players_eaten = (Number(eater.round_players_eaten) || 0) + 1;
+        eater.round_mass_gained = (Number(eater.round_mass_gained) || 0) + (Number(event.mass_gained) || 0);
+      }
+    }
     if (pvpEvents.length) {
       const db = this.env.Allcore_Baza_dannih;
       if (db) {
@@ -773,6 +794,7 @@ export class GameRoom {
       }
     }
     for (const player of activePlayers) {
+      player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
       if (player.eliminated === true) {
         player.mass = 0;
         player.eliminated_at = now;
@@ -781,6 +803,7 @@ export class GameRoom {
         player.input_dy = 0;
         player.input_boost = false;
       }
+      await this.trackRoundParticipant(player, now);
       const socket = socketsByPlayerId.get(player.id);
       if (socket) {
         socket.serializeAttachment(player);
@@ -917,6 +940,10 @@ export class GameRoom {
       this.arenaEventLoadedRound = null;
       this.nextArenaEventAt = getNextArenaEventAt(startedAt, true);
       this.arenaEventParticipants.clear();
+      this.roundParticipants.clear();
+      this.roundParticipantsLoadedRound = null;
+      this.lastRoundParticipantsPersistAt = 0;
+      await this.ctx.storage.put("round_participants", []);
       await this.ctx.storage.put("arena_event", null);
       await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
       await this.ctx.storage.put("arena_event_participants", []);
@@ -1086,6 +1113,7 @@ export class GameRoom {
     if (!identity || identity.room !== room) {
       return new Response("Invalid or expired game ticket", { status: 401 });
     }
+    this.roomName = room;
 
     const userId = String(identity.user_id);
     let players = this.getPlayers();
@@ -1229,11 +1257,18 @@ export class GameRoom {
       cell_sequence: restored ? Number(savedState.cell_sequence) || 0 : 0,
       reconnected: restored,
       arena_events_survived: restored ? Number(savedState.arena_events_survived) || 0 : 0,
+      round_events_survived: restored ? Number(savedState.round_events_survived) || 0 : 0,
+      round_hunter_defeats: restored ? Number(savedState.round_hunter_defeats) || 0 : 0,
+      round_pellets_collected: restored ? Number(savedState.round_pellets_collected) || 0 : 0,
+      round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
+      round_mass_gained: restored ? Number(savedState.round_mass_gained) || 0 : 0,
+      round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
       arena_hunter_defeats: restored ? Number(savedState.arena_hunter_defeats) || 0 : 0
     };
     if (restored && player.cells.length && player.eliminated !== true) syncPlayerTotals(player);
 
     server.serializeAttachment(player);
+    await this.trackRoundParticipant(player, Date.now(), true);
     this.ctx.acceptWebSocket(server);
     const bots = await this.getBots(players.length + 1);
     server.send(JSON.stringify({

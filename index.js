@@ -1823,7 +1823,7 @@ const IMPERATOR_SPECIALIST_TOOLS = [
     type: "function",
     function: {
       name: "github_list_directory",
-      description: "Переглянути папку репозиторію для власного аналізу. Тільки читання.",
+      description: "Переглянути папку репозиторію для аналізу. Тільки читання.",
       parameters: {
         type: "object",
         properties: {
@@ -1838,7 +1838,7 @@ const IMPERATOR_SPECIALIST_TOOLS = [
     type: "function",
     function: {
       name: "github_read_file",
-      description: "Прочитати файл репозиторію для власного аналізу. Тільки читання.",
+      description: "Прочитати файл репозиторію для аналізу. Тільки читання.",
       parameters: {
         type: "object",
         properties: {
@@ -1850,13 +1850,38 @@ const IMPERATOR_SPECIALIST_TOOLS = [
         required: ["path"]
       }
     }
-  }
-];
+  },
+  IMPERATOR_TOOLS.find(tool => tool.function?.name === "github_apply_patch")
+].filter(Boolean);
 
-async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false) {
+function specialistCanApplyPatch(agentName, args) {
+  const branch = args?.base_branch || "feat/asterion-live-arena";
+  const path = typeof args?.path === "string" ? args.path : "";
+  const backend = branch === "feat/asterion-live-arena";
+  const miniapp = branch === "feat/void-space-miniapp";
+  const testFile = path.startsWith("tests/") && path.endsWith(".mjs");
+  if (agentName === "Security Engineer AI") return false;
+  if (agentName === "Architect AI") return backend && path === "docs/VOID_GAME_MECHANICS.md";
+  if (agentName === "Programmer AI") return (backend && (path === "index.js" || path === "game-room.js" || /^game-[a-z0-9-]+\\.js$/.test(path) || testFile)) ||
+    (miniapp && (path === "miniapp/index.html" || path === "miniapp/README.md" || path === "tests/miniapp.test.mjs"));
+  if (agentName === "Backend Developer AI") return backend &&
+    (path === "index.js" || path === "game-room.js" || ["game-economy.js", "game-simulation.js", "game-session.js", "game-events.js", "game-rounds.js"].includes(path) || testFile);
+  if (agentName === "Frontend Developer AI" || agentName === "UI Visual Designer AI") return miniapp &&
+    (path === "miniapp/index.html" || path === "miniapp/README.md" || path === "tests/miniapp.test.mjs");
+  if (agentName === "QA Engineer AI") return testFile &&
+    (backend || (miniapp && path === "tests/miniapp.test.mjs"));
+  if (agentName === "Game Designer AI") return backend &&
+    (["game-events.js", "game-rounds.js", "docs/VOID_GAME_MECHANICS.md"].includes(path) || testFile);
+  if (agentName === "Game Balance AI") return backend &&
+    (["game-economy.js", "game-simulation.js", "game-room.js"].includes(path) || testFile);
+  return false;
+}
+
+async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadOnlyTool = false, workerName = "") {
   let toolCallsMade = 0;
   let toolExecutionFailures = 0;
   const filesReviewed = [];
+  const pullRequests = [];
   const maxToolCalls = 8;
   const maxRounds = 4;
 
@@ -1885,9 +1910,11 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
         tool_execution_failures: toolExecutionFailures + (evidenceRequirementNotMet ? 1 : 0),
         evidence_requirement_not_met: evidenceRequirementNotMet,
         files_reviewed: filesReviewed,
-        execution_mode: toolCallsMade
-          ? "read_only_tool_assisted_analysis"
-          : "ai_analysis_only"
+        pull_requests: pullRequests,
+        external_actions_performed: pullRequests.length > 0,
+        execution_mode: pullRequests.length
+          ? "specialist_pr_implementation"
+          : toolCallsMade ? "read_only_tool_assisted_analysis" : "ai_analysis_only"
       };
     }
 
@@ -1939,8 +1966,31 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
             result = await githubListDirectory(
               env,
               args.path || "",
-              args.ref || "feat/imperator-ai-worker-team"
+              args.ref || "feat/asterion-live-arena"
             );
+          } else if (call.function.name === "github_apply_patch") {
+            const baseBranch = args.base_branch || "feat/asterion-live-arena";
+            const reviewedFile = filesReviewed.find(file =>
+              file.path === args.path && file.ref === baseBranch && file.sha === args.expected_sha
+            );
+            if (!reviewedFile) {
+              throw new Error("Спочатку прочитай саме цей файл у цій гілці та використай отриманий SHA.");
+            }
+            if (!specialistCanApplyPatch(workerName, args)) {
+              throw new Error("Цей файл або гілка поза зоною змін твоєї спеціалізації.");
+            }
+            result = await githubApplyPatch(env, args);
+            if (result?.success === true && result.pull_request_url) {
+              pullRequests.push({
+                agent: workerName,
+                url: result.pull_request_url,
+                number: result.pull_request_number,
+                branch: result.branch,
+                base_branch: baseBranch,
+                path: result.path,
+                commit_sha: result.commit_sha
+              });
+            }
           } else {
             throw new Error("Спеціалісту заборонений цей інструмент.");
           }
@@ -1960,7 +2010,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   const finalResponse = await runAI(env, resolveWorkersAIModel(model), {
     messages: [
       ...messages,
-      { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Не запускай нових інструментів і не заявляй про тести чи зміни коду." }
+      { role: "user", content: "Підсумуй лише фактично прочитані матеріали та результати інструментів. Вкажи створені PR лише якщо github_apply_patch повернув success:true і URL. Не заявляй про злиття, production-деплой або запуск тестів без відповідних підтверджень." }
     ],
     tool_choice: "none",
     reasoning_effort: "high",
@@ -1974,7 +2024,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
     tool_calls_made: toolCallsMade,
     tool_execution_failures: toolExecutionFailures,
     files_reviewed: filesReviewed,
-    execution_mode: "read_only_tool_assisted_analysis",
+    pull_requests: pullRequests,
+    external_actions_performed: pullRequests.length > 0,
+    execution_mode: pullRequests.length ? "specialist_pr_implementation" : "read_only_tool_assisted_analysis",
     limit_reached: true
   };
 }

@@ -373,6 +373,7 @@ function makePlayer(id, mass, x, y, input = {}) {
     input_dy: input.dy || 0,
     input_boost: false,
     input_updated_at: input.updated_at || 0,
+    round_coins_collected: 0,
     cells: [{
       id: id + ":0",
       x,
@@ -1154,7 +1155,7 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   const participant = {
     id: "123456", name: "Pilot", score: 55, final_mass: 30,
     pellets_collected: 20, players_eaten: 1,
-    events_survived: 2, hunter_defeats: 0
+    events_survived: 2, hunter_defeats: 0, coins_collected: 1
   };
   const first = await room.recordRoundReward(participant, "orbit-01:5000", false);
   const second = await room.recordRoundReward(participant, "orbit-01:5000", false);

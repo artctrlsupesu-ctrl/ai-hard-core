@@ -3393,6 +3393,14 @@ export default {
       return env.ASSETS.fetch(new Request(assetUrl, request));
     }
 
+    // Serve Mini App files requested by the HTML document (audio engine,
+    // stylesheets, icons and other static assets). With run_worker_first=true
+    // these requests reach the Worker before the asset binding automatically.
+    if (method === "GET" && env.ASSETS &&
+        /\.(?:js|mjs|css|png|jpe?g|webp|svg|ico|woff2?|mp3|ogg|wav)$/i.test(path)) {
+      return env.ASSETS.fetch(request);
+    }
+
     if (path === "/" && method === "GET") {
       return json({
         system: "AI HARD CORE",

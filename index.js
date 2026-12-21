@@ -4329,6 +4329,21 @@ export default {
           target_id TEXT NOT NULL, action TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}',
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id)
+        )`).run();
         const adminRow = isOwner ? null : await db.prepare(
           "SELECT permissions FROM VoidGameAdmins WHERE telegram_id = ?"
         ).bind(actorId).first();
@@ -4368,8 +4383,10 @@ export default {
               granted_by = excluded.granted_by, updated_at = CURRENT_TIMESTAMP`)
               .bind(targetId, displayName, JSON.stringify(selected), actorId).run();
           }
-          await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
-            .bind(actorId, targetId, action, JSON.stringify({ permissions: body.permissions || [] })).run();
+          try {
+            await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
+              .bind(actorId, targetId, action, JSON.stringify({ permissions: body.permissions || [] })).run();
+          } catch (auditError) { console.warn("Game admin audit write failed:", auditError?.message || "unknown error"); }
           return json({ success: true, action, telegram_id: targetId });
         }
 
@@ -4411,8 +4428,10 @@ export default {
         } else {
           return error("Unknown game-admin action.", 400);
         }
-        await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
-          .bind(actorId, targetId, action, JSON.stringify({ amount: body.amount, resource_key: body.resource_key, item_id: body.item_id })).run();
+        try {
+          await db.prepare("INSERT INTO VoidGameAdminAudit (actor_id, target_id, action, details) VALUES (?, ?, ?, ?)")
+            .bind(actorId, targetId, action, JSON.stringify({ amount: body.amount, resource_key: body.resource_key, item_id: body.item_id })).run();
+        } catch (auditError) { console.warn("Game admin audit write failed:", auditError?.message || "unknown error"); }
         return json({ success: true, action, target_id: targetId, target_name: target.display_name });
       } catch (e) {
         console.error("Game admin action failed:", e);

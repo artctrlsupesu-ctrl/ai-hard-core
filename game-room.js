@@ -1229,6 +1229,13 @@ export class GameRoom {
     }
     if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
+    await this.updateBots(now);
+    if (pelletsChanged) {
+      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
+      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+      await this.ctx.storage.put("pellets", pellets);
+      this.pelletsDirty = false;
+    }
     await this.persistConnectedPlayers(now);
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();
@@ -1247,7 +1254,6 @@ export class GameRoom {
       });
       this.lastBroadcastAt = now;
     }
-    await this.updateBots(now);
   }
 
   async getViruses() {
@@ -1450,12 +1456,13 @@ export class GameRoom {
   }
 
   async updateBots(now = Date.now()) {
-    if (now - this.lastBotUpdateAt < 180) return;
+    if (now - this.lastBotUpdateAt < 180) return false;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);
     if (!bots.length) return;
     const pellets = await this.getPellets();
+    let pelletsChanged = false;
     for (const bot of bots) {
       // A bot that was eaten respawns as a small cell instead of remaining inert.
       if (bot.eliminated === true || !Number.isFinite(Number(bot.mass)) || Number(bot.mass) <= 0) {
@@ -1513,22 +1520,30 @@ export class GameRoom {
       const step = Math.min(distance, 34);
       bot.x = clamp(bot.x + dx / distance * step, 0, WORLD.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, WORLD.height);
+      const botCells = ensurePlayerCells(bot);
+      const primaryCell = botCells.reduce((largest, cell) =>
+        !largest || Number(cell.mass) > Number(largest.mass) ? cell : largest, null);
+      primaryCell.x = bot.x;
+      primaryCell.y = bot.y;
       const radius = cellRadius(bot.mass);
       for (let i = pellets.length - 1; i >= 0; i--) {
         const pellet = pellets[i];
         if (Math.hypot(bot.x - pellet.x, bot.y - pellet.y) <= radius + pellet.r) {
           pellets.splice(i, 1);
+          pelletsChanged = true;
           const storedMass = Number(pellet.mass);
           const pelletMass = pellet.kind === "ejected" && Number.isFinite(storedMass) && storedMass > 0
             ? storedMass
             : 0.16;
-          bot.mass = Math.min(100000, bot.mass + pelletMass);
+          primaryCell.mass = Math.min(100000, Number(primaryCell.mass) + pelletMass);
+          syncPlayerTotals(bot);
         }
       }
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
     while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
     this.bots = bots;
+    // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.
     // Persist bot movement at 1 Hz instead of writing storage and sending a
     // duplicate full-world state every 180 ms.
@@ -1539,6 +1554,7 @@ export class GameRoom {
       ]);
       this.lastBotPersistAt = now;
     }
+    return pelletsChanged;
   }
 
   queuePelletRewards(player, count, massGained = count * 0.16) {
@@ -1998,7 +2014,7 @@ export class GameRoom {
     await this.trackRoundParticipant(player, Date.now(), true);
     this.ctx.acceptWebSocket(server);
     const alivePlayerCount = players.filter(player => player.eliminated !== true && Number(player.mass) > 0).length;
-    const bots = await this.getBots(alivePlayerCount + 1);
+    const bots = await this.getBots(alivePlayerCount + (player.eliminated === true ? 0 : 1));
     server.send(JSON.stringify({
       type: "welcome",
       self: player,

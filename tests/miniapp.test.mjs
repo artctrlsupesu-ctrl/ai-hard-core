@@ -420,7 +420,7 @@ test("Asterion local movement matches server speed curve and configured boost mu
 
 test("Asterion local split cells move independently using their own mass and server speed curve", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /for\(const c of player\.cells\)\{const radius=clientCellRadius\(c\.mass\),speed=clientCellSpeed\(c\.mass,boost\);c\.x=/);
+  assert.match(source, /for\(const c of player\.cells\)\{const speed=clientCellSpeed\(c\.mass,boost\);c\.x=/);
   assert.match(source, /player\.x=primary\.x;player\.y=primary\.y;player\.r=clientCellRadius\(primary\.mass\)/);
   assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost\)/);
 });

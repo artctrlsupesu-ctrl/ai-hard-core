@@ -4295,7 +4295,7 @@ export default {
         try { permissions = JSON.parse(row?.permissions || "[]"); } catch { permissions = []; }
         const validPermissions = ["grant_resources", "grant_currency", "grant_items", "manage_progress", "manage_admins"];
         permissions = Array.isArray(permissions) ? permissions.filter(value => validPermissions.includes(value)) : [];
-        return json({ success: true, is_owner: isOwner, is_admin: isOwner || permissions.length > 0,
+        return json({ success: true, game_admin_enabled: true, is_owner: isOwner, is_admin: isOwner || permissions.length > 0,
           permissions: isOwner ? validPermissions : permissions,
           imperator_access: hasImperatorAccess(auth.user, env) });
       } catch (e) {

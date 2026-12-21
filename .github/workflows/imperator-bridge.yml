@@ -1,0 +1,92 @@
+name: Imperator Repository Task Inbox
+
+on:
+  push:
+    branches:
+      - feat/chatgpt-imperator-bridge
+      - feat/asterion-live-arena
+    paths:
+      - 'imperator/inbox/*.md'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: imperator-inbox-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  process-task:
+    if: github.actor == 'artctrlsupesu-ctrl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Validate secret and task
+        id: validate
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+          TASK_FILE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$CORE_ACCESS_KEY" ]; then
+            echo "::error::Repository Actions secret CORE_ACCESS_KEY is not configured."
+            exit 1
+          fi
+          mkdir -p imperator/outbox
+          task_file="$(git diff-tree --no-commit-id --name-only -r "${GITHUB_SHA}" | grep -E '^imperator/inbox/[^/]+\.md$' | head -n 1 || true)"
+          if [ -z "$task_file" ] || [ ! -f "$task_file" ]; then
+            echo "::error::No task markdown file found in this commit."
+            exit 1
+          fi
+          echo "task_file=$task_file" >> "$GITHUB_OUTPUT"
+          echo "task_name=$(basename "$task_file" .md)" >> "$GITHUB_OUTPUT"
+
+      - name: Send repository task to Imperator
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+          WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+          TASK_FILE: ${{ steps.validate.outputs.task_file }}
+          TASK_NAME: ${{ steps.validate.outputs.task_name }}
+        run: |
+          set -euo pipefail
+          task="$(cat "$TASK_FILE")"
+          if [ "${#task}" -gt 3900 ]; then
+            echo "::error::Task is longer than the Worker /chat limit."
+            exit 1
+          fi
+          payload="$(jq -n --arg task "$task" --arg file "$TASK_FILE" --arg commit "$GITHUB_SHA" '{message: ("Завдання з репозиторію. Файл: " + $file + ". Commit: " + $commit + "\n\n" + $task)}')"
+          response_file="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            --request POST "${WORKER_URL}/chat" \
+            --header "Authorization: Bearer ${CORE_ACCESS_KEY}" \
+            --header "Content-Type: application/json" \
+            --data "$payload")"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Imperator Worker returned HTTP $status"
+            cat "$response_file"
+            exit 1
+          fi
+          jq -r '.answer // .error // "Worker returned no answer field."' "$response_file" > "imperator/outbox/${TASK_NAME}.md"
+          {
+            echo
+            echo "---"
+            echo "- Processed by: Imperator Worker"
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Processed at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "imperator/outbox/${TASK_NAME}.md"
+
+      - name: Commit Imperator response
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_NAME: ${{ steps.validate.outputs.task_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "imperator/outbox/${TASK_NAME}.md"
+          git commit -m "imperator: return ${TASK_NAME} result"
+          git push

@@ -2131,6 +2131,7 @@ export class GameRoom {
       player.boost_active = false;
       player.input_updated_at = now;
       socket.serializeAttachment(player);
+      await this.syncBots(this.getAlivePlayers().length);
       try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
       this.startSimulationLoop();
       return;

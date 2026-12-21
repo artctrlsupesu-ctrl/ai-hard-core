@@ -205,7 +205,7 @@ test("spatial PvP broad phase matches the original all-pairs absorption results 
 });
 
 
-test("32-player arena simulation sustains 1800 consecutive 20 Hz ticks without state corruption", () => {
+test("32-player arena simulation sustains three minutes of consecutive 20 Hz ticks without state corruption", () => {
   const players = Array.from({ length: 32 }, (_, playerIndex) => {
     const current = player("sustained-" + playerIndex, 160, 0, 0);
     current.cells = Array.from({ length: GAMEPLAY_CONFIG.maxCellsPerPlayer }, (_, cellIndex) => ({
@@ -228,7 +228,7 @@ test("32-player arena simulation sustains 1800 consecutive 20 Hz ticks without s
   }));
   const world = { width: 2600, height: 1800 };
 
-  for (let tick = 0; tick < 1800; tick++) {
+  for (let tick = 0; tick < 3600; tick++) {
     const now = 1000 + tick * 50;
     for (let index = 0; index < players.length; index++) {
       movePlayerCells(players[index], {

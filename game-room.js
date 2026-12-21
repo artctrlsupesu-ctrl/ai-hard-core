@@ -100,6 +100,59 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
 }
 
+// Stable-index spatial broad phase for pellet collection. The original array order
+// is preserved (reverse scan) so overlapping cells consume pellets deterministically.
+export function createPelletSpatialIndex(pellets, requestedBucketSize = 128) {
+  const bucketSize = Math.max(32, Number(requestedBucketSize) || 128);
+  const buckets = new Map();
+  const consumed = new Set();
+  const maxPelletRadius = pellets.reduce((max, pellet) =>
+    Math.max(max, Math.max(0, Number(pellet?.r) || 0)), 0);
+  const key = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
+
+  for (let index = 0; index < pellets.length; index++) {
+    const pellet = pellets[index];
+    const bucket = key(Number(pellet?.x) || 0, Number(pellet?.y) || 0);
+    if (!buckets.has(bucket)) buckets.set(bucket, []);
+    buckets.get(bucket).push(index);
+  }
+
+  return {
+    query(x, y, reach) {
+      const px = Number(x) || 0;
+      const py = Number(y) || 0;
+      const range = Math.ceil((Math.max(0, Number(reach) || 0) + maxPelletRadius) / bucketSize);
+      const bx = Math.floor(px / bucketSize);
+      const by = Math.floor(py / bucketSize);
+      const candidates = [];
+      for (let ox = -range; ox <= range; ox++) {
+        for (let oy = -range; oy <= range; oy++) {
+          const nearby = buckets.get((bx + ox) + ":" + (by + oy));
+          if (nearby) {
+            for (const index of nearby) {
+              if (!consumed.has(index)) candidates.push(index);
+            }
+          }
+        }
+      }
+      candidates.sort((a, b) => b - a);
+      return candidates;
+    },
+    consume(index) {
+      consumed.add(index);
+    },
+    compact() {
+      let removed = 0;
+      for (let index = pellets.length - 1; index >= 0; index--) {
+        if (!consumed.has(index)) continue;
+        pellets.splice(index, 1);
+        removed++;
+      }
+      return removed;
+    }
+  };
+}
+
 function randomPellet(id) {
   return {
     id,
@@ -973,6 +1026,7 @@ export class GameRoom {
       }
     }
 
+    const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
@@ -981,10 +1035,11 @@ export class GameRoom {
       for (const cell of ensurePlayerCells(player)) {
         const baseRadius = cellRadius(cell.mass);
         const radius = baseRadius * (Number(player.pellet_magnet_until) > now ? 1.1 : 1);
-        for (let index = pellets.length - 1; index >= 0; index--) {
+        for (const index of pelletSpatialIndex.query(cell.x, cell.y, radius)) {
           const pellet = pellets[index];
+          if (!pellet) continue;
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
-            pellets.splice(index, 1);
+            pelletSpatialIndex.consume(index);
             const pelletMass = Math.max(0.01, Number(pellet.mass) || 0.16);
             const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
@@ -1013,6 +1068,8 @@ export class GameRoom {
         }
       }
     }
+
+    if (pelletSpatialIndex.compact() > 0) pelletsChanged = true;
 
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);

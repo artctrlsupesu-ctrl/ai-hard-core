@@ -74,11 +74,17 @@ function schedule(at){
   if(n===3||n===11)tone(220*Math.pow(2,t.scale[(bar+n)%t.scale.length]/12),at,.24,'triangle',.012,1200);
   if(n===6||n===14)bass(at,n,.25);
  }else if(phase==='build'){
-  if(n===0||n===8)kick(at,.65);
-  if(n===4||n===12)snare(at,.5);
-  if(n%2===0)noise(at,.028,.025,6800);
-  if(n%4===0)bass(at,n,.48+bar*.025);
-  if(n===14)snare(at,.65);
+  // Long-form preparation: the groove gains layers over successive bars.
+  const intensity=Math.min(1,0.28+bar*.085);
+  if(n===0||n===8)kick(at,.34+intensity*.42);
+  if(n===4||n===12)snare(at,.22+intensity*.42);
+  if(n%2===0)noise(at,.035,.012+intensity*.025,7200);
+  if(bar>=1&&n%4===0)bass(at,n,.22+intensity*.48);
+  if(bar>=2&&(n===2||n===6||n===10||n===14))noise(at,.045,.018+intensity*.025,5200);
+  if(bar>=3&&(n===7||n===15))snare(at,.25+intensity*.42);
+  if(bar>=4&&(n===0||n===8))tone(110*Math.pow(2,t.scale[(Math.floor(bar/2)+trackIndex)%t.scale.length]/12),at,.48,'triangle',.018+intensity*.018,900);
+  if(bar>=5&&n%4===2)riser(at,n);
+  if(bar>=6&&n%2===1)noise(at,.025,.018+intensity*.025,8500);
   if(n===15)riser(at,n);
  }else if(phase==='countdown'){
   if(n===0||n===8)kick(at,.9);

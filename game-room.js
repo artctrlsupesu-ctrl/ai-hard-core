@@ -234,6 +234,9 @@ export class GameRoom {
     this.lastBotPersistAt = 0;
     this.pendingPelletRewards = new Map();
     this.lastPelletRewardFlushAt = 0;
+    this.pendingPvpDailyStats = new Map();
+    this.lastPvpDailyStatsFlushAt = 0;
+    this.dailyStatsTableReady = false;
     this.profileTableReady = false;
     this.serialQueue = Promise.resolve();
     this.lastBroadcastAt = 0;
@@ -940,6 +943,7 @@ export class GameRoom {
     const sockets = this.ctx.getWebSockets();
     if (!sockets.length) {
       await this.flushQueuedPelletRewards(now, true);
+      await this.flushQueuedPvpDailyStats(now, true);
       this.stopSimulationLoop();
       return;
     }
@@ -1185,25 +1189,9 @@ export class GameRoom {
         }
       }
     }
-    if (pvpEvents.length) {
-      const db = this.env.Allcore_Baza_dannih;
-      if (db) {
-        const statDate = getKyivDateKey();
-        for (const event of pvpEvents) {
-          try {
-            await db.prepare(`
-              INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten, mass_gained)
-              VALUES (?, ?, 1, ?)
-              ON CONFLICT(user_id, stat_date) DO UPDATE SET
-                players_eaten = VoidDailyStats.players_eaten + 1,
-                mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
-            `).bind(String(event.eater_id), statDate, Number(event.mass_gained) || 0).run();
-          } catch (error) {
-            console.error("Daily PvP stat update failed:", error);
-          }
-        }
-      }
-    }
+    if (pvpEvents.length) this.queuePvpDailyStats(pvpEvents, now);
+    await this.flushQueuedPvpDailyStats(now);
+
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
       if (player.eliminated === true) {
@@ -1432,6 +1420,7 @@ export class GameRoom {
       : await this.ctx.storage.get("round_started_at");
     if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, now);
     await this.flushQueuedPelletRewards(now, true);
+    await this.flushQueuedPvpDailyStats(now, true);
     if (Number.isFinite(roundStartedAt)) await this.finalizeRound(roundStartedAt, now);
     this.arenaEvent = null;
     await this.ctx.storage.put("arena_event", null);
@@ -1553,6 +1542,59 @@ export class GameRoom {
     return updates;
   }
 
+  queuePvpDailyStats(events, now = Date.now()) {
+    if (!Array.isArray(events) || !events.length) return;
+    const statDate = getKyivDateKey(now);
+    if (!this.pendingPvpDailyStats.size) this.lastPvpDailyStatsFlushAt = now;
+    for (const event of events) {
+      const userId = String(event?.eater_id || "");
+      if (!userId) continue;
+      const key = statDate + ":" + userId;
+      const current = this.pendingPvpDailyStats.get(key) || {
+        userId, statDate, playersEaten: 0, massGained: 0
+      };
+      current.playersEaten += 1;
+      current.massGained += Math.max(0, Number(event.mass_gained) || 0);
+      this.pendingPvpDailyStats.set(key, current);
+    }
+  }
+
+  async flushQueuedPvpDailyStats(now = Date.now(), force = false) {
+    if (!this.pendingPvpDailyStats.size ||
+        (!force && now - this.lastPvpDailyStatsFlushAt < 1000)) return 0;
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db) return 0;
+    const queued = [...this.pendingPvpDailyStats.entries()];
+    if (!this.dailyStatsTableReady) {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidDailyStats (
+          user_id TEXT NOT NULL,
+          stat_date TEXT NOT NULL,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          players_eaten INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY(user_id, stat_date)
+        )
+      `).run();
+      this.dailyStatsTableReady = true;
+    }
+    try {
+      await db.batch(queued.map(([, entry]) => db.prepare(`
+        INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten, mass_gained)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, stat_date) DO UPDATE SET
+          players_eaten = VoidDailyStats.players_eaten + excluded.players_eaten,
+          mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
+      `).bind(entry.userId, entry.statDate, entry.playersEaten, entry.massGained)));
+      for (const [key] of queued) this.pendingPvpDailyStats.delete(key);
+      this.lastPvpDailyStatsFlushAt = now;
+      return queued.length;
+    } catch (error) {
+      console.error("Queued PvP daily stats flush failed:", error);
+      return 0;
+    }
+  }
+
   async recordPelletRewards(player, count, massGained = count * 0.16) {
     const db = this.env.Allcore_Baza_dannih;
     const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
@@ -1591,6 +1633,7 @@ export class GameRoom {
           PRIMARY KEY(user_id, stat_date)
         )
       `).run();
+      this.dailyStatsTableReady = true;
     }
     await db.prepare(`
       INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)

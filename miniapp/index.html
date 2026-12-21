@@ -288,7 +288,6 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 .boostmeter{top:48px;width:min(154px,42vw);padding:7px 8px}
 .boostmeter-head{font-size:8px;letter-spacing:.07em}
 .boostmeter-track{height:5px;margin-top:5px}
-#minimap{top:48px;width:100px;height:70px}
 .joystick{left:18px;width:116px;height:116px}
 .joystick:after{width:74px;height:74px}
 .joystick-knob{width:48px;height:48px}
@@ -321,7 +320,7 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
  .gamehud{padding-left:92px}
  .hudbox{padding:5px 7px;font-size:9px}
  .boostmeter{top:42px}
- #minimap{top:42px;width:84px;height:58px}
+ 
  .roundclock{top:calc(54px + env(safe-area-inset-top));font-size:9px;padding:5px 7px}
  .tutorial-battle-tip{top:calc(80px + env(safe-area-inset-top));max-width:300px;font-size:8px;padding:6px 8px}
 }
@@ -677,7 +676,7 @@ function formatGameDuration(milliseconds){const seconds=Math.max(0,Math.floor((N
 // The death panel separates total time in this round from survival time in the current life.
 function renderEliminationSummary(summary={}){const panel=$('#eliminationStats');if(!panel)return;const roundTime=formatGameDuration(summary.round_time_ms),survived=formatGameDuration(summary.survival_ms),finalMass=Math.max(0,Math.floor(Number(summary.final_mass)||0)),peak=Math.max(0,Math.floor(Number(summary.peak_mass)||0)),roundPeak=Math.max(peak,Math.floor(Number(summary.round_peak_mass)||0)),eaten=Math.max(0,Math.floor(Number(summary.players_eaten)||0)),pelletsCount=Math.max(0,Math.floor(Number(summary.pellets_collected)||0)),xp=Math.max(0,Math.floor(Number(summary.xp_estimate)||0));panel.innerHTML='<div class="gameitem"><b>ЧАС У РАУНДІ · '+roundTime+'</b><p>ЧАС ЦЬОГО ЖИТТЯ · '+survived+'</p><p>Маса перед поглинанням · '+finalMass+'</p><p>Найбільша маса за життя · '+peak+'</p><p>Рекорд маси за раунд · '+roundPeak+'</p></div><div class="gameitem"><b>СТАТИСТИКА</b><p>Поглинуто гравців · '+eaten+'</p><p>Зібрано частинок · '+pelletsCount+'</p><p>Орієнтовний досвід за раунд · +'+xp+' XP</p><p class="muted">XP за частинки надходить під час матчу; додатковий бонус раунду — після його завершення.</p></div>';$('#playerEliminated').classList.add('active');}
 function updateArenaEventBanner(){const banner=$('#arenaEventBanner');if(!banner)return;if(arenaEvent){const seconds=Math.max(0,Math.ceil((Number(arenaEvent.ends_at)-Date.now())/1000));banner.hidden=false;banner.textContent=String(arenaEvent.title||'ПОДІЯ')+' · '+String(arenaEvent.description||'')+' · '+seconds+' с';return;}if(Date.now()<arenaEventNoticeUntil){banner.hidden=false;banner.textContent=arenaEventNotice;return;}banner.hidden=true;banner.textContent='';}
-const gc=$('#gameCanvas'),ctx=gc?.getContext?.('2d')||null,minimapCanvas=$('#minimap'),minimapCtx=minimapCanvas?.getContext?.('2d')||null;
+const gc=$('#gameCanvas'),ctx=gc?.getContext?.('2d')||null;
 const backdropCanvas=document.createElement('canvas'),backdropCtx=backdropCanvas.getContext('2d');let backdropCacheKey='';
 function getRenderDpr(){const quality=graphicsQuality||'medium',mobile=matchMedia('(max-width: 700px)').matches,cap=quality==='low'?1:quality==='medium'?(mobile?1:1.25):(mobile?1.15:1.5);return Math.min(window.devicePixelRatio||1,cap);}
 function fitGame(){if(!gc||!ctx)return;const dpr=getRenderDpr();gc.width=Math.max(1,Math.floor(innerWidth*dpr));gc.height=Math.max(1,Math.floor(innerHeight*dpr));gc.style.width=innerWidth+'px';gc.style.height=innerHeight+'px';backdropCacheKey='';}
@@ -1046,7 +1045,7 @@ body[data-theme] #globalNav.bottomnav button.active{background:var(--ui-surface-
 body[data-theme] .nav-more{background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);color:var(--ui-text)}
 body[data-theme] .nav-more-head button,body[data-theme] .nav-more-grid button{background:var(--ui-surface-2);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) - 4px);font-family:var(--ui-font)}
 body[data-theme] .nav-more-grid button span{color:var(--ui-accent)}
-body[data-theme] .gamehud .hudbox,body[data-theme] .boostmeter,body[data-theme] #minimap,body[data-theme] .roundclock,body[data-theme] .tutorial-battle-tip,body[data-theme] .desktop-controls-hint,body[data-theme] .arena-event-banner{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) - 5px);box-shadow:var(--ui-shadow);backdrop-filter:blur(12px)}
+body[data-theme] .gamehud .hudbox,body[data-theme] .boostmeter,body[data-theme] .roundclock,body[data-theme] .tutorial-battle-tip,body[data-theme] .desktop-controls-hint,body[data-theme] .arena-event-banner{background:var(--ui-surface);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:calc(var(--ui-radius) - 5px);box-shadow:var(--ui-shadow);backdrop-filter:blur(12px)}
 body[data-theme] .hudbox b,body[data-theme] .boostmeter-head,body[data-theme] .boostmeter-head b{color:var(--ui-accent)}
 body[data-theme] .boostmeter-track{background:var(--ui-surface-2)}
 body[data-theme] .boostmeter-fill{background:linear-gradient(90deg,var(--ui-accent-2),var(--ui-accent))}
@@ -1068,7 +1067,7 @@ body[data-theme="imperium"] .gamebuttons button{border-radius:12px}
 body[data-theme="neon"] .gamebuttons button{box-shadow:0 0 18px color-mix(in srgb,var(--ui-accent) 30%,transparent),var(--ui-shadow)}
 body[data-theme="ocean"] .gamebuttons button{border-radius:20px}
 body[data-theme="minimal"] .glass{backdrop-filter:none}
-body[data-theme="minimal"] .gamehud .hudbox,body[data-theme="minimal"] .boostmeter,body[data-theme="minimal"] #minimap{backdrop-filter:none;box-shadow:none}
+body[data-theme="minimal"] .gamehud .hudbox,body[data-theme="minimal"] .boostmeter,body[data-theme="minimal"] 
 @media(prefers-reduced-motion:reduce){body[data-theme] *,body[data-theme] *:before,body[data-theme] *:after{transition:none!important;animation:none!important}}
 
 /* Distinct navigation compositions: these are layout systems, not palette swaps. */

@@ -137,6 +137,28 @@ test("PvP absorption consumes only a sufficiently smaller opposing cell", () => 
   assert.equal(smaller.cells.length, 0);
 });
 
+test("shield blocks absorption while active and expires on the server clock", () => {
+  const hunter = player("shield-hunter", 100, 500, 500);
+  const protectedPilot = player("shielded", 50, 500, 500);
+  protectedPilot.shield_until = 20_000;
+  assert.equal(resolvePlayerAbsorption([hunter, protectedPilot], { ...GAMEPLAY_CONFIG, now: 19_999 }).length, 0);
+  assert.equal(protectedPilot.eliminated, undefined);
+  assert.equal(resolvePlayerAbsorption([hunter, protectedPilot], { ...GAMEPLAY_CONFIG, now: 20_001 }).length, 1);
+  assert.equal(protectedPilot.eliminated, true);
+});
+
+test("absorption-radius booster extends only the boosted player's eating reach", () => {
+  const hunter = player("radius-hunter", 100, 500, 500);
+  const prey = player("radius-prey", 50, 528, 500);
+  assert.equal(resolvePlayerAbsorption([hunter, prey], { ...GAMEPLAY_CONFIG, now: 1000 }).length, 0);
+  const boostedHunter = player("radius-boosted", 100, 500, 500);
+  boostedHunter.absorb_radius_until = 2000;
+  const boostedPrey = player("radius-boosted-prey", 50, 528, 500);
+  const events = resolvePlayerAbsorption([boostedHunter, boostedPrey], { ...GAMEPLAY_CONFIG, now: 1000 });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].eater_id, "radius-boosted");
+});
+
 test("PvP does not allow equal-mass or distant cells to eat each other", () => {
   const a = player("a", 50, 100, 100);
   const b = player("b", 50, 100, 100);

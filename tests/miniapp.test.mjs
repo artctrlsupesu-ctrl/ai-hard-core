@@ -208,12 +208,12 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.0.017: compact Agar-style responsive home menu"));
+  assert.ok(html.includes("Release v1.1.0: complete booster shop, crafting and persistent active effects"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
-test("v1.0.017 compact home menu preserves MOBA controls and five themes", () => {
+test("v1.1.0 booster shop preserves MOBA controls and five themes", () => {
   assert.match(html, /Release v1\.0\.017: compact Agar-style responsive home menu/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
@@ -626,8 +626,20 @@ test("HUD editor can reset layout and does not retain stretched button dimension
  assert.match(source,/hudResetLayout/);
 });
 
-test("v1.0.017 displays the current release instead of the stale v1.0.012 HUD label",()=>{
+test("v1.1.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
  assert.match(html,/Release v1\.0\.017: compact Agar-style responsive home menu/);
  assert.ok(html.includes("ASTERION · v1.0.017"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
+});
+
+test("v1.1.0 exposes ten purchasable boosters, duration labels and resource crafting",()=>{
+ assert.match(html,/Release v1\.1\.0: complete booster shop, crafting and persistent active effects/);
+ for(const id of ["double_mass","shield_pulse","absorb_lens"])assert.ok(html.includes(id));
+ assert.match(html,/id="craftingList"/);
+ assert.match(html,/data-craft/);
+ assert.match(html,/ТРИВАЛІСТЬ/);
+ assert.match(html,/double_mass_until/);
+ assert.match(html,/shield_until/);
+ assert.match(html,/absorb_radius_until/);
+ assert.ok(html.includes("ASTERION · v1.1.0"));
 });

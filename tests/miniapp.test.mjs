@@ -37,6 +37,19 @@ test("Splash transition has a deterministic home-screen fallback", () => {
 });
 
 
+test("New-player academy includes a full menu tour, guided practice, controls and completion reward", () => {
+  assert.match(html, /id="tutorialStart"/);
+  assert.match(html, /id="tutorialGuide"/);
+  assert.match(html, /const tutorialSteps=\[/);
+  for (const section of ["shop", "boosters", "inventory", "quests", "rewards", "achievements", "rating", "clans", "profile", "economy", "settings"]) {
+    assert.match(html, new RegExp("screen:'" + section + "'"));
+  }
+  assert.match(html, /startTutorialMatch\(\)/);
+  assert.match(html, /НАВЧАЛЬНИЙ МАТЧ · ТРЕНУВАННЯ ПРОТИ AI/);
+  assert.match(html, /\/game\/tutorial\/claim/);
+  assert.match(html, /500 золота · \+100 XP/);
+});
+
 test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
   assert.doesNotMatch(html, /id="soloStart"/);
   assert.doesNotMatch(html, /СОЛО\s*[·-]\s*ГРАТИ/iu);

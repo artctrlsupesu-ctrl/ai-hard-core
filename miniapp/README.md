@@ -15,7 +15,10 @@ Telegram Mini App prototype for the VOID space Agar.io game.
 - Owner-only Imperator entry: hidden by default and revealed only after the Worker verifies Telegram WebApp `initData`.
 - Imperator chat routed through the Worker; browser code never receives `CORE_ACCESS_KEY` or the Telegram bot token.
 - Owner preferences for tone, response length, project ideas, web-sourced ideas and specialist visibility; improvement requests use an approval-first phantom proposal flow.
-- Coin shop boosters are consumable from inventory; the five-minute speed booster and next-round mass kit are applied server-side.
+- Coin shop boosters are consumable from inventory; the speed booster, pellet magnet, efficient eject and next-round mass kits are applied server-side.
+- The manual dash has a server-authoritative 100-point stamina reserve: it drains while held and regenerates after release; the arena HUD shows the current charge.
+- A resource workshop crafts all five consumable boosters from biomass, alloy and energy. Round settlement grants bounded resources from measured activity, with idempotent claims.
+- Cosmetic items in all four equipment slots can be equipped from inventory; cosmetic purchases also expose Telegram Stars checkout and purchase restoration.
 
 ## Cloudflare Pages
 Create a Pages project connected to this repository:
@@ -41,7 +44,7 @@ The Worker validates Telegram's HMAC signature, freshness and owner ID before in
 ## Release status and remaining checks
 - The Worker is deployed to Cloudflare production. Automated smoke tests verify health, guest-ticket issuance, Durable Object WebSocket handshake and authoritative player movement from a WebSocket `move` input.
 - The Pages client is deployed to `https://void-agario.pages.dev/`; the latest verified deployment includes the visible joystick and direct touch-to-move fallback.
-- Full multiplayer acceptance is still pending: test with two separate real Telegram accounts/devices, verify player-to-player movement, collision/eating, round completion and persistence. A single guest smoke test is not a substitute for that acceptance test.
+- Full multiplayer acceptance is still pending: test with two separate real Telegram accounts/devices, verify player-to-player movement, collision/eating, round completion, resource grants, booster crafting, and persistence. A single guest smoke test is not a substitute for that acceptance test.
 - Configure `IMPERATOR_OWNER_TELEGRAM_ID` as a Worker secret before enabling owner-only Imperator access.
 - The Pages source branch is `feat/void-space-miniapp`. A successful GitHub Actions run is required to publish it; a source commit alone does not update the public Pages site.
 - BotFather's Mini App URL must point to the successfully published Pages URL.

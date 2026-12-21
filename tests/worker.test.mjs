@@ -3467,7 +3467,7 @@ test("Telegram Stars successful-payment webhook credits gold and boosters once e
   assert.equal(body.duplicate, false);
   assert.equal(db.batchStatements.length, 7);
   assert.match(db.batchStatements[0].sql, /INSERT OR IGNORE INTO VoidStarsPayments/);
-  assert.match(db.batchStatements[1].sql, /UPDATE VoidInventory SET quantity = quantity \+ 1/);
+  assert.match(db.batchStatements[1].sql, /UPDATE VoidPlayerProfiles/);
   assert.ok(db.batchStatements.slice(2).every(statement => /INSERT INTO VoidInventory/.test(statement.sql)));
 });
 

@@ -1557,7 +1557,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         "ДОСТУПНІ ФАКТИ ТА МАТЕРІАЛИ:",
         sharedEvidence || "Імператор не передав перевірених фрагментів файлів або зовнішніх джерел. Не роби вигляд, що читав репозиторій чи запускав тести.",
         "",
-        "Поверни структурований звіт українською з розділами: 1) Висновок у межах твоєї спеціалізації; 2) Конкретні знахідки та їхні докази; 3) Ризики/суперечності; 4) Рекомендовані дії; 5) Що неможливо підтвердити. Для кожної згадки файлу/рядка наводь лише шлях і рядок, явно присутні в переданих матеріалах. Якщо доказів немає, прямо напиши це. Не заявляй про редагування, запуск тестів, доступ до GitHub чи інші дії, яких ти не виконував."
+        "Поверни структурований звіт українською з розділами: 1) Висновок у межах твоєї спеціалізації; 2) Конкретні знахідки та їхні докази; 3) Ризики/суперечності; 4) Рекомендовані дії; 5) Що неможливо підтвердити. Для кожної згадки файлу/рядка наводь лише шлях і рядок, явно присутні в переданих матеріалах. Якщо доказів немає, прямо напиши це. Ти можеш створити окремий PR лише через github_apply_patch і лише у межах своєї спеціалізації. Перед патчем обов’язково прочитай саме цей файл, використай його точний SHA та не виходь за дозволені гілки/шляхи. Не зливай PR і не запускай production-деплой. Не заявляй про запуск тестів, якщо не маєш фактичного результату CI."
       ].join("\n");
       const requiresSourceEvidence =
         /(?:код|файл|репозитор|github|архітектур|backend|frontend|qa|security|аудит|тест|реалізац|програм|worker|cloudflare)/iu
@@ -1579,7 +1579,8 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
           },
           { role: "user", content: specialistTask }
         ],
-        requiresSourceEvidence
+        requiresSourceEvidence,
+        worker.name
       );
       const result = specialistRun.answer;
       const saved = await db.prepare(`
@@ -1592,7 +1593,9 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         ? "partial"
         : "completed";
       await logEvent(db, worker.name, "team_analysis_completed",
-        "Робочий агент завершив аналітичну частину; зовнішні зміни й тести не виконувалися.",
+        specialistRun.pull_requests?.length
+          ? "Робочий агент створив перевірюваний Pull Request у межах своєї ролі."
+          : "Робочий агент завершив аналітичну частину; тести не виконувалися.",
         {
           message_id: saved.meta?.last_row_id,
           execution_mode: specialistRun.execution_mode,
@@ -1605,7 +1608,9 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
         role: worker.role,
         focus: worker.focus,
         status: reportStatus,
-        completion_type: "analysis_only",
+        completion_type: specialistRun.pull_requests?.length ? "pull_request_created" : "analysis_only",
+        pull_requests: specialistRun.pull_requests || [],
+        external_actions_performed: specialistRun.external_actions_performed === true,
         model: specialistModel,
         elapsed_ms: Date.now() - specialistStartedAt,
         execution_mode: specialistRun.execution_mode,
@@ -1630,7 +1635,9 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
     partial: results.filter(x => x.status === "partial").length,
     failed: results.filter(x => x.status === "failed").length,
     skipped: results.filter(x => x.status === "skipped").length,
-    execution_mode: "parallel_role_specific_analysis_with_read_only_tools",
+    execution_mode: "parallel_role_specific_analysis_and_scoped_pr_creation",
+    external_actions_performed: results.some(item => item.external_actions_performed === true),
+    pull_requests: results.flatMap(item => Array.isArray(item.pull_requests) ? item.pull_requests : []),
     evidence_context_provided: !!sharedEvidence,
     results
   };
@@ -1862,7 +1869,7 @@ function specialistCanApplyPatch(agentName, args) {
   const testFile = path.startsWith("tests/") && path.endsWith(".mjs");
   if (agentName === "Security Engineer AI") return false;
   if (agentName === "Architect AI") return backend && path === "docs/VOID_GAME_MECHANICS.md";
-  if (agentName === "Programmer AI") return (backend && (path === "index.js" || path === "game-room.js" || /^game-[a-z0-9-]+\\.js$/.test(path) || testFile)) ||
+  if (agentName === "Programmer AI") return (backend && (path === "index.js" || path === "game-room.js" || /^game-[a-z0-9-]+\.js$/.test(path) || testFile)) ||
     (miniapp && (path === "miniapp/index.html" || path === "miniapp/README.md" || path === "tests/miniapp.test.mjs"));
   if (agentName === "Backend Developer AI") return backend &&
     (path === "index.js" || path === "game-room.js" || ["game-economy.js", "game-simulation.js", "game-session.js", "game-events.js", "game-rounds.js"].includes(path) || testFile);
@@ -1950,7 +1957,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
             result = await githubReadFile(
               env,
               args.path,
-              args.ref || "feat/imperator-ai-worker-team",
+              args.ref || "feat/asterion-live-arena",
               args.start_line,
               args.end_line
             );
@@ -2269,8 +2276,8 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory, con
 Коли потрібні фактичні дані або внутрішня дія, викликай відповідний інструмент.
 На будь-яке запитання про власний стан, поточний стан системи, здоров'я ядра або готовність агентів ОБОВ'ЯЗКОВО викликай get_system_status; за потреби також list_agents і list_tasks. Не проси користувача спочатку дозволити таку перевірку.
 Не вигадуй результатів інструментів.
-Для малих і середніх виправлень коду: спочатку делегуй Programmer AI, прочитай точні ділянки файлів і тести, звір його пропозицію з кодом, а потім за потреби виклич github_apply_patch. Для Worker-коду вкажи base_branch feat/imperator-ai-worker-team; для miniapp/index.html — feat/void-space-miniapp. Інструмент створює окрему fix-гілку та Pull Request лише для дозволених файлів; він не змінює main і не зливає PR. Передавай точний expected_sha з github_read_file. Не застосовуй автоматичний патч для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних або міграційних змін: делегуй їх команді та створи request_approval для власника. Усі інші зовнішні або ризиковані GitHub-зміни виконуй лише через request_approval.
-Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає шість спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не шість різних провайдерів. Спеціалісти мають read-only доступ до GitHub; запис виконує лише Імператор через обмежений PR-інструмент.
+Для малих і середніх виправлень коду: спочатку делегуй Programmer AI, прочитай точні ділянки файлів і тести, звір його пропозицію з кодом, а потім за потреби виклич github_apply_patch. Для Worker-коду вкажи base_branch feat/asterion-live-arena; для miniapp/index.html — feat/void-space-miniapp. Інструмент створює окрему fix-гілку та Pull Request лише для дозволених файлів; він не змінює main і не зливає PR. Передавай точний expected_sha з github_read_file. Не застосовуй автоматичний патч для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних або міграційних змін: делегуй їх команді та створи request_approval для власника. Усі інші зовнішні або ризиковані GitHub-зміни виконуй лише через request_approval.
+Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає дев’ять спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не шість різних провайдерів. Спеціалісти мають рольові межі запису: дозволені ролі можуть створювати окремі PR лише у своїй зоні файлів; злиття PR і production-деплой залишаються під контролем власника.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:

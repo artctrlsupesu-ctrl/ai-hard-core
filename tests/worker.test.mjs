@@ -558,7 +558,7 @@ test("private GitHub read-only tools authenticate with the configured Worker tok
 });
 
 
-test("Imperator provisions six specialized workers and delegates to them in parallel", async () => {
+test("Imperator provisions nine specialized workers and delegates to them in parallel", async () => {
   const tableNames = [
     "Agents", "CoreAgentCapabilities", "CoreAgentLinks", "CoreAgentMemory",
     "CoreAgentMessages", "CoreApprovals", "CoreLogs", "CoreMemory",
@@ -681,23 +681,25 @@ test("Imperator provisions six specialized workers and delegates to them in para
   assert.match(body.answer, /^Команда завершила аналіз\./);
   for (const name of [
     "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
-    "QA Engineer AI", "Security Engineer AI"
+    "QA Engineer AI", "Security Engineer AI", "Game Designer AI",
+    "Game Balance AI", "UI Visual Designer AI"
   ]) {
     assert.ok(body.answer.includes(name), "final answer should include " + name);
   }
   assert.equal(body.tool_calls_made, 1);
-  assert.equal(body.agent_runs_made, 6);
+  assert.equal(body.agent_runs_made, 9);
   assert.equal(coordinatorCalls, 1);
-  assert.equal(workerCalls, 6);
-  assert.equal(workerTasks.length, 6);
+  assert.equal(workerCalls, 9);
+  assert.equal(workerTasks.length, 9);
   assert.ok(workerTasks.every(task => task.includes("Перевірений факт: index.js")));
   for (const focus of [
-    "Архітектура:", "Програмування:", "Backend:", "Frontend та UX:", "QA:", "Security:"
+    "Архітектура:", "Програмування:", "Backend:", "Frontend та UX:", "QA:", "Security:",
+    "Геймдизайн:", "Баланс:", "Візуальний дизайн:"
   ]) {
     assert.equal(workerTasks.filter(task => task.includes(focus)).length, 1, focus);
   }
-  assert.equal(teamMessages, 6);
-  assert.equal(agents.size, 7);
+  assert.equal(teamMessages, 9);
+  assert.equal(agents.size, 10);
   for (const name of [
     "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
     "QA Engineer AI", "Security Engineer AI"
@@ -2348,7 +2350,7 @@ test("run_task reports missing Worker GitHub token instead of hallucinating a re
   }
 });
 
-test("six specialists can independently read GitHub files with read-only tools", async () => {
+test("nine specialists can independently read GitHub files with read-only tools", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
   const specialistCallIds = new Map();
@@ -2500,10 +2502,10 @@ test("six specialists can independently read GitHub files with read-only tools",
     );
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.agent_runs_made, 6, JSON.stringify(body));
-    assert.equal(specialistToolCalls, 6);
-    assert.equal(specialistCalls.size, 6);
-    assert.equal(savedReports, 6);
+    assert.equal(body.agent_runs_made, 9, JSON.stringify(body));
+    assert.equal(specialistToolCalls, 9);
+    assert.equal(specialistCalls.size, 9);
+    assert.equal(savedReports, 9);
     assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
     assert.match(body.answer, /verified-specialist-file-sha/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);

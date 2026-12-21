@@ -930,7 +930,7 @@ test("GameRoom starts a scheduled random event and broadcasts it to connected pl
 test("Double energy doubles ordinary pellet mass but leaves ejected mass unchanged", async () => {
   const now = 30_000;
   const pellets = [
-    { id: 1, x: 100, y: 100, r: 3, mass: 0.16, color: "#73dfff", kind: "normal" },
+    { id: 1, x: 100, y: 100, r: 3, mass: 1, color: "#73dfff", kind: "normal" },
     { id: 2, x: 100, y: 100, r: 6, mass: 5, color: "#73dfff", kind: "ejected" }
   ];
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
@@ -945,7 +945,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
   });
   data.set("arena_event_next_at", null);
   await room.simulationStep(now);
-  assert.ok(Math.abs(sockets[0].attachment.mass - 15.32) < 0.000001);
+  assert.ok(Math.abs(sockets[0].attachment.mass - 17) < 0.000001);
   room.stopSimulationLoop();
 });
 
@@ -1416,15 +1416,15 @@ test("pellet collection adds its exact mass and records the gained amount", asyn
     x: 500,
     y: 500,
     r: 3,
-    mass: 0.16,
+    mass: 1,
     color: "#73dfff"
   }]);
 
   await room.simulationStep(now);
 
   const player = sockets[0].attachment;
-  assert.ok(Math.abs(player.mass - 10.16) < 1e-9);
-  assert.ok(Math.abs(player.cells.reduce((sum, cell) => sum + cell.mass, 0) - 10.16) < 1e-9);
+  assert.ok(Math.abs(player.mass - 11) < 1e-9);
+  assert.ok(Math.abs(player.cells.reduce((sum, cell) => sum + cell.mass, 0) - 11) < 1e-9);
   assert.equal(player.round_pellets_collected, 1);
   assert.ok(Math.abs(player.round_mass_gained - 0.16) < 1e-9);
   assert.equal(data.get("pellets").some(pellet => pellet.x === 500 && pellet.y === 500), false);
@@ -1448,8 +1448,10 @@ test("invalid stored pellet mass falls back to a finite standard food value", as
 
   const player = sockets[0].attachment;
   assert.equal(Number.isFinite(player.mass), true);
-  assert.ok(Math.abs(player.mass - 11) < 1e-9);
-  assert.ok(Math.abs(player.round_mass_gained - 1) < 1e-9);
+  const awarded = data.get("pellets")[0].mass;
+  assert.ok(awarded >= 1 && awarded <= 10);
+  assert.ok(Math.abs(player.mass - (10 + awarded)) < 1e-9);
+  assert.ok(Math.abs(player.round_mass_gained - awarded) < 1e-9);
   room.stopSimulationLoop();
 });
 

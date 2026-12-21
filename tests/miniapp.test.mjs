@@ -207,6 +207,12 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 });
 
 
+test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
+  assert.ok(html.includes("Release v1.0.013: configurable MOBA ability slots and responsive HUD editor"));
+  assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
+  for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
+});
+
 test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
   assert.match(html, /Release v1\.0\.012: Mobile Legends-inspired ability HUD and lower-cost arena rendering/);
   assert.match(html, /id="abilitySpeedBtn"/);

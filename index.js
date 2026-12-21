@@ -3598,13 +3598,25 @@ export default {
             quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id)
           )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY, rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0, best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0, total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_mass_gained REAL NOT NULL DEFAULT 0, total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidTutorialSessions (
-            user_id TEXT PRIMARY KEY, started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            user_id TEXT PRIMARY KEY, rounds_played_at_start INTEGER NOT NULL DEFAULT 0,
+            started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`)
         ]);
         await ensureNewPlayerEconomy(db, userId, displayName);
+        try {
+          await db.prepare(`ALTER TABLE VoidTutorialSessions ADD COLUMN rounds_played_at_start INTEGER NOT NULL DEFAULT 0`).run();
+        } catch {}
         await db.batch([
-          db.prepare(`INSERT OR IGNORE INTO VoidTutorialSessions (user_id) VALUES (?)`).bind(userId),
+          db.prepare(`INSERT OR IGNORE INTO VoidTutorialSessions (user_id, rounds_played_at_start)
+            VALUES (?, COALESCE((SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?), 0))`).bind(userId, userId),
           db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity, equipped)
             SELECT ?, 'boost_5m', 'booster', 1, 0 WHERE changes() = 1
             ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = quantity + 1`).bind(userId)
@@ -3649,24 +3661,28 @@ export default {
           )`)
         ]);
         await ensureNewPlayerEconomy(db, userId, displayName);
+        try {
+          await db.prepare(`ALTER TABLE VoidTutorialSessions ADD COLUMN rounds_played_at_start INTEGER NOT NULL DEFAULT 0`).run();
+        } catch {}
         const [stats, session] = await Promise.all([
           db.prepare(`SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?`).bind(userId).first(),
-          db.prepare(`SELECT started_at FROM VoidTutorialSessions WHERE user_id = ?`).bind(userId).first()
+          db.prepare(`SELECT rounds_played_at_start FROM VoidTutorialSessions WHERE user_id = ?`).bind(userId).first()
         ]);
-        if (!session || Number(stats?.rounds_played || 0) < 1) {
+        if (!session || Number(stats?.rounds_played || 0) <= Number(session.rounds_played_at_start || 0)) {
           return error("Start the academy and complete one full round before claiming the training reward.", 409);
         }
-        await db.batch([
+        const claimBatch = await db.batch([
           db.prepare(`INSERT OR IGNORE INTO VoidTutorialClaims (user_id) VALUES (?)`).bind(userId),
           db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + 500, xp = xp + 100, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND changes() = 1`).bind(userId),
           db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity, equipped) SELECT ?, 'boost_5m', 'booster', 1, 0 WHERE changes() = 1 ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = quantity + 1`).bind(userId)
         ]);
+        const newlyClaimed = Number(claimBatch?.[0]?.meta?.changes || 0) > 0;
         const [claim, profile] = await Promise.all([
           db.prepare(`SELECT claimed_at FROM VoidTutorialClaims WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT display_name, xp, coins FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first()
         ]);
         const isClaimed = !!claim;
-        return json({ success: true, claimed: isClaimed, reward: { gold: 500, xp: 100, booster: "boost_5m" }, profile: withGoldAlias(profile) });
+        return json({ success: true, claimed: isClaimed, newly_claimed: newlyClaimed, reward: { gold: 500, xp: 100, booster: "boost_5m" }, profile: withGoldAlias(profile) });
       } catch (e) {
         console.error("Tutorial reward claim failed:", e);
         return error("Could not claim tutorial reward.", 500);

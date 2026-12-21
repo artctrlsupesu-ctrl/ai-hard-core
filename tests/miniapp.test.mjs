@@ -145,6 +145,18 @@ test("VOID exposes separate split and eject actions and renders authoritative ce
 });
 
 
+test("ASTERION renders server-synchronized arena pickups and all five timed booster effects", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /arenaBoosters=Array\.isArray\(data\.arena_boosters\)\?data\.arena_boosters:\[\]/);
+  assert.match(source, /if\(Array\.isArray\(data\.arena_boosters\)\)arenaBoosters=data\.arena_boosters/);
+  assert.match(source, /function drawArenaBoosters\(\)/);
+  assert.match(source, /function drawActiveBoosterHud\(width\)/);
+  assert.match(source, /data\.type==='booster_pickup'/);
+  for (const type of ["speed","double_mass","magnet","shield","absorb_radius"]) {
+    assert.ok(html.includes(type), "Missing visual or data support for booster " + type);
+  }
+});
+
 test("VOID renders server-provided virus hazards in the game and minimap", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);

@@ -2,7 +2,7 @@ import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
-import { CLAN_CONFIG, claimClanBooster, createPlayerClan, ensureClanSchema, getClanState, joinPlayerClan, offerClanBooster, postClanMessage, requestClanBooster } from "./game-clans.js";
+import { CLAN_CONFIG, claimClanBooster, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3419,9 +3419,20 @@ export default {
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
       const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
+      let clanPrefix = "";
+      if (env.Allcore_Baza_dannih) {
+        try {
+          await ensureClanSchema(env.Allcore_Baza_dannih);
+          const clan = await getPlayerClan(env.Allcore_Baza_dannih, String(user.id));
+          if (clan?.tag) clanPrefix = `[${clan.tag}] `;
+        } catch (clanError) {
+          console.error("Clan tag lookup failed:", clanError);
+        }
+      }
+      const pilotName = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || "Pilot";
       const ticket = await createGameTicket({
         user_id: String(user.id),
-        name: [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 24) || user.username || "Pilot",
+        name: (clanPrefix + pilotName).slice(0, 24),
         room,
         is_owner: !!ownerId && String(user.id) === String(ownerId),
         exp: Date.now() + 90_000

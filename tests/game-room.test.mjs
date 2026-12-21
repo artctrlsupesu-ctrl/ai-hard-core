@@ -259,10 +259,13 @@ test("GameRoom starts a scheduled random event and broadcasts it to connected pl
   room.stopSimulationLoop();
 });
 
-test("Double energy doubles pellet mass without multiplying ejected mass", async () => {
+test("Double energy doubles ordinary pellet mass but leaves ejected mass unchanged", async () => {
   const now = 30_000;
-  const pellet = { id: 1, x: 100, y: 100, r: 3, mass: 0.16, color: "#73dfff" };
-  const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, [pellet]);
+  const pellets = [
+    { id: 1, x: 100, y: 100, r: 3, mass: 0.16, color: "#73dfff", kind: "normal" },
+    { id: 2, x: 100, y: 100, r: 6, mass: 5, color: "#73dfff", kind: "ejected" }
+  ];
+  const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
   data.set("arena_event", {
     id: "double-energy-test",
     type: "double_energy",
@@ -274,8 +277,32 @@ test("Double energy doubles pellet mass without multiplying ejected mass", async
   });
   data.set("arena_event_next_at", null);
   await room.simulationStep(now);
-  assert.ok(Math.abs(sockets[0].attachment.mass - 10.32) < 0.000001);
+  assert.ok(Math.abs(sockets[0].attachment.mass - 15.32) < 0.000001);
   room.stopSimulationLoop();
+});
+
+test("An active arena event survives a Durable Object restart without being recreated", async () => {
+  const now = 30_000;
+  const { room, sockets, data } = createRoom([makePlayer("event-restart-pilot", 10, 500, 500)], now);
+  data.set("arena_event_next_at", now - 1);
+  await room.simulationStep(now);
+  const started = sockets[0].messages.find(message => message.type === "arena_event_start");
+  assert.ok(started?.event?.id);
+  room.stopSimulationLoop();
+
+  const restartedRoom = new GameRoom({
+    storage: {
+      async get(key) { return data.get(key); },
+      async put(key, value) { data.set(key, structuredClone(value)); }
+    },
+    getWebSockets() { return sockets; }
+  }, {});
+  await restartedRoom.simulationStep(now + 1000);
+  const state = sockets[0].messages.filter(message => message.type === "state" && message.arena_event).at(-1);
+  const startMessages = sockets[0].messages.filter(message => message.type === "arena_event_start");
+  assert.equal(state?.arena_event?.id, started.event.id);
+  assert.equal(startMessages.length, 1);
+  restartedRoom.stopSimulationLoop();
 });
 
 test("Arena event reward claims are idempotent and hunter defeat grants the larger reward", async () => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -206,7 +206,7 @@ test("booster sync restores purchased double-mass, shield and absorption effects
       return {
         bind() { return this; },
         async first() {
-          if (sql.includes("VoidPlayerBoosters")) return { speed_boost_until: 0, next_round_mass: 0 };
+          if (sql.includes("VoidPlayerBoosters")) return { speed_boost_until: 0 };
           return {
             pellet_magnet_until: 0,
             eject_efficiency_until: 0,
@@ -528,9 +528,7 @@ test("PvP daily stats are coalesced and written in one D1 batch outside the hot 
   assert.equal(batches[0].length, 2);
   assert.deepEqual(batches[0].map(item => item.args.slice(0, 1)), [["pilot-a"], ["pilot-b"]]);
   assert.equal(batches[0][0].args[2], 2);
-  assert.equal(batches[0][0].args[3], 20);
   assert.equal(batches[0][1].args[2], 1);
-  assert.equal(batches[0][1].args[3], 5);
   assert.equal(room.pendingPvpDailyStats.size, 0);
   assert.equal(schemaRuns, 1);
   room.stopSimulationLoop();
@@ -597,52 +595,6 @@ test("live pellet reward flush batches profile and daily-stat writes for all pla
   assert.deepEqual(updates.map(item => item.playerId), ["batch-a", "batch-b"]);
   assert.equal(room.pendingPelletRewards.size, 0);
   room.stopSimulationLoop();
-});
-
-test("player mass-gained stats use actual event multipliers and include ejected mass", async () => {
-  const statements = [];
-  const db = {
-    prepare(sql) {
-      const statement = {
-        args: [],
-        bind(...args) { statement.args = args; return statement; },
-        async run() { statements.push({ sql, args: statement.args }); return { meta: { changes: 1 } }; },
-        async first() { return { display_name: "Pilot", xp: 2, coins: 4, pellets_collected: 2, mass_gained: 0.64 }; }
-      };
-      return statement;
-    }
-  };
-  const room = new GameRoom({
-    storage: { async get() {}, async put() {} },
-    getWebSockets() { return []; }
-  }, { Allcore_Baza_dannih: db });
-  room.profileTableReady = true;
-
-  await room.recordPelletRewards({ id: "mass-stat-pilot", name: "Pilot" }, 2, 0.64);
-  const profile = statements.find(item => item.sql.includes("INSERT INTO VoidPlayerProfiles"));
-  const daily = statements.find(item => item.sql.includes("INSERT INTO VoidDailyStats"));
-  assert.deepEqual(profile.args, ["mass-stat-pilot", "Pilot", 2, 4, 2, 0.64]);
-  assert.equal(daily.args[2], 2);
-  assert.equal(daily.args[3], 0.64);
-
-  statements.length = 0;
-  await room.recordPelletRewards({ id: "mass-stat-pilot", name: "Pilot" }, 0, 5);
-  const ejectedProfile = statements.find(item => item.sql.includes("INSERT INTO VoidPlayerProfiles"));
-  const ejectedDaily = statements.find(item => item.sql.includes("INSERT INTO VoidDailyStats"));
-  assert.deepEqual(ejectedProfile.args, ["mass-stat-pilot", "Pilot", 0, 0, 0, 5]);
-  assert.equal(ejectedDaily.args[2], 0);
-  assert.equal(ejectedDaily.args[3], 5);
-});
-
-test("queued mass boosters add their bonus above the ten-mass starting cell and stay capped", () => {
-  assert.equal(getStartingMassFromBonus(0), 10);
-  assert.equal(getStartingMassFromBonus(3), 13);
-  assert.equal(getStartingMassFromBonus(5), 15);
-  assert.equal(getStartingMassFromBonus(8), 18);
-  assert.equal(getStartingMassFromBonus(90), 100);
-  assert.equal(getStartingMassFromBonus(120), 100);
-  assert.equal(getStartingMassFromBonus(-5), 10);
-  assert.equal(getStartingMassFromBonus(Number.NaN), 10);
 });
 
 test("GameRoom caches room entities and batches pellet reward persistence", async () => {
@@ -1070,7 +1022,7 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
 });
 
 
-test("final round result sends the pilot rank, stats, currency and resource rewards", async () => {
+test("final round result sends the pilot rank, stats, and single gold reward", async () => {
   const store = new Map();
   const sent = [];
   const socket = {
@@ -1089,14 +1041,13 @@ test("final round result sends the pilot rank, stats, currency and resource rewa
   room.roomName = "orbit-01";
   room.roundParticipants.set("pilot-1", {
     id: "pilot-1", name: "Pilot", score: 55, peak_mass: 55,
-    pellets_collected: 20, players_eaten: 1, mass_gained: 3.2,
+    pellets_collected: 20, players_eaten: 1,
     events_survived: 2, hunter_defeats: 0
   });
   room.loadRoundParticipants = async () => {};
   room.trackRoundParticipant = async () => {};
   room.recordRoundReward = async () => ({
     reward: { xp: 14, coins: 25 },
-    resource_reward: { biomass: 1, alloy: 0, energy: 2 },
     profile: { xp: 29, coins: 55 }
   });
 
@@ -1108,7 +1059,6 @@ test("final round result sends the pilot rank, stats, currency and resource rewa
   assert.equal(sent[0].already_claimed, false);
   assert.equal(sent[0].total_players, 1);
   assert.deepEqual(sent[0].reward, { xp: 14, coins: 25 });
-  assert.deepEqual(sent[0].resource_reward, { biomass: 1, alloy: 2, energy: 2 });
   assert.equal(sent[0].stats.pellets_collected, 20);
 });
 
@@ -1142,7 +1092,6 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   const statements = [];
   let profileUpdates = 0;
   let roundStatUpdates = 0;
-  let resourceRewardWrites = 0;
   const db = {
     prepare(sql) {
       const statement = {
@@ -1158,17 +1107,12 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
             if (sql.includes("UPDATE VoidPlayerRoundStats") && changes === 1) roundStatUpdates++;
             return { meta: { changes } };
           }
-          if (sql.includes("INSERT INTO VoidPlayerResources")) {
-            const changes = previousChanges === 1 ? 1 : 0;
-            if (changes === 1) resourceRewardWrites++;
-            return { meta: { changes } };
-          }
           return { meta: { changes: 1 } };
         },
         async first() {
           return sql.includes("FROM VoidPlayerRoundStats")
             ? { rounds_played: 1, wins: 0, best_score: 55, total_absorptions: 1 }
-            : { display_name: "Pilot", xp: 29, coins: 55, pellets_collected: 20, mass_gained: 3.2 };
+            : { display_name: "Pilot", xp: 29, coins: 55, pellets_collected: 20 };
         }
       };
       return statement;
@@ -1187,29 +1131,19 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, { Allcore_Baza_dannih: db });
   const participant = {
     id: "123456", name: "Pilot", score: 55, final_mass: 30,
-    pellets_collected: 20, players_eaten: 1, mass_gained: 3.2,
+    pellets_collected: 20, players_eaten: 1,
     events_survived: 2, hunter_defeats: 0
   };
   const first = await room.recordRoundReward(participant, "orbit-01:5000", false);
   const second = await room.recordRoundReward(participant, "orbit-01:5000", false);
-  assert.deepEqual(first.reward, { xp: 14, coins: 25 });
-  assert.deepEqual(first.resource_reward, { biomass: 1, alloy: 0, energy: 2 });
+  assert.deepEqual(first.reward, { xp: 14, coins: 1 });
+  assert.equal("resource_reward" in first, false);
   assert.equal(first.stats.best_score, 55);
   assert.deepEqual(second, { already_claimed: true });
   assert.equal(profileUpdates, 1);
   assert.equal(roundStatUpdates, 1);
   assert.ok(statements.some(item => item.sql.includes("UPDATE VoidPlayerRoundStats") && item.args[1] === 55));
-  const resourceRewards = statements.filter(item => item.sql.includes("INSERT INTO VoidPlayerResources") && item.sql.includes("VoidPlayerRoundClaims"));
-  assert.equal(resourceRewards.length, 6, "both attempts prepare guarded writes");
-  assert.equal(resourceRewardWrites, 3, "only the first claim may actually grant resources");
-  assert.deepEqual(resourceRewards.slice(0, 3).map(item => [item.args[1], item.args[2]]), [
-    ["biomass", 1], ["alloy", 0], ["energy", 2]
-  ]);
-  assert.ok(resourceRewards.every(item =>
-    item.args[0] === "123456" && item.args[3] === "123456" &&
-    item.args[4] === "orbit-01:5000" && typeof item.args[5] === "string"
-  ));
-  assert.equal(new Set(resourceRewards.map(item => item.args[5])).size, 2);
+
 });
 
 

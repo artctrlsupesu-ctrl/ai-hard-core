@@ -1,8 +1,9 @@
 export const PLAYER_RECOVERY_TTL_MS = 60_000;
 
-export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()) {
+export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now(), expectedUserId = null) {
   if (!saved || typeof saved !== "object") return false;
   if (!saved.id || saved.leaving === true) return false;
+  if (expectedUserId !== null && String(saved.id) !== String(expectedUserId)) return false;
   if (!Number.isFinite(saved.saved_at) || !Number.isFinite(roundStartedAt)) return false;
   const age = now - saved.saved_at;
   return age >= 0 && age <= PLAYER_RECOVERY_TTL_MS &&

@@ -2484,6 +2484,32 @@ async function telegramApi(env, method, payload = null) {
   return { success: true, result: data.result };
 }
 
+async function createStarsInvoicePayload(userId, itemId, expiresAt, secret) {
+  if (!secret) throw new Error("Stars payment signing is not configured.");
+  const message = ["v1", String(userId), String(itemId), String(expiresAt)].join("|");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  const hex = [...new Uint8Array(signature)].map(value => value.toString(16).padStart(2, "0")).join("");
+  return message + "|" + hex;
+}
+
+async function verifyStarsInvoicePayload(payload, secret, now = Date.now()) {
+  if (!secret || typeof payload !== "string" || payload.length > 256) return null;
+  const parts = payload.split("|");
+  if (parts.length !== 5 || parts[0] !== "v1" ||
+      !/^[0-9]{1,24}$/.test(parts[1]) ||
+      !/^[a-z0-9_]{1,48}$/.test(parts[2]) ||
+      !/^[0-9]{10,16}$/.test(parts[3]) ||
+      !/^[a-f0-9]{64}$/.test(parts[4])) return null;
+  const expiresAt = Number(parts[3]);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt < now || expiresAt > now + 24 * 60 * 60 * 1000) return null;
+  const message = parts.slice(0, 4).join("|");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const signature = Uint8Array.from(parts[4].match(/.{2}/g), byte => parseInt(byte, 16));
+  const valid = await crypto.subtle.verify("HMAC", key, signature, new TextEncoder().encode(message));
+  return valid ? { user_id: parts[1], item_id: parts[2], expires_at: expiresAt } : null;
+}
+
 async function telegramStatus(env) {
   const [me, webhook] = await Promise.all([
     telegramApi(env, "getMe"),
@@ -2539,7 +2565,7 @@ async function configureTelegramWebhook(request, env) {
   const configured = await telegramApi(env, "setWebhook", {
     url: targetUrl,
     secret_token: secret,
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "pre_checkout_query"],
     drop_pending_updates: false
   });
   if (!configured.success) return error(configured.error, configured.status || 502);
@@ -2656,7 +2682,71 @@ async function handleTelegramWebhook(request, env) {
   if (!update || !Number.isInteger(update.update_id)) {
     return error("Invalid Telegram update.");
   }
+  if (update.pre_checkout_query) {
+    const query = update.pre_checkout_query;
+    const signed = await verifyStarsInvoicePayload(query.invoice_payload, env.CORE_ACCESS_KEY);
+    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
+    const valid = !!item && String(query.from?.id) === signed.user_id &&
+      query.currency === "XTR" && Number(query.total_amount) === Number(item.stars_price);
+    const answer = await telegramApi(env, "answerPreCheckoutQuery", {
+      pre_checkout_query_id: query.id,
+      ok: valid,
+      ...(!valid ? { error_message: "Платіж не пройшов перевірку. Повернись у гру та створи новий рахунок." } : {})
+    });
+    if (!answer.success) return error("Could not confirm Telegram Stars checkout.", 502);
+    return json({ ok: true, pre_checkout_answered: true, approved: valid });
+  }
+
   const message = update.message;
+  if (message?.successful_payment) {
+    const payment = message.successful_payment;
+    const signed = await verifyStarsInvoicePayload(payment.invoice_payload, env.CORE_ACCESS_KEY);
+    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
+    if (!item || String(message.from?.id) !== signed.user_id ||
+        payment.currency !== "XTR" || Number(payment.total_amount) !== Number(item.stars_price) ||
+        typeof payment.telegram_payment_charge_id !== "string" || !payment.telegram_payment_charge_id) {
+      return error("Telegram Stars payment verification failed.", 400);
+    }
+    const db = env.Allcore_Baza_dannih;
+    if (!db) return error("Player database is not configured.", 503);
+    try {
+      await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+        user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(user_id, item_id)
+      )`).run();
+      await db.prepare(`CREATE TABLE IF NOT EXISTS VoidStarsPayments (
+        telegram_payment_charge_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+        stars_amount INTEGER NOT NULL, currency TEXT NOT NULL,
+        claim_token TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`).run();
+      const claimToken = crypto.randomUUID();
+      const results = await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO VoidStarsPayments
+          (telegram_payment_charge_id, user_id, item_id, item_type, stars_amount, currency, claim_token)
+          VALUES (?, ?, ?, ?, ?, 'XTR', ?)`).bind(
+            payment.telegram_payment_charge_id, signed.user_id, item.id, item.type, item.stars_price, claimToken
+          ),
+        db.prepare(`UPDATE VoidInventory SET quantity = quantity + 1
+          WHERE user_id = ? AND item_id = ? AND EXISTS (
+            SELECT 1 FROM VoidStarsPayments WHERE telegram_payment_charge_id = ?
+              AND claim_token = ? AND user_id = ? AND item_id = ?
+          )`).bind(signed.user_id, item.id, payment.telegram_payment_charge_id, claimToken, signed.user_id, item.id),
+        db.prepare(`INSERT OR IGNORE INTO VoidInventory (user_id, item_id, item_type, quantity)
+          SELECT ?, ?, ?, 1 WHERE EXISTS (
+            SELECT 1 FROM VoidStarsPayments WHERE telegram_payment_charge_id = ?
+              AND claim_token = ? AND user_id = ? AND item_id = ?
+          )`).bind(signed.user_id, item.id, item.type, payment.telegram_payment_charge_id, claimToken, signed.user_id, item.id)
+      ]);
+      return json({ ok: true, payment_processed: Number(results?.[0]?.meta?.changes) === 1, duplicate: Number(results?.[0]?.meta?.changes) !== 1 });
+    } catch (e) {
+      console.error("Telegram Stars payment persistence failed:", e);
+      return error("Could not save the Telegram Stars purchase.", 503);
+    }
+  }
   if (!message || !message.chat || message.chat.id === undefined) {
     return json({ ok: true, ignored: true });
   }

@@ -492,7 +492,7 @@ export class GameRoom {
           FROM VoidPlayerRoundStats WHERE user_id = ?
         `).bind(userId).first()
       ]);
-      return { reward, profile, stats };
+      return { reward, resource_reward: resourceReward, profile, stats };
     } catch (error) {
       console.error("Round reward failed:", error);
       return null;
@@ -568,6 +568,7 @@ export class GameRoom {
               type: "round_reward_settled",
               round_id: entry.round_id,
               reward: result.reward || null,
+              resource_reward: result.resource_reward || null,
               profile: result.profile || null,
               already_claimed: result.already_claimed === true
             }));
@@ -644,6 +645,7 @@ export class GameRoom {
               hunter_defeats: participant.hunter_defeats
             },
             reward: result?.reward || null,
+            resource_reward: calculateRoundResourceReward(participant, participant.is_winner === true),
             profile: result?.profile || null,
             reward_pending: !result
           }));

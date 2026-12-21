@@ -979,35 +979,7 @@ export class GameRoom {
       if (!player || !player.id || player.removed === true || player.leaving === true) continue;
 
       if (player.eliminated === true) {
-        if (now >= (Number(player.respawn_at) || Infinity)) {
-          const spawn = {
-            x: Math.random() * WORLD.width,
-            y: Math.random() * WORLD.height
-          };
-          player.cells = [{
-            id: String(player.id) + ":respawn:" + now,
-            ...spawn,
-            mass: 10,
-            color: player.color,
-            vx: 0,
-            vy: 0,
-            merge_ready_at: 0
-          }];
-          player.mass = 10;
-          player.x = spawn.x;
-          player.y = spawn.y;
-          player.radius = cellRadius(10);
-          player.eliminated = false;
-          player.eliminated_at = 0;
-          player.respawn_at = 0;
-          player.input_dx = 0;
-          player.input_dy = 0;
-          player.input_boost = false;
-          player.boost_energy = GAMEPLAY_CONFIG.boostEnergyMax;
-          player.boost_active = false;
-          player.input_updated_at = now;
-          try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
-        }
+        // Eliminated pilots remain in the room until they choose to respawn or leave.
       } else {
         const movementInput = {
           dx: player.input_dx,
@@ -1172,16 +1144,25 @@ export class GameRoom {
 
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
+      player.life_peak_mass = Math.max(Number(player.life_peak_mass) || 0, Number(player.mass) || 0);
     }
     // Bots participate in the same authoritative absorption pass as human players.
     // Keep the bot objects shared with this.bots so their mass/cell changes persist.
     const botsForAbsorption = await this.getBots(activePlayers.length);
-    const pvpEvents = resolvePlayerAbsorption([...activePlayers, ...botsForAbsorption]);
+    const absorptionParticipants = [...activePlayers, ...botsForAbsorption];
+    const pvpEvents = resolvePlayerAbsorption(absorptionParticipants);
+    const eliminatedVictims = new Set();
     const absorbPalette = { absorb_pulse: "#6fffe0", absorb_nova: "#ffc857" };
     for (const event of pvpEvents) {
       const eater = activePlayers.find(player => String(player.id) === String(event.eater_id));
+      const victim = absorptionParticipants.find(player => String(player.id) === String(event.eaten_id));
+      event.player_eliminated = victim?.eliminated === true;
       if (eater) {
-        eater.round_players_eaten = (Number(eater.round_players_eaten) || 0) + 1;
+        const victimId = String(event.eaten_id);
+        if (event.player_eliminated && !eliminatedVictims.has(victimId)) {
+          eater.round_players_eaten = (Number(eater.round_players_eaten) || 0) + 1;
+          eliminatedVictims.add(victimId);
+        }
         eater.round_mass_gained = (Number(eater.round_mass_gained) || 0) + (Number(event.mass_gained) || 0);
         const effectId = String(eater.equipped_absorb_effect || "");
         if (Object.prototype.hasOwnProperty.call(absorbPalette, effectId)) {
@@ -1200,10 +1181,32 @@ export class GameRoom {
       if (player.eliminated === true) {
         player.mass = 0;
         player.eliminated_at = now;
-        player.respawn_at = now + 2000;
+        player.respawn_at = 0;
         player.input_dx = 0;
         player.input_dy = 0;
         player.input_boost = false;
+        if (!player.death_notified) {
+          const summaryStats = {
+            pellets_collected: Number(player.round_pellets_collected) || 0,
+            players_eaten: Number(player.round_players_eaten) || 0,
+            events_survived: Number(player.round_events_survived) || 0,
+            hunter_defeats: Number(player.round_hunter_defeats) || 0
+          };
+          player.death_summary = {
+            survival_ms: Math.max(0, now - (Number(player.life_started_at) || now)),
+            final_mass: 0,
+            peak_mass: Math.max(10, Number(player.life_peak_mass) || 10),
+            round_peak_mass: Math.max(10, Number(player.round_peak_mass) || 10),
+            ...summaryStats,
+            xp_estimate: calculateRoundReward({
+              pellets_collected: summaryStats.pellets_collected,
+              players_eaten: summaryStats.players_eaten,
+              events_survived: summaryStats.events_survived
+            }, false).xp
+          };
+          player.death_notified = true;
+          try { socket.send(JSON.stringify({ type: "player_eliminated", summary: player.death_summary })); } catch {}
+        }
       }
       await this.trackRoundParticipant(player, now);
       const socket = socketsByPlayerId.get(player.id);
@@ -1291,7 +1294,11 @@ export class GameRoom {
     }).filter(player => player && player.id && player.removed !== true && player.leaving !== true);
   }
 
-  async getBots(realPlayerCount = this.getPlayers().length) {
+  getAlivePlayers() {
+    return this.getPlayers().filter(player => player.eliminated !== true && Number(player.mass) > 0);
+  }
+
+  async getBots(realPlayerCount = this.getAlivePlayers().length) {
     if (!Array.isArray(this.bots)) {
       const stored = await this.ctx.storage.get("ai_bots");
       this.bots = Array.isArray(stored) ? stored : [];
@@ -1327,7 +1334,7 @@ export class GameRoom {
     return this.bots;
   }
 
-  async syncBots(realPlayerCount = this.getPlayers().length) {
+  async syncBots(realPlayerCount = this.getAlivePlayers().length) {
     const bots = await this.getBots(realPlayerCount);
     const players = this.getPlayers();
     this.broadcast({
@@ -1443,12 +1450,11 @@ export class GameRoom {
   async updateBots(now = Date.now()) {
     if (now - this.lastBotUpdateAt < 180) return;
     this.lastBotUpdateAt = now;
-    const realPlayers = this.getPlayers();
+    const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);
     if (!bots.length) return;
     const pellets = await this.getPellets();
     for (const bot of bots) {
-      const botRadius = cellRadius(bot.mass);
       // A bot that was eaten respawns as a small cell instead of remaining inert.
       if (bot.eliminated === true || !Number.isFinite(Number(bot.mass)) || Number(bot.mass) <= 0) {
         bot.mass = 10;
@@ -1457,6 +1463,7 @@ export class GameRoom {
         bot.cells = undefined;
         bot.eliminated = false;
       }
+      const botRadius = cellRadius(bot.mass);
 
       let nearestThreat = null;
       let threatDistance = Infinity;
@@ -1509,7 +1516,11 @@ export class GameRoom {
         const pellet = pellets[i];
         if (Math.hypot(bot.x - pellet.x, bot.y - pellet.y) <= radius + pellet.r) {
           pellets.splice(i, 1);
-          bot.mass = Math.min(100000, bot.mass + 0.16);
+          const storedMass = Number(pellet.mass);
+          const pelletMass = pellet.kind === "ejected" && Number.isFinite(storedMass) && storedMass > 0
+            ? storedMass
+            : 0.16;
+          bot.mass = Math.min(100000, bot.mass + pelletMass);
         }
       }
     }
@@ -1725,7 +1736,7 @@ export class GameRoom {
       const current = this.pendingPvpDailyStats.get(key) || {
         userId, statDate, playersEaten: 0, massGained: 0
       };
-      current.playersEaten += 1;
+      if (event.player_eliminated === true) current.playersEaten += 1;
       current.massGained += Math.max(0, Number(event.mass_gained) || 0);
       this.pendingPvpDailyStats.set(key, current);
     }
@@ -1973,6 +1984,10 @@ export class GameRoom {
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
       round_mass_gained: restored ? Number(savedState.round_mass_gained) || 0 : 0,
       round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
+      life_started_at: restored ? Number(savedState.life_started_at) || Date.now() : Date.now(),
+      life_peak_mass: restored ? Math.max(initialMass, Number(savedState.life_peak_mass) || 0) : initialMass,
+      death_summary: restored && savedState.death_summary && typeof savedState.death_summary === "object" ? savedState.death_summary : null,
+      death_notified: restored && savedState.eliminated === true,
       arena_hunter_defeats: restored ? Number(savedState.arena_hunter_defeats) || 0 : 0
     };
     if (restored && player.cells.length && player.eliminated !== true) syncPlayerTotals(player);
@@ -1980,7 +1995,8 @@ export class GameRoom {
     server.serializeAttachment(player);
     await this.trackRoundParticipant(player, Date.now(), true);
     this.ctx.acceptWebSocket(server);
-    const bots = await this.getBots(players.length + 1);
+    const alivePlayerCount = players.filter(player => player.eliminated !== true && Number(player.mass) > 0).length;
+    const bots = await this.getBots(alivePlayerCount + 1);
     server.send(JSON.stringify({
       type: "welcome",
       self: player,
@@ -1993,7 +2009,8 @@ export class GameRoom {
       bot_count: bots.length,
       real_player_count: players.length + 1,
       manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true,
-      reconnected: restored
+      reconnected: restored,
+      ...(player.eliminated === true && player.death_summary ? { death_summary: player.death_summary } : {})
     }));
     this.broadcast({ type: "player_joined", player }, server);
     this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);
@@ -2028,7 +2045,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {
@@ -2055,6 +2072,43 @@ export class GameRoom {
       this.adminBotsOverride = enabled ? true : null;
       await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
       await this.syncBots(this.getPlayers().length);
+      return;
+    }
+    if (data.type === "respawn") {
+      if (player.eliminated !== true) return;
+      const spawn = {
+        x: Math.random() * WORLD.width,
+        y: Math.random() * WORLD.height
+      };
+      player.cells = [{
+        id: String(player.id) + ":respawn:" + now,
+        ...spawn,
+        mass: 10,
+        color: player.color,
+        vx: 0,
+        vy: 0,
+        merge_ready_at: 0
+      }];
+      player.mass = 10;
+      player.x = spawn.x;
+      player.y = spawn.y;
+      player.radius = cellRadius(10);
+      player.eliminated = false;
+      player.eliminated_at = 0;
+      player.respawn_at = 0;
+      player.life_started_at = now;
+      player.life_peak_mass = 10;
+      player.death_summary = null;
+      player.death_notified = false;
+      player.input_dx = 0;
+      player.input_dy = 0;
+      player.input_boost = false;
+      player.boost_energy = GAMEPLAY_CONFIG.boostEnergyMax;
+      player.boost_active = false;
+      player.input_updated_at = now;
+      socket.serializeAttachment(player);
+      try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
+      this.startSimulationLoop();
       return;
     }
     if (data.type === "sync_boosters") {

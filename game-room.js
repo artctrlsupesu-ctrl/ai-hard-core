@@ -437,6 +437,20 @@ export class GameRoom {
         attempts: 0,
         next_attempt_at: now
       });
+    }
+    // Persist the complete reward worklist before touching D1. A restart cannot erase unpaid rewards.
+    await this.ctx.storage.put("pending_round_rewards", [...queue.values()]);
+    for (const participant of ranked) {
+      const key = roundId + ":" + participant.id;
+      const result = await this.recordRoundReward(participant, roundId, participant.is_winner, now);
+      if (result) {
+        queue.delete(key);
+      } else {
+        const entry = queue.get(key);
+        const attempts = Math.min(10, (Number(entry?.attempts) || 0) + 1);
+        const delay = Math.min(300_000, 15_000 * (2 ** Math.min(4, attempts - 1)));
+        queue.set(key, { ...entry, attempts, next_attempt_at: now + delay });
+      }
       const socket = this.ctx.getWebSockets().find(candidate => {
         try { return String(candidate.deserializeAttachment()?.id) === participant.id; }
         catch { return false; }
@@ -456,15 +470,14 @@ export class GameRoom {
               events_survived: participant.events_survived,
               hunter_defeats: participant.hunter_defeats
             },
-            reward: null,
-            profile: null,
-            reward_pending: true
+            reward: result?.reward || null,
+            profile: result?.profile || null,
+            reward_pending: !result
           }));
         } catch {}
       }
     }
     await this.ctx.storage.put("pending_round_rewards", [...queue.values()]);
-    await this.retryPendingRoundRewards(now);
     await this.ctx.storage.put("round_participants", []);
     this.roundParticipants.clear();
     return ranked;

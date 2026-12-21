@@ -87,6 +87,36 @@ test("hunter pursues a pilot, can be defeated by a larger cell, and never kills 
   assert.ok(event.ends_at <= 2500);
 });
 
+
+test("space darkness publishes a bounded visibility radius without changing player state", () => {
+  const event = createArenaEvent(1000, undefined, () => 0.41);
+  assert.equal(event.type, "space_darkness");
+  assert.ok(event.visibility_radius >= 150 && event.visibility_radius <= 500);
+  const pilot = player("pilot", 25, 500, 500);
+  const before = structuredClone(pilot);
+  const result = applyArenaEvent([pilot], event, 0.05, 1000);
+  assert.deepEqual(pilot, before);
+  assert.deepEqual(result, { hunterDefeatedBy: null, meteorHits: [], changed: false });
+});
+
+test("meteor warnings precede impact and hunter pressure remains non-lethal to starter mass", () => {
+  const meteor = createArenaEvent(1000, undefined, () => 0.61);
+  assert.equal(meteor.type, "meteor_shower");
+  assert.equal(meteor.meteors.length, 3);
+  assert.ok(meteor.meteors.every((item, index) =>
+    item.warning_ms === 2500 && item.impact_at >= meteor.starts_at + 4000 + index * 4500
+  ));
+
+  const pilot = player("starter", 10, 500, 500);
+  const hunter = {
+    id: "hunter-pressure", type: "hunter", starts_at: 0, ends_at: 10000,
+    hunter: { x: 500, y: 500, radius: 34, mass: 125, speed: 112, last_attack_at: 0 }
+  };
+  applyArenaEvent([pilot], hunter, 0.05, 4000);
+  assert.ok(pilot.mass >= 10);
+  assert.equal(hunter.defeated_by, undefined);
+});
+
 test("invalid players or expired events are harmless", () => {
   const event = { id: "expired", type: "gravity_anomaly", starts_at: 0, ends_at: 10, zone: { x: 1, y: 1, radius: 2, strength: 1 } };
   assert.doesNotThrow(() => applyArenaEvent(null, event, 0.1, 20));

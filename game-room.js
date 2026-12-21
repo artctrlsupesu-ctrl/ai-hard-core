@@ -1173,7 +1173,10 @@ export class GameRoom {
     for (const player of activePlayers) {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
     }
-    const pvpEvents = resolvePlayerAbsorption(activePlayers);
+    // Bots participate in the same authoritative absorption pass as human players.
+    // Keep the bot objects shared with this.bots so their mass/cell changes persist.
+    const botsForAbsorption = await this.getBots(activePlayers.length);
+    const pvpEvents = resolvePlayerAbsorption([...activePlayers, ...botsForAbsorption]);
     const absorbPalette = { absorb_pulse: "#6fffe0", absorb_nova: "#ffc857" };
     for (const event of pvpEvents) {
       const eater = activePlayers.find(player => String(player.id) === String(event.eater_id));
@@ -1446,24 +1449,45 @@ export class GameRoom {
     const pellets = await this.getPellets();
     for (const bot of bots) {
       const botRadius = cellRadius(bot.mass);
+      // A bot that was eaten respawns as a small cell instead of remaining inert.
+      if (bot.eliminated === true || !Number.isFinite(Number(bot.mass)) || Number(bot.mass) <= 0) {
+        bot.mass = 10;
+        bot.x = 120 + Math.random() * (WORLD.width - 240);
+        bot.y = 120 + Math.random() * (WORLD.height - 240);
+        bot.cells = undefined;
+        bot.eliminated = false;
+      }
+
       let nearestThreat = null;
       let threatDistance = Infinity;
+      let nearestPrey = null;
+      let preyDistance = Infinity;
       for (const player of realPlayers) {
-        if (Number(player.mass) < Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) continue;
+        const playerMass = Number(player.mass) || 0;
         const distance = Math.hypot(Number(player.x) - bot.x, Number(player.y) - bot.y);
-        const dangerRange = botRadius + cellRadius(player.mass) + 110;
-        if (distance < dangerRange && distance < threatDistance) {
-          nearestThreat = player;
-          threatDistance = distance;
+        if (playerMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
+          const dangerRange = botRadius + cellRadius(playerMass) + 110;
+          if (distance < dangerRange && distance < threatDistance) {
+            nearestThreat = player;
+            threatDistance = distance;
+          }
+        } else if (Number(bot.mass) >= playerMass * GAMEPLAY_CONFIG.eatMassRatio &&
+                   distance < 720 && distance < preyDistance) {
+          nearestPrey = player;
+          preyDistance = distance;
         }
       }
 
       let dx = 0;
       let dy = 0;
       if (nearestThreat) {
-        // Prioritize survival over pellets when a stronger pilot closes in.
+        // Survival takes priority over hunting.
         dx = bot.x - Number(nearestThreat.x);
         dy = bot.y - Number(nearestThreat.y);
+      } else if (nearestPrey) {
+        // Hunt a weaker pilot when the bot has a valid mass advantage.
+        dx = Number(nearestPrey.x) - bot.x;
+        dy = Number(nearestPrey.y) - bot.y;
       } else {
         let nearest = null;
         let nearestDistance = Infinity;

@@ -76,6 +76,41 @@ test("recovery accepts the exact TTL boundary and rejects corrupted spatial or m
 });
 
 
+test("recovery snapshots reject excessive, duplicate, unidentified, or out-of-world cells", () => {
+  const base = createRecoverablePlayerState({
+    id: "pilot-cell-validation",
+    x: 100, y: 200, mass: 20,
+    cells: [
+      { id: "cell-a", x: 100, y: 200, mass: 10 },
+      { id: "cell-b", x: 110, y: 210, mass: 10 }
+    ]
+  }, 9000, 10000);
+
+  assert.equal(isRecoverablePlayerState(base, 9000, 11000), true);
+  assert.equal(isRecoverablePlayerState({
+    ...base,
+    cells: Array.from({ length: 17 }, (_, i) => ({
+      id: "cell-" + i, x: 100, y: 200, mass: 1
+    }))
+  }, 9000, 11000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...base,
+    cells: [base.cells[0], { ...base.cells[1], id: "cell-a" }]
+  }, 9000, 11000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...base,
+    cells: [{ ...base.cells[0], id: "" }]
+  }, 9000, 11000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...base,
+    cells: [{ ...base.cells[0], x: 2601 }]
+  }, 9000, 11000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...base,
+    cells: [{ ...base.cells[0], y: -1 }]
+  }, 9000, 11000), false);
+});
+
 test("multiplayer room tickets can be consumed only once during their validity window", async () => {
   const data = new Map();
   const storage = {

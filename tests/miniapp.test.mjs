@@ -184,12 +184,12 @@ test("ASTERION renders server-synchronized arena pickups and all five timed boos
   }
 });
 
-test("VOID renders server-provided virus hazards in the game and minimap", () => {
+test("VOID renders server-provided virus hazards in the game without a minimap", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
   assert.match(source, /function drawVirus/);
-  assert.match(source, /for\(const v of viruses\)dot/);
+  assert.match(source, /for\(const v of viruses\)if\(isArenaPointVisible\(v\.x,v\.y,v\.r\)\)drawVirus/);\n  assert.doesNotMatch(html, /id="minimap"/);
 });
 
 
@@ -415,16 +415,13 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
   assert.match(html, /КУПИТИ ЗА ЗОЛОТО/);
 });
 
-test("Asterion changes arena backdrop by room and active event theme", () => {
+test("Asterion uses a low-cost black arena backdrop", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function drawArenaBackdrop\(w,h\)/);
-  assert.match(source, /currentRoom==='nebula-02'/);
-  for (const eventType of ["gravity_anomaly", "double_energy", "space_darkness", "meteor_shower", "hunter"]) {
-    assert.ok(source.includes(eventType), "Missing themed backdrop for " + eventType);
-  }
+  assert.match(source, /ctx\.fillStyle='#000';ctx\.fillRect\(0,0,w,h\)/);
   assert.match(source, /drawArenaBackdrop\(w,h\)/);
-  assert.match(source, /quality==='low'\?34/);
-  assert.match(source, /bg\.ellipse\(/);
+  assert.doesNotMatch(source, /createLinearGradient\(/);
+  assert.doesNotMatch(source, /createRadialGradient\(/);
 });
 
 
@@ -522,13 +519,12 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
 });
 
 
-test("Asterion caches static arena background, pauses hidden star animation during matches, and reuses minimap context", () => {
+test("Asterion uses a flat black arena background and removes minimap rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("backdropCacheKey===key"));
-  assert.ok(source.includes("ctx.drawImage(backdropCanvas,0,0,w,h)"));
+  assert.ok(source.includes("function drawArenaBackdrop(w,h){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}"));
   assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;"));
-  assert.ok(source.includes("minimapCtx=minimapCanvas?.getContext?.('2d')"));
-  assert.ok(source.includes("ctx.shadowBlur=graphicsQuality==='low'?0:graphicsQuality==='medium'?6:12"));
+  assert.doesNotMatch(source, /minimapCanvas|minimapCtx|drawMinimap\(\);/);
+  assert.ok(source.includes("ctx.shadowBlur=0;"));
 });
 
 test("Asterion defaults mobile to medium graphics and caps high-quality mobile DPR", () => {
@@ -548,8 +544,8 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /quality==='low'\?1:quality==='medium'\?\(mobile\?1:1\.25\):\(mobile\?1\.15:1\.5\)/);
-  assert.match(source, /gridStep=quality==='low'\?200:quality==='medium'\?150:100/);
-  assert.match(source, /shadowBlur=quality==='low'\?0:quality==='medium'\?1:3/);
+  assert.doesNotMatch(source, /gridStep=quality===/);
+  assert.match(source, /ctx\.shadowBlur=0/);
 });
 
 

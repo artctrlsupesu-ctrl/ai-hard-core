@@ -25,12 +25,6 @@ const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 2600, height: 1800 };
 
-export function getStartingMassFromBonus(nextRoundMassBonus = 0) {
-  const bonus = Number.isFinite(Number(nextRoundMassBonus))
-    ? Math.max(0, Math.min(90, Number(nextRoundMassBonus)))
-    : 0;
-  return 10 + bonus;
-}
 const PELLET_COUNT = 200;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
@@ -784,7 +778,7 @@ export class GameRoom {
       if (Number(results?.[1]?.meta?.changes) !== 1 ||
           Number(results?.[3]?.meta?.changes) !== 1) return null;
       const profile = await db.prepare(`
-        SELECT display_name, xp, coins, pellets_collected, mass_gained
+        SELECT display_name, xp, coins, pellets_collected
         FROM VoidPlayerProfiles WHERE user_id = ?
       `).bind(userId).first();
       return { profile, reward };
@@ -1894,7 +1888,6 @@ export class GameRoom {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
           user_id TEXT PRIMARY KEY,
           speed_boost_until INTEGER NOT NULL DEFAULT 0,
-          next_round_mass INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosterEffects (
@@ -1924,7 +1917,7 @@ export class GameRoom {
           PRIMARY KEY(user_id, item_id)
         )`).run();
         const [boosts, effects, equippedSkin, equippedItems] = await Promise.all([
-          db.prepare(`SELECT speed_boost_until, next_round_mass
+          db.prepare(`SELECT speed_boost_until
             FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until
             FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first(),
@@ -1942,7 +1935,6 @@ export class GameRoom {
         doubleMassUntil = Number(effects?.double_mass_until) || 0;
         shieldUntil = Number(effects?.shield_until) || 0;
         absorbRadiusUntil = Number(effects?.absorb_radius_until) || 0;
-        nextRoundMassBonus = Math.max(0, Number(boosts?.next_round_mass) || 0);
       } catch (e) {
         console.error("Game room booster load failed:", e);
       }

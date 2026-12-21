@@ -21,6 +21,7 @@ export function isAllowedGameRoom(room) {
 
 const MAX_PLAYERS = 32;
 const SIMULATION_TICK_MS = 50;
+const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 2600, height: 1800 };
 const PELLET_COUNT = 260;
 const ROUND_DURATION_MS = 5 * 60 * 1000;
@@ -1707,6 +1708,10 @@ export class GameRoom {
       return;
     }
     if (data.type === "sync_boosters") {
+      const lastSyncAt = Number(player.last_booster_sync_at) || 0;
+      if (now - lastSyncAt < BOOSTER_SYNC_MIN_INTERVAL_MS) return;
+      player.last_booster_sync_at = now;
+      socket.serializeAttachment(player);
       const db = this.env.Allcore_Baza_dannih;
       if (!db) return;
       try {
@@ -1735,6 +1740,10 @@ export class GameRoom {
     const sinceLastInput = now - (Number(player.last_input_at ?? player.lastUpdate) || now);
     const minimumInterval = data.type === "move" ? 30 : 250;
     if (sinceLastInput < minimumInterval) return;
+    if (data.type !== "move") {
+      player.last_input_at = now;
+      socket.serializeAttachment(player);
+    }
 
     const dx = clamp(Number(data.dx), -1, 1);
     const dy = clamp(Number(data.dy), -1, 1);

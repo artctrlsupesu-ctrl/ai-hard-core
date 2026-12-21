@@ -3848,15 +3848,7 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
-        await db.prepare(`
-          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-            user_id TEXT NOT NULL,
-            resource_key TEXT NOT NULL,
-            quantity INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(user_id, resource_key)
-          )
-        `).run();
+        await db.prepare("DROP TABLE IF EXISTS VoidPlayerResources").run();
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
             user_id TEXT PRIMARY KEY,
@@ -3884,18 +3876,18 @@ export default {
         await ensureNewPlayerEconomy(db, userId, displayName);
         const [profile, loadedRoundStats] = await Promise.all([
           db.prepare(`
-            SELECT display_name, xp, coins, pellets_collected, mass_gained
+            SELECT display_name, xp, coins, pellets_collected
             FROM VoidPlayerProfiles WHERE user_id = ?
           `).bind(userId).first(),
           db.prepare(`
             SELECT rounds_played, wins, best_score, total_absorptions, total_pellets,
-                   total_mass_gained, total_events_survived, total_hunter_defeats
+                   total_events_survived, total_hunter_defeats
             FROM VoidPlayerRoundStats WHERE user_id = ?
           `).bind(userId).first()
         ]);
         const roundStats = loadedRoundStats || {
           rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
-          total_pellets: 0, total_mass_gained: 0, total_events_survived: 0,
+          total_pellets: 0, total_events_survived: 0,
           total_hunter_defeats: 0
         };
         const achievementDefinitions = [
@@ -4278,7 +4270,7 @@ export default {
         ).bind(String(auth.user.id)).first();
         let permissions = [];
         try { permissions = JSON.parse(row?.permissions || "[]"); } catch { permissions = []; }
-        const validPermissions = ["grant_resources", "grant_currency", "grant_items", "manage_progress", "manage_admins"];
+        const validPermissions = ["grant_currency", "grant_items", "manage_progress", "manage_admins"];
         permissions = Array.isArray(permissions) ? permissions.filter(value => validPermissions.includes(value)) : [];
         return json({ success: true, game_admin_enabled: true, is_owner: isOwner, is_admin: isOwner || permissions.length > 0,
           permissions: isOwner ? validPermissions : permissions,
@@ -4300,7 +4292,7 @@ export default {
       const actorId = String(auth.user.id);
       const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "");
       const isOwner = !!ownerId && actorId === ownerId;
-      const allowed = ["grant_resources", "grant_currency", "grant_items", "manage_progress", "manage_admins"];
+      const allowed = ["grant_currency", "grant_items", "manage_progress", "manage_admins"];
       const validTarget = value => typeof value === "string" && /^\d{5,20}$/.test(value);
       try {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidGameAdmins (
@@ -4376,16 +4368,7 @@ export default {
         const target = await db.prepare("SELECT display_name FROM VoidPlayerProfiles WHERE user_id = ?").bind(targetId).first();
         if (!target) return error("Player account was not found. The player must open ASTERION at least once.", 404);
 
-        if (action === "grant_resources") {
-          if (!can("grant_resources")) return error("Missing permission: grant_resources.", 403);
-          const key = String(body.resource_key || ""), amount = Number(body.amount);
-          if (!["biomass", "alloy", "energy"].includes(key) || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000)
-            return error("Invalid resource or amount (1–100000).", 400);
-          await db.prepare(`INSERT INTO VoidPlayerResources (user_id, resource_key, quantity)
-            VALUES (?, ?, ?) ON CONFLICT(user_id, resource_key) DO UPDATE SET
-            quantity = MIN(100000000, VoidPlayerResources.quantity + excluded.quantity),
-            updated_at = CURRENT_TIMESTAMP`).bind(targetId, key, amount).run();
-        } else if (action === "grant_currency") {
+        if (action === "grant_currency") {
           if (!can("grant_currency")) return error("Missing permission: grant_currency.", 403);
           const amount = Number(body.amount);
           if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) return error("Invalid gold amount (1–1000000).", 400);

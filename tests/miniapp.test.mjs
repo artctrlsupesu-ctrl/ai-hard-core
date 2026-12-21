@@ -5,6 +5,7 @@ import { Script } from "node:vm";
 import test from "node:test";
 
 const html = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
+const audioSource = await readFile(new URL("../miniapp/asterion-audio.js", import.meta.url), "utf8");
 const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attributes, source]) => !/\bsrc\s*=/.test(attributes) && source.trim());
 
@@ -13,6 +14,15 @@ test("VOID inline JavaScript parses without syntax errors", () => {
   for (const [, , source] of scriptBlocks) {
     new Script(source, { filename: "miniapp/index.html:inline-script" });
   }
+});
+
+test("Asterion original soundtrack engine parses and defines menu plus arena music", () => {
+  new Script(audioSource, { filename: "miniapp/asterion-audio.js" });
+  assert.match(audioSource, /const MENU=\[/);
+  assert.match(audioSource, /const ARENA=\[/);
+  assert.match(html, /asterion-audio\.js/);
+  assert.match(html, /id="musicToggle"/);
+  assert.match(html, /id="musicVolume"/);
 });
 
 test("Asterion presents elimination stats and waits for explicit continue or exit", () => {

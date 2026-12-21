@@ -195,9 +195,9 @@ test("VOID switches between four thematic sector backgrounds with a parallax sta
   }
   assert.match(source, /function getSectorTheme/);
   assert.match(source, /function drawThematicBackdrop/);
-  assert.match(source, /drawThematicBackdrop\\(w,h,sectorTheme\\)/);
-  assert.match(source, /ctx\\.strokeStyle=sectorTheme\\.grid/);
-  assert.match(source, /driftX=.*cam\\.x\\*\\.035/);
+  assert.match(source, /drawThematicBackdrop\(w,h,sectorTheme\)/);
+  assert.match(source, /ctx\.strokeStyle=sectorTheme\.grid/);
+  assert.match(source, /driftX=.*cam\.x\*\.035/);
 });
 
 test("touch devices never reuse stale mouse aim and game canvas is opaque", () => {

@@ -220,7 +220,7 @@ test("Asterion displays round placement, performance and verified rewards", () =
   assert.match(source, /function renderRoundResult\(data\)/);
   assert.match(source, /Найбільша маса/);
   assert.match(source, /Серверну нагороду не підтверджено/);
-  assert.match(source, /id="roundAgain"/);
+  assert.match(html, /id="roundAgain"/);
 });
 
 test("Asterion provides global and daily leaderboards", () => {

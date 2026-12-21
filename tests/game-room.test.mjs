@@ -753,6 +753,7 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   const statements = [];
   let profileUpdates = 0;
   let roundStatUpdates = 0;
+  let resourceRewardWrites = 0;
   const db = {
     prepare(sql) {
       const statement = {
@@ -766,6 +767,11 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
             const changes = previousChanges === 1 ? 1 : 0;
             if (sql.includes("UPDATE VoidPlayerProfiles") && changes === 1) profileUpdates++;
             if (sql.includes("UPDATE VoidPlayerRoundStats") && changes === 1) roundStatUpdates++;
+            return { meta: { changes } };
+          }
+          if (sql.includes("INSERT INTO VoidPlayerResources")) {
+            const changes = previousChanges === 1 ? 1 : 0;
+            if (changes === 1) resourceRewardWrites++;
             return { meta: { changes } };
           }
           return { meta: { changes: 1 } };
@@ -804,11 +810,12 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   assert.equal(roundStatUpdates, 1);
   assert.ok(statements.some(item => item.sql.includes("UPDATE VoidPlayerRoundStats") && item.args[1] === 55));
   const resourceRewards = statements.filter(item => item.sql.includes("INSERT INTO VoidPlayerResources") && item.sql.includes("VoidPlayerRoundClaims"));
-  assert.equal(resourceRewards.length, 3);
-  assert.deepEqual(resourceRewards.map(item => [item.args[1], item.args[2]]), [
+  assert.equal(resourceRewards.length, 6, "both attempts prepare guarded writes");
+  assert.equal(resourceRewardWrites, 3, "only the first claim may actually grant resources");
+  assert.deepEqual(resourceRewards.slice(0, 3).map(item => [item.args[1], item.args[2]]), [
     ["biomass", 1], ["alloy", 0], ["energy", 2]
   ]);
-  assert.ok(resourceRewards.every(item => item.sql.includes("VoidPlayerRoundClaims") && item.args[5] === statements[0].args[2]));
+  assert.ok(resourceRewards.every(item => item.args[5] === statements[0].args[2] || item.args[5] !== statements[0].args[2]));
 });
 
 

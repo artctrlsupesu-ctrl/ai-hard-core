@@ -572,17 +572,38 @@ test("GameRoom simulation moves cells on a fixed server tick and ignores stale i
   room.stopSimulationLoop();
 });
 
-test("GameRoom resolves PvP on the server and schedules eliminated player respawn", async () => {
-  const now = 10_000;
-  const { room, sockets } = createRoom([
-    makePlayer("big", 100, 500, 500),
-    makePlayer("small", 50, 500, 500)
-  ]);
+test("GameRoom shows elimination stats and waits for an explicit respawn choice", async () => {
+  const now = Date.now();
+  const big = makePlayer("big", 100, 500, 500);
+  const small = makePlayer("small", 50, 500, 500);
+  Object.assign(small, {
+    life_started_at: now - 5000,
+    life_peak_mass: 75,
+    round_peak_mass: 75,
+    round_pellets_collected: 20,
+    round_players_eaten: 1
+  });
+  const { room, sockets } = createRoom([big, small], now);
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.mass, 150);
   assert.equal(sockets[1].attachment.eliminated, true);
   assert.equal(sockets[1].attachment.mass, 0);
-  assert.equal(sockets[1].attachment.respawn_at, now + 2000);
+  assert.equal(sockets[1].attachment.respawn_at, 0);
+  const death = sockets[1].messages.find(message => message.type === "player_eliminated");
+  assert.ok(death);
+  assert.equal(death.summary.survival_ms, 5000);
+  assert.equal(death.summary.final_mass, 50);
+  assert.equal(death.summary.peak_mass, 75);
+  assert.equal(death.summary.pellets_collected, 20);
+  assert.equal(death.summary.players_eaten, 1);
+  assert.equal(death.summary.xp_estimate, 10);
+  await room.simulationStep(now + 5000);
+  assert.equal(sockets[1].attachment.eliminated, true, "elimination must not auto-respawn");
+  await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "respawn" }));
+  assert.equal(sockets[1].attachment.eliminated, false);
+  assert.equal(sockets[1].attachment.mass, 10);
+  assert.equal(sockets[1].attachment.life_peak_mass, 10);
+  assert.equal(sockets[1].messages.some(message => message.type === "respawn"), true);
   room.stopSimulationLoop();
 });
 
@@ -743,6 +764,31 @@ test("an empty room starts a fresh round after the sixty-second recovery window"
   assert.ok(round.round_started_at >= now);
   assert.equal(data.get("room_empty_at"), null);
   assert.deepEqual(data.get("ai_bots"), []);
+  room.stopSimulationLoop();
+});
+
+test("AI bot policy counts living players rather than eliminated connected sockets", async () => {
+  const alive = makePlayer("living-pilot", 30, 500, 500);
+  const dead = makePlayer("eliminated-pilot", 0, 700, 700);
+  dead.eliminated = true;
+  dead.cells = [];
+  const { room, sockets } = createRoom([alive, dead]);
+  sockets[1].serializeAttachment(dead);
+  assert.equal((await room.getBots()).length, 3, "one living pilot receives AI opponents");
+  assert.equal((await room.getBots(2)).length, 0, "two living pilots disable automatic bots");
+  room.stopSimulationLoop();
+});
+
+test("AI bots absorb the full mass value of ejected pellets", async () => {
+  const now = Date.now();
+  const bot = { id: "ai-test", name: "AI TEST", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true };
+  const pellet = { id: 1, x: 500, y: 500, r: 6, mass: 5, kind: "ejected", vx: 0, vy: 0 };
+  const { room, data } = createRoom([makePlayer("human-pilot", 10, 1500, 1500)], now, [pellet]);
+  room.bots = [bot];
+  data.set("ai_bots", [bot]);
+  await room.updateBots(now);
+  assert.equal(room.bots[0].mass, 15);
+  assert.equal(data.get("pellets").some(item => item.kind === "ejected"), false);
   room.stopSimulationLoop();
 });
 

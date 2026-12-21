@@ -378,7 +378,8 @@ test("two connected players resolve server-authoritative PvP in the same room ti
 
   const state = sockets[0].messages.find(message => message.type === "state");
   assert.equal(state.real_player_count, 2);
-  assert.equal(state.players.length, 2);
+  assert.equal(state.players.length, 5, "three AI pilots fill the room after one of two players is eliminated");
+  assert.equal(state.bot_count, 3);
   assert.deepEqual(state.pvp_events.map(event => ({
     eater_id: event.eater_id,
     eaten_id: event.eaten_id,
@@ -596,7 +597,9 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(death.summary.peak_mass, 75);
   assert.equal(death.summary.pellets_collected, 20);
   assert.equal(death.summary.players_eaten, 1);
-  assert.equal(death.summary.xp_estimate, 10);
+  assert.equal(death.summary.xp_estimate, 30, "includes live pellet XP and the estimated round bonus");
+  const eliminationState = sockets[0].messages.filter(message => message.type === "state").at(-1);
+  assert.equal(eliminationState.bot_count, 3, "bots return once only one human pilot remains alive");
   await room.simulationStep(now + 5000);
   assert.equal(sockets[1].attachment.eliminated, true, "elimination must not auto-respawn");
   await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "respawn" }));

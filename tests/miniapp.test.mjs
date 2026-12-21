@@ -173,6 +173,16 @@ test("VOID exposes Telegram Stars cosmetic checkout and purchase restoration", (
   assert.match(source, /\/game\/stars\/restore/);
 });
 
+test("arena HUD displays authoritative dash stamina and documents its recovery", () => {
+  assert.match(html, /id="boostHud">РИВОК 100%/);
+  assert.match(html, /Ривок витрачає заряд і відновлюється після відпускання/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function updateBoostHud\(value\)/);
+  assert.match(source, /updateBoostHud\(data\.self\?\.boost_energy\)/);
+  assert.match(source, /updateBoostHud\(mine\.boost_energy\)/);
+  assert.match(source, /classList\.toggle\('depleted'/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

@@ -25,12 +25,18 @@ export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()
   if (!Number.isFinite(saved.saved_at) || !Number.isFinite(roundStartedAt)) return false;
   if (!Number.isFinite(saved.x) || !Number.isFinite(saved.y) ||
       !Number.isFinite(saved.mass) || saved.mass < 0) return false;
-  if (!Array.isArray(saved.cells) || saved.cells.length > 64) return false;
-  if (!saved.cells.every(cell =>
-    cell && typeof cell === "object" &&
-    Number.isFinite(cell.x) && Number.isFinite(cell.y) &&
-    Number.isFinite(cell.mass) && cell.mass >= 0
-  )) return false;
+  if (!Array.isArray(saved.cells) || saved.cells.length > 16) return false;
+  const cellIds = new Set();
+  if (!saved.cells.every(cell => {
+    if (!cell || typeof cell !== "object" ||
+        typeof cell.id !== "string" || !cell.id || cell.id.length > 128 ||
+        cellIds.has(cell.id) ||
+        !Number.isFinite(cell.x) || cell.x < 0 || cell.x > 2600 ||
+        !Number.isFinite(cell.y) || cell.y < 0 || cell.y > 1800 ||
+        !Number.isFinite(cell.mass) || cell.mass < 0) return false;
+    cellIds.add(cell.id);
+    return true;
+  })) return false;
   const age = now - saved.saved_at;
   return age >= 0 && age <= PLAYER_RECOVERY_TTL_MS &&
     saved.round_started_at === roundStartedAt;

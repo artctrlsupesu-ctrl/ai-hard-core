@@ -76,7 +76,7 @@ const SYSTEM_PROMPT = `
 3. Для нетривіального програмного завдання спочатку оглянь структуру й пов'язані файли, потім залучи спеціалізовану команду через delegate_to_team, а після її висновків сам перевір факти та сформуй узгоджене рішення.
 4. delegate_to_team автоматично розподіляє різні фокуси між Architect, Backend, Frontend, QA та Security. Передавай у evidence_context лише факти, які ти сам отримав через інструменти; якщо матеріалів немає, чесно делегуй концептуальний аналіз без заяв про перевірку коду.
 5. Не делегуй усім агентам одне й те саме: кожен має аналізувати свою спеціалізацію, наводити докази з наданого контексту та окремо позначати невідоме.
-6. Після делегування прочитай усі шість результатів. Порівняй їх, вияви суперечності, відкинь непідтверджені твердження й за потреби зроби додаткові інструментальні перевірки. Не копіюй звіти агентів без власного синтезу.
+6. Після делегування прочитай усі дев’ять результатів. Порівняй їх, вияви суперечності, відкинь непідтверджені твердження й за потреби зроби додаткові інструментальні перевірки. Не копіюй звіти агентів без власного синтезу.
 7. Після кожного інструмента перевір його фактичний результат. Помилка, пропуск або відсутній доказ означає, що відповідна частина не виконана.
 8. У фіналі чітко розділяй: що перевірено, що реально змінено, що пройшло тести, що розгорнуто і що ще заблоковано.
 9. Не називай систему готовою лише тому, що HTTP-маршрут відповідає або синтаксис проходить перевірку.
@@ -1652,7 +1652,7 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до папки; порожній рядок означає корінь." },
-        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." }
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/asterion-live-arena." }
       },
       required: []
     }
@@ -1664,7 +1664,7 @@ const IMPERATOR_TOOLS = [
       type: "object",
       properties: {
         path: { type: "string", description: "Шлях до файлу в репозиторії." },
-        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/imperator-ai-worker-team." },
+        ref: { type: "string", description: "Гілка або Git reference; за замовчуванням feat/asterion-live-arena." },
         start_line: { type: "integer", description: "Необов'язковий перший рядок фрагмента." },
         end_line: { type: "integer", description: "Необов'язковий останній рядок фрагмента." }
       },
@@ -1677,7 +1677,7 @@ const IMPERATOR_TOOLS = [
     parameters: {
       type: "object",
       properties: {
-        ref: { type: "string", description: "Гілка для перевірки читання файлу; за замовчуванням feat/imperator-ai-worker-team." }
+        ref: { type: "string", description: "Гілка для перевірки читання файлу; за замовчуванням feat/asterion-live-arena." }
       },
       required: []
     }
@@ -2042,19 +2042,19 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
 async function executeImperatorTool(db, env, name, args) {
   switch (name) {
     case "github_list_directory":
-      return await githubListDirectory(env, args.path || "", args.ref || "feat/imperator-ai-worker-team");
+      return await githubListDirectory(env, args.path || "", args.ref || "feat/asterion-live-arena");
 
     case "github_read_file":
       return await githubReadFile(
         env,
         args.path,
-        args.ref || "feat/imperator-ai-worker-team",
+        args.ref || "feat/asterion-live-arena",
         args.start_line,
         args.end_line
       );
 
     case "github_diagnostics": {
-      const ref = args.ref || "feat/imperator-ai-worker-team";
+      const ref = args.ref || "feat/asterion-live-arena";
       if (!env.GITHUB_TOKEN) {
         return {
           success: false,
@@ -2283,7 +2283,7 @@ async function runImperatorWithTools(db, env, userMessage, snapshot, memory, con
 На будь-яке запитання про власний стан, поточний стан системи, здоров'я ядра або готовність агентів ОБОВ'ЯЗКОВО викликай get_system_status; за потреби також list_agents і list_tasks. Не проси користувача спочатку дозволити таку перевірку.
 Не вигадуй результатів інструментів.
 Для малих і середніх виправлень коду: спочатку делегуй Programmer AI, прочитай точні ділянки файлів і тести, звір його пропозицію з кодом, а потім за потреби виклич github_apply_patch. Для Worker-коду вкажи base_branch feat/asterion-live-arena; для miniapp/index.html — feat/void-space-miniapp. Інструмент створює окрему fix-гілку та Pull Request лише для дозволених файлів; він не змінює main і не зливає PR. Передавай точний expected_sha з github_read_file. Не застосовуй автоматичний патч для критичних, безпекових, секретних, CI/CD, конфігураційних, схемних або міграційних змін: делегуй їх команді та створи request_approval для власника. Усі інші зовнішні або ризиковані GitHub-зміни виконуй лише через request_approval.
-Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає дев’ять спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не шість різних провайдерів. Спеціалісти мають рольові межі запису: дозволені ролі можуть створювати окремі PR лише у своїй зоні файлів; злиття PR і production-деплой залишаються під контролем власника.
+Делегування одному агенту запускає окремий AI-виклик. Інструмент delegate_to_team запускає дев’ять спеціалізованих робочих агентів паралельно. Усі агенти використовують налаштовану модель Workers AI з високим рівнем міркування; це окремі ролі й контексти, а не дев’ять різних провайдерів. Спеціалісти мають рольові межі запису: дозволені ролі можуть створювати окремі PR лише у своїй зоні файлів; злиття PR і production-деплой залишаються під контролем власника.
 АКТУАЛЬНИЙ СТАН:
 ${JSON.stringify(snapshot)}
 ПАМ'ЯТЬ ІМПЕРАТОРА:

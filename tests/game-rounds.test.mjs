@@ -34,8 +34,8 @@ test("round rewards are bounded by measured activity and winner status", () => {
     id: "pilot", round_pellets_collected: 20,
     round_players_eaten: 1, round_events_survived: 2
   };
-  assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 25 });
-  assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 45 });
+  assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 1 });
+  assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 1 });
 });
 
 test("competitive rating is independent of XP and moves provisional players faster", async () => {

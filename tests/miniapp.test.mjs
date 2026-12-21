@@ -160,6 +160,19 @@ test("all cosmetic slots use equip flow and achievements render server-authorita
   assert.doesNotMatch(source, /const milestones=\[\{name:'Перші кроки'/);
 });
 
+test("VOID exposes Telegram Stars cosmetic checkout and purchase restoration", () => {
+  assert.match(html, /id="restoreStars"/);
+  assert.match(html, /Косметику можна придбати за золото або Telegram Stars/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /data-stars/);
+  assert.match(source, /async function purchaseWithStars/);
+  assert.match(source, /API_BASE\+'\/game\/stars\/invoice'/);
+  assert.match(source, /tg\.openInvoice/);
+  assert.match(source, /status==='paid'/);
+  assert.match(source, /async function restoreStarsPurchases/);
+  assert.match(source, /\/game\/stars\/restore/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

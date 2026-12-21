@@ -208,7 +208,7 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 
 
 test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
-  assert.ok(html.includes("Release v1.0.013: configurable MOBA ability slots and responsive HUD editor"));
+  assert.ok(html.includes("Release v1.0.014: compact controls, typography and responsive HUD spacing"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });

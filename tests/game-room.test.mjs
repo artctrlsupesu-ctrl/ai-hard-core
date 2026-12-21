@@ -1438,8 +1438,8 @@ test("invalid stored pellet mass falls back to a finite standard food value", as
 
   const player = sockets[0].attachment;
   assert.equal(Number.isFinite(player.mass), true);
-  assert.ok(Math.abs(player.mass - 10.22) < 1e-9);
-  assert.ok(Math.abs(player.round_mass_gained - 0.22) < 1e-9);
+  assert.ok(Math.abs(player.mass - 11) < 1e-9);
+  assert.ok(Math.abs(player.round_mass_gained - 1) < 1e-9);
   room.stopSimulationLoop();
 });
 

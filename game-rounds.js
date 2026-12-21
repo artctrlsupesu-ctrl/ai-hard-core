@@ -1,14 +1,14 @@
 export const ROUND_REWARD_CONFIG = Object.freeze({
   baseXp: 5,
-  baseCoins: 10,
+  baseCoins: 1,
   xpPerPellets: 10,
   xpPerAbsorption: 3,
   xpPerEvent: 2,
   winnerBonusXp: 10,
-  coinsPerPellets: 5,
-  coinsPerAbsorption: 5,
-  coinsPerEvent: 3,
-  winnerBonusCoins: 20
+  coinsPerPellets: Number.MAX_SAFE_INTEGER,
+  coinsPerAbsorption: 0,
+  coinsPerEvent: 0,
+  winnerBonusCoins: 0
 });
 
 function nonNegative(value) {
@@ -26,7 +26,6 @@ export function normalizeRoundParticipant(player) {
     final_mass: finalMass,
     pellets_collected: Math.floor(nonNegative(player.pellets_collected ?? player.round_pellets_collected)),
     players_eaten: Math.floor(nonNegative(player.players_eaten ?? player.round_players_eaten)),
-    mass_gained: nonNegative(player.mass_gained ?? player.round_mass_gained),
     events_survived: Math.floor(nonNegative(player.events_survived ?? player.round_events_survived)),
     hunter_defeats: Math.floor(nonNegative(player.hunter_defeats ?? player.round_hunter_defeats))
   };

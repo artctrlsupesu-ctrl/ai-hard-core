@@ -212,12 +212,12 @@ export function createVirusSpatialIndex(viruses, requestedBucketSize = 128) {
   };
 }
 
-export function randomPellet(id, random = Math.random) {
+export function randomPellet(id, random = Math.random, world = WORLD) {
   const mass = 1 + Math.floor(Math.max(0, Math.min(0.999999, Number(random()) || 0)) * 10);
   return {
     id,
-    x: random() * WORLD.width,
-    y: random() * WORLD.height,
+    x: random() * world.width,
+    y: random() * world.height,
     r: 2.5 + Math.sqrt(mass) * 1.1,
     mass,
     color: COLORS[id % COLORS.length]
@@ -232,14 +232,14 @@ export const ARENA_BOOSTER_DEFINITIONS = Object.freeze({
   absorb_radius: { label: "РАДІУС", durationMs: 7000, color: "#ff83c8", glyph: "◎" }
 });
 
-export function createArenaBooster(id, type, random = Math.random) {
+export function createArenaBooster(id, type, random = Math.random, world = WORLD) {
   const definition = ARENA_BOOSTER_DEFINITIONS[type];
   if (!definition) throw new Error("Unknown arena booster type: " + type);
   return {
     id: String(id),
     type,
-    x: 100 + random() * (WORLD.width - 200),
-    y: 100 + random() * (WORLD.height - 200),
+    x: 100 + random() * (world.width - 200),
+    y: 100 + random() * (world.height - 200),
     r: 17,
     spawned_at: Date.now()
   };
@@ -263,6 +263,8 @@ export class GameRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this.world = { ...this.world };
+    this.worldMassTier = null;
     this.pellets = null;
     this.pelletsPromise = null;
     this.viruses = null;
@@ -966,7 +968,7 @@ export class GameRoom {
       await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
     }
     if (!this.arenaEvent && Number.isFinite(this.nextArenaEventAt) && now >= this.nextArenaEventAt) {
-      this.arenaEvent = createArenaEvent(now, WORLD);
+      this.arenaEvent = createArenaEvent(now, this.world);
       this.nextArenaEventAt = null;
       this.arenaEventParticipants.clear();
       await this.ctx.storage.put("arena_event", this.arenaEvent);
@@ -1030,7 +1032,7 @@ export class GameRoom {
           ...movementInput,
           boost: dashActive,
           speed_boost: Number(player.speed_boost_until) > now
-        }, deltaSeconds, now, WORLD);
+        }, deltaSeconds, now, this.world);
         mergePlayerCells(player, now);
         activePlayers.push(player);
       }
@@ -1039,6 +1041,7 @@ export class GameRoom {
       socketsByPlayerId.set(player.id, socket);
     }
 
+    const worldExpanded = await this.updateWorldBounds(activePlayers);
     const arenaEvent = await this.updateArenaEvent(now, roundStartedAt);
     if (arenaEvent) {
       for (const player of activePlayers) {
@@ -1047,7 +1050,7 @@ export class GameRoom {
           name: String(player.name || "Pilot")
         });
       }
-      const eventResult = applyArenaEvent(activePlayers, arenaEvent, deltaSeconds, now, WORLD);
+      const eventResult = applyArenaEvent(activePlayers, arenaEvent, deltaSeconds, now, this.world);
       if (eventResult.hunterDefeatedBy) {
         const winner = activePlayers.find(player => String(player.id) === eventResult.hunterDefeatedBy);
         if (winner) {
@@ -1078,8 +1081,8 @@ export class GameRoom {
       const vx = Number(pellet.vx) || 0;
       const vy = Number(pellet.vy) || 0;
       if (Math.abs(vx) + Math.abs(vy) < 0.1) continue;
-      pellet.x = clamp(pellet.x + vx * deltaSeconds, 3, WORLD.width - 3);
-      pellet.y = clamp(pellet.y + vy * deltaSeconds, 3, WORLD.height - 3);
+      pellet.x = clamp(pellet.x + vx * deltaSeconds, 3, this.world.width - 3);
+      pellet.y = clamp(pellet.y + vy * deltaSeconds, 3, this.world.height - 3);
       const drag = Math.exp(-3.5 * deltaSeconds);
       pellet.vx = vx * drag;
       pellet.vy = vy * drag;
@@ -1104,8 +1107,8 @@ export class GameRoom {
         const offset = virus.r * 2.2;
         viruses.push({
           id: viruses.reduce((max, item) => Math.max(max, item.id), 0) + 1,
-          x: clamp(virus.x + Math.cos(angle) * offset, 60, WORLD.width - 60),
-          y: clamp(virus.y + Math.sin(angle) * offset, 60, WORLD.height - 60),
+          x: clamp(virus.x + Math.cos(angle) * offset, 60, this.world.width - 60),
+          y: clamp(virus.y + Math.sin(angle) * offset, 60, this.world.height - 60),
           r: GAMEPLAY_CONFIG.virusRadius,
           feed_count: 0,
           kind: "virus"
@@ -1127,7 +1130,7 @@ export class GameRoom {
         });
         const virus = virusIndex === undefined ? null : viruses[virusIndex];
         if (!virus) continue;
-        const fragments = splitCellByVirus(player, cellId, virus, now, undefined, WORLD);
+        const fragments = splitCellByVirus(player, cellId, virus, now, undefined, this.world);
         if (fragments) {
           virusEvents.push({
             type: "virus_split",
@@ -1281,7 +1284,7 @@ export class GameRoom {
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1295,6 +1298,7 @@ export class GameRoom {
         type: "state",
         server_time: now,
         players: [...statePlayers, ...bots],
+        ...(worldExpanded ? { world: this.world } : {}),
         ...(pelletsChanged ? { pellets } : {}),
         bot_count: bots.length,
         real_player_count: statePlayers.length,
@@ -1333,6 +1337,28 @@ export class GameRoom {
     return this.viruses;
   }
 
+  async updateWorldBounds(players = []) {
+    if (this.worldMassTier === null) {
+      const stored = await this.ctx.storage.get("arena_world");
+      if (stored && Number.isFinite(Number(stored.width)) && Number.isFinite(Number(stored.height))) {
+        this.world.width = Math.max(WORLD.width, Number(stored.width));
+        this.world.height = Math.max(WORLD.height, Number(stored.height));
+        this.worldMassTier = Math.max(0, Math.floor((this.world.width - WORLD.width) / 800));
+      } else {
+        this.worldMassTier = 0;
+      }
+    }
+    const totalMass = players.filter(player => player && player.eliminated !== true)
+      .reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
+    const nextTier = Math.min(20, Math.floor(totalMass / 500));
+    if (nextTier <= this.worldMassTier) return false;
+    this.worldMassTier = nextTier;
+    this.world.width = WORLD.width + nextTier * 800;
+    this.world.height = WORLD.height + nextTier * 600;
+    await this.ctx.storage.put("arena_world", { width: this.world.width, height: this.world.height, mass_tier: nextTier });
+    return true;
+  }
+
   async getArenaBoosters(activePlayers = [], now = Date.now()) {
     if (!Array.isArray(this.arenaBoosters)) {
       const stored = await this.ctx.storage.get("arena_boosters");
@@ -1341,14 +1367,14 @@ export class GameRoom {
     let changed = false;
     if (!this.arenaBoosters.length) {
       this.arenaBoosters = Object.keys(ARENA_BOOSTER_DEFINITIONS).map((type, index) =>
-        createArenaBooster("arena-" + type + "-" + now + "-" + index, type));
+        createArenaBooster("arena-" + type + "-" + now + "-" + index, type, Math.random, this.world));
       changed = true;
     }
     for (let index = 0; index < this.arenaBoosters.length; index++) {
       let booster = this.arenaBoosters[index];
       if (Number(booster.collected_at) > 0) {
         if (now < Number(booster.respawn_at)) continue;
-        booster = createArenaBooster("arena-" + booster.type + "-" + now + "-" + index, booster.type);
+        booster = createArenaBooster("arena-" + booster.type + "-" + now + "-" + index, booster.type, Math.random, this.world);
         this.arenaBoosters[index] = booster;
         changed = true;
       }
@@ -1382,7 +1408,7 @@ export class GameRoom {
       this.pelletsPromise = (async () => {
         this.pellets = await this.ctx.storage.get("pellets");
         if (!Array.isArray(this.pellets) || !this.pellets.length) {
-          this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1));
+          this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
         }
         return this.pellets;
@@ -1564,8 +1590,8 @@ export class GameRoom {
       if (bot.eliminated === true && Number(bot.respawn_at) > now) continue;
       if (bot.eliminated === true || !Number.isFinite(Number(bot.mass)) || Number(bot.mass) <= 0) {
         bot.mass = 10;
-        bot.x = 120 + Math.random() * (WORLD.width - 240);
-        bot.y = 120 + Math.random() * (WORLD.height - 240);
+        bot.x = 120 + Math.random() * (this.world.width - 240);
+        bot.y = 120 + Math.random() * (this.world.height - 240);
         bot.cells = undefined;
         bot.eliminated = false;
         bot.respawn_at = 0;
@@ -1628,8 +1654,8 @@ export class GameRoom {
 
       const distance = Math.hypot(dx, dy) || 1;
       const step = Math.min(distance, 10);
-      bot.x = clamp(bot.x + dx / distance * step, 0, WORLD.width);
-      bot.y = clamp(bot.y + dy / distance * step, 0, WORLD.height);
+      bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
+      bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);
       const primaryCell = botCells.reduce((largest, cell) =>
         !largest || Number(cell.mass) > Number(largest.mass) ? cell : largest, null);
@@ -1651,7 +1677,7 @@ export class GameRoom {
       }
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-    while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
+    while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.
@@ -2130,7 +2156,7 @@ export class GameRoom {
     server.send(JSON.stringify({
       type: "welcome",
       self: player,
-      world: WORLD,
+      world: this.world,
       players: [...players, player, ...bots],
       pellets,
       viruses,
@@ -2208,8 +2234,8 @@ export class GameRoom {
     if (data.type === "respawn") {
       if (player.eliminated !== true) return;
       const spawn = {
-        x: Math.random() * WORLD.width,
-        y: Math.random() * WORLD.height
+        x: Math.random() * this.world.width,
+        y: Math.random() * this.world.height
       };
       player.cells = [{
         id: String(player.id) + ":respawn:" + now,
@@ -2305,7 +2331,7 @@ export class GameRoom {
     if (data.type === "split") {
       const splitDx = magnitude > 0.001 ? dx : Number(player.input_dx) || 0;
       const splitDy = magnitude > 0.001 ? dy : Number(player.input_dy) || 0;
-      const splitCount = splitPlayerCells(player, splitDx, splitDy, now, undefined, WORLD);
+      const splitCount = splitPlayerCells(player, splitDx, splitDy, now, undefined, this.world);
       player.last_input_at = now;
       if (splitCount) {
         socket.serializeAttachment(player);
@@ -2333,8 +2359,8 @@ export class GameRoom {
       const radius = cellRadius(primary.mass);
       pellets.push({
         id: nextId,
-        x: clamp(primary.x + nx * (radius + 12), 3, WORLD.width - 3),
-        y: clamp(primary.y + ny * (radius + 12), 3, WORLD.height - 3),
+        x: clamp(primary.x + nx * (radius + 12), 3, this.world.width - 3),
+        y: clamp(primary.y + ny * (radius + 12), 3, this.world.height - 3),
         r: 6,
         mass: ejectCost,
         color: player.color,

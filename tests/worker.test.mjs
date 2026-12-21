@@ -702,7 +702,8 @@ test("Imperator provisions nine specialized workers and delegates to them in par
   assert.equal(agents.size, 10);
   for (const name of [
     "Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI",
-    "QA Engineer AI", "Security Engineer AI"
+    "QA Engineer AI", "Security Engineer AI", "Game Designer AI",
+    "Game Balance AI", "UI Visual Designer AI"
   ]) {
     assert.equal(agents.has(name), true, name);
   }

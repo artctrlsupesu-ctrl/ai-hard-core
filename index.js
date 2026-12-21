@@ -3798,10 +3798,15 @@ export default {
         if (!own?.code) throw new Error("Could not create referral code.");
         let newlyRewarded = false;
         if (requestedCode) {
-          const existingRounds = await db.prepare("SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?").bind(userId).first();
-          if (Number(existingRounds?.rounds_played) > 0) return error("Referral codes can only be applied before your first match.", 409);
-          if (requestedCode !== own.code) {
-            const claimResult = await db.batch([
+          const existingClaim = await db.prepare("SELECT referrer_id, rewarded FROM VoidReferralClaims WHERE invitee_id = ?").bind(userId).first();
+          if (!existingClaim) {
+            const existingRounds = await db.prepare("SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?").bind(userId).first();
+            if (Number(existingRounds?.rounds_played) > 0) return error("Referral codes can only be applied before your first match.", 409);
+            const referrer = await db.prepare("SELECT user_id FROM VoidReferralCodes WHERE code = ?").bind(requestedCode).first();
+            if (!referrer) return error("Referral code was not found.", 404);
+            if (String(referrer.user_id) === userId) return error("You cannot use your own referral code.", 400);
+            if (requestedCode !== own.code) {
+              const claimResult = await db.batch([
               db.prepare(`INSERT OR IGNORE INTO VoidReferralClaims (invitee_id, referrer_id)
                 SELECT ?, user_id FROM VoidReferralCodes WHERE code = ? AND user_id <> ?`)
                 .bind(userId, requestedCode, userId),
@@ -3814,7 +3819,8 @@ export default {
                 .bind(userId, userId),
               db.prepare("UPDATE VoidReferralClaims SET rewarded = 1 WHERE invitee_id = ? AND rewarded = 0").bind(userId)
             ]);
-            newlyRewarded = Number(claimResult?.[0]?.meta?.changes) === 1 && Number(claimResult?.[3]?.meta?.changes) === 1;
+              newlyRewarded = Number(claimResult?.[0]?.meta?.changes) === 1 && Number(claimResult?.[3]?.meta?.changes) === 1;
+            }
           }
         }
         const [count, claim, profile] = await Promise.all([

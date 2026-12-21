@@ -5,6 +5,13 @@ compatibility_date = "2026-12-19"
 [ai]
 binding = "Imperator"
 
+[previews.ai]
+binding = "Imperator"
+
+[[previews.d1_databases]]
+binding = "Allcore_Baza_dannih"
+database_id = "a9fdd9c9-d3fc-480e-ae1d-45ed287ad2aa"
+
 [[d1_databases]]
 binding = "Allcore_Baza_dannih"
 database_name = "ai-hard-core-db"

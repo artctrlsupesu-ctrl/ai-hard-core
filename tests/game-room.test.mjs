@@ -281,6 +281,7 @@ test("Double energy doubles pellet mass without multiplying ejected mass", async
 test("Arena event reward claims are idempotent and hunter defeat grants the larger reward", async () => {
   const claimChanges = [1, 0];
   const statements = [];
+  let profileUpdateCount = 0;
   const db = {
     prepare(sql) {
       statements.push(sql);
@@ -291,7 +292,9 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
             return { meta: { changes: claimChanges.shift() ?? 0 } };
           }
           if (sql.includes("changes() = 1")) {
-            return { meta: { changes: previousChanges === 1 ? 1 : 0 } };
+            const changes = previousChanges === 1 ? 1 : 0;
+            if (changes === 1) profileUpdateCount++;
+            return { meta: { changes } };
           }
           return { meta: { changes: 1 } };
         },
@@ -319,5 +322,6 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
   const second = await room.recordArenaEventReward(player, event);
   assert.deepEqual(first.reward, { xp: 15, coins: 30 });
   assert.equal(second, null);
-  assert.equal(statements.filter(sql => sql.includes("UPDATE VoidPlayerProfiles")).length, 1);
+  assert.equal(profileUpdateCount, 1);
+  assert.ok(statements.some(sql => sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")));
 });

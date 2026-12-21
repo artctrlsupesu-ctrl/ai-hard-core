@@ -69,7 +69,11 @@ function base64UrlDecode(value) {
 
 export async function createGameTicket(payload, secret) {
   if (!secret) throw new Error("Game ticket secret is missing.");
-  const encoded = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
+  const signedPayload = {
+    ...payload,
+    ticket_id: typeof payload.ticket_id === "string" ? payload.ticket_id : crypto.randomUUID()
+  };
+  const encoded = base64UrlEncode(new TextEncoder().encode(JSON.stringify(signedPayload)));
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(encoded));
   return encoded + "." + base64UrlEncode(new Uint8Array(signature));
@@ -85,6 +89,7 @@ export async function verifyGameTicket(ticket, secret) {
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
     if (!payload || !(/^[0-9]{1,24}$/.test(String(payload.user_id)) || /^guest-[a-f0-9]{64}$/.test(String(payload.user_id))) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(payload.ticket_id || "")) ||
         !isAllowedGameRoom(payload.room) ||
         !Number.isFinite(payload.exp) || payload.exp < Date.now()) return null;
     return payload;

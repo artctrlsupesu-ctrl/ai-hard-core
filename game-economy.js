@@ -388,3 +388,20 @@ export function getPlayerLevelProgress(totalXp = 0) {
     total_xp: Math.max(0, Math.floor(Number(totalXp) || 0))
   };
 }
+
+
+// Account level is intentionally cosmetic/progression-only. Never feed this
+// result into combat stats, movement, mass, absorption, or booster potency.
+export function getPlayerLevelRewards(level = 1) {
+  const safeLevel = Math.max(1, Math.min(10000, Math.floor(Number(level) || 1)));
+  const milestones = [
+    { level: 5, reward: "profile_frame_bronze", type: "cosmetic" },
+    { level: 10, reward: "title_veteran", type: "cosmetic" },
+    { level: 20, reward: "emote_signal", type: "cosmetic" },
+    { level: 35, reward: "profile_frame_aurora", type: "cosmetic" },
+    { level: 50, reward: "title_elite_pilot", type: "cosmetic" },
+    { level: 75, reward: "emote_supernova", type: "cosmetic" },
+    { level: 100, reward: "profile_frame_singularity", type: "cosmetic" }
+  ];
+  return milestones.filter(item => item.level <= safeLevel);
+}

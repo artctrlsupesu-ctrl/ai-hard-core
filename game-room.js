@@ -1426,20 +1426,42 @@ export class GameRoom {
     if (!bots.length) return;
     const pellets = await this.getPellets();
     for (const bot of bots) {
-      let nearest = null;
-      let nearestDistance = Infinity;
-      for (const pellet of pellets) {
-        const distance = (pellet.x - bot.x) ** 2 + (pellet.y - bot.y) ** 2;
-        if (distance < nearestDistance) { nearestDistance = distance; nearest = pellet; }
+      const botRadius = cellRadius(bot.mass);
+      let nearestThreat = null;
+      let threatDistance = Infinity;
+      for (const player of realPlayers) {
+        if (Number(player.mass) < Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) continue;
+        const distance = Math.hypot(Number(player.x) - bot.x, Number(player.y) - bot.y);
+        const dangerRange = botRadius + cellRadius(player.mass) + 110;
+        if (distance < dangerRange && distance < threatDistance) {
+          nearestThreat = player;
+          threatDistance = distance;
+        }
       }
-      if (!nearest) continue;
-      const dx = nearest.x - bot.x;
-      const dy = nearest.y - bot.y;
+
+      let dx = 0;
+      let dy = 0;
+      if (nearestThreat) {
+        // Prioritize survival over pellets when a stronger pilot closes in.
+        dx = bot.x - Number(nearestThreat.x);
+        dy = bot.y - Number(nearestThreat.y);
+      } else {
+        let nearest = null;
+        let nearestDistance = Infinity;
+        for (const pellet of pellets) {
+          const distance = (pellet.x - bot.x) ** 2 + (pellet.y - bot.y) ** 2;
+          if (distance < nearestDistance) { nearestDistance = distance; nearest = pellet; }
+        }
+        if (!nearest) continue;
+        dx = nearest.x - bot.x;
+        dy = nearest.y - bot.y;
+      }
+
       const distance = Math.hypot(dx, dy) || 1;
       const step = Math.min(distance, 34);
       bot.x = clamp(bot.x + dx / distance * step, 0, WORLD.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, WORLD.height);
-      const radius = 10 + Math.sqrt(bot.mass) * 1.7;
+      const radius = cellRadius(bot.mass);
       for (let i = pellets.length - 1; i >= 0; i--) {
         const pellet = pellets[i];
         if (Math.hypot(bot.x - pellet.x, bot.y - pellet.y) <= radius + pellet.r) {

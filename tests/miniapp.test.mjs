@@ -202,6 +202,20 @@ test("VOID workshop exposes resource crafting and calls the authenticated craft 
   assert.match(source, /data-craft/);
 });
 
+test("round completion shows server rank, match statistics and currency/resource rewards", () => {
+  assert.match(html, /id="roundResultRank"/);
+  assert.match(html, /id="roundResultStats"/);
+  assert.match(html, /id="roundResultReward"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function renderRoundResult\(result\)/);
+  assert.match(source, /data\.type==='round_result'/);
+  assert.match(source, /data\.type==='round_reward_settled'/);
+  assert.match(source, /data\.resource_reward/);
+  assert.match(source, /result\.reward_pending/);
+  assert.match(source, /renderRoundResult\(lastRoundResult\)/);
+  assert.match(source, /loadPlayerProfile\(\);loadEconomy\(\);gameOn=false/);
+});
+
 test("all owned boosters can be activated from the live match without leaving the room", () => {
   assert.match(html, /id="gameBoosterToggle"/);
   assert.match(html, /id="gameBoosterPanel"/);

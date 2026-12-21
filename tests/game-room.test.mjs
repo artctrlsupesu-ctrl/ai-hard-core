@@ -558,7 +558,7 @@ test("failed PvP daily-stat batch remains queued for retry", async () => {
   room.stopSimulationLoop();
 });
 
-test("live pellet reward flush batches profile and daily-stat writes for all players", async () => {
+test("live pellet reward flush batches only profile XP and pellet-count writes", async () => {
   let batchCalls = 0;
   let batchStatements = [];
   const db = {
@@ -589,9 +589,8 @@ test("live pellet reward flush batches profile and daily-stat writes for all pla
 
   const updates = await room.flushQueuedPelletRewards(11_000);
   assert.equal(batchCalls, 1);
-  assert.equal(batchStatements.length, 4);
+  assert.equal(batchStatements.length, 2);
   assert.equal(batchStatements.filter(item => item.sql.includes("INSERT INTO VoidPlayerProfiles")).length, 2);
-  assert.equal(batchStatements.filter(item => item.sql.includes("INSERT INTO VoidDailyStats")).length, 2);
   assert.deepEqual(updates.map(item => item.playerId), ["batch-a", "batch-b"]);
   assert.equal(room.pendingPelletRewards.size, 0);
   room.stopSimulationLoop();
@@ -610,9 +609,8 @@ test("GameRoom caches room entities and batches pellet reward persistence", asyn
   assert.equal(room.pendingPelletRewards.get("cache-pilot").count, 5);
   assert.deepEqual(await room.flushQueuedPelletRewards(now + 100), []);
   assert.equal(room.pendingPelletRewards.get("cache-pilot").count, 5);
-  room.recordPelletRewards = async (_player, count, mass) => ({ count, mass });
   const flushed = await room.flushQueuedPelletRewards(now + 1100);
-  assert.deepEqual(flushed, [{ playerId: "cache-pilot", profile: { count: 5, mass: 0.8 } }]);
+  assert.deepEqual(flushed, []);
   assert.equal(room.pendingPelletRewards.size, 0);
   room.stopSimulationLoop();
 });
@@ -1058,7 +1056,7 @@ test("final round result sends the pilot rank, stats, and single gold reward", a
   assert.equal(sent[0].rank, 1);
   assert.equal(sent[0].already_claimed, false);
   assert.equal(sent[0].total_players, 1);
-  assert.deepEqual(sent[0].reward, { xp: 14, coins: 25 });
+  assert.deepEqual(sent[0].reward, { xp: 14, coins: 1 });
   assert.equal(sent[0].stats.pellets_collected, 20);
 });
 

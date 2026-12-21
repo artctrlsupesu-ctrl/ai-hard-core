@@ -345,3 +345,12 @@ test("desktop users see keyboard control guidance while touch devices keep a cle
   assert.match(html, /@media\(hover:hover\) and \(pointer:fine\)/);
   assert.match(html, /@media\(max-width:700px\)\{\.desktop-controls-hint\{display:none\}\}/);
 });
+
+test("guest identity storage gracefully falls back when browser storage is unavailable", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /const volatileStorage=new Map\(\)/);
+  assert.match(source, /function readLocal\(key\)/);
+  assert.match(source, /function writeLocal\(key,value\)/);
+  assert.match(source, /let deviceKey=readLocal\('void_guest_device_key'\)/);
+  assert.match(source, /writeLocal\('void_guest_device_key',deviceKey\)/);
+});

@@ -213,6 +213,14 @@ test("Asterion exposes live arena event state and mobile event visuals", () => {
 });
 
 
+
+test("Asterion shows a distinct meteor warning phase before impact", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /Number\(m\.impact_at\)-Date\.now\(\)<=Number\(m\.warning_ms\|\|2500\)/);
+  assert.match(source, /warning\?'rgba\(255,190,90,\.95\)'/);
+  assert.match(source, /warning\?\[12,9\]:\[5,12\]/);
+});
+
 test("Asterion displays round placement, performance and verified rewards", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(html, /id="roundResult"/);

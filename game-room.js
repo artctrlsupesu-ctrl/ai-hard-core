@@ -1335,6 +1335,7 @@ export class GameRoom {
         mass: 10 + index * 2,
         color: COLORS[(index + 1) % COLORS.length],
         is_bot: true,
+        ai_style: ["cautious", "balanced", "aggressive"][index % 3],
         last_ai_update: 0
       }));
       this.bots = bots;
@@ -1457,7 +1458,7 @@ export class GameRoom {
   }
 
   async updateBots(now = Date.now(), arenaEvent = null) {
-    if (now - this.lastBotUpdateAt < 180) return false;
+    if (now - this.lastBotUpdateAt < 100) return false;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);
@@ -1475,7 +1476,14 @@ export class GameRoom {
         bot.eliminated = false;
         bot.respawn_at = 0;
       }
+      if (!["cautious", "balanced", "aggressive"].includes(bot.ai_style)) {
+        const botIndex = Math.max(0, Number(String(bot.id).replace(/\\D/g, "")) - 1);
+        bot.ai_style = ["cautious", "balanced", "aggressive"][botIndex % 3];
+      }
       const botRadius = cellRadius(bot.mass);
+      const huntingEnabled = bot.ai_style === "aggressive" ||
+        (bot.ai_style === "balanced" && Math.floor(now / 5000) % 2 === 0);
+      const preyRange = bot.ai_style === "aggressive" ? 440 : 320;
 
       let nearestThreat = null;
       let threatDistance = Infinity;
@@ -1489,13 +1497,13 @@ export class GameRoom {
           const cellMass = Number(cell.mass) || 0;
           const distance = Math.hypot(Number(cell.x) - bot.x, Number(cell.y) - bot.y);
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
-            const dangerRange = botRadius + cellRadius(cellMass) + 110;
+            const dangerRange = botRadius + cellRadius(cellMass) + 80;
             if (distance < dangerRange && distance < threatDistance) {
               nearestThreat = cell;
               threatDistance = distance;
             }
           } else if (Number(bot.mass) >= cellMass * GAMEPLAY_CONFIG.eatMassRatio &&
-                     distance < 720 && distance < preyDistance) {
+                     huntingEnabled && distance < preyRange && distance < preyDistance) {
             nearestPrey = cell;
             preyDistance = distance;
           }
@@ -1525,7 +1533,7 @@ export class GameRoom {
       }
 
       const distance = Math.hypot(dx, dy) || 1;
-      const step = Math.min(distance, 34);
+      const step = Math.min(distance, 10);
       bot.x = clamp(bot.x + dx / distance * step, 0, WORLD.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, WORLD.height);
       const botCells = ensurePlayerCells(bot);

@@ -1479,18 +1479,23 @@ export class GameRoom {
       let nearestPrey = null;
       let preyDistance = Infinity;
       for (const player of realPlayers) {
-        const playerMass = Number(player.mass) || 0;
-        const distance = Math.hypot(Number(player.x) - bot.x, Number(player.y) - bot.y);
-        if (playerMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
-          const dangerRange = botRadius + cellRadius(playerMass) + 110;
-          if (distance < dangerRange && distance < threatDistance) {
-            nearestThreat = player;
-            threatDistance = distance;
+        const cells = Array.isArray(player.cells) && player.cells.length
+          ? player.cells
+          : [{ x: player.x, y: player.y, mass: player.mass }];
+        for (const cell of cells) {
+          const cellMass = Number(cell.mass) || 0;
+          const distance = Math.hypot(Number(cell.x) - bot.x, Number(cell.y) - bot.y);
+          if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
+            const dangerRange = botRadius + cellRadius(cellMass) + 110;
+            if (distance < dangerRange && distance < threatDistance) {
+              nearestThreat = cell;
+              threatDistance = distance;
+            }
+          } else if (Number(bot.mass) >= cellMass * GAMEPLAY_CONFIG.eatMassRatio &&
+                     distance < 720 && distance < preyDistance) {
+            nearestPrey = cell;
+            preyDistance = distance;
           }
-        } else if (Number(bot.mass) >= playerMass * GAMEPLAY_CONFIG.eatMassRatio &&
-                   distance < 720 && distance < preyDistance) {
-          nearestPrey = player;
-          preyDistance = distance;
         }
       }
 

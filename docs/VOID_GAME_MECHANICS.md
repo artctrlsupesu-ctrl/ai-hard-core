@@ -26,7 +26,7 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - Player mass is represented as independent server-owned cells.
 - A split divides eligible cell mass evenly, applies a directional impulse, and caps a player at 16 cells.
 - Cells become merge-eligible after a 15-second delay and merge when they overlap closely enough.
-- PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii.
+- PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii. Candidate cell pairs are narrowed through a spatial bucket broad phase; candidate indices are processed in original order to preserve the previous deterministic absorption results.
 - Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
 - Multiplayer is restricted server-side to the two published rooms (`orbit-01` and `nebula-02`), with a 32-player cap per room; guest and Telegram tickets for arbitrary room names are rejected to prevent unbounded Durable Object allocation.
 - The active round deadline is reconstructed from persisted `round_started_at` whenever the Durable Object resumes, so a room restart cannot leave a round running indefinitely.
@@ -50,7 +50,7 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 
 1. Run two independent Telegram accounts in the same room and verify real PvP, reconnect, round settlement and duplicate-reward protection end to end. Automated tests now cover restoring the round deadline after a Durable Object restart and finalizing the round at that deadline; deployed two-account behavior still needs a live test.
 2. Test the Mini App on physical Android devices at low, medium and high graphics settings; confirm cosmetic effects remain bounded on low-end hardware.
-3. A deterministic automated smoke test now exercises one server tick with 32 players at 16 cells each. Add sustained multi-minute load tests and spatial partitioning before increasing room capacity.
+3. A deterministic automated smoke test exercises one server tick with 32 players at 16 cells each, and PvP absorption now uses a spatial-bucket broad phase verified against the original all-pairs algorithm. Add sustained multi-minute load tests and extend spatial partitioning to remaining proximity checks before increasing room capacity.
 4. Run a real Telegram Stars test transaction after deployment, verify the pre-checkout webhook subscription, duplicate webhook delivery and purchase restoration.
 5. Tune mass decay, progression and rewards only after collecting telemetry from real matches.
 

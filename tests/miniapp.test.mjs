@@ -524,7 +524,7 @@ test("local mass ejection deducts from the primary cell and creates a mass-beari
 
 test("Asterion client uses the authoritative server cell-radius curve for camera and rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function clientCellRadius\(mass\)\{return 8\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*2\.35;\}/);
+  assert.match(source, /function clientCellRadius\(mass\)\{return 8\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*3\.2;\}/);
   assert.match(source, /r:clientCellRadius\(10\)/);
   assert.match(source, /r=clientCellRadius\(largestCellMass\(player\.cells,player\.mass\)\)/);
   assert.match(source, /r=clientCellRadius\(c\.mass\)/);

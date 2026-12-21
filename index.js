@@ -3762,6 +3762,75 @@ export default {
       }
     }
 
+    if (path === "/game/referrals" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const requestedCode = String(body?.ref_code || "").trim().toUpperCase();
+      if (requestedCode && !/^AST-[A-F0-9]{8}$/.test(requestedCode)) return error("Invalid referral code.", 400);
+      try {
+        await db.batch([
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidReferralCodes (
+            user_id TEXT PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidReferralClaims (
+            invitee_id TEXT PRIMARY KEY,
+            referrer_id TEXT NOT NULL,
+            rewarded INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE INDEX IF NOT EXISTS idx_void_referral_claims_referrer
+            ON VoidReferralClaims(referrer_id)`)
+        ]);
+        let own = await db.prepare("SELECT code FROM VoidReferralCodes WHERE user_id = ?").bind(userId).first();
+        if (!own?.code) {
+          for (let attempt = 0; attempt < 4 && !own?.code; attempt++) {
+            const code = "AST-" + crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+            await db.prepare("INSERT OR IGNORE INTO VoidReferralCodes (user_id, code) VALUES (?, ?)").bind(userId, code).run();
+            own = await db.prepare("SELECT code FROM VoidReferralCodes WHERE user_id = ?").bind(userId).first();
+          }
+        }
+        if (!own?.code) throw new Error("Could not create referral code.");
+        let newlyRewarded = false;
+        if (requestedCode) {
+          const existingRounds = await db.prepare("SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?").bind(userId).first();
+          if (Number(existingRounds?.rounds_played) > 0) return error("Referral codes can only be applied before your first match.", 409);
+          if (requestedCode !== own.code) {
+            const claimResult = await db.batch([
+              db.prepare(`INSERT OR IGNORE INTO VoidReferralClaims (invitee_id, referrer_id)
+                SELECT ?, user_id FROM VoidReferralCodes WHERE code = ? AND user_id <> ?`)
+                .bind(userId, requestedCode, userId),
+              db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + 500, updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = (SELECT referrer_id FROM VoidReferralClaims WHERE invitee_id = ? AND rewarded = 0)
+                AND EXISTS (SELECT 1 FROM VoidReferralClaims WHERE invitee_id = ? AND rewarded = 0)`)
+                .bind(userId, userId),
+              db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + 250, updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = ? AND EXISTS (SELECT 1 FROM VoidReferralClaims WHERE invitee_id = ? AND rewarded = 0)`)
+                .bind(userId, userId),
+              db.prepare("UPDATE VoidReferralClaims SET rewarded = 1 WHERE invitee_id = ? AND rewarded = 0").bind(userId)
+            ]);
+            newlyRewarded = Number(claimResult?.[0]?.meta?.changes) === 1 && Number(claimResult?.[3]?.meta?.changes) === 1;
+          }
+        }
+        const [count, claim, profile] = await Promise.all([
+          db.prepare("SELECT COUNT(*) AS total FROM VoidReferralClaims WHERE referrer_id = ? AND rewarded = 1").bind(userId).first(),
+          db.prepare("SELECT referrer_id, rewarded FROM VoidReferralClaims WHERE invitee_id = ?").bind(userId).first(),
+          db.prepare("SELECT coins FROM VoidPlayerProfiles WHERE user_id = ?").bind(userId).first()
+        ]);
+        return json({ success: true, code: own.code, invited_count: Number(count?.total) || 0,
+          applied: !!claim, newly_rewarded: newlyRewarded, reward: newlyRewarded ? { invitee: 250, referrer: 500 } : null,
+          gold: Number(profile?.coins) || 0 });
+      } catch (e) {
+        console.error("Referral request failed:", e);
+        return error("Unable to process referral request.", 503);
+      }
+    }
+
     if (path === "/game/profile" && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

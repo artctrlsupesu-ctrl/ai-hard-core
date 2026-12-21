@@ -148,6 +148,24 @@ function makePlayer(id, mass, x, y, input = {}) {
   };
 }
 
+
+test("WebSocket input rejects payloads exceeding the byte limit even when Unicode keeps character count small", async () => {
+  const now = Date.now();
+  const { room, sockets } = createRoom([makePlayer("oversized-unicode", 40, 500, 500)], now);
+  const socket = sockets[0];
+  const before = socket.attachment;
+
+  const payload = JSON.stringify({ type: "move", dx: 1, dy: 0, padding: "😀".repeat(300) });
+  assert.ok(payload.length <= 1024);
+  assert.ok(new TextEncoder().encode(payload).byteLength > 1024);
+
+  await room.processWebSocketMessage(socket, payload);
+  assert.equal(socket.attachment.input_dx, before.input_dx);
+  assert.equal(socket.attachment.input_dy, before.input_dy);
+  assert.equal(socket.attachment.last_input_at, before.last_input_at);
+  room.stopSimulationLoop();
+});
+
 test("round deadline is restored after a Durable Object restart and the round finalizes on time", async () => {
   const now = 50_000;
   const player = makePlayer("restart-round-pilot", 42, 700, 700);

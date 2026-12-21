@@ -188,12 +188,25 @@ test("VOID client retries dropped multiplayer sessions with bounded backoff and 
 });
 
 
+test("VOID switches between four thematic sector backgrounds with a parallax star field", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  for (const theme of ["NEBULA", "CRYO", "VERDANT", "EMBER"]) {
+    assert.ok(source.includes("name:'" + theme + "'"), "Missing sector theme " + theme);
+  }
+  assert.match(source, /function getSectorTheme/);
+  assert.match(source, /function drawThematicBackdrop/);
+  assert.match(source, /drawThematicBackdrop\(w,h,sectorTheme\)/);
+  assert.match(source, /ctx\.strokeStyle=sectorTheme\.grid/);
+  assert.match(source, /driftX=.*cam\.x\*\.035/);
+});
+
 test("touch devices never reuse stale mouse aim and game canvas is opaque", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /mouseAimEnabled=window\.matchMedia/);
   assert.match(source, /if\(!mouseAimEnabled&&e\.pointerType!=='mouse'\)return/);
   assert.match(source, /mouseAimEnabled\?mouse\.x:0/);
   assert.match(source, /mouseAimEnabled\?mouse\.y:0/);
-  assert.match(source, /ctx\.fillStyle='#050d1d'/);
+  assert.match(source, /drawThematicBackdrop\(w,h,sectorTheme\)/);
+  assert.match(source, /background=ctx\.createLinearGradient/);
   assert.doesNotMatch(source, /rgba\(5,13,29,\.7\)/);
 });

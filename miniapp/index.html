@@ -408,8 +408,23 @@ const dx=joystick.active?joystick.dx*100:(mouseAimEnabled?mouse.x:0),dy=joystick
 
 if(multiplayer){player.x+=(player.targetX-player.x)*.28;player.y+=(player.targetY-player.y)*.28;for(const c of player.cells||[]){c.renderX+=(c.x-c.renderX)*.28;c.renderY+=(c.y-c.renderY)*.28;}for(const p of remotePlayers){p.renderX+=(p.targetX-p.renderX)*.24;p.renderY+=(p.targetY-p.renderY)*.24;for(const c of p.cells||[]){c.renderX+=(c.x-c.renderX)*.24;c.renderY+=(c.y-c.renderY)*.24;}}}cam.x+=(player.x-cam.x)*.08;cam.y+=(player.y-cam.y)*.08;$('#mass').textContent=Math.floor(player.mass);
 drawGame();raf=requestAnimationFrame(loop);}
-function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#050d1d';ctx.fillRect(0,0,w,h);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
-ctx.strokeStyle='rgba(92,157,214,.1)';ctx.lineWidth=1;for(let x=0;x<=world.w;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}for(let y=0;y<=world.h;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
+const SECTOR_THEMES=[
+{name:'NEBULA',base:'#07091b',deep:'#17102f',glow:'rgba(116,75,220,.24)',haze:'rgba(39,155,205,.13)',grid:'rgba(151,133,255,.16)',star:'#d9d0ff'},
+{name:'CRYO',base:'#041321',deep:'#0b2b42',glow:'rgba(58,173,226,.23)',haze:'rgba(163,224,255,.12)',grid:'rgba(118,219,255,.15)',star:'#d8f5ff'},
+{name:'VERDANT',base:'#041713',deep:'#0b302b',glow:'rgba(38,190,145,.2)',haze:'rgba(91,177,117,.13)',grid:'rgba(105,239,185,.14)',star:'#d5ffe9'},
+{name:'EMBER',base:'#1b0b12',deep:'#35151c',glow:'rgba(229,91,64,.2)',haze:'rgba(230,157,67,.12)',grid:'rgba(255,166,117,.14)',star:'#ffe1c8'}
+];
+function getSectorTheme(){const x=Number(player?.x)||world.w/2,y=Number(player?.y)||world.h/2;const column=x>=world.w/2?1:0,row=y>=world.h/2?1:0;return SECTOR_THEMES[row*2+column]||SECTOR_THEMES[0];}
+function drawThematicBackdrop(w,h,theme){
+ const background=ctx.createLinearGradient(0,0,w,h);background.addColorStop(0,theme.base);background.addColorStop(1,theme.deep);ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+ const glow=ctx.createRadialGradient(w*.24,h*.28,0,w*.24,h*.28,Math.max(w,h)*.72);glow.addColorStop(0,theme.glow);glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+ const haze=ctx.createRadialGradient(w*.82,h*.76,0,w*.82,h*.76,Math.max(w,h)*.62);haze.addColorStop(0,theme.haze);haze.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
+ const driftX=((cam.x*.035)%w+w)%w,driftY=((cam.y*.035)%h+h)%h;ctx.save();
+ for(let i=0;i<52;i++){const x=((i*97.13+Math.sin(i*12.7)*31-driftX)%(w+8)+(w+8))%(w+8),y=((i*53.71+Math.cos(i*7.3)*23-driftY)%(h+8)+(h+8))%(h+8),radius=.45+(i%4)*.22;ctx.globalAlpha=.28+(i%5)*.11;ctx.fillStyle=theme.star;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
+ ctx.restore();ctx.globalAlpha=1;
+}
+function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const sectorTheme=getSectorTheme();drawThematicBackdrop(w,h,sectorTheme);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
+ctx.strokeStyle=sectorTheme.grid;ctx.lineWidth=1;for(let x=0;x<=world.w;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}for(let y=0;y<=world.h;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
 for(const p of pellets){ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.shadowBlur=0;
 if(!multiplayer)for(const b of bots){cell(b.x,b.y,b.r,b.color,b.name);}for(const v of viruses){drawVirus(v.x,v.y,v.r);}for(const p of remotePlayers){drawPlayerCells(p,false);}drawPlayerCells(player,true);ctx.restore();drawMinimap();}
 function drawVirus(x,y,r=34){ctx.save();ctx.translate(x,y);ctx.fillStyle='#148c68';ctx.strokeStyle='#79ffc1';ctx.lineWidth=3;ctx.beginPath();const spikes=18;for(let i=0;i<spikes*2;i++){const angle=i*Math.PI/spikes,rad=i%2===0?r:r*.78;const px=Math.cos(angle)*rad,py=Math.sin(angle)*rad;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#42d99a';ctx.beginPath();ctx.arc(0,0,r*.46,0,Math.PI*2);ctx.fill();ctx.restore();}

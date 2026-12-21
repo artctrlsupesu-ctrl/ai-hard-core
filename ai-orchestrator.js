@@ -1,6 +1,6 @@
 const DEFAULT_FALLBACK_BASE_URL = "https://api.openai.com/v1";
 const FALLBACK_TIMEOUT_MS = 12_000;
-const MAX_FALLBACK_PROVIDERS = 2;
+const MAX_FALLBACK_PROVIDERS = 8;
 
 function safeErrorMessage(error) {
   const raw = error instanceof Error ? error.message : "Provider request failed.";
@@ -39,15 +39,73 @@ function getFallbackConfigs(env) {
     ? env.AI_FALLBACK_PROVIDERS_JSON.trim()
     : "";
   if (!rawChain) {
-    const single = getFallbackConfig(env);
-    return single ? [{
-      ...single,
-      id: "default_fallback",
-      priority: 100,
-      maxTokensField: env?.AI_FALLBACK_MAX_TOKENS_FIELD === "max_completion_tokens"
-        ? "max_completion_tokens"
-        : "max_tokens"
-    }] : [];
+    // Discover optional free-tier providers from Worker secrets. No provider is
+    // contacted unless its own API key is present in the environment.
+    const presets = [
+      {
+        id: "google_gemini_free",
+        api_key_binding: "GEMINI_API_KEY",
+        base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
+        model: "gemini-3.8-flash",
+        priority: 10
+      },
+      {
+        id: "groq_free",
+        api_key_binding: "GROQ_API_KEY",
+        base_url: "https://api.groq.com/openai/v1",
+        model: "openai/gpt-oss-120b",
+        priority: 20
+      },
+      {
+        id: "sambanova_free",
+        api_key_binding: "SAMBANOVA_API_KEY",
+        base_url: "https://api.sambanova.ai/v1",
+        model: "gpt-oss-120b",
+        priority: 30
+      },
+      {
+        id: "mistral_experiment",
+        api_key_binding: "MISTRAL_API_KEY",
+        base_url: "https://api.mistral.ai/v1",
+        model: "mistral-small-latest",
+        priority: 40
+      },
+      {
+        id: "openrouter_free",
+        api_key_binding: "OPENROUTER_API_KEY",
+        base_url: "https://openrouter.ai/api/v1",
+        model: "openrouter/free",
+        priority: 50
+      }
+    ];
+    const discovered = presets.flatMap(preset => {
+      const apiKey = typeof env?.[preset.api_key_binding] === "string"
+        ? env[preset.api_key_binding].trim()
+        : "";
+      if (!apiKey) return [];
+      return [{
+        id: preset.id,
+        apiKey,
+        model: preset.model,
+        endpoint: preset.base_url + "/chat/completions",
+        maxTokensField: "max_tokens",
+        priority: preset.priority
+      }];
+    });
+    const legacy = getFallbackConfig(env);
+    if (legacy) {
+      discovered.push({
+        ...legacy,
+        id: "default_fallback",
+        priority: 100,
+        maxTokensField: env?.AI_FALLBACK_MAX_TOKENS_FIELD === "max_completion_tokens"
+          ? "max_completion_tokens"
+          : "max_tokens"
+      });
+    }
+    return discovered
+      .sort((a, b) => a.priority - b.priority)
+      .slice(0, MAX_FALLBACK_PROVIDERS);
   }
 
   let entries;
@@ -58,7 +116,7 @@ function getFallbackConfigs(env) {
   }
   if (!Array.isArray(entries) || entries.length === 0 ||
       entries.length > MAX_FALLBACK_PROVIDERS) {
-    throw new Error("AI fallback provider list must contain one or two entries.");
+    throw new Error("AI fallback provider list must contain one to eight entries.");
   }
 
   const providers = [];
@@ -212,7 +270,7 @@ async function callFallbackProvider(config, options) {
  * OpenAI-compatible fallback attempts in configured priority order. No retry loops.
  *
  * Bindings/secrets expected for fallback:
- * - AI_FALLBACK_API_KEY (secret)
+ * - GEMINI_API_KEY, GROQ_API_KEY, SAMBANOVA_API_KEY, MISTRAL_API_KEY, OPENROUTER_API_KEY (optional secrets; auto-discovered)\n * - AI_FALLBACK_API_KEY (legacy secret)
  * - AI_FALLBACK_MODEL (text variable)
  * - AI_FALLBACK_BASE_URL (optional HTTPS base URL, defaults to OpenAI v1)
  */

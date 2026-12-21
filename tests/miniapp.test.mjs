@@ -16,6 +16,15 @@ test("VOID inline JavaScript parses without syntax errors", () => {
   }
 });
 
+test("profile mass is normalized before formatting and arena backdrop uses soft dark fantasy",()=>{
+ const source=readFileSync(new URL("../miniapp/index.html",import.meta.url),"utf8");
+ assert.match(source,/const totalMass=Number\(p\.mass\?\?p\.total_mass\?\?p\.mass_collected\?\?0\)\|\|0/);
+ assert.match(source,/totalMass\.toFixed\(1\)/);
+ assert.doesNotMatch(source,/mass\.toFixed\(1\)/);
+ assert.match(source,/Distant, deliberately soft silhouettes/);
+ assert.match(source,/home-screen:before/);
+});
+
 test("Asterion dark-fantasy soundtrack engine parses and defines cinematic phases", () => {
   new Script(audioSource, { filename: "miniapp/asterion-audio.js" });
   assert.match(audioSource, /const MODES=\{/);

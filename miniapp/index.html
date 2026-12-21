@@ -781,9 +781,9 @@ async function loadReferralCard(){
 function levelProgress(totalXp){let remaining=Math.max(0,Math.floor(Number(totalXp)||0)),level=1,required=100;while(remaining>=required&&level<10000){remaining-=required;level++;required=100+(level-1)*50;}return {level,current:remaining,required,ratio:Math.max(0,Math.min(1,remaining/required))};}
 function showPlayerProfile(p){
  const xp=Number(p.xp)||0,gold=Number(p.gold??p.coins)||0,pellets=Number(p.pellets_collected)||0,roundStats=p.round_stats||{};
- const level=levelProgress(xp);const safeName=String(p.display_name||'Pilot').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+ const level=levelProgress(xp);const totalMass=Number(p.mass??p.total_mass??p.mass_collected??0)||0;const safeName=String(p.display_name||'Pilot').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  $('#rewardHud').textContent='XP '+xp+' · ЗОЛОТО '+gold;
- const profile=$('#profileCard');if(profile)profile.innerHTML='<div class="gameitem"><b>'+safeName+'</b><p>Пілот ASTERION · Рівень '+level.level+'</p><p>Прогрес до наступного рівня · '+level.current+' / '+level.required+' XP</p><div class="questbar"><i style="width:'+Math.round(level.ratio*100)+'%"></i></div></div><div class="gameitem"><b>Золото · '+gold+'</b><p>Поточний баланс</p></div><div class="gameitem"><b>Зібрано частинок · '+pellets+'</b><p>Уся історія польотів</p></div><div class="gameitem"><b>Набрано маси · '+mass.toFixed(1)+'</b><p>Сумарний прогрес</p></div><div class="gameitem"><b>Досвід · '+xp+'</b><p>Поріг наступного рівня поступово зростає</p></div><div class="gameitem"><b>Раундів зіграно · '+(Number(roundStats.rounds_played)||0)+'</b><p>Перемог · '+(Number(roundStats.wins)||0)+' · Найкраща маса · '+Math.floor(Number(roundStats.best_score)||0)+'</p></div><div class="gameitem"><b>Поглинань · '+(Number(roundStats.total_absorptions)||0)+'</b><p>Пережитих подій · '+(Number(roundStats.total_events_survived)||0)+' · Перемог над мисливцем · '+(Number(roundStats.total_hunter_defeats)||0)+'</p></div>';
+ const profile=$('#profileCard');if(profile)profile.innerHTML='<div class="gameitem"><b>'+safeName+'</b><p>Пілот ASTERION · Рівень '+level.level+'</p><p>Прогрес до наступного рівня · '+level.current+' / '+level.required+' XP</p><div class="questbar"><i style="width:'+Math.round(level.ratio*100)+'%"></i></div></div><div class="gameitem"><b>Золото · '+gold+'</b><p>Поточний баланс</p></div><div class="gameitem"><b>Зібрано частинок · '+pellets+'</b><p>Уся історія польотів</p></div><div class="gameitem"><b>Набрано маси · '+totalMass.toFixed(1)+'</b><p>Сумарний прогрес</p></div><div class="gameitem"><b>Досвід · '+xp+'</b><p>Поріг наступного рівня поступово зростає</p></div><div class="gameitem"><b>Раундів зіграно · '+(Number(roundStats.rounds_played)||0)+'</b><p>Перемог · '+(Number(roundStats.wins)||0)+' · Найкраща маса · '+Math.floor(Number(roundStats.best_score)||0)+'</p></div><div class="gameitem"><b>Поглинань · '+(Number(roundStats.total_absorptions)||0)+'</b><p>Пережитих подій · '+(Number(roundStats.total_events_survived)||0)+' · Перемог над мисливцем · '+(Number(roundStats.total_hunter_defeats)||0)+'</p></div>';
  const achievements=$('#achievementList');if(achievements){achievements.replaceChildren();const items=Array.isArray(p.achievements)?p.achievements:[];if(!items.length){achievements.textContent='Досягнення завантажуються після першої синхронізації профілю.';}else{for(const item of items){const card=document.createElement('div');card.className='gameitem';const title=document.createElement('b');title.textContent=(item.unlocked?'✓ ':'○ ')+String(item.name||'Досягнення');const description=document.createElement('p');description.textContent=String(item.description||'');const progress=Math.max(0,Number(item.progress)||0),target=Math.max(1,Number(item.target)||1);const count=document.createElement('p');count.textContent=Math.floor(progress)+' / '+Math.floor(target)+(item.unlocked?' · ВІДКРИТО':'');const bar=document.createElement('div');bar.className='questbar';const fill=document.createElement('i');fill.style.width=Math.round(Math.min(1,progress/target)*100)+'%';bar.append(fill);card.append(title,description,count,bar);achievements.append(card);}}}
 }
 async function loadQuests(){
@@ -932,7 +932,13 @@ const backdropPalettes={
  meteor_shower:['rgba(255,102,55,.22)','rgba(100,35,24,.08)'],
  hunter:['rgba(255,65,80,.2)','rgba(90,18,48,.08)']
 };
-function drawArenaBackdrop(w,h){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}
+function drawArenaBackdrop(w,h){
+ const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#090d1a');sky.addColorStop(.52,'#111526');sky.addColorStop(1,'#080b14');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ const haze=ctx.createRadialGradient(w*.52,h*.54,Math.min(w,h)*.04,w*.52,h*.54,Math.max(w,h)*.72);haze.addColorStop(0,'rgba(91,78,112,.13)');haze.addColorStop(.58,'rgba(49,58,83,.09)');haze.addColorStop(1,'rgba(3,6,14,.2)');ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
+ // Distant, deliberately soft silhouettes: ancient towers and broken battlements.
+ ctx.save();ctx.globalAlpha=.17;ctx.fillStyle='#20283a';ctx.beginPath();ctx.moveTo(0,h*.62);ctx.lineTo(w*.08,h*.59);ctx.lineTo(w*.12,h*.51);ctx.lineTo(w*.15,h*.58);ctx.lineTo(w*.2,h*.55);ctx.lineTo(w*.24,h*.63);ctx.lineTo(w*.31,h*.6);ctx.lineTo(w*.36,h*.48);ctx.lineTo(w*.4,h*.59);ctx.lineTo(w*.48,h*.56);ctx.lineTo(w*.54,h*.64);ctx.lineTo(w*.62,h*.57);ctx.lineTo(w*.68,h*.6);ctx.lineTo(w*.74,h*.49);ctx.lineTo(w*.78,h*.59);ctx.lineTo(w*.86,h*.55);ctx.lineTo(w*.91,h*.62);ctx.lineTo(w,h*.58);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.fill();ctx.restore();
+ for(let i=0;i<3;i++){const y=h*(.28+i*.2),g=ctx.createLinearGradient(0,y,0,y+Math.max(35,h*.12));g.addColorStop(0,'rgba(142,137,166,0)');g.addColorStop(.5,'rgba(126,128,153,.045)');g.addColorStop(1,'rgba(142,137,166,0)');ctx.fillStyle=g;ctx.fillRect(0,y,w,Math.max(35,h*.12));}
+}
 let arenaViewBounds=null;
 function isArenaPointVisible(x,y,r=0){const b=arenaViewBounds;return !b||(x+r>=b.left&&x-r<=b.right&&y+r>=b.top&&y-r<=b.bottom);}
 function drawGame(){
@@ -1119,4 +1125,16 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 }
 
 </style>
-</body></html>
+<style>
+/* ASTERION: 16-bit dark-fantasy title screen, Sega-era pixel-art language. */
+.home-screen{isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#080b19 0%,#15172a 48%,#090c18 100%)}
+.home-screen:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.52;background:radial-gradient(ellipse at 50% 42%,rgba(104,83,137,.23),transparent 42%),linear-gradient(180deg,transparent 0 58%,rgba(8,10,20,.88) 100%),repeating-linear-gradient(90deg,transparent 0 31px,rgba(160,145,180,.035) 32px 33px),repeating-linear-gradient(0deg,transparent 0 31px,rgba(160,145,180,.035) 32px 33px)}
+.home-screen:after{content:"";position:absolute;z-index:-1;left:-8%;right:-8%;bottom:9%;height:24%;opacity:.5;pointer-events:none;background:linear-gradient(180deg,transparent,#151426 65%,#090b16);clip-path:polygon(0 72%,8% 60%,13% 64%,20% 26%,24% 57%,31% 46%,37% 69%,44% 22%,48% 62%,56% 52%,62% 70%,69% 31%,73% 60%,82% 48%,89% 69%,96% 55%,100% 72%,100% 100%,0 100%)}
+.home-brand{font-family:ui-monospace,monospace;letter-spacing:.16em;color:#e4d8c2;text-shadow:3px 3px 0 #30253d,6px 6px 0 #11101d,0 0 24px rgba(180,143,194,.24);image-rendering:pixelated}
+.home-subtitle{color:#c1a6cc;text-shadow:2px 2px 0 #292037}.home-tagline{color:#b1abc0}
+.home-shortcuts button,.home-utility button{border-radius:3px;border:2px solid #665c78;background:linear-gradient(180deg,#29263b,#151627);box-shadow:inset 0 0 0 2px #111321,3px 3px 0 #080a13}
+.home-main-actions button{border-radius:3px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.09),4px 4px 0 #080a13;font-family:ui-monospace,monospace;letter-spacing:.06em}
+.home-play{background:linear-gradient(180deg,#756044,#45364a)!important;border:2px solid #d0b987!important;color:#fff0d0}
+.home-other{background:linear-gradient(180deg,#3b3a57,#22243b)!important;border:2px solid #8981a2!important;color:#e8e1f2}
+.home-tutorial{color:#c0b4d2}.home-footer{color:#9689a6}
+</style></body></html>

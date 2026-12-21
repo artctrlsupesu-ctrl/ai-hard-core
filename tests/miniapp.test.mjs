@@ -14,6 +14,18 @@ test("VOID inline JavaScript parses without syntax errors", () => {
   }
 });
 
+test("Asterion presents elimination stats and waits for explicit continue or exit", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.ok(html.includes('id="playerEliminated"'));
+  assert.ok(html.includes('id="eliminationStats"'));
+  assert.ok(html.includes('id="eliminatedAgain"'));
+  assert.ok(html.includes('id="eliminatedExit"'));
+  assert.ok(source.includes("data.type==='player_eliminated'"));
+  assert.ok(source.includes("JSON.stringify({type:'respawn'})"));
+  assert.ok(source.includes("summary.survival_ms"));
+  assert.ok(source.includes("summary.xp_estimate"));
+});
+
 test("VOID HTML contains no duplicate element IDs", () => {
   const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);

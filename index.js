@@ -3291,6 +3291,11 @@ function detectFileMetadata(bytes,fileName,options={}) {
 
 async function migrateTwoCurrencyEconomy(db) {
   await db.prepare("DROP TABLE IF EXISTS VoidPlayerResources").run();
+  try {
+    await db.prepare("DELETE FROM VoidInventory WHERE item_id IN ('mass_kit', 'respawn_reserve')").run();
+  } catch (error) {
+    if (!/no such table/i.test(String(error?.message || error))) throw error;
+  }
   for (const [table, column] of [
     ["VoidPlayerProfiles", "mass_gained"],
     ["VoidDailyStats", "mass_gained"],

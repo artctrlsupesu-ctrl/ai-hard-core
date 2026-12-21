@@ -803,7 +803,7 @@ test("Round rewards are idempotent and persist the ranked peak score", async () 
   assert.equal(profileUpdates, 1);
   assert.equal(roundStatUpdates, 1);
   assert.ok(statements.some(item => item.sql.includes("UPDATE VoidPlayerRoundStats") && item.args[1] === 55));
-  const resourceRewards = statements.filter(item => item.sql.includes("INSERT INTO VoidPlayerResources"));
+  const resourceRewards = statements.filter(item => item.sql.includes("INSERT INTO VoidPlayerResources") && item.sql.includes("VoidPlayerRoundClaims"));
   assert.equal(resourceRewards.length, 3);
   assert.deepEqual(resourceRewards.map(item => [item.args[1], item.args[2]]), [
     ["biomass", 1], ["alloy", 0], ["energy", 2]

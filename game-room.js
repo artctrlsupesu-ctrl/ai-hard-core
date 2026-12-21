@@ -930,6 +930,18 @@ export class GameRoom {
     const now = Date.now();
     let startedAt = await this.ctx.storage.get("round_started_at");
     const roomEmptyAt = await this.ctx.storage.get("room_empty_at");
+    if (Number.isFinite(startedAt) && startedAt + ROUND_DURATION_MS <= now) {
+      await this.loadRoundParticipants(startedAt);
+      await this.loadArenaEventState(startedAt);
+      if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, now);
+      await this.finalizeRound(startedAt, now);
+      this.broadcast({ type: "round_end", round_duration_ms: ROUND_DURATION_MS });
+      for (const socket of this.ctx.getWebSockets()) {
+        try { socket.close(1000, "Round complete"); } catch {}
+      }
+      startedAt = null;
+      await this.ctx.storage.put("round_started_at", null);
+    }
     if (Number.isFinite(roomEmptyAt) && now - roomEmptyAt > PLAYER_RECOVERY_TTL_MS) {
       startedAt = null;
       await this.ctx.storage.put("round_started_at", null);

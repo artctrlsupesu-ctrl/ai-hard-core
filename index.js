@@ -1859,7 +1859,17 @@ const IMPERATOR_SPECIALIST_TOOLS = [
       }
     }
   },
-  IMPERATOR_TOOLS.find(tool => tool.function?.name === "github_apply_patch")
+  (() => {
+    const patchTool = IMPERATOR_TOOLS.find(tool => tool.name === "github_apply_patch");
+    return patchTool ? {
+      type: "function",
+      function: {
+        name: patchTool.name,
+        description: patchTool.description,
+        parameters: patchTool.parameters
+      }
+    } : null;
+  })()
 ].filter(Boolean);
 
 function specialistCanApplyPatch(agentName, args) {

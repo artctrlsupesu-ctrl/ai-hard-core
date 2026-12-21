@@ -2566,6 +2566,28 @@ async function configureTelegramWebhook(request, env) {
     }, 409);
   }
 
+  // Keep ASTERION one tap away in every private chat, not only in the
+  // first /start or /play reply. The default menu button is persistent.
+  const commands = await telegramApi(env, "setMyCommands", {
+    commands: [
+      { command: "start", description: "Відкрити ASTERION і головне меню" },
+      { command: "play", description: "Запустити гру ASTERION" },
+      { command: "game", description: "Відкрити космічну арену" },
+      { command: "help", description: "Показати команди бота" },
+      { command: "imperator", description: "Режим Імператора (доступ обмежено)" }
+    ]
+  });
+  if (!commands.success) return error("Could not configure Telegram bot commands: " + commands.error, commands.status || 502);
+
+  const menu = await telegramApi(env, "setChatMenuButton", {
+    menu_button: {
+      type: "web_app",
+      text: "ГРАТИ В ASTERION",
+      web_app: { url: ASTERION_MINI_APP_URL }
+    }
+  });
+  if (!menu.success) return error("Could not configure the ASTERION launch button: " + menu.error, menu.status || 502);
+
   const configured = await telegramApi(env, "setWebhook", {
     url: targetUrl,
     secret_token: secret,
@@ -2574,7 +2596,12 @@ async function configureTelegramWebhook(request, env) {
   });
   if (!configured.success) return error(configured.error, configured.status || 502);
 
-  const checks = { telegram_bot_api: true, webhook: true };
+  const checks = {
+    telegram_bot_api: true,
+    bot_commands: true,
+    persistent_game_menu: true,
+    webhook: true
+  };
   const setupBody = await readBody(request);
   if (setupBody?.verify_imperator === true) {
     const db = env.Allcore_Baza_dannih;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,44 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("pellet spatial index preserves reverse-scan collection order and excludes consumed pellets", () => {
+  const pellets = Array.from({ length: 520 }, (_, index) => ({
+    id: index + 1,
+    x: (index * 173 + 41) % 2600,
+    y: (index * 97 + 83) % 1800,
+    r: index % 9 === 0 ? 6 : 3,
+    mass: 0.16
+  }));
+  const index = createPelletSpatialIndex(pellets);
+  const consumed = new Set();
+
+  for (let step = 0; step < 80; step++) {
+    const x = (step * 311 + 127) % 2600;
+    const y = (step * 197 + 211) % 1800;
+    const reach = 12 + (step % 7) * 31;
+    const expected = [];
+    for (let pelletIndex = pellets.length - 1; pelletIndex >= 0; pelletIndex--) {
+      const pellet = pellets[pelletIndex];
+      if (consumed.has(pelletIndex)) continue;
+      if (Math.hypot(x - pellet.x, y - pellet.y) <= reach + pellet.r) expected.push(pelletIndex);
+    }
+    const actual = index.query(x, y, reach).filter(pelletIndex => {
+      const pellet = pellets[pelletIndex];
+      return Math.hypot(x - pellet.x, y - pellet.y) <= reach + pellet.r;
+    });
+    assert.deepEqual(actual, expected);
+
+    for (let hit = 0; hit < expected.length; hit += 2) {
+      consumed.add(expected[hit]);
+      index.consume(expected[hit]);
+    }
+  }
+
+  const removed = index.compact();
+  assert.equal(removed, consumed.size);
+  assert.equal(pellets.length, 520 - consumed.size);
+});
 
 function makePlayer(id, mass, x, y, input = {}) {
   return {

@@ -14,6 +14,11 @@ import {
   syncPlayerTotals
 } from "./game-simulation.js";
 
+export const GAME_ROOM_IDS = Object.freeze(["orbit-01", "nebula-02"]);
+export function isAllowedGameRoom(room) {
+  return typeof room === "string" && GAME_ROOM_IDS.includes(room);
+}
+
 const MAX_PLAYERS = 32;
 const SIMULATION_TICK_MS = 50;
 const WORLD = { width: 2600, height: 1800 };
@@ -1172,6 +1177,9 @@ export class GameRoom {
     const url = new URL(request.url);
     const room = url.searchParams.get("room") || "";
     const identity = await verifyGameTicket(url.searchParams.get("ticket"), this.env.CORE_ACCESS_KEY);
+    if (!isAllowedGameRoom(room)) {
+      return new Response("Unknown game room", { status: 404 });
+    }
     if (!identity || identity.room !== room) {
       return new Response("Invalid or expired game ticket", { status: 401 });
     }

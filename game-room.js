@@ -336,6 +336,7 @@ export class GameRoom {
           players_eaten: item.players_eaten,
           events_survived: item.events_survived,
           hunter_defeats: item.hunter_defeats,
+          coins_collected: item.coins_collected,
           completed_event_ids: Array.isArray(raw.completed_event_ids)
             ? raw.completed_event_ids.map(String).slice(-16)
             : []

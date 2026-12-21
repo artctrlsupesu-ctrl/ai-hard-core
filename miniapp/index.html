@@ -282,10 +282,11 @@ function updateArenaEventHud(event){
 }
 function updateActiveEffectsHud(source={}){
  const now=Date.now(),effects=[['⚡ ШВИДКІСТЬ',source.speed_boost_until],['🧲 МАГНІТ',source.pellet_magnet_until],['↗ ВИКИД',source.eject_efficiency_until]].filter(([,until])=>Number(until)>now);
+ const queuedMass=Math.max(0,Math.min(90,Number(source.next_round_mass)||0));
  const hud=$('#activeEffectsHud');if(!hud)return;
- const html=effects.map(([label,until])=>'<span class="effect-chip">'+label+' · '+Math.ceil((Number(until)-now)/1000)+'с</span>').join('');
+ const html=effects.map(([label,until])=>'<span class="effect-chip">'+label+' · '+Math.ceil((Number(until)-now)/1000)+'с</span>').join('')+(queuedMass>0?'<span class="effect-chip">✚ СТАРТ НАСТУПНОГО РАУНДУ +'+queuedMass+'</span>':'');
  if(hud.innerHTML!==html)hud.innerHTML=html;
- hud.hidden=effects.length===0;
+ hud.hidden=effects.length===0&&queuedMass===0;
 }
 function renderAdminBotButton(data){adminBotsEnabled=!!data.manual_bots_enabled;const automatic=Number(data.bot_count)>0&&!adminBotsEnabled;$('#adminBotsToggle').textContent=adminBotsEnabled?'AI БОТИ · РУЧНИЙ РЕЖИМ':automatic?'AI БОТИ · АВТО':'ДОДАТИ AI-БОТІВ';}
 const gc=$('#gameCanvas'),ctx=gc?.getContext?.('2d')||null;

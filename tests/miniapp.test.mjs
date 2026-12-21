@@ -218,6 +218,10 @@ test("round completion shows server rank, match statistics and currency/resource
   assert.match(source, /loadPlayerProfile\(\);loadEconomy\(\);gameOn=false/);
 });
 
+test("control guide explains the in-match booster tray and next-round mass bonus", () => {
+  assert.match(html, /Telegram: кнопка БУСТЕРИ відкриває швидке використання предметів; \+маса діє з наступного раунду/);
+});
+
 test("all owned boosters can be activated from the live match without leaving the room", () => {
   assert.match(html, /id="gameBoosterToggle"/);
   assert.match(html, /id="gameBoosterPanel"/);

@@ -335,3 +335,13 @@ test("game viewport responds to orientation and mobile browser viewport changes"
   assert.match(source, /addEventListener\('orientationchange',\(\)=>requestAnimationFrame\(fitGame\)\)/);
   assert.match(source, /visualViewport\?\.addEventListener\('resize',fitGame\)/);
 });
+
+test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {
+  assert.match(html, /class="desktop-controls-hint"/);
+  assert.match(html, /РУХ · WASD/);
+  assert.match(html, /РОЗДІЛ · SPACE/);
+  assert.match(html, /ВИКИД · E/);
+  assert.match(html, /РИВОК · SHIFT/);
+  assert.match(html, /@media\(hover:hover\) and \(pointer:fine\)/);
+  assert.match(html, /@media\(max-width:700px\)\{\.desktop-controls-hint\{display:none\}\}/);
+});

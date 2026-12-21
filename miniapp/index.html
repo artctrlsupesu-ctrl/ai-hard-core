@@ -702,7 +702,7 @@ async function loadEconomy(){
   const resources=(d.resources||[]);
   const resourceHtml=resources.map(resource=>'<div class="gameitem"><b>'+escapeHtml(resourceNames[resource.resource_key]||resource.resource_key)+' · '+Number(resource.quantity||0)+'</b><p>Звичайний ресурс</p></div>').join('')||'<p class="muted">Звичайні ресурси поки не отримані.</p>';
   const resourceList=$('#inventoryResources');if(resourceList)resourceList.innerHTML=resourceHtml;
-  const anchor=$('#priceAnchor');if(anchor)anchor.textContent='У каталозі 10 бойових бустерів. Тривалість і сила кожного ефекту вказані окремо.';
+  const anchor=$('#priceAnchor');if(anchor)anchor.textContent='Ціновий баланс: 10 бойових бустерів разом — '+Number(d.price_anchor||2540)+' золота. Тривалість і сила кожного ефекту вказані окремо.';
   const economyOverview=$('#economyOverview');if(economyOverview)economyOverview.innerHTML='<div class="gameitem"><b>Золото · '+gold+'</b><p>Ігровий баланс пілота</p></div>'+resourceHtml;
   const items=d.inventory||[],catalog=d.shop||[];syncAbilitySlots(items);
   if(inventory)inventory.innerHTML=items.length?items.map(item=>{const product=catalog.find(x=>x.id===item.item_id)||{name:item.item_id,description:''};return '<div class="gameitem"><b>'+escapeHtml(product.name)+' × '+item.quantity+(item.equipped?' · ЕКІПІРОВАНО':'')+'</b><p>'+escapeHtml(product.description)+'</p>'+(['skin','trail','absorb_effect','profile_frame'].includes(item.item_type)?'<button data-equip="'+escapeHtml(item.item_id)+'">'+(item.equipped?'ОБРАНО':'ЕКІПІРУВАТИ')+'</button>':'<button data-activate="'+escapeHtml(item.item_id)+'">АКТИВУВАТИ</button>')+'</div>';}).join(''):'<p class="muted">Інвентар поки порожній. Завітай до магазину.</p>';

@@ -1226,7 +1226,7 @@ export class GameRoom {
       }
     }
 
-    const botPelletsChanged = await this.updateBots(now);
+    const botPelletsChanged = await this.updateBots(now, arenaEvent);
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
@@ -1455,7 +1455,7 @@ export class GameRoom {
     this.roundEndsAt = null;
   }
 
-  async updateBots(now = Date.now()) {
+  async updateBots(now = Date.now(), arenaEvent = null) {
     if (now - this.lastBotUpdateAt < 180) return false;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
@@ -1541,7 +1541,7 @@ export class GameRoom {
           const storedMass = Number(pellet.mass);
           const pelletMass = pellet.kind === "ejected" && Number.isFinite(storedMass) && storedMass > 0
             ? storedMass
-            : 0.16;
+            : arenaEvent?.type === "double_energy" ? 0.32 : 0.16;
           primaryCell.mass = Math.min(100000, Number(primaryCell.mass) + pelletMass);
           syncPlayerTotals(bot);
         }

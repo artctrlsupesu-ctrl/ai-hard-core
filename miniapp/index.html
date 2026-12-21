@@ -383,7 +383,7 @@ let gameAdminAccess=false,gameAdminPermissions=[];
    if(!response.ok)return;
    const result=await response.json();
    if(result.success&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;}
-   if(result.success&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;}
+   if(result.success&&result.game_admin_enabled===true&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;}
   }catch{}
  }
  async function gameAdminApi(payload){

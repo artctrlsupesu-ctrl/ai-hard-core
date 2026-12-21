@@ -1153,6 +1153,9 @@ export class GameRoom {
     const botsForAbsorption = await this.getBots(activePlayers.length);
     const absorptionParticipants = [...activePlayers, ...botsForAbsorption];
     const pvpEvents = resolvePlayerAbsorption(absorptionParticipants);
+    for (const bot of botsForAbsorption) {
+      if (bot.eliminated === true && !(Number(bot.respawn_at) > now)) bot.respawn_at = now + 2000;
+    }
     const eliminatedVictims = new Set();
     const absorbPalette = { absorb_pulse: "#6fffe0", absorb_nova: "#ffc857" };
     for (const event of pvpEvents) {
@@ -1459,13 +1462,15 @@ export class GameRoom {
     const pellets = await this.getPellets();
     let pelletsChanged = false;
     for (const bot of bots) {
-      // A bot that was eaten respawns as a small cell instead of remaining inert.
+      // Keep an eliminated bot visible briefly, then respawn it as a small cell.
+      if (bot.eliminated === true && Number(bot.respawn_at) > now) continue;
       if (bot.eliminated === true || !Number.isFinite(Number(bot.mass)) || Number(bot.mass) <= 0) {
         bot.mass = 10;
         bot.x = 120 + Math.random() * (WORLD.width - 240);
         bot.y = 120 + Math.random() * (WORLD.height - 240);
         bot.cells = undefined;
         bot.eliminated = false;
+        bot.respawn_at = 0;
       }
       const botRadius = cellRadius(bot.mass);
 

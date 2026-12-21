@@ -10,7 +10,7 @@ export const ECONOMY_CONFIG = Object.freeze({
 
 export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
-    id: "boost_5m", name: "Імпульсний бустер", type: "booster",
+    id: "boost_5m", name: "Імпульсний розгін", type: "booster",
     description: "Швидкість +10% на 10 секунд.", price: 120,
     effect: "speed_boost", durationMs: 10000
   }),
@@ -46,7 +46,7 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   }),
   Object.freeze({
     id: "double_mass", name: "Подвійний метаболізм", type: "booster",
-    description: "Подвоює масу, отриману зі звичайних частинок, протягом 8 секунд.", price: 320,
+    description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 320,
     effect: "double_mass", durationMs: 8000
   }),
   Object.freeze({

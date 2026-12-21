@@ -42,13 +42,14 @@ test("Every literal jQuery-style ID selector resolves to an HTML element", () =>
   assert.deepEqual(missing, []);
 });
 
-test("Splash transition has a deterministic home-screen fallback", () => {
+test("Splash transition opens the Arena first and starts the tutorial only once", () => {
   assert.match(html, /<section id="loading" class="screen active">/);
-  assert.match(html, /<section id="home" class="screen">/);
-  assert.match(scriptBlocks.map(([, , source]) => source).join("\n"),
-    /setTimeout\(\(\)=>show\(['"]home['"]\),2450\)/);
+  assert.match(html, /<section id="game" class="screen">/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /setTimeout\\(\\(\\)=>\\{show\\(['"]game['"]\\);if\\(!readLocal\\(['"]void_tutorial_seen['"]\\)\\)beginTutorial\\(\\);\\},2450\\)/);
+  assert.match(source, /function beginTutorial\\(\\)/);
+  assert.match(source, /writeLocal\\(['"]void_tutorial_seen['"],['"]1['"]\\)/);
 });
-
 
 test("New-player academy includes a full menu tour, guided practice, controls and completion reward", () => {
   assert.match(html, /id="tutorialStart"/);
@@ -162,22 +163,27 @@ test("VOID economy UI exposes gold, common resources, price anchor and live boos
 });
 
 
-test("VOID groups twelve functional sections into five primary tabs and a secondary navigation drawer", () => {
+test("VOID groups twelve functional sections into five primary tabs with grouped secondary navigation", () => {
   const navStart = html.indexOf('<nav id="globalNav"');
   const navEnd = html.indexOf('</nav>', navStart);
   const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
   const moreStart = html.indexOf('<div id="navMorePanel"');
-  const moreEnd = html.indexOf('</div>', html.indexOf('class="nav-more-grid"', moreStart));
-  const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd + 6) : "";
-  assert.equal((nav.match(/data-go=/g) || []).length, 5);
-  assert.equal((more.match(/data-go=/g) || []).length, 7);
+  const moreEnd = html.indexOf('<script>', moreStart);
+  const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd) : "";
+  assert.equal((nav.match(/<button\\b/g) || []).length, 5);
+  assert.equal((nav.match(/data-menu=/g) || []).length, 4);
+  assert.equal((nav.match(/data-go="game"/g) || []).length, 1);
+  assert.equal((more.match(/data-go=/g) || []).length, 11);
   for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","clans","profile","economy","settings"]) {
     assert.match(html, new RegExp('data-go="' + id + '"'));
     assert.match(html, new RegExp('id="' + id + '"'));
   }
-  assert.match(html, /id="navMoreToggle"/);
+  for (const group of ["development","missions","community","profile"]) {
+    assert.match(nav, new RegExp('data-menu="' + group + '"'));
+    assert.match(more, new RegExp('data-group="' + group + '"'));
+  }
   assert.match(html, /id="navMoreClose"/);
-  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  const source = scriptBlocks.map(([, , block]) => block).join("\\\\n");
   assert.match(source, /function updateGlobalNav/);
   assert.match(source, /navMorePanel/);
   assert.match(source, /async function loadQuests/);

@@ -24,6 +24,28 @@ test("guest and Telegram room-ticket routes reject arbitrary room allocation", a
   assert.equal(telegram.status, 404);
 });
 
+test("GET /play serves the ASTERION Mini App from Worker static assets", async () => {
+  let requestedPath = "";
+  const response = await worker.fetch(
+    new Request("https://worker.test/play"),
+    {
+      ASSETS: {
+        async fetch(request) {
+          requestedPath = new URL(request.url).pathname;
+          return new Response("<!doctype html><title>ASTERION</title>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" }
+          });
+        }
+      }
+    }
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(requestedPath, "/");
+  assert.match(await response.text(), /ASTERION/);
+});
+
 test("GET / returns the Worker identity and online status", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/"),
@@ -42,7 +64,7 @@ test("Telegram chat preflight allows the Mini App origin and requested headers",
     new Request("https://worker.test/telegram/chat", {
       method: "OPTIONS",
       headers: {
-        Origin: "https://main.void-agario.pages.dev",
+        Origin: "https://ai-hard-core.artctrlsupesu.workers.dev/play",
         "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "content-type,x-telegram-init-data"
       }
@@ -1717,7 +1739,7 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
     const menu = JSON.parse(calls[2].options.body).menu_button;
     assert.equal(menu.type, "web_app");
     assert.equal(menu.text, "ГРАТИ В ASTERION");
-    assert.equal(menu.web_app.url, "https://main.void-agario.pages.dev");
+    assert.equal(menu.web_app.url, "https://ai-hard-core.artctrlsupesu.workers.dev/play");
     assert.match(calls[3].url, /setWebhook$/);
     const payload = JSON.parse(calls[3].options.body);
     assert.equal(payload.url, "https://worker.test/telegram/webhook");
@@ -1799,7 +1821,7 @@ test("Telegram bot answers /start through the Bot API", async () => {
     assert.match(payload.text, /Вітаю в ASTERION/);
     assert.match(payload.text, /\/play/);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
-      "https://main.void-agario.pages.dev");
+      "https://ai-hard-core.artctrlsupesu.workers.dev/play");
     assert.equal(body.launch_button, true);
   } finally {
     globalThis.fetch = originalFetch;
@@ -1849,12 +1871,12 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
     const body = await response.json();
     assert.equal(body.ok, true);
     assert.equal(body.command, "play");
-    assert.equal(body.mini_app_url, "https://main.void-agario.pages.dev");
+    assert.equal(body.mini_app_url, "https://ai-hard-core.artctrlsupesu.workers.dev/play");
     assert.match(request.url, /\/sendMessage$/);
     const payload = JSON.parse(request.options.body);
     assert.equal(payload.chat_id, 42);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
-      "https://main.void-agario.pages.dev");
+      "https://ai-hard-core.artctrlsupesu.workers.dev/play");
   } finally {
     globalThis.fetch = originalFetch;
   }

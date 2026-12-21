@@ -1436,6 +1436,7 @@ async function githubListDirectory(env, path = "", ref = "main") {
   };
 }
 
+// Nine active role profiles cover core engineering, game systems, economy balance, and visual UX.
 const IMPERATOR_WORKER_TEAM = [
   {
     name: "Architect AI",

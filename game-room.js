@@ -84,7 +84,7 @@ export async function verifyGameTicket(ticket, secret) {
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
     if (!payload || !(/^[0-9]{1,24}$/.test(String(payload.user_id)) || /^guest-[a-f0-9]{64}$/.test(String(payload.user_id))) ||
-        !/^[a-z0-9-]{1,32}$/.test(payload.room) ||
+        !isAllowedGameRoom(payload.room) ||
         !Number.isFinite(payload.exp) || payload.exp < Date.now()) return null;
     return payload;
   } catch {

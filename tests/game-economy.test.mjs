@@ -118,3 +118,14 @@ test("cosmetic catalog exposes separate non-pay-to-win equipment categories", ()
   assert.equal(new Set(cosmetics.map(item => item.id)).size, cosmetics.length);
   assert.ok(cosmetics.every(item => item.price > 0 && !item.effect && !item.amount));
 });
+
+
+test("Telegram Stars prices are integer XTR amounts and apply only to cosmetics", () => {
+  const priced = GAME_SHOP_ITEMS.filter(item => item.stars_price !== undefined);
+  assert.ok(priced.length >= 6);
+  assert.ok(priced.every(item =>
+    ["skin", "trail", "absorb_effect", "profile_frame"].includes(item.type) &&
+    Number.isSafeInteger(item.stars_price) && item.stars_price > 0
+  ));
+  assert.equal(GAME_SHOP_ITEMS.filter(item => item.type === "booster" && item.stars_price !== undefined).length, 0);
+});

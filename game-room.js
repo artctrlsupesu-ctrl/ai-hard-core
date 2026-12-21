@@ -1477,7 +1477,7 @@ export class GameRoom {
         bot.respawn_at = 0;
       }
       if (!["cautious", "balanced", "aggressive"].includes(bot.ai_style)) {
-        const botIndex = Math.max(0, Number(String(bot.id).replace(/\\D/g, "")) - 1);
+        const botIndex = Math.max(0, Number(String(bot.id).replace(/\D/g, "")) - 1);
         bot.ai_style = ["cautious", "balanced", "aggressive"][botIndex % 3];
       }
       const botRadius = cellRadius(bot.mass);

@@ -39,6 +39,8 @@ jobs:
 
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run
+      - name: Validate alternate Wrangler JSONC config without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
 
       - name: Run Worker tests
         run: node --test

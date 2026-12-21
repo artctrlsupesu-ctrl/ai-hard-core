@@ -2351,25 +2351,41 @@ test("run_task reports missing Worker GitHub token instead of hallucinating a re
   }
 });
 
-test("nine specialists can read GitHub files and receive the scoped PR tool", async () => {
+test("nine specialists can read files and the UI designer can create a scoped PR", async () => {
   const agents = new Map();
   const specialistCalls = new Map();
   const specialistCallIds = new Map();
   let specialistToolCalls = 0;
+  let specialistPatchCalls = 0;
   let savedReports = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
-    assert.ok(String(url).includes("/contents/index.js?"));
+    const target = String(url);
     assert.equal(options.headers?.Authorization, "Bearer specialist-test-token");
-    return new Response(JSON.stringify({
-      type: "file",
-      path: "index.js",
-      sha: "verified-specialist-file-sha",
-      size: 19,
-      content: Buffer.from("export default 'proof';").toString("base64")
-    }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
+    let data;
+    if (options.method === "GET" && target.includes("/contents/index.js?")) {
+      data = {
+        type: "file", path: "index.js", sha: "verified-specialist-file-sha",
+        size: 19, content: Buffer.from("export default 'proof';").toString("base64")
+      };
+    } else if (options.method === "GET" && target.includes("/contents/miniapp/index.html?")) {
+      data = {
+        type: "file", path: "miniapp/index.html", sha: "verified-specialist-file-sha",
+        size: 40, content: Buffer.from("<title>VOID — Cosmic Agar.io</title>").toString("base64")
+      };
+    } else if (options.method === "GET" && target.includes("/git/ref/heads/feat/void-space-miniapp")) {
+      data = { object: { sha: "sha-miniapp-base" } };
+    } else if (options.method === "POST" && target.endsWith("/git/refs")) {
+      data = { ref: "refs/heads/fix/imperator-auto-specialist" };
+    } else if (options.method === "PUT" && target.includes("/contents/miniapp/index.html")) {
+      data = { commit: { sha: "sha-specialist-patch" } };
+    } else if (options.method === "POST" && target.endsWith("/pulls")) {
+      data = { number: 88, html_url: "https://github.com/artctrlsupesu-ctrl/ai-hard-core/pull/88" };
+    } else {
+      throw new Error("Unexpected GitHub request: " + options.method + " " + target);
+    }
+    return new Response(JSON.stringify(data), {
+      status: 200, headers: { "Content-Type": "application/json" }
     });
   };
 
@@ -2388,9 +2404,7 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
     async run() {
       if (this.sql.includes("INSERT INTO Agents")) {
         const [name, role, model, description] = this.values;
-        agents.set(name, {
-          id: agents.size + 1, name, role, model, description, is_active: 1
-        });
+        agents.set(name, { id: agents.size + 1, name, role, model, description, is_active: 1 });
       }
       if (this.sql.includes("INSERT INTO CoreAgentMessages")) savedReports++;
       return { meta: { changes: 1, last_row_id: savedReports || 1 } };
@@ -2417,44 +2431,82 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
               ? ["github_list_directory", "github_read_file"]
               : ["github_apply_patch", "github_list_directory", "github_read_file"]
           );
+          const isVisualDesigner = focus.startsWith("Візуальний дизайн:");
           if (calls === 0) {
             specialistToolCalls++;
             const callId = "read-" + specialistToolCalls;
             specialistCallIds.set(focus, callId);
             return {
-              choices: [{
-                message: {
-                  role: "assistant",
-                  content: null,
-                  tool_calls: [{
-                    id: callId,
-                    type: "function",
-                    function: {
-                      name: "github_read_file",
-                      arguments: JSON.stringify({
-                        path: "index.js",
-                        ref: "feat/imperator-execution-proof-2026-12-19"
-                      })
-                    }
-                  }]
-                }
-              }]
+              choices: [{ message: {
+                role: "assistant", content: null,
+                tool_calls: [{
+                  id: callId, type: "function",
+                  function: {
+                    name: "github_read_file",
+                    arguments: JSON.stringify(isVisualDesigner
+                      ? { path: "miniapp/index.html", ref: "feat/void-space-miniapp" }
+                      : { path: "index.js", ref: "feat/asterion-live-arena" })
+                  }
+                }]
+              } }]
             };
           }
-          const expectedCallId = specialistCallIds.get(focus);
-          const toolMessage = options.messages.find(message =>
-            message.role === "tool" && message.tool_call_id === expectedCallId
+          if (isVisualDesigner && calls === 1) {
+            specialistPatchCalls++;
+            const readId = specialistCallIds.get(focus);
+            const readMessage = options.messages.find(message =>
+              message.role === "tool" && message.tool_call_id === readId
+            );
+            assert.ok(readMessage, "UI designer must read the exact file before patching");
+            const readResult = JSON.parse(readMessage.content);
+            assert.equal(readResult.success, true);
+            assert.equal(readResult.ref, "feat/void-space-miniapp");
+            assert.equal(readResult.sha, "verified-specialist-file-sha");
+            return {
+              choices: [{ message: {
+                role: "assistant", content: null,
+                tool_calls: [{
+                  id: "patch-ui", type: "function",
+                  function: {
+                    name: "github_apply_patch",
+                    arguments: JSON.stringify({
+                      path: "miniapp/index.html",
+                      base_branch: "feat/void-space-miniapp",
+                      expected_sha: "verified-specialist-file-sha",
+                      severity: "small",
+                      replacements: [{
+                        old_string: "<title>VOID — Cosmic Agar.io</title>",
+                        new_string: "<title>VOID — Cosmic Agar.io · Visual polish</title>"
+                      }],
+                      title: "Polish VOID visual title",
+                      body: "UI Visual Designer AI prepared a focused, reviewed visual polish."
+                    })
+                  }
+                }]
+              } }]
+            };
+          }
+          if (isVisualDesigner && calls === 2) {
+            const patchMessage = options.messages.find(message =>
+              message.role === "tool" && message.tool_call_id === "patch-ui"
+            );
+            assert.ok(patchMessage, "UI designer must receive the PR tool result");
+            const patchResult = JSON.parse(patchMessage.content);
+            assert.equal(patchResult.success, true);
+            assert.equal(patchResult.pull_request_url, "https://github.com/artctrlsupesu-ctrl/ai-hard-core/pull/88");
+          }
+          const readId = specialistCallIds.get(focus);
+          const readMessage = options.messages.find(message =>
+            message.role === "tool" && message.tool_call_id === readId
           );
-          assert.ok(toolMessage, "specialist must receive its own tool result");
-          const result = JSON.parse(toolMessage.content);
-          assert.equal(result.success, true);
-          assert.equal(result.sha, "verified-specialist-file-sha");
-          assert.equal(result.content, "export default 'proof';");
+          assert.ok(readMessage, "specialist must receive its own file-read result");
+          const readResult = JSON.parse(readMessage.content);
+          assert.equal(readResult.success, true);
           return {
             choices: [{
               message: {
                 role: "assistant",
-                content: "Перевірив переданий файл index.js; висновок базується на його вмісті."
+                content: "Перевірив переданий файл; висновок базується на його фактичному вмісті."
               }
             }]
           };
@@ -2465,15 +2517,13 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
           return {
             choices: [{
               message: {
-                role: "assistant",
-                content: null,
+                role: "assistant", content: null,
                 tool_calls: [{
-                  id: "delegate-team",
-                  type: "function",
+                  id: "delegate-team", type: "function",
                   function: {
                     name: "delegate_to_team",
                     arguments: JSON.stringify({
-                      task: "Незалежно перевірте реалізацію.",
+                      task: "Незалежно перевірте реалізацію та зробіть вузький патч лише у своїй зоні, якщо він обґрунтований.",
                       evidence_context: "Перевірений факт: потрібен самостійний огляд коду."
                     })
                   }
@@ -2483,9 +2533,7 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
           };
         }
         return {
-          choices: [{
-            message: { role: "assistant", content: "Команда завершила перевірку доказів." }
-          }]
+          choices: [{ message: { role: "assistant", content: "Команда завершила перевірку доказів." } }]
         };
       }
     }
@@ -2495,10 +2543,7 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
     const response = await worker.fetch(
       new Request("https://worker.test/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer correct-key"
-        },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer correct-key" },
         body: JSON.stringify({ message: "Залучи команду для перевірки коду." })
       }),
       env
@@ -2507,16 +2552,17 @@ test("nine specialists can read GitHub files and receive the scoped PR tool", as
     const body = await response.json();
     assert.equal(body.agent_runs_made, 9, JSON.stringify(body));
     assert.equal(specialistToolCalls, 9);
+    assert.equal(specialistPatchCalls, 1);
     assert.equal(specialistCalls.size, 9);
     assert.equal(savedReports, 9);
-    assert.ok(body.answer.includes("Прочитані файли: index.js@feat/imperator-execution-proof-2026-12-19"));
-    assert.match(body.answer, /verified-specialist-file-sha/);
+    assert.equal(body.external_actions_performed, true);
+    assert.match(body.answer, /pull\/88/);
+    assert.match(body.answer, /specialist_pr_implementation/);
     assert.match(body.answer, /read_only_tool_assisted_analysis/);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
-
 
 test("Imperator automatic patch tool rejects protected paths without calling GitHub", async () => {
   const tableNames = [

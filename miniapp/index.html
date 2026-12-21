@@ -43,20 +43,26 @@
 #startupError[hidden]{display:none!important}#startupError{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#102b4d,#02040b 72%);text-align:center}#startupError .glass{width:min(100%,420px);padding:26px}#startupError h2{margin:12px 0;color:#eaf5ff;letter-spacing:.08em}#startupError p{color:#9cb4d4;font-size:13px;line-height:1.55;overflow-wrap:anywhere}#startupRetry{width:100%;margin-top:12px;border:0;border-radius:12px;padding:14px;background:linear-gradient(100deg,#2465a6,#327fb1);font-weight:800;letter-spacing:.08em;color:white}
 </style>
 <nav id="globalNav" class="bottomnav" aria-label="Головна навігація">
- <button data-go="game" aria-label="Гра"><span>◉</span>ГРА</button>
- <button data-go="shop" aria-label="Магазин"><span>✦</span>МАГАЗИН</button>
- <button data-go="quests" aria-label="Завдання"><span>☷</span>ЗАВДАННЯ</button>
- <button data-go="clans" aria-label="Клани"><span>♜</span>КЛАНИ</button>
- <button data-go="profile" aria-label="Профіль"><span>●</span>ПРОФІЛЬ</button>
- <button id="navMoreToggle" type="button" aria-expanded="false" aria-controls="navMorePanel"><span>☰</span>ЩЕ</button>
+ <button data-go="game" aria-label="Арена"><span>◉</span><b>АРЕНА</b></button>
+ <button data-menu="development" aria-expanded="false"><span>✦</span><b>РОЗВИТОК</b></button>
+ <button data-menu="missions" aria-expanded="false"><span>☷</span><b>МІСІЇ</b></button>
+ <button data-menu="community" aria-expanded="false"><span>♜</span><b>СПІЛЬНОТА</b></button>
+ <button data-menu="profile" aria-expanded="false"><span>●</span><b>ПРОФІЛЬ</b></button>
 </nav>
-<div id="navMorePanel" class="nav-more" hidden>
- <div class="nav-more-head"><b>ЦЕНТР КЕРУВАННЯ</b><button id="navMoreClose" type="button" aria-label="Закрити">✕</button></div>
+<div id="navMorePanel" class="nav-more" hidden aria-label="Розділи">
+ <div class="nav-more-head"><b id="navMoreTitle">РОЗДІЛИ</b><button id="navMoreClose" type="button" aria-label="Закрити">✕</button></div>
  <div class="nav-more-grid">
-  <button data-go="boosters"><span>⚡</span>БУСТЕРИ</button><button data-go="inventory"><span>▣</span>ІНВЕНТАР</button>
-  <button data-go="rewards"><span>★</span>НАГОРОДИ</button><button data-go="achievements"><span>◆</span>ДОСЯГНЕННЯ</button>
-  <button data-go="rating"><span>◈</span>РЕЙТИНГ</button><button data-go="economy"><span>¤</span>ЕКОНОМІКА</button>
-  <button data-go="settings"><span>⚙</span>НАЛАШТУВАННЯ</button>
+  <button data-go="shop" data-group="development"><span>✦</span>МАГАЗИН</button>
+  <button data-go="boosters" data-group="development"><span>⚡</span>БУСТЕРИ</button>
+  <button data-go="inventory" data-group="development"><span>▣</span>ІНВЕНТАР</button>
+  <button data-go="economy" data-group="development"><span>¤</span>ЕКОНОМІКА</button>
+  <button data-go="quests" data-group="missions"><span>☷</span>ЗАВДАННЯ</button>
+  <button data-go="rewards" data-group="missions"><span>★</span>НАГОРОДИ</button>
+  <button data-go="achievements" data-group="missions"><span>◆</span>ДОСЯГНЕННЯ</button>
+  <button data-go="clans" data-group="community"><span>♜</span>КЛАНИ</button>
+  <button data-go="rating" data-group="community"><span>◈</span>РЕЙТИНГ</button>
+  <button data-go="profile" data-group="profile"><span>●</span>МІЙ ПРОФІЛЬ</button>
+  <button data-go="settings" data-group="profile"><span>⚙</span>НАЛАШТУВАННЯ</button>
  </div>
 </div>
 <script>
@@ -251,6 +257,22 @@ body[data-theme="neon"] #game .gamebuttons button{border-radius:9px;border:1px s
 body[data-theme="ocean"] #game .gamebuttons button{border-radius:18px;border:1px solid #57e7d488;background:linear-gradient(145deg,#075d61,#104b6b);color:#e2fffa;font-family:"Trebuchet MS",sans-serif}
 body[data-theme="minimal"] #game .gamebuttons button{border-radius:10px;border:1px solid #858d9b55;background:#252a32;color:#f1f3f6;font-family:Arial,sans-serif;box-shadow:none}
 </style>
+<style>
+:root{--app-height:100dvh}
+html,body{height:var(--app-height);min-height:var(--app-height);overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;touch-action:pan-x pan-y}
+.screen{height:var(--app-height);min-height:var(--app-height);overscroll-behavior:contain}
+#globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:250;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:auto;max-width:760px;margin:0 auto;padding:7px;background:rgba(3,10,22,.96);border:1px solid #8ddfff55;border-radius:17px;backdrop-filter:blur(18px);box-shadow:0 8px 30px #0008;overflow:visible}
+#globalNav.bottomnav[hidden]{display:none!important}
+#globalNav.bottomnav button{min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border:1px solid transparent;border-radius:11px;background:transparent;color:#b9d9ee;font:800 9px/1.1 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}
+#globalNav.bottomnav button span{font-size:19px;line-height:1.1}
+#globalNav.bottomnav button b{font-size:8px;letter-spacing:.02em}
+#globalNav.bottomnav button.active{border-color:#72d9ff88;background:linear-gradient(145deg,#173d5b,#0b1d35);color:#fff;box-shadow:inset 0 0 14px #55d9ff18}
+.nav-more{position:fixed;z-index:260;left:10px;right:10px;bottom:calc(82px + env(safe-area-inset-bottom));width:auto;max-width:740px;margin:0 auto;padding:15px;border:1px solid #72cfff66;border-radius:20px;background:rgba(5,14,30,.98);box-shadow:0 18px 60px #000b;backdrop-filter:blur(20px)}
+.nav-more[hidden]{display:none!important}
+.nav-more-grid button[hidden]{display:none!important}
+@media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(760px,calc(100% - 32px));transform:translateX(-50%)}}
+</style>
 </head>
 <body>
 <canvas id="space"></canvas>
@@ -313,10 +335,12 @@ function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProper
 
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
-function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
+function syncTelegramViewport(){if(!tg)return;const height=Number(tg.viewportStableHeight||tg.viewportHeight||innerHeight);if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--app-height',height+'px');}
+function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTelegramCall('disableVerticalSwipes','7.7');if(telegramSupports('8.0')&&tg.isFullscreen!==true)safeTelegramCall('requestFullscreen','8.0');syncTelegramViewport();}
+function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',syncTelegramViewport);tg.onEvent?.('fullscreenChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));const more=$('#navMorePanel');if(more){const moreIds=['boosters','inventory','rewards','achievements','rating','economy','settings'];const inMore=moreIds.includes(active);if(gameOn){more.hidden=true;more.classList.remove('open');}const toggle=$('#navMoreToggle');if(toggle){toggle.classList.toggle('active',inMore||!more.hidden);toggle.setAttribute('aria-expanded',String(!more.hidden));}}}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',!$('#navMorePanel')?.hidden&&button.dataset.menu===$('#navMorePanel')?.dataset.group));const more=$('#navMorePanel');if(more&&gameOn){more.hidden=true;more.dataset.group='';more.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
  {screen:'home',title:'ГОЛОВНЕ МЕНЮ',text:'Це стартовий екран. Звідси відкривається арена та всі розділи ASTERION.'},
@@ -350,9 +374,10 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}show(b.dataset.go);});
-$('#navMoreToggle')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;panel.hidden=!panel.hidden;panel.classList.toggle('open',!panel.hidden);$('#navMoreToggle').setAttribute('aria-expanded',String(!panel.hidden));});
-$('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}$('#navMoreToggle')?.setAttribute('aria-expanded','false');});
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
+const navGroupNames={development:'РОЗВИТОК',missions:'МІСІЇ',community:'СПІЛЬНОТА',profile:'ПРОФІЛЬ'};
+document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));
+$('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));});
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 const gameKeys=new Set();
 function isTypingTarget(target){return !!target?.closest?.('input,textarea,select,[contenteditable="true"]');}
@@ -647,7 +672,7 @@ async function loadDailyReward(){
  catch(e){box.textContent=e.message;if(button)button.disabled=true;}
 }
 async function claimDailyReward(){const button=$('#claimDailyReward');if(button)button.disabled=true;try{const r=await fetch(API_BASE+'/game/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',action:'claim_daily'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Нагороду не вдалося отримати.');await Promise.all([loadDailyReward(),loadEconomy(),loadPlayerProfile()]);alert('Отримано '+d.reward_gold+' золота!');}catch(e){alert(e.message);if(button)button.disabled=false;}}
-function requestGameFullscreen(){if(tg&&typeof tg.requestFullscreen==='function'){safeTelegramCall('requestFullscreen','8.0');return;}const root=document.documentElement;if(!document.fullscreenElement&&root.requestFullscreen){try{const result=root.requestFullscreen();if(result?.catch)result.catch(()=>{});}catch{}}}
+function requestGameFullscreen(){if(tg&&typeof tg.requestFullscreen==='function'){lockTelegramViewport();return;}const root=document.documentElement;if(!document.fullscreenElement&&root.requestFullscreen){try{const result=root.requestFullscreen();if(result?.catch)result.catch(()=>{});}catch{}}}
 function exitGameFullscreen(){if(tg&&typeof tg.exitFullscreen==='function'){safeTelegramCall('exitFullscreen','8.0');return;}if(document.fullscreenElement&&document.exitFullscreen){try{const result=document.exitFullscreen();if(result?.catch)result.catch(()=>{});}catch{}}}
 function scheduleReconnect(){
  if(userExit||roundEnded)return;

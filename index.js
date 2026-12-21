@@ -1774,7 +1774,7 @@ const IMPERATOR_TOOLS = [
     parameters: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Дозволений шлях: index.js, game-room.js, miniapp/index.html або файл tests/*.mjs." },
+        path: { type: "string", description: "Дозволений шлях: index.js; game-room.js та game-economy.js, game-simulation.js, game-session.js, game-events.js, game-rounds.js, game-cosmetics.js; miniapp/index.html, miniapp/README.md; або tests/*.mjs." },
         expected_sha: { type: "string", description: "Точний SHA файлу, отриманий із github_read_file." },
         base_branch: { type: "string", enum: ["feat/asterion-live-arena", "feat/imperator-ai-worker-team", "feat/void-space-miniapp"], description: "Гілка, у якій лежить файл. Для серверних game-*.js використовуй feat/asterion-live-arena, для miniapp — feat/void-space-miniapp." },
         severity: { type: "string", enum: ["small", "medium"], description: "Оцінка масштабу виправлення. Критичні зміни відхиляються." },

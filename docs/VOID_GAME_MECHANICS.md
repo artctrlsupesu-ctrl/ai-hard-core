@@ -41,12 +41,13 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - Telegram Stars checkout is limited to cosmetics and uses XTR invoices. Invoice payloads are HMAC-signed with the Worker secret, pre-checkout is validated against Telegram user ID, item ID, currency and exact price, and successful-payment updates are verified and persisted by unique Telegram charge ID. Inventory restoration is based on persisted payment records. Live payment verification still requires a real Telegram Stars test transaction after webhook deployment.
 - These are ASTERION's initial balance constants, not claims about the reference game's source formulas.
 
-## Next mechanics stages
+## Remaining release verification
 
-1. Add virus and ejected-mass rendering to the Mini App.
-2. Add booster cooldowns and server-authoritative booster effects.
-3. Add spatial partitioning and load tests for the 32-player room limit.
-4. Tune mass decay, progression, and rewards only after telemetry and playtesting.
+1. Run two independent Telegram accounts in the same room and verify real PvP, reconnect, round settlement and duplicate-reward protection end to end.
+2. Test the Mini App on physical Android devices at low, medium and high graphics settings; confirm cosmetic effects remain bounded on low-end hardware.
+3. Add spatial partitioning and load tests for the 32-player room limit before increasing room capacity.
+4. Run a real Telegram Stars test transaction after deployment, verify the pre-checkout webhook subscription, duplicate webhook delivery and purchase restoration.
+5. Tune mass decay, progression and rewards only after collecting telemetry from real matches.
 
 ## Sources
 

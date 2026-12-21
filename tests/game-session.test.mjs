@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   PLAYER_RECOVERY_TTL_MS,
   createRecoverablePlayerState,
-  isRecoverablePlayerState
+  isRecoverablePlayerState,
+  consumeGameTicket
 } from "../game-session.js";
 
 test("player snapshots preserve cells and remove stale movement impulses", () => {
@@ -72,4 +73,35 @@ test("recovery accepts the exact TTL boundary and rejects corrupted spatial or m
     ...snapshot,
     cells: Array.from({ length: 65 }, () => ({ x: 1, y: 1, mass: 1 }))
   }, 7000, 20000), false);
+});
+
+
+test("multiplayer room tickets can be consumed only once during their validity window", async () => {
+  const data = new Map();
+  const storage = {
+    async get(key) { return data.get(key); },
+    async put(key, value) { data.set(key, structuredClone(value)); }
+  };
+  const ticketId = "123e4567-e89b-42d3-a456-426614174000";
+  assert.equal(await consumeGameTicket(storage, ticketId, 100000, 10000), true);
+  assert.equal(await consumeGameTicket(storage, ticketId, 100000, 10001), false);
+  assert.equal(await consumeGameTicket(storage, "not-a-uuid", 100000, 10000), false);
+  assert.equal(await consumeGameTicket(storage, "123e4567-e89b-42d3-a456-426614174001", 9999, 10000), false);
+});
+
+test("expired ticket replay records are pruned before a new ticket is consumed", async () => {
+  const data = new Map([["used_game_tickets", [
+    { id: "expired-ticket", expires_at: 9999 },
+    { id: "live-ticket", expires_at: 11000 }
+  ]]]);
+  const storage = {
+    async get(key) { return data.get(key); },
+    async put(key, value) { data.set(key, structuredClone(value)); }
+  };
+  const nextId = "123e4567-e89b-42d3-a456-426614174002";
+  assert.equal(await consumeGameTicket(storage, nextId, 12000, 10000), true);
+  assert.deepEqual(data.get("used_game_tickets"), [
+    { id: "live-ticket", expires_at: 11000 },
+    { id: nextId, expires_at: 12000 }
+  ]);
 });

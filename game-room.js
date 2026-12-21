@@ -212,12 +212,14 @@ export function createVirusSpatialIndex(viruses, requestedBucketSize = 128) {
   };
 }
 
-function randomPellet(id) {
+export function randomPellet(id, random = Math.random) {
+  const mass = 1 + Math.floor(Math.max(0, Math.min(0.999999, Number(random()) || 0)) * 10);
   return {
     id,
-    x: Math.random() * WORLD.width,
-    y: Math.random() * WORLD.height,
-    r: 3,
+    x: random() * WORLD.width,
+    y: random() * WORLD.height,
+    r: 2.5 + Math.sqrt(mass) * 1.1,
+    mass,
     color: COLORS[id % COLORS.length]
   };
 }
@@ -1163,7 +1165,7 @@ export class GameRoom {
             const storedPelletMass = Number(pellet.mass);
             const pelletMass = Number.isFinite(storedPelletMass) && storedPelletMass > 0
               ? storedPelletMass
-              : 0.22;
+              : 1;
             const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
               : 1;

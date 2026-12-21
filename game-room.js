@@ -166,21 +166,27 @@ export class GameRoom {
   async loadRoundParticipants(roundStartedAt) {
     if (this.roundParticipantsLoadedRound === roundStartedAt) return this.roundParticipants;
     const saved = await this.ctx.storage.get("round_participants");
-    this.roundParticipants = new Map(
-      Array.isArray(saved)
-        ? saved.map(item => normalizeRoundParticipant(item)).filter(Boolean).map(item => [item.id, {
-            id: item.id,
-            name: item.name,
-            peak_mass: item.score,
-            final_mass: item.final_mass,
-            pellets_collected: item.pellets_collected,
-            players_eaten: item.players_eaten,
-            mass_gained: item.mass_gained,
-            events_survived: item.events_survived,
-            hunter_defeats: item.hunter_defeats
-          }])
-        : []
-    );
+    this.roundParticipants = new Map();
+    if (Array.isArray(saved)) {
+      for (const raw of saved) {
+        const item = normalizeRoundParticipant(raw);
+        if (!item) continue;
+        this.roundParticipants.set(item.id, {
+          id: item.id,
+          name: item.name,
+          peak_mass: item.score,
+          final_mass: item.final_mass,
+          pellets_collected: item.pellets_collected,
+          players_eaten: item.players_eaten,
+          mass_gained: item.mass_gained,
+          events_survived: item.events_survived,
+          hunter_defeats: item.hunter_defeats,
+          completed_event_ids: Array.isArray(raw.completed_event_ids)
+            ? raw.completed_event_ids.map(String).slice(-16)
+            : []
+        });
+      }
+    }
     this.roundParticipantsLoadedRound = roundStartedAt;
     return this.roundParticipants;
   }
@@ -213,7 +219,11 @@ export class GameRoom {
       players_eaten: Math.max(Number(previous.players_eaten) || 0, normalized.players_eaten),
       mass_gained: Math.max(Number(previous.mass_gained) || 0, normalized.mass_gained),
       events_survived: Math.max(Number(previous.events_survived) || 0, normalized.events_survived),
-      hunter_defeats: Math.max(Number(previous.hunter_defeats) || 0, normalized.hunter_defeats)
+      hunter_defeats: Math.max(Number(previous.hunter_defeats) || 0, normalized.hunter_defeats),
+      completed_event_ids: [...new Set([
+        ...(Array.isArray(previous.completed_event_ids) ? previous.completed_event_ids : []),
+        ...(Array.isArray(player.round_completed_event_ids) ? player.round_completed_event_ids.map(String) : [])
+      ])].slice(-16)
     };
     this.roundParticipants.set(participant.id, participant);
     if (force || now - this.lastRoundParticipantsPersistAt >= 5000) {
@@ -538,23 +548,44 @@ export class GameRoom {
     const participants = [...this.arenaEventParticipants.values()];
     for (const participant of participants) {
       const result = await this.recordArenaEventReward(participant, event);
+      const participantId = String(participant.id);
       const socket = this.ctx.getWebSockets().find(candidate => {
-        try { return String(candidate.deserializeAttachment()?.id) === String(participant.id); }
+        try { return String(candidate.deserializeAttachment()?.id) === participantId; }
         catch { return false; }
       });
-      const roundParticipant = this.roundParticipants.get(String(participant.id));
-      if (roundParticipant) {
-        roundParticipant.events_survived = (Number(roundParticipant.events_survived) || 0) + 1;
+      const roundParticipant = this.roundParticipants.get(participantId);
+      const completedIds = new Set([
+        ...(Array.isArray(roundParticipant?.completed_event_ids) ? roundParticipant.completed_event_ids : [])
+      ]);
+      let connectedPlayer = null;
+      if (socket) {
+        try { connectedPlayer = socket.deserializeAttachment(); } catch {}
+        if (Array.isArray(connectedPlayer?.round_completed_event_ids)) {
+          for (const id of connectedPlayer.round_completed_event_ids) completedIds.add(String(id));
+        }
+      }
+      const alreadyCounted = completedIds.has(String(event.id));
+      if (!alreadyCounted) {
+        completedIds.add(String(event.id));
+        if (connectedPlayer) {
+          connectedPlayer.round_completed_event_ids = [...completedIds].slice(-16);
+          connectedPlayer.arena_events_survived = (Number(connectedPlayer.arena_events_survived) || 0) + 1;
+          connectedPlayer.round_events_survived = (Number(connectedPlayer.round_events_survived) || 0) + 1;
+          socket.serializeAttachment(connectedPlayer);
+          await this.trackRoundParticipant(connectedPlayer, now, true);
+        } else if (roundParticipant) {
+          roundParticipant.events_survived = (Number(roundParticipant.events_survived) || 0) + 1;
+          roundParticipant.completed_event_ids = [...completedIds].slice(-16);
+          await this.ctx.storage.put("round_participants", [...this.roundParticipants.values()]);
+        }
+      } else if (connectedPlayer && !Array.isArray(connectedPlayer.round_completed_event_ids) ||
+                 connectedPlayer && !connectedPlayer.round_completed_event_ids.includes(String(event.id))) {
+        connectedPlayer.round_completed_event_ids = [...completedIds].slice(-16);
+        socket.serializeAttachment(connectedPlayer);
+        await this.trackRoundParticipant(connectedPlayer, now, true);
       }
       if (socket) {
         try {
-          const connectedPlayer = socket.deserializeAttachment();
-          if (connectedPlayer) {
-            connectedPlayer.arena_events_survived = (Number(connectedPlayer.arena_events_survived) || 0) + 1;
-            connectedPlayer.round_events_survived = (Number(connectedPlayer.round_events_survived) || 0) + 1;
-            socket.serializeAttachment(connectedPlayer);
-            await this.trackRoundParticipant(connectedPlayer, now, true);
-          }
           socket.send(JSON.stringify({
             type: "arena_event_reward",
             event_id: event.id,
@@ -1347,6 +1378,9 @@ export class GameRoom {
       reconnected: restored,
       arena_events_survived: restored ? Number(savedState.arena_events_survived) || 0 : 0,
       round_events_survived: restored ? Number(savedState.round_events_survived) || 0 : 0,
+      round_completed_event_ids: restored && Array.isArray(savedState.round_completed_event_ids)
+        ? savedState.round_completed_event_ids.map(String).slice(-16)
+        : [],
       round_hunter_defeats: restored ? Number(savedState.round_hunter_defeats) || 0 : 0,
       round_pellets_collected: restored ? Number(savedState.round_pellets_collected) || 0 : 0,
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,

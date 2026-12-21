@@ -723,6 +723,47 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
 });
 
 
+test("final round result sends the pilot rank, stats, currency and resource rewards", async () => {
+  const store = new Map();
+  const sent = [];
+  const socket = {
+    deserializeAttachment() { return { id: "pilot-1" }; },
+    send(raw) { sent.push(JSON.parse(raw)); }
+  };
+  const ctx = {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, value); },
+      async setAlarm() {}
+    },
+    getWebSockets() { return [socket]; }
+  };
+  const room = new GameRoom(ctx, {});
+  room.roomName = "orbit-01";
+  room.roundParticipants.set("pilot-1", {
+    id: "pilot-1", name: "Pilot", score: 55, peak_mass: 55,
+    pellets_collected: 20, players_eaten: 1, mass_gained: 3.2,
+    events_survived: 2, hunter_defeats: 0
+  });
+  room.loadRoundParticipants = async () => {};
+  room.trackRoundParticipant = async () => {};
+  room.recordRoundReward = async () => ({
+    reward: { xp: 14, coins: 25 },
+    resource_reward: { biomass: 1, alloy: 0, energy: 2 },
+    profile: { xp: 29, coins: 55 }
+  });
+
+  await room.finalizeRound(5000, 6000);
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, "round_result");
+  assert.equal(sent[0].rank, 1);
+  assert.equal(sent[0].total_players, 1);
+  assert.deepEqual(sent[0].reward, { xp: 14, coins: 25 });
+  assert.deepEqual(sent[0].resource_reward, { biomass: 1, alloy: 0, energy: 2 });
+  assert.equal(sent[0].stats.pellets_collected, 20);
+});
+
 test("Expired round is finalized before a fresh room round replaces its state", async () => {
   const now = 500_000;
   const previousRound = now - 310_000;

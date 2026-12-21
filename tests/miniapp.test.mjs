@@ -218,6 +218,16 @@ test("Asterion exposes live arena event state and mobile event visuals", () => {
 
 
 
+test("Asterion exposes the server-authoritative dash energy meter in the live HUD", () => {
+  assert.match(html, /id="boostEnergyHud"/);
+  assert.match(html, /id="boostEnergyFill"/);
+  assert.match(html, /id="boostEnergyValue"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /Number\(player\.boost_energy\?\?100\)/);
+  assert.match(source, /boostEnergyFill\.classList\.toggle\('draining',player\.boost_active===true\)/);
+  assert.match(html, /\.boostmeter-fill\.draining/);
+});
+
 test("Asterion shows a distinct meteor warning phase before impact", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /Number\(m\.impact_at\)-Date\.now\(\)<=Number\(m\.warning_ms\|\|2500\)/);

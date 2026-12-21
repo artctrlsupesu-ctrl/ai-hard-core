@@ -1921,7 +1921,7 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
       parallel_tool_calls: false,
       reasoning_effort: "high",
       chat_template_kwargs: { enable_thinking: true },
-      max_completion_tokens: 4096
+      max_completion_tokens: 2048
     });
     const choiceMessage = response?.choices?.[0]?.message;
     const topLevelCalls = Array.isArray(response?.tool_calls) ? response.tool_calls : [];

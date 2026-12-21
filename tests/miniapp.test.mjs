@@ -104,7 +104,8 @@ test("Imperator exposes owner preferences and approval-first proposals", () => {
 
 test("Telegram SDK cannot block the app and optional methods are version-gated", () => {
   assert.match(html, /<script async src="https:\/\/telegram\.org\/js\/telegram-web-app\.js" onload=/);
-  assert.match(html, /safeTelegramCall\('requestFullscreen','8\.0'\)/);
+  assert.match(html, /safeTelegramCall\('expand'\)/);
+  assert.match(html, /safeTelegramCall\('enableVerticalSwipes','7\.7'\)/);
   assert.match(html, /safeTelegramCall\('setHeaderColor','6\.1'/);
   assert.match(html, /safeTelegramCall\('setBackgroundColor','6\.1'/);
   assert.match(html, /telegram-webapp-ready/);

@@ -232,3 +232,52 @@ test("crafting rejects malformed recipes before touching the database", async ()
   assert.equal(result.success, false);
   assert.equal(called, false);
 });
+
+
+test("gold purchase debits currency and credits inventory in one atomic D1 batch", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...args) { return { sql, args }; } };
+    },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }];
+    }
+  };
+  const item = GAME_SHOP_ITEMS.find(entry => entry.id === "pellet_magnet");
+  const result = await (await import("../game-economy.js")).purchaseInventoryItem(db, "pilot-atomic", item);
+  assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
+  assert.equal(submitted.length, 2);
+  assert.match(submitted[0].sql, /UPDATE VoidPlayerProfiles[\\s\\S]*coins >= \\?/);
+  assert.match(submitted[1].sql, /INSERT INTO VoidInventory[\\s\\S]*WHERE changes\\(\\) = 1[\\s\\S]*ON CONFLICT/);
+  assert.deepEqual(submitted[0].args, [item.price, "pilot-atomic", item.price]);
+  assert.deepEqual(submitted[1].args, ["pilot-atomic", item.id, item.type]);
+});
+
+test("gold purchase never grants an item when the conditional debit changes no balance", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+    async batch(statements) {
+      submitted = statements;
+      return [{ meta: { changes: 0 } }, { meta: { changes: 0 } }];
+    }
+  };
+  const item = GAME_SHOP_ITEMS.find(entry => entry.id === "boost_5m");
+  const { purchaseInventoryItem } = await import("../game-economy.js");
+  const result = await purchaseInventoryItem(db, "pilot-poor", item);
+  assert.deepEqual(result, { success: false, error: "Not enough gold." });
+  assert.equal(submitted.length, 2);
+  assert.match(submitted[1].sql, /WHERE changes\\(\\) = 1/);
+});
+
+test("gold purchase rejects malformed item data before touching the database", async () => {
+  let called = false;
+  const { purchaseInventoryItem } = await import("../game-economy.js");
+  const result = await purchaseInventoryItem({ async batch() { called = true; } }, "pilot-bad", {
+    id: "free-gold", type: "booster", price: -100
+  });
+  assert.deepEqual(result, { success: false, error: "Invalid purchase request." });
+  assert.equal(called, false);
+});

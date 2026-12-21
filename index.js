@@ -3328,10 +3328,24 @@ export default {
             PRIMARY KEY(user_id, resource_key)
           )
         `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0,
+            total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_mass_gained REAL NOT NULL DEFAULT 0,
+            total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
         const userId = String(auth.user.id);
         const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot";
         await ensureNewPlayerEconomy(db, userId, displayName);
-        const [profile, resources] = await Promise.all([
+        const [profile, resources, roundStats] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, coins, pellets_collected, mass_gained
             FROM VoidPlayerProfiles WHERE user_id = ?
@@ -3339,17 +3353,59 @@ export default {
           db.prepare(`
             SELECT resource_key, quantity FROM VoidPlayerResources
             WHERE user_id = ? ORDER BY resource_key
-          `).bind(userId).all()
+          `).bind(userId).all(),
+          db.prepare(`
+            SELECT rounds_played, wins, best_score, total_absorptions, total_pellets,
+                   total_mass_gained, total_events_survived, total_hunter_defeats
+            FROM VoidPlayerRoundStats WHERE user_id = ?
+          `).bind(userId).first()
         ]);
         return json({
           success: true,
-          profile: withGoldAlias(profile),
+          profile: { ...withGoldAlias(profile), round_stats: roundStats || {
+            rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
+            total_pellets: 0, total_mass_gained: 0, total_events_survived: 0,
+            total_hunter_defeats: 0
+          } },
           resources: resources.results || [],
           starting_resources: ECONOMY_CONFIG.commonResources
         });
       } catch (e) {
         console.error("Game profile error:", e);
         return error("Unable to load player profile.", 503);
+      }
+    }
+
+    if (path === "/game/daily-leaderboard" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidDailyRoundStats (
+            user_id TEXT NOT NULL,
+            stat_date TEXT NOT NULL,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            events_survived INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY(user_id, stat_date)
+          )
+        `).run();
+        const date = getKyivDateKey();
+        const leaders = await db.prepare(`
+          SELECT p.display_name, d.rounds_played, d.events_survived, d.best_score
+          FROM VoidDailyRoundStats d
+          INNER JOIN VoidPlayerProfiles p ON p.user_id = d.user_id
+          WHERE d.stat_date = ?
+          ORDER BY d.best_score DESC, d.rounds_played DESC, d.events_survived DESC, p.display_name COLLATE NOCASE ASC
+          LIMIT 50
+        `).bind(date).all();
+        return json({ success: true, date, leaders: leaders.results || [] });
+      } catch (e) {
+        console.error("Game daily leaderboard error:", e);
+        return error("Unable to load daily leaderboard.", 503);
       }
     }
 

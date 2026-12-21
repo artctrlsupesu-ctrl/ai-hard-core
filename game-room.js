@@ -1565,20 +1565,23 @@ export class GameRoom {
     const db = this.env.Allcore_Baza_dannih;
     if (!db) return 0;
     const queued = [...this.pendingPvpDailyStats.entries()];
-    if (!this.dailyStatsTableReady) {
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidDailyStats (
-          user_id TEXT NOT NULL,
-          stat_date TEXT NOT NULL,
-          pellets_collected INTEGER NOT NULL DEFAULT 0,
-          mass_gained REAL NOT NULL DEFAULT 0,
-          players_eaten INTEGER NOT NULL DEFAULT 0,
-          PRIMARY KEY(user_id, stat_date)
-        )
-      `).run();
-      this.dailyStatsTableReady = true;
-    }
+    // Throttle retries too: a transient D1 failure must not turn every 50 ms
+    // simulation tick into another database request.
+    this.lastPvpDailyStatsFlushAt = now;
     try {
+      if (!this.dailyStatsTableReady) {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidDailyStats (
+            user_id TEXT NOT NULL,
+            stat_date TEXT NOT NULL,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            players_eaten INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(user_id, stat_date)
+          )
+        `).run();
+        this.dailyStatsTableReady = true;
+      }
       await db.batch(queued.map(([, entry]) => db.prepare(`
         INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten, mass_gained)
         VALUES (?, ?, ?, ?)
@@ -1587,7 +1590,6 @@ export class GameRoom {
           mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
       `).bind(entry.userId, entry.statDate, entry.playersEaten, entry.massGained)));
       for (const [key] of queued) this.pendingPvpDailyStats.delete(key);
-      this.lastPvpDailyStatsFlushAt = now;
       return queued.length;
     } catch (error) {
       console.error("Queued PvP daily stats flush failed:", error);

@@ -789,3 +789,18 @@ test("Durable Object alarm retries queued round and event rewards without connec
   assert.ok(cleared >= 1);
   room.stopSimulationLoop();
 });
+
+test("game tickets reject expired, tampered, oversized, and wrong-secret credentials", async () => {
+  const expired = await createGameTicket({
+    user_id: "123456", room: "orbit-01", exp: Date.now() - 1
+  }, "ticket-secret");
+  const valid = await createGameTicket({
+    user_id: "123456", room: "orbit-01", exp: Date.now() + 60_000
+  }, "ticket-secret");
+  const [payload, signature] = valid.split(".");
+  const tampered = payload.slice(0, -1) + (payload.endsWith("a") ? "b" : "a") + "." + signature;
+  assert.equal(await verifyGameTicket(expired, "ticket-secret"), null);
+  assert.equal(await verifyGameTicket(tampered, "ticket-secret"), null);
+  assert.equal(await verifyGameTicket(valid, "wrong-secret"), null);
+  assert.equal(await verifyGameTicket("x".repeat(2049), "ticket-secret"), null);
+});

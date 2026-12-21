@@ -938,7 +938,7 @@ export class GameRoom {
     for (const socket of sockets) {
       let player;
       try { player = socket.deserializeAttachment(); } catch { continue; }
-      if (!player || !player.id) continue;
+      if (!player || !player.id || player.removed === true || player.leaving === true) continue;
 
       if (player.eliminated === true) {
         if (now >= (Number(player.respawn_at) || Infinity)) {
@@ -1254,7 +1254,7 @@ export class GameRoom {
   getPlayers() {
     return this.ctx.getWebSockets().map(socket => {
       try { return socket.deserializeAttachment(); } catch { return null; }
-    }).filter(player => player && player.id && player.removed !== true);
+    }).filter(player => player && player.id && player.removed !== true && player.leaving !== true);
   }
 
   async getBots(realPlayerCount = this.getPlayers().length) {
@@ -1724,6 +1724,10 @@ export class GameRoom {
     const data = JSON.stringify(payload);
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === except) continue;
+      try {
+        const player = socket.deserializeAttachment();
+        if (!player || !player.id || player.removed === true || player.leaving === true) continue;
+      } catch { continue; }
       try { socket.send(data); } catch {}
     }
   }

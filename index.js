@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3959,22 +3959,8 @@ export default {
         if (path === "/game/activate") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "booster");
           if (!item) return error("This booster cannot be activated.", 400);
-          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).first();
-          if (!owned || owned.quantity < 1) return error("Booster is not in your inventory.", 403);
-          if (owned.quantity === 1) {
-            await db.prepare(`DELETE FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
-          } else {
-            await db.prepare(`UPDATE VoidInventory SET quantity = quantity - 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
-          }
-          if (item.effect === "speed_boost") {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
-          } else if (item.effect === "next_round_mass") {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(90, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(item.amount, userId).run();
-          } else if (item.effect === "pellet_magnet") {
-            await db.prepare(`UPDATE VoidPlayerBoosterEffects SET pellet_magnet_until = MAX(pellet_magnet_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
-          } else if (item.effect === "eject_efficiency") {
-            await db.prepare(`UPDATE VoidPlayerBoosterEffects SET eject_efficiency_until = MAX(eject_efficiency_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
-          }
+          const activation = await activateInventoryBooster(db, userId, item, Date.now());
+          if (!activation.success) return error(activation.error, 403);
         }
 
         if (path === "/game/equip") {

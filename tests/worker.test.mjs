@@ -3465,10 +3465,10 @@ test("Telegram Stars successful-payment webhook grants the verified cosmetic onc
   const body = await response.json();
   assert.equal(body.payment_processed, true);
   assert.equal(body.duplicate, false);
-  assert.equal(db.batchStatements.length, 3);
+  assert.equal(db.batchStatements.length, 7);
   assert.match(db.batchStatements[0].sql, /INSERT OR IGNORE INTO VoidStarsPayments/);
   assert.match(db.batchStatements[1].sql, /UPDATE VoidInventory SET quantity = quantity \+ 1/);
-  assert.match(db.batchStatements[2].sql, /INSERT OR IGNORE INTO VoidInventory/);
+  assert.ok(db.batchStatements.slice(2).every(statement => /INSERT INTO VoidInventory/.test(statement.sql)));
 });
 
 
@@ -3519,7 +3519,7 @@ test("Telegram Stars duplicate successful-payment webhook cannot grant the same 
   const body = await response.json();
   assert.equal(body.payment_processed, false);
   assert.equal(body.duplicate, true);
-  assert.equal(db.batchStatements.length, 3);
+  assert.equal(db.batchStatements.length, 7);
   assert.match(db.batchStatements[1].sql, /claim_token = \?/);
   assert.match(db.batchStatements[2].sql, /claim_token = \?/);
 });

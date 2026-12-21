@@ -2548,6 +2548,13 @@ async function telegramStatus(env) {
 }
 
 async function configureTelegramWebhook(request, env) {
+  if (!env.CORE_ACCESS_KEY) {
+    return error("Telegram setup authorization is not configured.", 503);
+  }
+  const authorization = request.headers.get("Authorization") || "";
+  if (!constantTimeTextEqual(authorization, "Bearer " + env.CORE_ACCESS_KEY)) {
+    return error("Unauthorized Telegram setup request.", 401);
+  }
   const secret = await getTelegramWebhookSecret(env);
   if (!secret) {
     return error("Set CORE_ACCESS_KEY or TELEGRAM_WEBHOOK_SECRET before configuring Telegram.", 503);

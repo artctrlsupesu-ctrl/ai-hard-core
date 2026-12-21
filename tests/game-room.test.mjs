@@ -274,6 +274,34 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
   room.stopSimulationLoop();
 });
 
+test("two connected players resolve server-authoritative PvP in the same room tick", async () => {
+  const bigger = makePlayer("live-pvp-bigger", 100, 500, 500);
+  const smaller = makePlayer("live-pvp-smaller", 40, 500, 500);
+  const { room, sockets } = createRoom([bigger, smaller], 60_000);
+  await room.simulationStep(60_000);
+
+  const winner = sockets[0].attachment;
+  const eliminated = sockets[1].attachment;
+  assert.equal(winner.mass, 140);
+  assert.equal(winner.round_players_eaten, 1);
+  assert.equal(eliminated.eliminated, true);
+  assert.equal(eliminated.mass, 0);
+
+  const state = sockets[0].messages.find(message => message.type === "state");
+  assert.equal(state.real_player_count, 2);
+  assert.equal(state.players.length, 2);
+  assert.deepEqual(state.pvp_events.map(event => ({
+    eater_id: event.eater_id,
+    eaten_id: event.eaten_id,
+    mass_gained: event.mass_gained
+  })), [{
+    eater_id: "live-pvp-bigger",
+    eaten_id: "live-pvp-smaller",
+    mass_gained: 40
+  }]);
+  room.stopSimulationLoop();
+});
+
 test("player mass-gained stats use actual event multipliers and include ejected mass", async () => {
   const statements = [];
   const db = {

@@ -188,6 +188,18 @@ test("VOID client retries dropped multiplayer sessions with bounded backoff and 
 });
 
 
+test("Mobile gameplay has visible instructions and direct touch-to-move fallback", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(html, /class="control-guide"/);
+  assert.match(html, /тримай палець на лівому нижньому джойстику або торкнись поля в напрямку руху/);
+  assert.match(source, /touchAim=\{active:false,pointerId:null,dx:0,dy:0\}/);
+  assert.match(source, /function updateTouchAim\(e\)/);
+  assert.match(source, /touchAim\.active=true/);
+  assert.match(source, /touchAim\.active\?touchAim\.dx/);
+  assert.match(source, /function releaseTouchAim\(e\)/);
+  assert.match(source, /releaseTouchAim\(e\)/);
+});
+
 test("touch devices never reuse stale mouse aim and game canvas is opaque", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /mouseAimEnabled=window\.matchMedia/);

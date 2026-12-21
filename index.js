@@ -3384,6 +3384,17 @@ export default {
       if (!db) return error("Player database is not configured.", 503);
       try {
         await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
           CREATE TABLE IF NOT EXISTS VoidDailyRoundStats (
             user_id TEXT NOT NULL,
             stat_date TEXT NOT NULL,

@@ -11,7 +11,8 @@ test("player snapshots preserve cells and remove stale movement impulses", () =>
     id: "pilot-1", name: "Pilot", x: 500, y: 600, mass: 40,
     color: "#73dfff", cells: [{ id: "c1", x: 500, y: 600, mass: 40, vx: 90, vy: -30 }],
     speed_boost_until: 1000, pellet_magnet_until: 2000,
-    eject_efficiency_until: 3000, eliminated: false, cell_sequence: 4
+    eject_efficiency_until: 3000, eliminated: false, cell_sequence: 4,
+    round_completed_event_ids: ["event-1", "event-2"]
   };
   const snapshot = createRecoverablePlayerState(player, 12345, 20000);
   assert.equal(snapshot.id, "pilot-1");
@@ -20,6 +21,7 @@ test("player snapshots preserve cells and remove stale movement impulses", () =>
   assert.equal(snapshot.cells[0].vy, 0);
   assert.equal(snapshot.round_started_at, 12345);
   assert.equal(snapshot.saved_at, 20000);
+  assert.deepEqual(snapshot.round_completed_event_ids, ["event-1", "event-2"]);
 });
 
 test("recovery is allowed only inside the same round and sixty-second window", () => {

@@ -52,3 +52,59 @@ jobs:
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
           command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
+      - name: Smoke-test live multiplayer Worker and Durable Object
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+
+          const base = 'https://ai-hard-core.artctrlsupesu.workers.dev';
+          const healthResponse = await fetch(base + '/health');
+          const health = await healthResponse.json();
+          if (!healthResponse.ok || health.status !== 'ready' || health.version !== '2.2') {
+            throw new Error('Worker health check failed: ' + JSON.stringify(health));
+          }
+
+          const ticketResponse = await fetch(base + '/game/guest-ticket', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              room: 'orbit-01',
+              device_key: randomBytes(32).toString('hex')
+            })
+          });
+          const ticketData = await ticketResponse.json();
+          if (!ticketResponse.ok || ticketData.success !== true || typeof ticketData.ticket !== 'string') {
+            throw new Error('Guest ticket endpoint failed: HTTP ' + ticketResponse.status + ' ' + JSON.stringify(ticketData));
+          }
+
+          const wsUrl = 'wss://ai-hard-core.artctrlsupesu.workers.dev/game/room-connect?room=orbit-01&ticket=' + encodeURIComponent(ticketData.ticket);
+          const socket = new WebSocket(wsUrl);
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              try { socket.close(); } catch {}
+              reject(new Error('Timed out waiting for Durable Object welcome message.'));
+            }, 10000);
+            socket.addEventListener('message', event => {
+              let message;
+              try { message = JSON.parse(String(event.data)); } catch { return; }
+              if (message.type !== 'welcome') return;
+              clearTimeout(timeout);
+              try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+              setTimeout(() => { try { socket.close(); } catch {} }, 200);
+              resolve();
+            });
+            socket.addEventListener('error', () => {
+              clearTimeout(timeout);
+              reject(new Error('Durable Object WebSocket connection failed.'));
+            });
+            socket.addEventListener('close', event => {
+              if (event.code !== 1000) {
+                clearTimeout(timeout);
+                reject(new Error('Durable Object closed before welcome: ' + event.code));
+              }
+            });
+          });
+          console.log('Worker health, guest ticket, Durable Object WebSocket welcome: OK');
+          NODE

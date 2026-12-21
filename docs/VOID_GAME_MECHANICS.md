@@ -62,9 +62,9 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 
 ## Latest automated verification checkpoint
 
-- Worker regression suite: 265 tests passed, 0 failed on the last completed validation run before the final bot/death-screen edge-case tests.
+- Worker regression suite: 267 tests passed, 0 failed on the latest completed validation run.
 - Mini App regression suite: 51 tests passed, 0 failed; the feature-branch preview deployment completed successfully.
-- A subsequent Worker validation is running for the latest changes. Production Worker deployment and live production smoke testing remain skipped; this checkpoint is not a production release.
+- Cloudflare Worker bundle validation passed. Production Worker deployment and live production smoke testing remain skipped; this checkpoint is not a production release.
 
 ## Remaining release verification
 

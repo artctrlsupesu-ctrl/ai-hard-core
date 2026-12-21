@@ -707,3 +707,47 @@ test("failed arena-event rewards stay queued and retry idempotently", async () =
   assert.equal(sockets[0].attachment.round_events_survived, 1);
   room.stopSimulationLoop();
 });
+
+
+test("Durable Object alarm retries queued round and event rewards without connected players", async () => {
+  const data = new Map([
+    ["pending_round_rewards", [{
+      round_id: "orbit-01:1000",
+      participant: { id: "alarm-pilot", name: "Alarm Pilot" },
+      is_winner: false,
+      attempts: 0,
+      next_attempt_at: 1
+    }]],
+    ["pending_arena_event_rewards", [{
+      event: { id: "alarm-event-1", type: "double_energy" },
+      participant: { id: "alarm-pilot", name: "Alarm Pilot" },
+      attempts: 0,
+      next_attempt_at: 1
+    }]]
+  ]);
+  const alarms = [];
+  let cleared = 0;
+  const room = new GameRoom({
+    storage: {
+      async get(key) { return data.get(key); },
+      async put(key, value) { data.set(key, structuredClone(value)); },
+      async setAlarm(at) { alarms.push(at); },
+      async deleteAlarm() { cleared++; }
+    },
+    getWebSockets() { return []; }
+  }, {});
+  let roundAttempts = 0;
+  let eventAttempts = 0;
+  room.recordRoundReward = async () => { roundAttempts++; return { reward: { xp: 5, coins: 10 } }; };
+  room.recordArenaEventReward = async () => { eventAttempts++; return { reward: { xp: 5, coins: 10 } }; };
+
+  await room.alarm();
+
+  assert.equal(roundAttempts, 1);
+  assert.equal(eventAttempts, 1);
+  assert.deepEqual(data.get("pending_round_rewards"), []);
+  assert.deepEqual(data.get("pending_arena_event_rewards"), []);
+  assert.ok(alarms.length >= 1);
+  assert.ok(cleared >= 1);
+  room.stopSimulationLoop();
+});

@@ -228,6 +228,12 @@ export class GameRoom {
     this.env = env;
     this.pellets = null;
     this.pelletsPromise = null;
+    this.viruses = null;
+    this.bots = undefined;
+    this.adminBotsOverride = undefined;
+    this.lastBotPersistAt = 0;
+    this.pendingPelletRewards = new Map();
+    this.lastPelletRewardFlushAt = 0;
     this.profileTableReady = false;
     this.serialQueue = Promise.resolve();
     this.lastBroadcastAt = 0;
@@ -933,14 +939,12 @@ export class GameRoom {
   async simulationStep(now = Date.now()) {
     const sockets = this.ctx.getWebSockets();
     if (!sockets.length) {
+      await this.flushQueuedPelletRewards(now, true);
       this.stopSimulationLoop();
       return;
     }
-    await this.retryPendingRoundRewards(now);
-    await this.retryPendingArenaEventRewards(now);
-
-    const roundStartedAt = await this.ctx.storage.get("round_started_at");
-    this.roundStartedAt = Number.isFinite(roundStartedAt) ? roundStartedAt : null;
+    // Reward retries are handled by the Durable Object alarm, not every 20 Hz tick.
+    const roundStartedAt = this.roundStartedAt;
     this.roundEndsAt = Number.isFinite(roundStartedAt)
       ? roundStartedAt + ROUND_DURATION_MS
       : null;
@@ -1114,7 +1118,6 @@ export class GameRoom {
     }
 
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
-    const profileUpdates = [];
     for (const player of activePlayers) {
       let gained = 0;
       let gainedMass = 0;
@@ -1149,16 +1152,10 @@ export class GameRoom {
       if (gainedMass > 0) {
         player.round_mass_gained = (Number(player.round_mass_gained) || 0) + gainedMass;
       }
-      if (gained || gainedMass > 0) {
-        try {
-          const profile = await this.recordPelletRewards(player, gained, gainedMass);
-          if (profile) profileUpdates.push({ playerId: player.id, profile });
-        } catch (error) {
-          console.error("Pellet reward update failed:", error);
-        }
-      }
+      if (gained || gainedMass > 0) this.queuePelletRewards(player, gained, gainedMass);
     }
 
+    const profileUpdates = await this.flushQueuedPelletRewards(now);
     if (pelletSpatialIndex.compact() > 0) pelletsChanged = true;
 
     for (const player of activePlayers) {
@@ -1250,8 +1247,12 @@ export class GameRoom {
   }
 
   async getViruses() {
+    if (Array.isArray(this.viruses) && this.viruses.length) return this.viruses;
     const stored = await this.ctx.storage.get("viruses");
-    if (Array.isArray(stored) && stored.length) return stored;
+    if (Array.isArray(stored) && stored.length) {
+      this.viruses = stored;
+      return this.viruses;
+    }
     const points = [
       [260, 300], [820, 420], [1320, 260], [1880, 360],
       [2320, 700], [360, 920], [920, 1320], [1460, 1080],
@@ -1266,7 +1267,8 @@ export class GameRoom {
       kind: "virus"
     }));
     await this.ctx.storage.put("viruses", viruses);
-    return viruses;
+    this.viruses = viruses;
+    return this.viruses;
   }
 
   async getPellets() {
@@ -1291,13 +1293,23 @@ export class GameRoom {
   }
 
   async getBots(realPlayerCount = this.getPlayers().length) {
-    let bots = await this.ctx.storage.get("ai_bots");
-    if (!Array.isArray(bots)) bots = [];
-    const override = await this.ctx.storage.get("admin_bots_override");
-    const shouldRun = override === true || (override !== false && realPlayerCount === 1);
+    if (!Array.isArray(this.bots)) {
+      const stored = await this.ctx.storage.get("ai_bots");
+      this.bots = Array.isArray(stored) ? stored : [];
+    }
+    if (this.adminBotsOverride === undefined) {
+      const override = await this.ctx.storage.get("admin_bots_override");
+      this.adminBotsOverride = override === true ? true : override === false ? false : null;
+    }
+    const bots = this.bots;
+    const shouldRun = this.adminBotsOverride === true ||
+      (this.adminBotsOverride !== false && realPlayerCount === 1);
     if (!shouldRun) {
-      if (bots.length) await this.ctx.storage.put("ai_bots", []);
-      return [];
+      if (bots.length) {
+        this.bots = [];
+        await this.ctx.storage.put("ai_bots", []);
+      }
+      return this.bots;
     }
     if (!bots.length) {
       bots = BOT_NAMES.slice(0, 3).map((name, index) => ({
@@ -1310,9 +1322,10 @@ export class GameRoom {
         is_bot: true,
         last_ai_update: 0
       }));
+      this.bots = bots;
       await this.ctx.storage.put("ai_bots", bots);
     }
-    return bots;
+    return this.bots;
   }
 
   async syncBots(realPlayerCount = this.getPlayers().length) {
@@ -1324,7 +1337,7 @@ export class GameRoom {
       players: [...players, ...bots],
       bot_count: bots.length,
       real_player_count: players.length,
-      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
+      manual_bots_enabled: this.adminBotsOverride === true
     });
     return bots;
   }
@@ -1350,6 +1363,7 @@ export class GameRoom {
       await this.ctx.storage.put("round_started_at", null);
       await this.ctx.storage.put("room_empty_at", null);
       await this.ctx.storage.put("ai_bots", []);
+      this.bots = [];
     }
     if (!Number.isFinite(startedAt) || startedAt + ROUND_DURATION_MS <= now) {
       startedAt = now;
@@ -1377,7 +1391,7 @@ export class GameRoom {
       if (player?.id) await this.ctx.storage.delete("player_state:" + player.id);
       return;
     }
-    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    const roundStartedAt = this.roundStartedAt;
     if (!Number.isFinite(roundStartedAt)) return;
     await this.ctx.storage.put(
       "player_state:" + player.id,
@@ -1402,6 +1416,7 @@ export class GameRoom {
       ? this.roundStartedAt
       : await this.ctx.storage.get("round_started_at");
     if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, now);
+    await this.flushQueuedPelletRewards(now, true);
     if (Number.isFinite(roundStartedAt)) await this.finalizeRound(roundStartedAt, now);
     this.arenaEvent = null;
     await this.ctx.storage.put("arena_event", null);
@@ -1472,17 +1487,55 @@ export class GameRoom {
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
     while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
-    await this.ctx.storage.put("ai_bots", bots);
-    await this.ctx.storage.put("pellets", pellets);
-    this.broadcast({
-      type: "state",
-      server_time: now,
-      players: [...this.getPlayers(), ...bots],
-      pellets,
-      bot_count: bots.length,
-      real_player_count: this.getPlayers().length,
-      manual_bots_enabled: (await this.ctx.storage.get("admin_bots_override")) === true
-    });
+    this.bots = bots;
+    // Main simulation already broadcasts the authoritative state at 20 Hz.
+    // Persist bot movement at 1 Hz instead of writing storage and sending a
+    // duplicate full-world state every 180 ms.
+    if (now - this.lastBotPersistAt >= 1000) {
+      await Promise.all([
+        this.ctx.storage.put("ai_bots", bots),
+        this.ctx.storage.put("pellets", pellets)
+      ]);
+      this.lastBotPersistAt = now;
+    }
+  }
+
+  queuePelletRewards(player, count, massGained = count * 0.16) {
+    const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
+    const actualMassGained = Math.max(0, Number(massGained) || 0);
+    if (!player?.id || (pelletsCollected <= 0 && actualMassGained <= 0)) return;
+    const id = String(player.id);
+    const previous = this.pendingPelletRewards.get(id) || {
+      player: { id, name: String(player.name || "Pilot") }, count: 0, massGained: 0
+    };
+    previous.player.name = String(player.name || previous.player.name || "Pilot");
+    previous.count += pelletsCollected;
+    previous.massGained += actualMassGained;
+    this.pendingPelletRewards.set(id, previous);
+  }
+
+  async flushQueuedPelletRewards(now = Date.now(), force = false) {
+    if (!this.pendingPelletRewards.size ||
+        (!force && now - this.lastPelletRewardFlushAt < 1000)) return [];
+    this.lastPelletRewardFlushAt = now;
+    const queued = [...this.pendingPelletRewards.entries()];
+    this.pendingPelletRewards.clear();
+    const updates = [];
+    for (const [id, entry] of queued) {
+      try {
+        const profile = await this.recordPelletRewards(entry.player, entry.count, entry.massGained);
+        if (profile) updates.push({ playerId: id, profile });
+      } catch (error) {
+        const current = this.pendingPelletRewards.get(id);
+        this.pendingPelletRewards.set(id, {
+          player: entry.player,
+          count: entry.count + (current?.count || 0),
+          massGained: entry.massGained + (current?.massGained || 0)
+        });
+        console.error("Queued pellet reward flush failed:", error);
+      }
+    }
+    return updates;
   }
 
   async recordPelletRewards(player, count, massGained = count * 0.16) {
@@ -1832,7 +1885,8 @@ export class GameRoom {
     if (data.type === "admin_bots") {
       if (player.is_owner !== true) return;
       const enabled = data.enabled === true;
-      await this.ctx.storage.put("admin_bots_override", enabled ? true : null);
+      this.adminBotsOverride = enabled ? true : null;
+      await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
       await this.syncBots(this.getPlayers().length);
       return;
     }
@@ -1982,6 +2036,8 @@ export class GameRoom {
         await this.ctx.storage.put("room_empty_at", null);
         await this.ctx.storage.put("admin_bots_override", null);
         await this.ctx.storage.put("ai_bots", []);
+        this.bots = [];
+        this.adminBotsOverride = null;
       } else {
         await this.ctx.storage.put("room_empty_at", now);
       }

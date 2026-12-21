@@ -222,6 +222,41 @@ function randomPellet(id) {
   };
 }
 
+export const ARENA_BOOSTER_DEFINITIONS = Object.freeze({
+  speed: { label: "ШВИДКІСТЬ", durationMs: 7000, color: "#64d9ff", glyph: "S" },
+  double_mass: { label: "ПОДВІЙНА МАСА", durationMs: 7000, color: "#ffc857", glyph: "2×" },
+  magnet: { label: "МАГНІТ", durationMs: 9000, color: "#78ffbd", glyph: "M" },
+  shield: { label: "ЩИТ", durationMs: 6000, color: "#a98bff", glyph: "◆" },
+  absorb_radius: { label: "РАДІУС", durationMs: 7000, color: "#ff83c8", glyph: "◎" }
+});
+
+export function createArenaBooster(id, type, random = Math.random) {
+  const definition = ARENA_BOOSTER_DEFINITIONS[type];
+  if (!definition) throw new Error("Unknown arena booster type: " + type);
+  return {
+    id: String(id),
+    type,
+    x: 100 + random() * (WORLD.width - 200),
+    y: 100 + random() * (WORLD.height - 200),
+    r: 17,
+    spawned_at: Date.now()
+  };
+}
+
+export function applyArenaBooster(player, type, now = Date.now()) {
+  const definition = ARENA_BOOSTER_DEFINITIONS[type];
+  if (!definition || !player || typeof player !== "object") return false;
+  const until = now + definition.durationMs;
+  if (type === "speed") player.speed_boost_until = Math.max(Number(player.speed_boost_until) || 0, until);
+  if (type === "double_mass") player.double_mass_until = Math.max(Number(player.double_mass_until) || 0, until);
+  if (type === "magnet") player.pellet_magnet_until = Math.max(Number(player.pellet_magnet_until) || 0, until);
+  if (type === "shield") player.shield_until = Math.max(Number(player.shield_until) || 0, until);
+  if (type === "absorb_radius") player.absorb_radius_until = Math.max(Number(player.absorb_radius_until) || 0, until);
+  player.last_arena_booster = type;
+  player.last_arena_booster_at = now;
+  return true;
+}
+
 export class GameRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -229,6 +264,7 @@ export class GameRoom {
     this.pellets = null;
     this.pelletsPromise = null;
     this.viruses = null;
+    this.arenaBoosters = null;
     this.bots = undefined;
     this.adminBotsOverride = undefined;
     this.lastBotPersistAt = 0;
@@ -1101,6 +1137,7 @@ export class GameRoom {
       }
     }
 
+    const arenaBoosters = await this.getArenaBoosters(activePlayers, now);
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     for (const player of activePlayers) {
       let gained = 0;
@@ -1108,11 +1145,20 @@ export class GameRoom {
       let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const baseRadius = cellRadius(cell.mass);
-        const radius = baseRadius * (Number(player.pellet_magnet_until) > now ? 1.1 : 1);
+        const magnetActive = Number(player.pellet_magnet_until) > now;
+        const radius = baseRadius * (magnetActive ? 2.1 : 1);
         for (const index of pelletSpatialIndex.query(cell.x, cell.y, radius)) {
           const pellet = pellets[index];
           if (!pellet) continue;
-          if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
+          let distance = Math.hypot(cell.x - pellet.x, cell.y - pellet.y);
+          if (magnetActive && distance > baseRadius + pellet.r && distance <= radius + pellet.r) {
+            const pull = Math.min(1, deltaSeconds * 4.5);
+            pellet.x += (cell.x - pellet.x) * pull;
+            pellet.y += (cell.y - pellet.y) * pull;
+            distance = Math.hypot(cell.x - pellet.x, cell.y - pellet.y);
+            pelletsChanged = true;
+          }
+          if (distance <= baseRadius + pellet.r) {
             pelletSpatialIndex.consume(index);
             const storedPelletMass = Number(pellet.mass);
             const pelletMass = Number.isFinite(storedPelletMass) && storedPelletMass > 0
@@ -1121,8 +1167,10 @@ export class GameRoom {
             const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
               : 1;
-            cell.mass += pelletMass * energyMultiplier;
-            gainedMass += pelletMass * energyMultiplier;
+            const boosterMultiplier = Number(player.double_mass_until) > now ? 2 : 1;
+            const awardedMass = pelletMass * energyMultiplier * boosterMultiplier;
+            cell.mass += awardedMass;
+            gainedMass += awardedMass;
             massChanged = true;
             if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
@@ -1152,7 +1200,7 @@ export class GameRoom {
     const botsForAbsorption = (await this.getBots(activePlayers.length))
       .filter(bot => bot.eliminated !== true);
     const absorptionParticipants = [...activePlayers, ...botsForAbsorption];
-    const pvpEvents = resolvePlayerAbsorption(absorptionParticipants);
+    const pvpEvents = resolvePlayerAbsorption(absorptionParticipants, { ...GAMEPLAY_CONFIG, now });
     for (const bot of botsForAbsorption) {
       if (bot.eliminated === true && !(Number(bot.respawn_at) > now)) bot.respawn_at = now + 2000;
     }
@@ -1251,6 +1299,7 @@ export class GameRoom {
         pvp_events: pvpEvents,
         viruses,
         virus_events: virusEvents,
+        arena_boosters: arenaBoosters,
         arena_event: arenaEvent || null
       });
       this.lastBroadcastAt = now;
@@ -1280,6 +1329,49 @@ export class GameRoom {
     await this.ctx.storage.put("viruses", viruses);
     this.viruses = viruses;
     return this.viruses;
+  }
+
+  async getArenaBoosters(activePlayers = [], now = Date.now()) {
+    if (!Array.isArray(this.arenaBoosters)) {
+      const stored = await this.ctx.storage.get("arena_boosters");
+      this.arenaBoosters = Array.isArray(stored) ? stored : [];
+    }
+    let changed = false;
+    if (!this.arenaBoosters.length) {
+      this.arenaBoosters = Object.keys(ARENA_BOOSTER_DEFINITIONS).map((type, index) =>
+        createArenaBooster("arena-" + type + "-" + now + "-" + index, type));
+      changed = true;
+    }
+    for (let index = 0; index < this.arenaBoosters.length; index++) {
+      let booster = this.arenaBoosters[index];
+      if (Number(booster.collected_at) > 0) {
+        if (now < Number(booster.respawn_at)) continue;
+        booster = createArenaBooster("arena-" + booster.type + "-" + now + "-" + index, booster.type);
+        this.arenaBoosters[index] = booster;
+        changed = true;
+      }
+      for (const player of activePlayers) {
+        if (!player || player.eliminated === true) continue;
+        const hit = ensurePlayerCells(player).some(cell =>
+          Math.hypot(cell.x - booster.x, cell.y - booster.y) <= cellRadius(cell.mass) + booster.r);
+        if (!hit) continue;
+        applyArenaBooster(player, booster.type, now);
+        booster.collected_at = now;
+        booster.respawn_at = now + 10000;
+        this.broadcast({
+          type: "booster_pickup",
+          player_id: String(player.id),
+          booster_type: booster.type,
+          label: ARENA_BOOSTER_DEFINITIONS[booster.type].label,
+          duration_ms: ARENA_BOOSTER_DEFINITIONS[booster.type].durationMs,
+          until: now + ARENA_BOOSTER_DEFINITIONS[booster.type].durationMs
+        });
+        changed = true;
+        break;
+      }
+    }
+    if (changed) await this.ctx.storage.put("arena_boosters", this.arenaBoosters);
+    return this.arenaBoosters.filter(booster => !Number(booster.collected_at));
   }
 
   async getPellets() {
@@ -2032,6 +2124,7 @@ export class GameRoom {
     this.ctx.acceptWebSocket(server);
     const alivePlayerCount = players.filter(player => player.eliminated !== true && Number(player.mass) > 0).length;
     const bots = await this.getBots(alivePlayerCount + (player.eliminated === true ? 0 : 1));
+    const arenaBoosters = await this.getArenaBoosters([], Date.now());
     server.send(JSON.stringify({
       type: "welcome",
       self: player,
@@ -2039,6 +2132,7 @@ export class GameRoom {
       players: [...players, player, ...bots],
       pellets,
       viruses,
+      arena_boosters: arenaBoosters,
       arena_event: arenaEvent || null,
       ...round,
       bot_count: bots.length,

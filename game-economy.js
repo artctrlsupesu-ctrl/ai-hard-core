@@ -45,7 +45,13 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: "skin_solar", name: "Solar", type: "skin",
     description: "Золоте сонячне забарвлення.", price: 600
-  })
+  }),
+  Object.freeze({ id: "trail_comet", name: "Comet Trail", type: "trail", description: "Блакитний слід за клітиною.", price: 280 }),
+  Object.freeze({ id: "trail_nebula", name: "Nebula Trail", type: "trail", description: "Фіолетовий космічний слід.", price: 420 }),
+  Object.freeze({ id: "absorb_pulse", name: "Pulse Absorption", type: "absorb_effect", description: "Короткий бірюзовий імпульс поглинання.", price: 320 }),
+  Object.freeze({ id: "absorb_nova", name: "Nova Absorption", type: "absorb_effect", description: "Золотий спалах під час поглинання.", price: 480 }),
+  Object.freeze({ id: "frame_cyan", name: "Cyan Frame", type: "profile_frame", description: "Блакитна рамка публічного профілю.", price: 350 }),
+  Object.freeze({ id: "frame_gold", name: "Solar Frame", type: "profile_frame", description: "Золота рамка публічного профілю.", price: 550 })
 ]);
 
 export const BOOSTER_PRICE_TOTAL = GAME_SHOP_ITEMS

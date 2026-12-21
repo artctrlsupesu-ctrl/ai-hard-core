@@ -217,6 +217,15 @@ test("all owned boosters can be activated from the live match without leaving th
   assert.match(source, /API_BASE\+'\/game\/activate'/);
 });
 
+test("booster activation waits beyond the server sync throttle and cancels pending sync on exit", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function queueBoosterSync\(\)/);
+  assert.match(source, /setTimeout\(\(\)=>\{boosterSyncTimer=null;if\(roomSocket\?\.readyState===WebSocket\.OPEN\)roomSocket\.send\(JSON\.stringify\(\{type:'sync_boosters'\}\)\);\},1050\)/);
+  assert.match(source, /if\(boosterSyncTimer\)clearTimeout\(boosterSyncTimer\)/);
+  assert.match(source, /queueBoosterSync\(\);await loadEconomy\(\)/);
+  assert.match(source, /clearTimeout\(boosterSyncTimer\);boosterSyncTimer=null/);
+});
+
 test("live round standings rank the top five players and safely mark the current pilot", () => {
   assert.match(html, /id="liveStandings"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

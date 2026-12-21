@@ -129,3 +129,27 @@ test("Telegram Stars prices are integer XTR amounts and apply only to cosmetics"
   ));
   assert.equal(GAME_SHOP_ITEMS.filter(item => item.type === "booster" && item.stars_price !== undefined).length, 0);
 });
+
+
+test("daily quest rollover follows Kyiv midnight across UTC year boundary", () => {
+  assert.equal(getKyivDateKey(new Date("2026-12-31T21:59:59.999Z")), "2026-12-31");
+  assert.equal(getKyivDateKey(new Date("2026-12-31T22:00:00.000Z")), "2027-01-01");
+});
+
+test("daily quest rollover follows Kyiv daylight-saving offset", () => {
+  assert.equal(getKyivDateKey(new Date("2026-03-29T00:59:59.999Z")), "2026-03-29");
+  assert.equal(getKyivDateKey(new Date("2026-03-29T01:00:00.000Z")), "2026-03-29");
+  assert.equal(getKyivDateKey(new Date("2026-10-25T00:59:59.999Z")), "2026-10-25");
+  assert.equal(getKyivDateKey(new Date("2026-10-25T01:00:00.000Z")), "2026-10-25");
+});
+
+test("daily quest progress safely clamps negative and malformed statistics", () => {
+  const progress = getDailyQuestProgress({
+    pellets_collected: -10,
+    mass_gained: "not-a-number",
+    players_eaten: Number.POSITIVE_INFINITY
+  });
+  assert.equal(progress.find(item => item.id === "scavenger").progress, 0);
+  assert.equal(progress.find(item => item.id === "growth").progress, 0);
+  assert.equal(progress.find(item => item.id === "predator").progress, 1);
+});

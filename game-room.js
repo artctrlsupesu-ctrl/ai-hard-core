@@ -1221,6 +1221,8 @@ export class GameRoom {
       }
     }
 
+    const botPelletsChanged = await this.updateBots(now);
+    if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
       while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
@@ -1229,13 +1231,6 @@ export class GameRoom {
     }
     if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
-    await this.updateBots(now);
-    if (pelletsChanged) {
-      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++));
-      await this.ctx.storage.put("pellets", pellets);
-      this.pelletsDirty = false;
-    }
     await this.persistConnectedPlayers(now);
     const bots = await this.getBots(activePlayers.length);
     const statePlayers = this.getPlayers();

@@ -1235,7 +1235,7 @@ export class GameRoom {
     if (virusesChanged) await this.ctx.storage.put("viruses", viruses);
 
     await this.persistConnectedPlayers(now);
-    const bots = await this.getBots(activePlayers.length);
+    const bots = await this.getBots(this.getAlivePlayers().length);
     const statePlayers = this.getPlayers();
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({

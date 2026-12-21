@@ -115,6 +115,54 @@ export async function purchaseInventoryItem(db, userId, item) {
   return { success: true, item_id: item.id };
 }
 
+async function applyClaimedGoldReward(db, claimSql, claimArgs, userId, rewardGold, duplicateMessage) {
+  if (!db || typeof db.batch !== "function" || !userId ||
+      !Number.isSafeInteger(rewardGold) || rewardGold <= 0) {
+    return { success: false, error: "Invalid reward claim." };
+  }
+  const results = await db.batch([
+    db.prepare(claimSql).bind(...claimArgs),
+    db.prepare(`
+      UPDATE VoidPlayerProfiles
+      SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ? AND changes() = 1
+    `).bind(rewardGold, String(userId))
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1) {
+    return { success: false, error: duplicateMessage };
+  }
+  if (Number(results?.[1]?.meta?.changes) !== 1) {
+    throw new Error("Reward claim was recorded without crediting gold.");
+  }
+  return { success: true, reward_gold: rewardGold };
+}
+
+export async function claimQuestGoldReward(db, userId, date, quest) {
+  if (!quest || typeof quest.id !== "string" || !date) {
+    return { success: false, error: "Invalid quest reward claim." };
+  }
+  return applyClaimedGoldReward(
+    db,
+    "INSERT OR IGNORE INTO VoidQuestClaims (user_id, claim_date, quest_id, reward_gold) VALUES (?, ?, ?, ?)",
+    [String(userId), String(date), quest.id, quest.rewardGold],
+    userId,
+    quest.rewardGold,
+    "Quest reward already claimed."
+  );
+}
+
+export async function claimDailyGoldReward(db, userId, date, rewardGold) {
+  if (!date) return { success: false, error: "Invalid daily reward claim." };
+  return applyClaimedGoldReward(
+    db,
+    "INSERT OR IGNORE INTO VoidDailyClaims (user_id, claim_date, reward_gold) VALUES (?, ?, ?)",
+    [String(userId), String(date), rewardGold],
+    userId,
+    rewardGold,
+    "Daily reward already claimed."
+  );
+}
+
 export async function activateInventoryBooster(db, userId, item, now = Date.now()) {
   if (!db || typeof db.batch !== "function" || !userId ||
       !item || typeof item.id !== "string" || item.type !== "booster") {

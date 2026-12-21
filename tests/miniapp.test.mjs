@@ -208,7 +208,7 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 
 
 test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
-  assert.ok(html.includes("Release v1.0.014: compact controls, typography and responsive HUD spacing"));
+  assert.ok(html.includes("Release v1.0.015: Agar-style simple responsive home menu"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
@@ -611,7 +611,7 @@ test("v1.0.015 home menu follows the supplied clean Agar-style layout in landsca
  assert.match(html,/nav\.hidden=!!gameOn\|\|active==='home'/);
 });
 test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
- assert.match(html,/Release v1.0.014: compact controls, typography and responsive HUD spacing/);
+ assert.match(html,/Release v1.0.015: Agar-style simple responsive home menu/);
  assert.match(html,/#globalNav\.bottomnav button\{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px/);
  assert.match(html,/\.gamebuttons\{right:13px;grid-template-columns:repeat\(3,52px\);gap:6px\}/);
  assert.match(html,/\.gamebuttons button\{width:52px;height:52px/);

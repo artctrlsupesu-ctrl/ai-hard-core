@@ -3295,7 +3295,7 @@ async function ensureVoidDailyTables(db) {
       user_id TEXT NOT NULL,
       stat_date TEXT NOT NULL,
       pellets_collected INTEGER NOT NULL DEFAULT 0,
-      mass_gained REAL NOT NULL DEFAULT 0,
+      
       players_eaten INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(user_id, stat_date)
     )
@@ -3473,14 +3473,14 @@ export default {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
           user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, 
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
         await ensureVoidDailyTables(db);
         const date = getKyivDateKey();
         const [stats, claims] = await Promise.all([
-          db.prepare(`SELECT pellets_collected, mass_gained, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first(),
+          db.prepare(`SELECT pellets_collected, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first(),
           db.prepare(`SELECT quest_id FROM VoidQuestClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).all()
         ]);
         const claimedIds = (claims.results || []).map(item => item.quest_id);
@@ -3488,7 +3488,7 @@ export default {
           success: true,
           date,
           quests: getDailyQuestProgress(stats || {}, claimedIds),
-          stats: stats || { pellets_collected: 0, mass_gained: 0, players_eaten: 0 },
+          stats: stats || { pellets_collected: 0, players_eaten: 0 },
           daily_reward_gold: QUEST_CONFIG.dailyRewardGold
         });
       } catch (e) {
@@ -3511,13 +3511,13 @@ export default {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
           user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, 
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
         await ensureVoidDailyTables(db);
         const date = getKyivDateKey();
-        const stats = await db.prepare(`SELECT pellets_collected, mass_gained, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first();
+        const stats = await db.prepare(`SELECT pellets_collected, players_eaten FROM VoidDailyStats WHERE user_id = ? AND stat_date = ?`).bind(userId, date).first();
         const claims = await db.prepare(`SELECT quest_id FROM VoidQuestClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).all();
         const progress = getDailyQuestProgress(stats || {}, (claims.results || []).map(item => item.quest_id));
         const current = progress.find(item => item.id === quest.id);
@@ -3544,7 +3544,7 @@ export default {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
           user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, 
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
@@ -3587,7 +3587,7 @@ export default {
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
             user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
             xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, 
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
@@ -3599,7 +3599,7 @@ export default {
             user_id TEXT PRIMARY KEY, rounds_played INTEGER NOT NULL DEFAULT 0,
             wins INTEGER NOT NULL DEFAULT 0, best_score REAL NOT NULL DEFAULT 0,
             total_absorptions INTEGER NOT NULL DEFAULT 0, total_pellets INTEGER NOT NULL DEFAULT 0,
-            total_mass_gained REAL NOT NULL DEFAULT 0, total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_ total_events_survived INTEGER NOT NULL DEFAULT 0,
             total_hunter_defeats INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidTutorialSessions (
@@ -3638,14 +3638,14 @@ export default {
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
             user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
             xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, 
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
             user_id TEXT PRIMARY KEY, rounds_played INTEGER NOT NULL DEFAULT 0,
             wins INTEGER NOT NULL DEFAULT 0, best_score REAL NOT NULL DEFAULT 0,
             total_absorptions INTEGER NOT NULL DEFAULT 0, total_pellets INTEGER NOT NULL DEFAULT 0,
-            total_mass_gained REAL NOT NULL DEFAULT 0, total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_ total_events_survived INTEGER NOT NULL DEFAULT 0,
             total_hunter_defeats INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
@@ -3699,7 +3699,7 @@ export default {
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
             user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
             xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, 
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
@@ -3844,7 +3844,7 @@ export default {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
+            
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
@@ -3857,7 +3857,7 @@ export default {
             best_score REAL NOT NULL DEFAULT 0,
             total_absorptions INTEGER NOT NULL DEFAULT 0,
             total_pellets INTEGER NOT NULL DEFAULT 0,
-            total_mass_gained REAL NOT NULL DEFAULT 0,
+            total_
             total_events_survived INTEGER NOT NULL DEFAULT 0,
             total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -3944,7 +3944,7 @@ export default {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
+            
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
@@ -3956,7 +3956,7 @@ export default {
             best_score REAL NOT NULL DEFAULT 0,
             total_absorptions INTEGER NOT NULL DEFAULT 0,
             total_pellets INTEGER NOT NULL DEFAULT 0,
-            total_mass_gained REAL NOT NULL DEFAULT 0,
+            total_
             total_events_survived INTEGER NOT NULL DEFAULT 0,
             total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -3978,7 +3978,7 @@ export default {
         )`).run();
         const [profile, roundStats, achievements, equippedFrame] = await Promise.all([
           db.prepare(`
-            SELECT display_name, xp, pellets_collected, mass_gained
+            SELECT display_name, xp, pellets_collected
             FROM VoidPlayerProfiles WHERE user_id = ?
           `).bind(targetUserId).first(),
           db.prepare(`
@@ -4026,7 +4026,7 @@ export default {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
+            
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
@@ -4070,14 +4070,14 @@ export default {
             xp INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
+            
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
         const leaders = await db.prepare(`
           SELECT user_id, display_name, xp, coins, mass_gained
           FROM VoidPlayerProfiles
-          ORDER BY xp DESC, coins DESC, mass_gained DESC, updated_at ASC
+          ORDER BY xp DESC, coins DESC, updated_at ASC
           LIMIT 50
         `).all();
         return json({ success: true, leaders: leaders.results || [] });
@@ -4162,7 +4162,7 @@ export default {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
           user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, 
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
@@ -4173,7 +4173,7 @@ export default {
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
           user_id TEXT PRIMARY KEY, speed_boost_until INTEGER NOT NULL DEFAULT 0,
-          next_round_mass INTEGER NOT NULL DEFAULT 0,
+          
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosterEffects (
@@ -4228,7 +4228,7 @@ export default {
         const [profile, inventory, activeBoosters, boosterEffects] = await Promise.all([
           db.prepare(`SELECT display_name, xp, coins, pellets_collected FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
-          db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT speed_boost_until FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first()
         ]);
         return json({
@@ -4309,7 +4309,7 @@ export default {
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
           user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
-          pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0, 
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (

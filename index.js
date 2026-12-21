@@ -3577,6 +3577,58 @@ export default {
     }
 
 
+    if (path === "/game/tutorial/claim" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.batch([
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY, rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0, best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0, total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_mass_gained REAL NOT NULL DEFAULT 0, total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+            user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id)
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidTutorialClaims (
+            user_id TEXT PRIMARY KEY, claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`)
+        ]);
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        const stats = await db.prepare(`SELECT rounds_played FROM VoidPlayerRoundStats WHERE user_id = ?`).bind(userId).first();
+        if (Number(stats?.rounds_played || 0) < 1) return error("Complete one full round before claiming the training reward.", 409);
+        await db.batch([
+          db.prepare(`INSERT OR IGNORE INTO VoidTutorialClaims (user_id) VALUES (?)`).bind(userId),
+          db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins + 500, xp = xp + 100, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND changes() = 1`).bind(userId),
+          db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity, equipped) SELECT ?, 'boost_5m', 'booster', 1, 0 WHERE changes() = 1 ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = quantity + 1`).bind(userId)
+        ]);
+        const [claim, profile] = await Promise.all([
+          db.prepare(`SELECT claimed_at FROM VoidTutorialClaims WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT display_name, xp, coins FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first()
+        ]);
+        const isClaimed = !!claim;
+        return json({ success: true, claimed: isClaimed, reward: { gold: 500, xp: 100, booster: "boost_5m" }, profile: withGoldAlias(profile) });
+      } catch (e) {
+        console.error("Tutorial reward claim failed:", e);
+        return error("Could not claim tutorial reward.", 500);
+      }
+    }
+
     if (path === "/game/clans" && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

@@ -41,7 +41,13 @@ export async function ensureClanSchema(db) {
       claimed_by TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS idx_void_clan_messages ON VoidClanMessages(clan_id, created_at DESC)`)
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_void_clan_messages ON VoidClanMessages(clan_id, created_at DESC)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanInventory (
+      clan_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(clan_id, item_id)
+    )`)
   ]);
 }
 
@@ -66,7 +72,7 @@ export async function getClanState(db, userId) {
     `).all();
     return { clan: null, members: [], messages: [], public_clans: publicClans.results || [] };
   }
-  const [members, messages] = await Promise.all([
+  const [members, messages, sharedInventory] = await Promise.all([
     db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
       WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
@@ -176,6 +182,48 @@ export async function requestClanBooster(db, userId, displayName, itemId, quanti
   return Number(result?.meta?.changes) === 1
     ? { success: true, request_id: id }
     : { success: false, error: "Спочатку вступи до клану." };
+}
+
+
+export async function purchaseFromClanTreasury(db, userId, item) {
+  if (!item || !/^[a-z0-9_]{2,48}$/.test(String(item.id || "")) ||
+      !["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(item.type) ||
+      !Number.isSafeInteger(Number(item.price)) || Number(item.price) <= 0) {
+    return { success: false, error: "Цей предмет не можна придбати за кланові кошти." };
+  }
+  const id = await getPlayerClan(db, userId);
+  if (!id) return { success: false, error: "Спочатку вступи до клану." };
+  const results = await db.batch([
+    db.prepare(`UPDATE VoidClans SET treasury = treasury - ?
+      WHERE clan_id = ? AND treasury >= ?`).bind(Number(item.price), id.clan_id, Number(item.price)),
+    db.prepare(`INSERT INTO VoidClanInventory (clan_id, item_id, item_type, quantity)
+      SELECT ?, ?, ?, 1 WHERE changes() = 1
+      ON CONFLICT(clan_id, item_id) DO UPDATE
+      SET quantity = VoidClanInventory.quantity + 1, updated_at = CURRENT_TIMESTAMP`)
+      .bind(id.clan_id, item.id, item.type)
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "У клановій казні недостатньо кредитів." };
+  if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("Clan treasury was debited without granting the item.");
+  return { success: true, item_id: item.id, remaining_treasury: id.treasury - Number(item.price) };
+}
+
+export async function claimFromClanTreasury(db, userId, itemId) {
+  if (!/^[a-z0-9_]{2,48}$/.test(String(itemId || ""))) return { success: false, error: "Некоректний предмет." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  const results = await db.batch([
+    db.prepare(`UPDATE VoidClanInventory SET quantity = quantity - 1, updated_at = CURRENT_TIMESTAMP
+      WHERE clan_id = ? AND item_id = ? AND quantity >= 1`).bind(clan.clan_id, itemId),
+    db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+      SELECT ?, item_id, item_type, 1 FROM VoidClanInventory
+      WHERE clan_id = ? AND item_id = ? AND changes() = 1
+      ON CONFLICT(user_id, item_id) DO UPDATE
+      SET quantity = VoidInventory.quantity + 1`).bind(String(userId), clan.clan_id, itemId),
+    db.prepare(`DELETE FROM VoidClanInventory WHERE clan_id = ? AND item_id = ? AND quantity <= 0`).bind(clan.clan_id, itemId)
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "Цього предмета немає у спільному сховищі." };
+  if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("Clan inventory item was removed without being granted.");
+  return { success: true, item_id: itemId };
 }
 
 export async function claimClanBooster(db, userId, messageId) {

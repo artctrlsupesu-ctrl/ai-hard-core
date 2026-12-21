@@ -361,8 +361,8 @@ export class GameRoom {
           )
         `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
       ]);
-      if (Number(results?.[0]?.meta?.changes) !== 1 ||
-          Number(results?.[1]?.meta?.changes) !== 1 ||
+      if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
+      if (Number(results?.[1]?.meta?.changes) !== 1 ||
           Number(results?.[3]?.meta?.changes) !== 1 ||
           Number(results?.[5]?.meta?.changes) !== 1) return null;
       const [profile, stats] = await Promise.all([
@@ -383,6 +383,35 @@ export class GameRoom {
     }
   }
 
+  async retryPendingRoundRewards(now = Date.now()) {
+    const pending = await this.ctx.storage.get("pending_round_rewards");
+    if (!Array.isArray(pending) || !pending.length) return 0;
+    const remaining = [];
+    let completed = 0;
+    for (const entry of pending) {
+      if (!entry?.participant?.id || !entry.round_id) continue;
+      if (Number(entry.next_attempt_at) > now) {
+        remaining.push(entry);
+        continue;
+      }
+      const result = await this.recordRoundReward(
+        entry.participant,
+        entry.round_id,
+        entry.is_winner === true,
+        now
+      );
+      if (result) {
+        completed++;
+        continue;
+      }
+      const attempts = Math.min(10, (Number(entry.attempts) || 0) + 1);
+      const delay = Math.min(300_000, 15_000 * (2 ** Math.min(4, attempts - 1)));
+      remaining.push({ ...entry, attempts, next_attempt_at: now + delay });
+    }
+    await this.ctx.storage.put("pending_round_rewards", remaining);
+    return completed;
+  }
+
   async finalizeRound(roundStartedAt, now = Date.now()) {
     if (!Number.isFinite(roundStartedAt)) return [];
     await this.loadRoundParticipants(roundStartedAt);
@@ -394,8 +423,20 @@ export class GameRoom {
     }
     const ranked = rankRoundParticipants([...this.roundParticipants.values()]);
     const roundId = String(this.roomName || "room") + ":" + String(roundStartedAt);
+    const pending = await this.ctx.storage.get("pending_round_rewards");
+    const queue = new Map((Array.isArray(pending) ? pending : []).map(entry => [
+      String(entry.round_id) + ":" + String(entry.participant?.id || ""),
+      entry
+    ]));
     for (const participant of ranked) {
-      const result = await this.recordRoundReward(participant, roundId, participant.is_winner, now);
+      const key = roundId + ":" + participant.id;
+      if (!queue.has(key)) queue.set(key, {
+        round_id: roundId,
+        participant,
+        is_winner: participant.is_winner === true,
+        attempts: 0,
+        next_attempt_at: now
+      });
       const socket = this.ctx.getWebSockets().find(candidate => {
         try { return String(candidate.deserializeAttachment()?.id) === participant.id; }
         catch { return false; }
@@ -415,12 +456,15 @@ export class GameRoom {
               events_survived: participant.events_survived,
               hunter_defeats: participant.hunter_defeats
             },
-            reward: result?.reward || null,
-            profile: result?.profile || null
+            reward: null,
+            profile: null,
+            reward_pending: true
           }));
         } catch {}
       }
     }
+    await this.ctx.storage.put("pending_round_rewards", [...queue.values()]);
+    await this.retryPendingRoundRewards(now);
     await this.ctx.storage.put("round_participants", []);
     this.roundParticipants.clear();
     return ranked;
@@ -629,6 +673,7 @@ export class GameRoom {
       this.stopSimulationLoop();
       return;
     }
+    await this.retryPendingRoundRewards(now);
 
     const roundStartedAt = await this.ctx.storage.get("round_started_at");
     this.roundStartedAt = Number.isFinite(roundStartedAt) ? roundStartedAt : null;

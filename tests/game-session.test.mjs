@@ -27,7 +27,8 @@ test("player snapshots preserve cells and remove stale movement impulses", () =>
 
 test("recovery is allowed only inside the same round and sixty-second window", () => {
   const snapshot = createRecoverablePlayerState({
-    id: "pilot-2", x: 10, y: 20, mass: 10, cells: []
+    id: "pilot-2", x: 10, y: 20, mass: 10,
+    cells: [{ id: "pilot-2:0", x: 10, y: 20, mass: 10 }]
   }, 5000, 10000);
   assert.equal(PLAYER_RECOVERY_TTL_MS, 60000);
   assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000), true);
@@ -44,7 +45,8 @@ test("invalid or expired snapshots cannot restore player identity or state", () 
 
 test("recovery snapshots must belong to the Telegram identity requesting the restore", () => {
   const snapshot = createRecoverablePlayerState({
-    id: "owner-123", x: 10, y: 20, mass: 10, cells: []
+    id: "owner-123", x: 10, y: 20, mass: 10,
+    cells: [{ id: "owner-123:0", x: 10, y: 20, mass: 10 }]
   }, 5000, 10000);
   assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "owner-123"), true);
   assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "attacker-456"), false);
@@ -141,4 +143,49 @@ test("expired ticket replay records are pruned before a new ticket is consumed",
     { id: "live-ticket", expires_at: 11000 },
     { id: nextId, expires_at: 12000 }
   ]);
+});
+
+
+test("recovery snapshots require cell mass to match the player total", () => {
+  const snapshot = createRecoverablePlayerState({
+    id: "pilot-mass-integrity",
+    x: 100,
+    y: 200,
+    mass: 30,
+    cells: [
+      { id: "cell-a", x: 100, y: 200, mass: 10 },
+      { id: "cell-b", x: 120, y: 220, mass: 20 }
+    ]
+  }, 12000, 13000);
+
+  assert.equal(isRecoverablePlayerState(snapshot, 12000, 14000), true);
+  assert.equal(isRecoverablePlayerState({
+    ...snapshot,
+    mass: 31
+  }, 12000, 14000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...snapshot,
+    cells: []
+  }, 12000, 14000), false);
+});
+
+test("empty recovery snapshots are valid only for eliminated players with zero mass", () => {
+  const eliminated = createRecoverablePlayerState({
+    id: "pilot-eliminated",
+    x: 100,
+    y: 200,
+    mass: 0,
+    cells: [],
+    eliminated: true
+  }, 15000, 16000);
+
+  assert.equal(isRecoverablePlayerState(eliminated, 15000, 17000), true);
+  assert.equal(isRecoverablePlayerState({
+    ...eliminated,
+    eliminated: false
+  }, 15000, 17000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...eliminated,
+    mass: 1
+  }, 15000, 17000), false);
 });

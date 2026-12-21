@@ -5,7 +5,7 @@ export const ECONOMY_CONFIG = Object.freeze({
     Object.freeze({ id: "alloy", name: "Сплав", startingAmount: 5 }),
     Object.freeze({ id: "energy", name: "Енергія", startingAmount: 5 })
   ]),
-  boosterPriceAnchor: 1000
+  boosterPriceAnchor: 1680
 });
 
 export const GAME_SHOP_ITEMS = Object.freeze([
@@ -35,6 +35,16 @@ export const GAME_SHOP_ITEMS = Object.freeze([
     effect: "next_round_mass", amount: 3
   }),
   Object.freeze({
+    id: "warp_drive", name: "Варп-прискорювач", type: "booster",
+    description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 300,
+    effect: "speed_boost", durationMs: 20000
+  }),
+  Object.freeze({
+    id: "singularity_magnet", name: "Магніт сингулярності", type: "booster",
+    description: "Радіус збору частинок +10% на 25 секунд.", price: 380,
+    effect: "pellet_magnet", durationMs: 25000
+  }),
+  Object.freeze({
     id: "skin_azure", name: "Azure", type: "skin",
     description: "Космічний блакитний корпус.", price: 250
   }),
@@ -59,7 +69,9 @@ export const GAME_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "craft_mass_kit", item_id: "mass_kit", name: "Набір маси", cost: Object.freeze({ biomass: 4, alloy: 1, energy: 2 }) }),
   Object.freeze({ id: "craft_pellet_magnet", item_id: "pellet_magnet", name: "Магніт біомаси", cost: Object.freeze({ biomass: 3, alloy: 1, energy: 2 }) }),
   Object.freeze({ id: "craft_eject_efficiency", item_id: "eject_efficiency", name: "Ефективний викид", cost: Object.freeze({ biomass: 1, alloy: 3, energy: 2 }) }),
-  Object.freeze({ id: "craft_respawn_reserve", item_id: "respawn_reserve", name: "Резерв відродження", cost: Object.freeze({ biomass: 2, alloy: 2, energy: 2 }) })
+  Object.freeze({ id: "craft_respawn_reserve", item_id: "respawn_reserve", name: "Резерв відродження", cost: Object.freeze({ biomass: 2, alloy: 2, energy: 2 }) }),
+  Object.freeze({ id: "craft_warp_drive", item_id: "warp_drive", name: "Варп-прискорювач", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) }),
+  Object.freeze({ id: "craft_singularity_magnet", item_id: "singularity_magnet", name: "Магніт сингулярності", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) })
 ]);
 
 export function calculateRoundResourceReward(participant = {}, isWinner = false) {

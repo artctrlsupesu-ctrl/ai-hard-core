@@ -149,21 +149,39 @@ test("VOID economy UI exposes gold, common resources, price anchor and live boos
 });
 
 
-test("VOID has twelve functional global navigation sections", () => {
+test("VOID groups twelve functional sections into five primary tabs and a secondary navigation drawer", () => {
   const navStart = html.indexOf('<nav id="globalNav"');
   const navEnd = html.indexOf('</nav>', navStart);
   const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
-  assert.equal((nav.match(/data-go=/g) || []).length, 12);
+  const moreStart = html.indexOf('<div id="navMorePanel"');
+  const moreEnd = html.indexOf('</div>', html.indexOf('class="nav-more-grid"', moreStart));
+  const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd + 6) : "";
+  assert.equal((nav.match(/data-go=/g) || []).length, 5);
+  assert.equal((more.match(/data-go=/g) || []).length, 7);
   for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","clans","profile","economy","settings"]) {
-    assert.match(nav, new RegExp('data-go="' + id + '"'));
+    assert.match(html, new RegExp('data-go="' + id + '"'));
     assert.match(html, new RegExp('id="' + id + '"'));
   }
+  assert.match(html, /id="navMoreToggle"/);
+  assert.match(html, /id="navMoreClose"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function updateGlobalNav/);
+  assert.match(source, /navMorePanel/);
   assert.match(source, /async function loadQuests/);
   assert.match(source, /async function loadDailyReward/);
   assert.match(source, /async function claimQuest/);
   assert.match(source, /async function claimDailyReward/);
+});
+
+test("each Asterion interface theme has its own typography and navigation treatment", () => {
+  for (const theme of ["cosmos","imperium","neon","ocean","minimal"]) {
+    assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
+  }
+  assert.match(html, /Georgia/);
+  assert.match(html, /Courier New/);
+  assert.match(html, /Trebuchet MS/);
+  assert.match(html, /themeDescriptions/);
+  assert.match(html, /prefers-reduced-motion/);
 });
 
 

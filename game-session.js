@@ -96,6 +96,7 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     round_players_eaten: Number(player.round_players_eaten) || 0,
     round_mass_gained: Number(player.round_mass_gained) || 0,
     round_peak_mass: Number(player.round_peak_mass) || Number(player.mass) || 0,
+    round_joined_at: Number(player.round_joined_at) || savedAt,
     life_started_at: Number(player.life_started_at) || savedAt,
     life_peak_mass: Number(player.life_peak_mass) || Number(player.mass) || 0,
     death_summary: player.death_summary && typeof player.death_summary === "object" ? player.death_summary : null,

@@ -384,7 +384,9 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
   assert.match(html, /tg\.openInvoice\(data\.invoice_url/);
   assert.match(html, /game\/stars\/restore/);
   assert.match(html, /id="restoreStarsPurchases"/);
-  assert.match(html, /data-stars=/);
+  assert.match(html, /data-stars-offer=/);
+  assert.match(html, /ПОПОВНЕННЯ ЗОЛОТА/);
+  assert.match(html, /КУПИТИ ЗА ЗОЛОТО/);
 });
 
 test("Asterion changes arena backdrop by room and active event theme", () => {

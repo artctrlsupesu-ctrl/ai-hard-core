@@ -24,10 +24,10 @@ test("new player economy starts with 3000 gold and no more than five common reso
   ));
 });
 
-test("the seven booster prices total exactly 1680 gold", () => {
+test("the ten booster prices total exactly 2540 gold", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
-  assert.equal(boosters.length, 7);
-  assert.equal(BOOSTER_PRICE_TOTAL, 1680);
+  assert.equal(boosters.length, 10);
+  assert.equal(BOOSTER_PRICE_TOTAL, 2540);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 
@@ -40,6 +40,12 @@ test("booster effects remain bounded and time-limited", () => {
   assert.equal(byId.respawn_reserve.amount, 3);
   assert.equal(byId.warp_drive.durationMs, 20000);
   assert.equal(byId.singularity_magnet.durationMs, 25000);
+  assert.equal(byId.double_mass.durationMs, 8000);
+  assert.equal(byId.shield_pulse.durationMs, 6000);
+  assert.equal(byId.absorb_lens.durationMs, 7000);
+  assert.equal(byId.double_mass.effect, "double_mass");
+  assert.equal(byId.shield_pulse.effect, "shield");
+  assert.equal(byId.absorb_lens.effect, "absorb_radius");
 });
 
 test("new player profile receives starting gold and five units of each configured resource exactly once", async () => {

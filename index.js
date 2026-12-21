@@ -1,4 +1,4 @@
-import { createGameTicket } from "./game-room.js";
+import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
@@ -3218,7 +3218,7 @@ export default {
       const body = await readBody(request);
       const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
       const deviceKey = typeof body?.device_key === "string" ? body.device_key.toLowerCase() : "";
-      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      if (!isAllowedGameRoom(room)) return error("Unknown game room.", 404);
       if (!/^[a-f0-9]{64}$/.test(deviceKey)) return error("Invalid guest device key.", 400);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
@@ -3240,7 +3240,7 @@ export default {
     if (path === "/game/room-ticket" && method === "POST") {
       const body = await readBody(request);
       const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
-      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      if (!isAllowedGameRoom(room)) return error("Unknown game room.", 404);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
@@ -3263,7 +3263,7 @@ export default {
       }
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const room = url.searchParams.get("room") || "";
-      if (!/^[a-z0-9-]{1,32}$/.test(room)) return error("Invalid room name.", 400);
+      if (!isAllowedGameRoom(room)) return error("Unknown game room.", 404);
       const id = env.GAME_ROOMS.idFromName(room);
       const stub = env.GAME_ROOMS.get(id);
       return stub.fetch(request);

@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
@@ -2861,7 +2861,7 @@ async function handleTelegramWebhook(request, env) {
   if (update.pre_checkout_query) {
     const query = update.pre_checkout_query;
     const signed = await verifyStarsInvoicePayload(query.invoice_payload, env.CORE_ACCESS_KEY);
-    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
+    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
     const valid = !!item && String(query.from?.id) === signed.user_id &&
       query.currency === "XTR" && Number(query.total_amount) === Number(item.stars_price);
     const answer = await telegramApi(env, "answerPreCheckoutQuery", {
@@ -2877,7 +2877,7 @@ async function handleTelegramWebhook(request, env) {
   if (message?.successful_payment) {
     const payment = message.successful_payment;
     const signed = await verifyStarsInvoicePayload(payment.invoice_payload, env.CORE_ACCESS_KEY, Date.now(), true);
-    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
+    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
     if (!item || String(message.from?.id) !== signed.user_id ||
         payment.currency !== "XTR" || Number(payment.total_amount) !== Number(item.stars_price) ||
         typeof payment.telegram_payment_charge_id !== "string" || !payment.telegram_payment_charge_id) {
@@ -3476,10 +3476,6 @@ export default {
           pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
-        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
-        )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
         await ensureVoidDailyTables(db);
         const date = getKyivDateKey();
@@ -3518,10 +3514,6 @@ export default {
           pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
-        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
-        )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
         await ensureVoidDailyTables(db);
         const date = getKyivDateKey();
@@ -3532,7 +3524,7 @@ export default {
         if (!current?.claimable) return error(current?.claimed ? "Quest reward already claimed." : "Quest is not complete yet.", 409);
         const claim = await claimQuestGoldReward(db, userId, date, quest);
         if (!claim.success) return error(claim.error, 409);
-        const profile = await db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first();
+        const profile = await db.prepare(`SELECT display_name, xp, coins, pellets_collected FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first();
         return json({ success: true, quest_id: quest.id, reward_gold: quest.rewardGold, profile: withGoldAlias(profile) });
       } catch (e) {
         console.error("Daily quest claim failed:", e);
@@ -3555,10 +3547,6 @@ export default {
           pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
-        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
-        )`).run();
         await ensureNewPlayerEconomy(db, userId, displayName);
         await ensureVoidDailyTables(db);
         const date = getKyivDateKey();
@@ -3570,7 +3558,7 @@ export default {
         }
         const [claim, profile] = await Promise.all([
           db.prepare(`SELECT claim_date FROM VoidDailyClaims WHERE user_id = ? AND claim_date = ?`).bind(userId, date).first(),
-          db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first()
+          db.prepare(`SELECT display_name, xp, coins, pellets_collected FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first()
         ]);
         return json({
           success: true,
@@ -3713,10 +3701,6 @@ export default {
             xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
             pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          )`),
-          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-            user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
           )`),
           db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
             user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
@@ -3898,15 +3882,11 @@ export default {
         const userId = String(auth.user.id);
         const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot";
         await ensureNewPlayerEconomy(db, userId, displayName);
-        const [profile, resources, loadedRoundStats] = await Promise.all([
+        const [profile, loadedRoundStats] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, coins, pellets_collected, mass_gained
             FROM VoidPlayerProfiles WHERE user_id = ?
           `).bind(userId).first(),
-          db.prepare(`
-            SELECT resource_key, quantity FROM VoidPlayerResources
-            WHERE user_id = ? ORDER BY resource_key
-          `).bind(userId).all(),
           db.prepare(`
             SELECT rounds_played, wins, best_score, total_absorptions, total_pellets,
                    total_mass_gained, total_events_survived, total_hunter_defeats
@@ -3922,7 +3902,7 @@ export default {
           { id: "first_steps", name: "Перші кроки", description: "Збери 10 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 10 },
           { id: "collector", name: "Збирач", description: "Збери 100 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 100 },
           { id: "cosmic_collector", name: "Космічний колекціонер", description: "Збери 500 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 500 },
-          { id: "growth_master", name: "Майстер зростання", description: "Набери 100 одиниць маси.", progress: Number(profile?.mass_gained) || 0, target: 100 },
+          { id: "record_mass", name: "Рекордсмен", description: "Встанови рекорд маси 100 за один раунд.", progress: Number(roundStats.best_score) || 0, target: 100 },
           { id: "sector_veteran", name: "Ветеран сектору", description: "Здобудь 1000 досвіду.", progress: Number(profile?.xp) || 0, target: 1000 },
           { id: "first_victory", name: "Перша перемога", description: "Переможи в одному раунді.", progress: Number(roundStats.wins) || 0, target: 1 },
           { id: "predator", name: "Мисливець на пілотів", description: "Поглинь 10 суперників.", progress: Number(roundStats.total_absorptions) || 0, target: 10 },
@@ -3949,8 +3929,6 @@ export default {
         return json({
           success: true,
           profile: { ...withGoldAlias(profile), round_stats: roundStats, achievements },
-          resources: resources.results || [],
-          starting_resources: ECONOMY_CONFIG.commonResources
         });
       } catch (e) {
         console.error("Game profile error:", e);
@@ -4122,7 +4100,7 @@ export default {
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
       const item = GAME_SHOP_ITEMS.find(entry => entry.id === body?.item_id &&
-        ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) &&
+        ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) &&
         Number.isSafeInteger(Number(entry.stars_price)) && Number(entry.stars_price) > 0);
       if (!item) return error("This item is not available for Telegram Stars.", 400);
       if (!getTelegramBotToken(env) || !env.CORE_ACCESS_KEY) return error("Telegram Stars payments are not configured.", 503);
@@ -4180,7 +4158,7 @@ export default {
       }
     }
 
-    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate" || path === "/game/craft") && method === "POST") {
+    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
@@ -4200,12 +4178,6 @@ export default {
           quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(user_id, item_id)
-        )`).run();
-        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL, resource_key TEXT NOT NULL,
-          quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY(user_id, resource_key)
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerBoosters (
           user_id TEXT PRIMARY KEY, speed_boost_until INTEGER NOT NULL DEFAULT 0,
@@ -4236,13 +4208,6 @@ export default {
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
 
-        if (path === "/game/craft") {
-          const recipe = GAME_CRAFT_RECIPES.find(item => item.id === body.item_id);
-          if (!recipe) return error("Unknown crafting recipe.", 404);
-          const result = await craftInventoryItem(db, userId, recipe, "booster");
-          if (!result.success) return error(result.error, 409);
-        }
-
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
           if (!item) return error("Unknown shop item.", 404);
@@ -4268,10 +4233,9 @@ export default {
           ]);
         }
 
-        const [profile, inventory, resources, activeBoosters, boosterEffects] = await Promise.all([
-          db.prepare(`SELECT display_name, xp, coins, pellets_collected, mass_gained FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
+        const [profile, inventory, activeBoosters, boosterEffects] = await Promise.all([
+          db.prepare(`SELECT display_name, xp, coins, pellets_collected FROM VoidPlayerProfiles WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
-          db.prepare(`SELECT resource_key, quantity FROM VoidPlayerResources WHERE user_id = ? ORDER BY resource_key`).bind(userId).all(),
           db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first()
         ]);
@@ -4279,9 +4243,7 @@ export default {
           success: true,
           profile: withGoldAlias(profile),
           inventory: inventory.results || [],
-          resources: resources.results || [],
           shop: GAME_SHOP_ITEMS,
-          crafting: GAME_CRAFT_RECIPES,
           price_anchor: ECONOMY_CONFIG.boosterPriceAnchor,
           active_boosters: {
             ...(activeBoosters || { speed_boost_until: 0, next_round_mass: 0 }),
@@ -4357,10 +4319,6 @@ export default {
           xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
           pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )`).run();
-        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL, resource_key TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, resource_key)
         )`).run();
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
           user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,

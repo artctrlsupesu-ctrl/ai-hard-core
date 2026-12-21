@@ -162,8 +162,8 @@ test("daily quest progress safely clamps negative and malformed statistics", () 
 
 
 test("craft recipes are unique, affordable resource-only booster recipes", () => {
-  assert.equal(GAME_CRAFT_RECIPES.length, 5);
-  assert.equal(new Set(GAME_CRAFT_RECIPES.map(recipe => recipe.id)).size, 5);
+  assert.equal(GAME_CRAFT_RECIPES.length, 7);
+  assert.equal(new Set(GAME_CRAFT_RECIPES.map(recipe => recipe.id)).size, 7);
   assert.ok(GAME_CRAFT_RECIPES.every(recipe =>
     recipe.item_id && Object.keys(recipe.cost).length === 3 &&
     Object.values(recipe.cost).every(amount => Number.isSafeInteger(amount) && amount > 0)

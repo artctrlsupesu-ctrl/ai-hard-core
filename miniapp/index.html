@@ -414,13 +414,14 @@ const SECTOR_THEMES=[
 {name:'VERDANT',base:'#041713',deep:'#0b302b',glow:'rgba(38,190,145,.2)',haze:'rgba(91,177,117,.13)',grid:'rgba(105,239,185,.14)',star:'#d5ffe9'},
 {name:'EMBER',base:'#1b0b12',deep:'#35151c',glow:'rgba(229,91,64,.2)',haze:'rgba(230,157,67,.12)',grid:'rgba(255,166,117,.14)',star:'#ffe1c8'}
 ];
-function getSectorTheme(){const x=Number(player?.x)||world.w/2,y=Number(player?.y)||world.h/2;const column=x>=world.w/2?1:0,row=y>=world.h/2?1:0;return SECTOR_THEMES[row*2+column]||SECTOR_THEMES[0];}
+function getSectorTheme(){const x=Number.isFinite(player?.x)?player.x:world.w/2,y=Number.isFinite(player?.y)?player.y:world.h/2;const column=x>=world.w/2?1:0,row=y>=world.h/2?1:0;return SECTOR_THEMES[row*2+column]||SECTOR_THEMES[0];}
+const BACKDROP_STARS=Array.from({length:52},(_,i)=>({x:i*97.13+Math.sin(i*12.7)*31,y:i*53.71+Math.cos(i*7.3)*23,radius:.45+(i%4)*.22,alpha:.28+(i%5)*.11}));
 function drawThematicBackdrop(w,h,theme){
  const background=ctx.createLinearGradient(0,0,w,h);background.addColorStop(0,theme.base);background.addColorStop(1,theme.deep);ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
  const glow=ctx.createRadialGradient(w*.24,h*.28,0,w*.24,h*.28,Math.max(w,h)*.72);glow.addColorStop(0,theme.glow);glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
  const haze=ctx.createRadialGradient(w*.82,h*.76,0,w*.82,h*.76,Math.max(w,h)*.62);haze.addColorStop(0,theme.haze);haze.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
  const driftX=((cam.x*.035)%w+w)%w,driftY=((cam.y*.035)%h+h)%h;ctx.save();
- for(let i=0;i<52;i++){const x=((i*97.13+Math.sin(i*12.7)*31-driftX)%(w+8)+(w+8))%(w+8),y=((i*53.71+Math.cos(i*7.3)*23-driftY)%(h+8)+(h+8))%(h+8),radius=.45+(i%4)*.22;ctx.globalAlpha=.28+(i%5)*.11;ctx.fillStyle=theme.star;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
+ for(const star of BACKDROP_STARS){const x=((star.x-driftX)%(w+8)+(w+8))%(w+8),y=((star.y-driftY)%(h+8)+(h+8))%(h+8);ctx.globalAlpha=star.alpha;ctx.fillStyle=theme.star;ctx.beginPath();ctx.arc(x,y,star.radius,0,Math.PI*2);ctx.fill();}
  ctx.restore();ctx.globalAlpha=1;
 }
 function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const sectorTheme=getSectorTheme();drawThematicBackdrop(w,h,sectorTheme);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);

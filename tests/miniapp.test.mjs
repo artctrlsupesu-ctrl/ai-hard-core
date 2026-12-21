@@ -259,3 +259,12 @@ test("Asterion renders cosmetic trails, absorption bursts and allowlisted profil
   assert.match(html, /\['skin','trail','absorb_effect','profile_frame'\]\.includes\(item\.item_type\)/);
   assert.match(html, /graphicsQuality.*value==='low'/);
 });
+
+
+test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars restoration", () => {
+  assert.match(html, /game\/stars\/invoice/);
+  assert.match(html, /tg\.openInvoice\(data\.invoice_url/);
+  assert.match(html, /game\/stars\/restore/);
+  assert.match(html, /id="restoreStarsPurchases"/);
+  assert.match(html, /data-stars=/);
+});

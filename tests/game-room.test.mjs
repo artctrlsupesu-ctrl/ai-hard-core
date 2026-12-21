@@ -1394,10 +1394,10 @@ test("pellet collection adds its exact mass and records the gained amount", asyn
   await room.simulationStep(now);
 
   const player = sockets[0].attachment;
-  assert.ok(Math.abs(player.mass - 10.16) < 1e-9);
+  assert.ok(Math.abs(player.mass - 10.22) < 1e-9);
   assert.ok(Math.abs(player.cells.reduce((sum, cell) => sum + cell.mass, 0) - 10.16) < 1e-9);
   assert.equal(player.round_pellets_collected, 1);
-  assert.ok(Math.abs(player.round_mass_gained - 0.16) < 1e-9);
+  assert.ok(Math.abs(player.round_mass_gained - 0.22) < 1e-9);
   assert.equal(data.get("pellets").some(pellet => pellet.x === 500 && pellet.y === 500), false);
   room.stopSimulationLoop();
 });

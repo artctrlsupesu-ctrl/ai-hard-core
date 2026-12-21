@@ -291,9 +291,11 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
           if (sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")) {
             return { meta: { changes: claimChanges.shift() ?? 0 } };
           }
-          if (sql.includes("changes() = 1")) {
+          if (sql.includes("UPDATE VoidPlayerProfiles") ||
+              sql.includes("INSERT OR IGNORE INTO VoidDailyRoundStats") ||
+              sql.includes("UPDATE VoidDailyRoundStats")) {
             const changes = previousChanges === 1 ? 1 : 0;
-            if (changes === 1) profileUpdateCount++;
+            if (sql.includes("UPDATE VoidPlayerProfiles") && changes === 1) profileUpdateCount++;
             return { meta: { changes } };
           }
           return { meta: { changes: 1 } };

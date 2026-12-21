@@ -167,13 +167,15 @@ test("VOID renders server-provided virus hazards in the game and minimap", () =>
 });
 
 
-test("VOID economy UI exposes gold, common resources, price anchor and live booster sync", () => {
-  assert.match(html, /id="inventoryResources"/);
+test("ASTERION economy UI exposes only gold and Telegram Stars", () => {
+  assert.match(html, /ДВІ ВАЛЮТИ ASTERION/);
+  assert.match(html, /Telegram Stars/);
   assert.match(html, /id="priceAnchor"/);
+  assert.doesNotMatch(html, /inventoryResources|craftingList|Біомаса|Сплав|ВИРОБНИЦТВО БУСТЕРІВ/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /d\.profile\?\.gold\?\?d\.profile\?\.coins/);
-  assert.match(source, /d\.price_anchor/);
-  assert.match(source, /type:'sync_boosters'/);
+  assert.match(source, /data-stars/);
+  assert.match(source, /type:\x27sync_boosters\x27/);
 });
 
 
@@ -632,19 +634,13 @@ test("v1.1.0 displays the current release instead of the stale v1.0.012 HUD labe
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("v1.1.0 exposes ten purchasable boosters, duration labels and resource crafting",()=>{
+test("v1.1.0 booster shop uses only gold and Telegram Stars, with no crafting resources",()=>{
  assert.match(html,/Release v1\.1\.0: complete booster shop, crafting and persistent active effects/);
-
- assert.match(html,/id="craftingList"/);
- assert.match(html,/data-craft/);
- assert.match(html,/БОЙОВІ БУСТЕРИ/);
- assert.match(html,/КОСМЕТИКА/);
- assert.match(html,/resourceBalances/);
- assert.match(html,/ТРИВАЛІСТЬ/);
- assert.match(html,/double_mass_until/);
- assert.match(html,/shield_until/);
- assert.match(html,/absorb_radius_until/);
- assert.match(html,/data-booster-until/);
- assert.match(html,/__asterionBoosterCountdown=setInterval/);
+ assert.match(html,/id="abilitySpeedBtn"/);
+ assert.match(html,/id="abilityMagnetBtn"/);
+ assert.match(html,/id="abilityWarpBtn"/);
+ assert.match(html,/data-stars/);
+ assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
+ assert.doesNotMatch(html,/craftingList|data-craft|resourceBalances|Біомаса|Сплав|ВИРОБНИЦТВО БУСТЕРІВ/);
  assert.ok(html.includes("ASTERION · v1.1.0"));
 });

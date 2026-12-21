@@ -214,6 +214,11 @@ export class GameRoom {
       });
       if (socket) {
         try {
+          const connectedPlayer = socket.deserializeAttachment();
+          if (connectedPlayer) {
+            connectedPlayer.arena_events_survived = (Number(connectedPlayer.arena_events_survived) || 0) + 1;
+            socket.serializeAttachment(connectedPlayer);
+          }
           socket.send(JSON.stringify({
             type: "arena_event_reward",
             event_id: event.id,
@@ -233,12 +238,12 @@ export class GameRoom {
     await this.loadArenaEventState(roundStartedAt);
     if (this.arenaEvent && now >= Number(this.arenaEvent.ends_at)) {
       const finished = this.arenaEvent;
+      this.broadcast({ type: "arena_event_end", event_id: finished.id });
       await this.completeArenaEvent(finished, now);
       this.arenaEvent = null;
       this.nextArenaEventAt = getNextArenaEventAt(now, false);
       await this.ctx.storage.put("arena_event", null);
       await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
-      this.broadcast({ type: "arena_event_end", event_id: finished.id });
     }
     if (!this.arenaEvent && Number.isFinite(this.nextArenaEventAt) && now >= this.nextArenaEventAt) {
       this.arenaEvent = createArenaEvent(now, WORLD);
@@ -921,7 +926,9 @@ export class GameRoom {
       eliminated_at: restored ? Number(savedState.eliminated_at) || 0 : 0,
       respawn_at: restored ? Number(savedState.respawn_at) || 0 : 0,
       cell_sequence: restored ? Number(savedState.cell_sequence) || 0 : 0,
-      reconnected: restored
+      reconnected: restored,
+      arena_events_survived: restored ? Number(savedState.arena_events_survived) || 0 : 0,
+      arena_hunter_defeats: restored ? Number(savedState.arena_hunter_defeats) || 0 : 0
     };
     if (restored && player.cells.length && player.eliminated !== true) syncPlayerTotals(player);
 

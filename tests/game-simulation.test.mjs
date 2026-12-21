@@ -22,6 +22,11 @@ test("cell size grows visibly as mass increases",()=>{
  assert.ok(cellRadius(500)>cellRadius(100));
 });
 
+test("cell radius visibly scales with mass",()=>{
+ assert.ok(cellRadius(100)>cellRadius(10)*1.8);
+ assert.ok(cellRadius(500)>cellRadius(100));
+});
+
 test("cell radius and speed follow mass; dash and purchased speed boosts are separate", () => {
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));

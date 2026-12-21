@@ -293,6 +293,10 @@ test("unexpected disconnect stores a short-lived server-authoritative player sna
   assert.equal(snapshot.y, 800);
   assert.equal(snapshot.round_started_at, 9000);
   assert.equal(sockets[0].attachment.removed, true);
+  const participants = data.get("round_participants");
+  assert.equal(participants.length, 1);
+  assert.equal(participants[0].id, "recoverable");
+  assert.equal(participants[0].peak_mass, 45);
   assert.ok(Number.isFinite(data.get("room_empty_at")));
   room.stopSimulationLoop();
 });

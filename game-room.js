@@ -293,7 +293,7 @@ export class GameRoom {
           )
         `).bind(
           isWinner ? 1 : 0,
-          Number(participant.peak_mass) || 0,
+          Number(participant.score ?? participant.peak_mass) || 0,
           Number(participant.players_eaten) || 0,
           Number(participant.pellets_collected) || 0,
           Number(participant.mass_gained) || 0,
@@ -311,12 +311,13 @@ export class GameRoom {
         db.prepare(`
           UPDATE VoidDailyRoundStats SET
             rounds_played = rounds_played + 1,
+            events_survived = events_survived + ?,
             best_score = MAX(best_score, ?)
           WHERE user_id = ? AND stat_date = ? AND EXISTS (
             SELECT 1 FROM VoidPlayerRoundClaims
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
-        `).bind(Number(participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
+        `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
       ]);
       if (Number(results?.[0]?.meta?.changes) !== 1 ||
           Number(results?.[1]?.meta?.changes) !== 1 ||

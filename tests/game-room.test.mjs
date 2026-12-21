@@ -1044,3 +1044,50 @@ test("game tickets reject expired, tampered, oversized, and wrong-secret credent
   assert.equal(await verifyGameTicket(valid, "wrong-secret"), null);
   assert.equal(await verifyGameTicket("x".repeat(2049), "ticket-secret"), null);
 });
+
+
+test("pellet collection adds its exact mass and records the gained amount", async () => {
+  const now = 10_000;
+  const { room, sockets, data } = createRoom([
+    makePlayer("pellet-eater", 10, 500, 500)
+  ], now, [{
+    id: 77,
+    x: 500,
+    y: 500,
+    r: 3,
+    mass: 0.16,
+    color: "#73dfff"
+  }]);
+
+  await room.simulationStep(now);
+
+  const player = sockets[0].attachment;
+  assert.ok(Math.abs(player.mass - 10.16) < 1e-9);
+  assert.ok(Math.abs(player.cells.reduce((sum, cell) => sum + cell.mass, 0) - 10.16) < 1e-9);
+  assert.equal(player.round_pellets_collected, 1);
+  assert.ok(Math.abs(player.round_mass_gained - 0.16) < 1e-9);
+  assert.equal(data.get("pellets").some(pellet => pellet.id === 77), false);
+  room.stopSimulationLoop();
+});
+
+test("invalid stored pellet mass falls back to a finite standard food value", async () => {
+  const now = 10_000;
+  const { room, sockets } = createRoom([
+    makePlayer("invalid-pellet-mass", 10, 500, 500)
+  ], now, [{
+    id: 78,
+    x: 500,
+    y: 500,
+    r: 3,
+    mass: Number.POSITIVE_INFINITY,
+    color: "#73dfff"
+  }]);
+
+  await room.simulationStep(now);
+
+  const player = sockets[0].attachment;
+  assert.equal(Number.isFinite(player.mass), true);
+  assert.ok(Math.abs(player.mass - 10.16) < 1e-9);
+  assert.ok(Math.abs(player.round_mass_gained - 0.16) < 1e-9);
+  room.stopSimulationLoop();
+});

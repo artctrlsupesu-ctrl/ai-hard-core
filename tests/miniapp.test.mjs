@@ -185,6 +185,10 @@ test("VOID client retries dropped multiplayer sessions with bounded backoff and 
   assert.match(source, /type:'leave'/);
   assert.match(source, /data\.reconnected/);
   assert.match(source, /if\(userExit\)return/);
+  assert.match(source, /new AbortController\(\),ticketRequestTimer=setTimeout\(\(\)=>ticketController\.abort\(\),10000\)/);
+  assert.match(source, /signal:ticketController\.signal/);
+  assert.match(source, /finally\{clearTimeout\(ticketRequestTimer\);\}/);
+  assert.match(source, /error\?\.name==='AbortError'/);
 });
 
 

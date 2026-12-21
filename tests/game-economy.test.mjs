@@ -400,3 +400,17 @@ test("player levels use an escalating XP curve and report bounded progress", asy
   assert.equal(getPlayerLevelProgress(350).current_level_xp, 100);
   assert.equal(getPlayerLevelProgress(-50).total_xp, 0);
 });
+
+
+test("account level milestones grant cosmetics only, never combat advantages", async () => {
+  const { getPlayerLevelRewards } = await import("../game-economy.js");
+  assert.deepEqual(getPlayerLevelRewards(1), []);
+  assert.deepEqual(getPlayerLevelRewards(5), [
+    { level: 5, reward: "profile_frame_bronze", type: "cosmetic" }
+  ]);
+  const rewards = getPlayerLevelRewards(100);
+  assert.equal(rewards.length, 7);
+  assert.ok(rewards.every(item => item.type === "cosmetic"));
+  assert.equal(getPlayerLevelRewards(10000).length, 7);
+  assert.equal(getPlayerLevelRewards(-20).length, 0);
+});

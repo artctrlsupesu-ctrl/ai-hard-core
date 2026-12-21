@@ -2234,7 +2234,7 @@ ${JSON.stringify(memory)}
   const availableTools = proposalMode
     ? IMPERATOR_TOOLS.filter(tool => !proposalBlockedTools.has(tool.name))
     : IMPERATOR_TOOLS;
-  const maxRounds = 6;
+  const maxRounds = 10;
   let toolCallsMade = 0;
   let agentRunsMade = 0;
   let toolExecutionFailures = 0;
@@ -2339,8 +2339,8 @@ ${JSON.stringify(memory)}
       const functionName = call.function.name;
       toolCallsMade++;
 
-      if (toolCallsMade > 8) {
-        toolResult = { success: false, error: "Досягнуто ліміт 8 викликів інструментів. Цей виклик не виконувався." };
+      if (toolCallsMade > 12) {
+        toolResult = { success: false, error: "Досягнуто ліміт 12 викликів інструментів. Цей виклик не виконувався." };
       } else {
         let args;
         try {

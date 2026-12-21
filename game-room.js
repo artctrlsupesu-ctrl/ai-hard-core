@@ -601,7 +601,6 @@ export class GameRoom {
               type: "round_reward_settled",
               round_id: entry.round_id,
               reward: result.reward || null,
-              resource_reward: result.resource_reward || null,
               profile: result.profile || null,
               already_claimed: result.already_claimed === true
             }));
@@ -678,7 +677,6 @@ export class GameRoom {
               hunter_defeats: participant.hunter_defeats
             },
             reward: result?.reward || null,
-            resource_reward: calculateRoundResourceReward(participant, participant.is_winner === true),
             profile: result?.profile || null,
             already_claimed: result?.already_claimed === true,
             reward_pending: !result
@@ -1795,11 +1793,10 @@ export class GameRoom {
     return updates;
   }
 
-  async recordPelletRewards(player, count, massGained = count * 0.16) {
+  async recordPelletRewards(player, count) {
     const db = this.env.Allcore_Baza_dannih;
     const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
-    const actualMassGained = Math.max(0, Number(massGained) || 0);
-    if (!db || (pelletsCollected <= 0 && actualMassGained <= 0)) return;
+    if (!db || !player?.id || pelletsCollected <= 0) return null;
     if (!this.profileTableReady) {
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
@@ -1814,41 +1811,20 @@ export class GameRoom {
       `).run();
       this.profileTableReady = true;
       await ensureNewPlayerEconomy(db, player.id, player.name);
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidDailyStats (
-          user_id TEXT NOT NULL,
-          stat_date TEXT NOT NULL,
-          pellets_collected INTEGER NOT NULL DEFAULT 0,
-          mass_gained REAL NOT NULL DEFAULT 0,
-          players_eaten INTEGER NOT NULL DEFAULT 0,
-          PRIMARY KEY(user_id, stat_date)
-        )
-      `).run();
-      this.dailyStatsTableReady = true;
     }
     await db.prepare(`
-      INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, coins, pellets_collected, mass_gained)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO VoidPlayerProfiles (user_id, display_name, xp, pellets_collected)
+      VALUES (?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         display_name = excluded.display_name,
         xp = VoidPlayerProfiles.xp + excluded.xp,
-        coins = VoidPlayerProfiles.coins + excluded.coins,
         pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
-        mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
         updated_at = CURRENT_TIMESTAMP
-    `).bind(player.id, player.name, pelletsCollected, pelletsCollected * 2, pelletsCollected, actualMassGained).run();
-    const statDate = getKyivDateKey();
-    await db.prepare(`
-      INSERT INTO VoidDailyStats (user_id, stat_date, pellets_collected, mass_gained)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(user_id, stat_date) DO UPDATE SET
-        pellets_collected = VoidDailyStats.pellets_collected + excluded.pellets_collected,
-        mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
-    `).bind(player.id, statDate, pelletsCollected, actualMassGained).run();
+    `).bind(String(player.id), String(player.name || "Pilot"), pelletsCollected, pelletsCollected).run();
     return await db.prepare(`
-      SELECT display_name, xp, coins, pellets_collected, mass_gained
+      SELECT display_name, xp, coins, pellets_collected
       FROM VoidPlayerProfiles WHERE user_id = ?
-    `).bind(player.id).first();
+    `).bind(String(player.id)).first();
   }
 
   queuePvpDailyStats(events, now = Date.now()) {
@@ -1857,13 +1833,10 @@ export class GameRoom {
     if (!this.pendingPvpDailyStats.size) this.lastPvpDailyStatsFlushAt = now;
     for (const event of events) {
       const userId = String(event?.eater_id || "");
-      if (!userId) continue;
+      if (!userId || event.player_eliminated !== true) continue;
       const key = statDate + ":" + userId;
-      const current = this.pendingPvpDailyStats.get(key) || {
-        userId, statDate, playersEaten: 0, massGained: 0
-      };
-      if (event.player_eliminated === true) current.playersEaten += 1;
-      current.massGained += Math.max(0, Number(event.mass_gained) || 0);
+      const current = this.pendingPvpDailyStats.get(key) || { userId, statDate, playersEaten: 0 };
+      current.playersEaten += 1;
       this.pendingPvpDailyStats.set(key, current);
     }
   }
@@ -1874,7 +1847,6 @@ export class GameRoom {
     const db = this.env.Allcore_Baza_dannih;
     if (!db) return 0;
     const queued = [...this.pendingPvpDailyStats.entries()];
-    // Throttle retries too, so a temporary D1 failure cannot stall every tick.
     this.lastPvpDailyStatsFlushAt = now;
     try {
       if (!this.dailyStatsTableReady) {
@@ -1883,7 +1855,6 @@ export class GameRoom {
             user_id TEXT NOT NULL,
             stat_date TEXT NOT NULL,
             pellets_collected INTEGER NOT NULL DEFAULT 0,
-            mass_gained REAL NOT NULL DEFAULT 0,
             players_eaten INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(user_id, stat_date)
           )
@@ -1891,12 +1862,11 @@ export class GameRoom {
         this.dailyStatsTableReady = true;
       }
       await db.batch(queued.map(([, entry]) => db.prepare(`
-        INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten, mass_gained)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO VoidDailyStats (user_id, stat_date, players_eaten)
+        VALUES (?, ?, ?)
         ON CONFLICT(user_id, stat_date) DO UPDATE SET
-          players_eaten = VoidDailyStats.players_eaten + excluded.players_eaten,
-          mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
-      `).bind(entry.userId, entry.statDate, entry.playersEaten, entry.massGained)));
+          players_eaten = VoidDailyStats.players_eaten + excluded.players_eaten
+      `).bind(entry.userId, entry.statDate, entry.playersEaten)));
       for (const [key] of queued) this.pendingPvpDailyStats.delete(key);
       return queued.length;
     } catch (error) {

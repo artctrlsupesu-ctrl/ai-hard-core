@@ -29,6 +29,8 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     eliminated_at: Number(player.eliminated_at) || 0,
     respawn_at: Number(player.respawn_at) || 0,
     cell_sequence: Number(player.cell_sequence) || 0,
+    arena_events_survived: Number(player.arena_events_survived) || 0,
+    arena_hunter_defeats: Number(player.arena_hunter_defeats) || 0,
     round_started_at: roundStartedAt,
     saved_at: savedAt
   };

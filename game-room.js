@@ -1260,7 +1260,6 @@ export class GameRoom {
         viruses,
         virus_events: virusEvents,
         arena_boosters: arenaBoosters,
-      arena_coins: arenaCoins,
         arena_coins: arenaCoins,
         arena_event: arenaEvent || null
       });
@@ -2063,6 +2062,7 @@ export class GameRoom {
       round_hunter_defeats: restored ? Number(savedState.round_hunter_defeats) || 0 : 0,
       round_pellets_collected: restored ? Number(savedState.round_pellets_collected) || 0 : 0,
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
+      round_coins_collected: restored ? Math.min(2, Number(savedState.round_coins_collected) || 0) : 0,
       round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
       round_joined_at: restored ? Number(savedState.round_joined_at) || Date.now() : Date.now(),
       life_started_at: restored ? Number(savedState.life_started_at) || Date.now() : Date.now(),
@@ -2080,6 +2080,7 @@ export class GameRoom {
     const bots = await this.getBots(alivePlayerCount + (player.eliminated === true ? 0 : 1));
     await this.updateWorldBounds([...players, player, ...bots]);
     const arenaBoosters = await this.getArenaBoosters([], Date.now());
+    const arenaCoins = await this.getArenaCoins([], Date.now());
     server.send(JSON.stringify({
       type: "welcome",
       self: player,
@@ -2088,6 +2089,7 @@ export class GameRoom {
       pellets,
       viruses,
       arena_boosters: arenaBoosters,
+      arena_coins: arenaCoins,
       arena_event: arenaEvent || null,
       ...round,
       bot_count: bots.length,
@@ -2097,7 +2099,7 @@ export class GameRoom {
       ...(player.eliminated === true && player.death_summary ? { death_summary: player.death_summary } : {})
     }));
     this.broadcast({ type: "player_joined", player }, server);
-    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, bot_count: bots.length, real_player_count: players.length + 1 }, server);
+    this.broadcast({ type: "state", server_time: Date.now(), players: [...players, player, ...bots], viruses, arena_coins: arenaCoins, bot_count: bots.length, real_player_count: players.length + 1 }, server);
     this.startSimulationLoop();
     return new Response(null, { status: 101, webSocket: client });
   }

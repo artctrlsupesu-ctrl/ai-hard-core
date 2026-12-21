@@ -1570,6 +1570,15 @@ export class GameRoom {
           `).bind(id, statDate, count, massGained));
         }
         if (statements.length) await db.batch(statements);
+      } catch (error) {
+        requeue();
+        console.error("Batched pellet reward write failed:", error);
+        return [];
+      }
+
+      // A profile-read failure after a committed batch must not requeue rewards,
+      // otherwise the next flush would credit the same pellets a second time.
+      try {
         const ids = queued.map(([id]) => id);
         const placeholders = ids.map(() => "?").join(", ");
         const profiles = ids.length
@@ -1584,6 +1593,10 @@ export class GameRoom {
           return profile ? [{ playerId: id, profile }] : [];
         });
       } catch (error) {
+        console.error("Batched pellet reward profile refresh failed:", error);
+        return [];
+      }
+{
         for (const [id, entry] of queued) {
           const current = this.pendingPelletRewards.get(id);
           this.pendingPelletRewards.set(id, {

@@ -197,3 +197,17 @@ test("touch devices never reuse stale mouse aim and game canvas is opaque", () =
   assert.match(source, /ctx\.fillStyle='#050d1d'/);
   assert.doesNotMatch(source, /rgba\(5,13,29,\.7\)/);
 });
+
+test("Imperator in-game menu is revealed only for the configured Telegram owner", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /if\(result\.success&&result\.is_owner===true\)\{imperatorOwner=true;entry\.hidden=false;isGameOwner=true/);
+  assert.doesNotMatch(source, /if\(result\.success&&result\.imperator_access===true\)\{imperatorOwner=true/);
+});
+test("Asterion exposes live arena event state and mobile event visuals", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(html, /id="arenaEventBanner"/);
+  assert.match(source, /setArenaEvent\(data\.arena_event\|\|null\)/);
+  assert.match(source, /drawArenaEventWorld\(\)/);
+  assert.match(source, /drawArenaEventDarkness\(w,h,scale\)/);
+  assert.match(source, /arena_event_reward/);
+});

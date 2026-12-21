@@ -284,21 +284,19 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
   const db = {
     prepare(sql) {
       statements.push(sql);
-      return {
-        bind() {
-          return {
-            async run() {
-              if (sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")) {
-                return { meta: { changes: claimChanges.shift() ?? 0 } };
-              }
-              return { meta: { changes: 1 } };
-            },
-            async first() {
-              return { display_name: "Pilot", xp: 15, coins: 30, pellets_collected: 0, mass_gained: 0 };
-            }
-          };
+      const statement = {
+        bind() { return statement; },
+        async run() {
+          if (sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")) {
+            return { meta: { changes: claimChanges.shift() ?? 0 } };
+          }
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          return { display_name: "Pilot", xp: 15, coins: 30, pellets_collected: 0, mass_gained: 0 };
         }
       };
+      return statement;
     }
   };
   const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, { Allcore_Baza_dannih: db });

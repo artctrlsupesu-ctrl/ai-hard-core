@@ -214,7 +214,7 @@ test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
 });
 
 test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
-  assert.match(html, /Release v1\.0\.012: Mobile Legends-inspired ability HUD and lower-cost arena rendering/);
+  assert.match(html, /Release v1\.0\.013: configurable MOBA ability slots and responsive HUD editor/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);

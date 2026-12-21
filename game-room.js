@@ -31,6 +31,24 @@ export function getEquippedSkinColor(skinId, fallback = "#6be7ff") {
   return palette[skinId] || fallback;
 }
 
+export function getEquippedCosmetics(items = []) {
+  const allowed = {
+    trail: { trail_comet: "#6fe7ff", trail_nebula: "#bd78ff" },
+    absorb_effect: { absorb_pulse: "#6fffe0", absorb_nova: "#ffc857" },
+    profile_frame: { frame_cyan: "#55dfff", frame_gold: "#ffc857" }
+  };
+  const result = { equipped_trail: "", trail_color: "", equipped_absorb_effect: "", absorb_effect_color: "", equipped_profile_frame: "" };
+  for (const item of Array.isArray(items) ? items : []) {
+    const type = String(item?.item_type || "");
+    const id = String(item?.item_id || "");
+    if (!allowed[type] || !Object.prototype.hasOwnProperty.call(allowed[type], id)) continue;
+    if (type === "trail") { result.equipped_trail = id; result.trail_color = allowed[type][id]; }
+    if (type === "absorb_effect") { result.equipped_absorb_effect = id; result.absorb_effect_color = allowed[type][id]; }
+    if (type === "profile_frame") result.equipped_profile_frame = id;
+  }
+  return result;
+}
+
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -1166,6 +1184,7 @@ export class GameRoom {
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
     let equippedSkinId = "";
+    let equippedCosmetics = getEquippedCosmetics();
     const db = this.env.Allcore_Baza_dannih;
     if (db) {
       try {
@@ -1220,15 +1239,18 @@ export class GameRoom {
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY(user_id, item_id)
         )`).run();
-        const [boosts, effects, equippedSkin] = await Promise.all([
+        const [boosts, effects, equippedSkin, equippedItems] = await Promise.all([
           db.prepare(`SELECT speed_boost_until, next_round_mass
             FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until
             FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT item_id FROM VoidInventory
-            WHERE user_id = ? AND item_type = 'skin' AND equipped = 1 LIMIT 1`).bind(userId).first()
+            WHERE user_id = ? AND item_type = 'skin' AND equipped = 1 LIMIT 1`).bind(userId).first(),
+          db.prepare(`SELECT item_id, item_type FROM VoidInventory
+            WHERE user_id = ? AND equipped = 1 AND item_type IN ('trail','absorb_effect','profile_frame')`).bind(userId).all()
         ]);
         equippedSkinId = String(equippedSkin?.item_id || "");
+        equippedCosmetics = getEquippedCosmetics(equippedItems?.results || []);
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
@@ -1287,6 +1309,7 @@ export class GameRoom {
       mass: initialMass,
       color: playerColor,
       equipped_skin: equippedSkinId,
+      ...equippedCosmetics,
       is_owner: identity.is_owner === true,
       speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),
       pellet_magnet_until: Math.max(pelletMagnetUntil, restored ? Number(savedState.pellet_magnet_until) || 0 : 0),

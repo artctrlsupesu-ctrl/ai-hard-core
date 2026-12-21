@@ -1676,7 +1676,7 @@ export class GameRoom {
     let data;
     try {
       const raw = typeof message === "string" ? message : new TextDecoder().decode(message);
-      if (raw.length > 1024) return;
+      if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
     if (!data || !["move", "eject", "split", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;

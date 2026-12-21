@@ -103,6 +103,30 @@ test("arena pickup is server-authoritative, removed from the field, and respawns
   room.stopSimulationLoop();
 });
 
+test("arena gold coins are limited to two per round, collected once, and saved in round records", async () => {
+  const pilot = makePlayer("coin-pilot", 40, 500, 500);
+  const { room, data } = createRoom([pilot], 10_000);
+  room.arenaCoins = {
+    round_id: 9_000,
+    items: [
+      { id: "coin-1", x: 500, y: 500, r: 15, spawn_at: 9_500, collected_at: 0 },
+      { id: "coin-2", x: 900, y: 900, r: 15, spawn_at: 9_500, collected_at: 0 }
+    ]
+  };
+  const live = room.getPlayers()[0];
+  const visible = await room.getArenaCoins([live], 10_000);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].id, "coin-2");
+  assert.equal(live.round_coins_collected, 1);
+  assert.equal(room.roundParticipants.get("coin-pilot").coins_collected, 1);
+  assert.equal(data.get("arena_coins").items[0].collected_by, "coin-pilot");
+  assert.equal(room.getPlayers()[0].round_coins_collected, 0, "coin count stays in authoritative round participant state until the next socket update");
+  assert.ok(room.getPlayers()[0]);
+  assert.ok(room.ctx.getWebSockets()[0].messages.some(message =>
+    message.type === "coin_pickup" && message.player_id === "coin-pilot" && message.amount === 1));
+  room.stopSimulationLoop();
+});
+
 test("pellet spatial index preserves reverse-scan collection order and excludes consumed pellets", () => {
   const pellets = Array.from({ length: 520 }, (_, index) => ({
     id: index + 1,

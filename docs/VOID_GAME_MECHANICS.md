@@ -27,6 +27,7 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - A split divides eligible cell mass evenly, applies a directional impulse, and caps a player at 16 cells.
 - Cells become merge-eligible after a 15-second delay and merge when they overlap closely enough.
 - PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii. Candidate cell pairs are narrowed through a spatial bucket broad phase; candidate indices are processed in original order to preserve the previous deterministic absorption results.
+- Player pellet collection also uses a spatial bucket broad phase with stable original pellet indices. Candidate indices are processed in the same reverse-array order as the former splice-based scan; consumed pellets are compacted only after all player cells are processed. A deterministic test compares the indexed hit order against the brute-force reference across hundreds of pellets and overlapping collection passes.
 - Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
 - Multiplayer is restricted server-side to the two published rooms (`orbit-01` and `nebula-02`), with a 32-player cap per room; guest and Telegram tickets for arbitrary room names are rejected to prevent unbounded Durable Object allocation.
 - The active round deadline is reconstructed from persisted `round_started_at` whenever the Durable Object resumes, so a room restart cannot leave a round running indefinitely.

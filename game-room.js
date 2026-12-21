@@ -1,4 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { PLAYER_RECOVERY_TTL_MS, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
@@ -92,6 +93,11 @@ export class GameRoom {
     this.simulationTimer = null;
     this.lastSimulationAt = 0;
     this.lastPlayerPersistAt = 0;
+    this.arenaEvent = null;
+    this.arenaEventLoadedRound = null;
+    this.nextArenaEventAt = null;
+    this.arenaEventParticipants = new Map();
+    this.lastArenaEventPersistAt = 0;
   }
 
   runSerial(task) {
@@ -116,6 +122,134 @@ export class GameRoom {
     if (this.simulationTimer !== null) clearTimeout(this.simulationTimer);
     this.simulationTimer = null;
     this.lastSimulationAt = 0;
+  }
+
+  async loadArenaEventState(roundStartedAt) {
+    if (this.arenaEventLoadedRound === roundStartedAt) return this.arenaEvent;
+    this.arenaEvent = await this.ctx.storage.get("arena_event") || null;
+    const storedNextAt = await this.ctx.storage.get("arena_event_next_at");
+    this.nextArenaEventAt = Number.isFinite(storedNextAt)
+      ? storedNextAt
+      : getNextArenaEventAt(roundStartedAt, true);
+    if (!Number.isFinite(storedNextAt)) {
+      await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
+    }
+    const participants = await this.ctx.storage.get("arena_event_participants");
+    this.arenaEventParticipants = new Map(
+      Array.isArray(participants)
+        ? participants.filter(item => item && item.id).map(item => [String(item.id), {
+            id: String(item.id),
+            name: String(item.name || "Pilot")
+          }])
+        : []
+    );
+    this.arenaEventLoadedRound = roundStartedAt;
+    return this.arenaEvent;
+  }
+
+  async recordArenaEventReward(player, event) {
+    const db = this.env.Allcore_Baza_dannih;
+    if (!db || !player?.id || !event?.id) return null;
+    const userId = String(player.id);
+    const hunterWinner = String(event.defeated_by || "") === userId;
+    const reward = hunterWinner ? { xp: 15, coins: 30 } : { xp: 5, coins: 10 };
+    try {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY,
+          display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0,
+          coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          mass_gained REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `).run();
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerResources (
+          user_id TEXT NOT NULL,
+          resource_key TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, resource_key)
+        )
+      `).run();
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS VoidPlayerEventClaims (
+          user_id TEXT NOT NULL,
+          event_id TEXT NOT NULL,
+          claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, event_id)
+        )
+      `).run();
+      await ensureNewPlayerEconomy(db, userId, player.name);
+      const claim = await db.prepare(`
+        INSERT OR IGNORE INTO VoidPlayerEventClaims (user_id, event_id)
+        VALUES (?, ?)
+      `).bind(userId, String(event.id)).run();
+      if (Number(claim?.meta?.changes) !== 1) return null;
+      await db.prepare(`
+        UPDATE VoidPlayerProfiles
+        SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ?
+      `).bind(String(player.name || "Pilot"), reward.xp, reward.coins, userId).run();
+      const profile = await db.prepare(`
+        SELECT display_name, xp, coins, pellets_collected, mass_gained
+        FROM VoidPlayerProfiles WHERE user_id = ?
+      `).bind(userId).first();
+      return { profile, reward };
+    } catch (error) {
+      console.error("Arena event reward failed:", error);
+      return null;
+    }
+  }
+
+  async completeArenaEvent(event, now = Date.now()) {
+    const participants = [...this.arenaEventParticipants.values()];
+    for (const participant of participants) {
+      const result = await this.recordArenaEventReward(participant, event);
+      const socket = this.ctx.getWebSockets().find(candidate => {
+        try { return String(candidate.deserializeAttachment()?.id) === String(participant.id); }
+        catch { return false; }
+      });
+      if (socket) {
+        try {
+          socket.send(JSON.stringify({
+            type: "arena_event_reward",
+            event_id: event.id,
+            event_type: event.type,
+            reward: result?.reward || null,
+            profile: result?.profile || null,
+            completed_at: now
+          }));
+        } catch {}
+      }
+    }
+    this.arenaEventParticipants.clear();
+    await this.ctx.storage.put("arena_event_participants", []);
+  }
+
+  async updateArenaEvent(now, roundStartedAt) {
+    await this.loadArenaEventState(roundStartedAt);
+    if (this.arenaEvent && now >= Number(this.arenaEvent.ends_at)) {
+      const finished = this.arenaEvent;
+      await this.completeArenaEvent(finished, now);
+      this.arenaEvent = null;
+      this.nextArenaEventAt = getNextArenaEventAt(now, false);
+      await this.ctx.storage.put("arena_event", null);
+      await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
+      this.broadcast({ type: "arena_event_end", event_id: finished.id });
+    }
+    if (!this.arenaEvent && Number.isFinite(this.nextArenaEventAt) && now >= this.nextArenaEventAt) {
+      this.arenaEvent = createArenaEvent(now, WORLD);
+      this.nextArenaEventAt = null;
+      this.arenaEventParticipants.clear();
+      await this.ctx.storage.put("arena_event", this.arenaEvent);
+      await this.ctx.storage.put("arena_event_next_at", null);
+      await this.ctx.storage.put("arena_event_participants", []);
+      this.broadcast({ type: "arena_event_start", event: this.arenaEvent });
+    }
+    return this.arenaEvent;
   }
 
   async simulationStep(now = Date.now()) {
@@ -184,6 +318,32 @@ export class GameRoom {
 
       socket.serializeAttachment(player);
       socketsByPlayerId.set(player.id, socket);
+    }
+
+    const arenaEvent = await this.updateArenaEvent(now, roundStartedAt);
+    if (arenaEvent) {
+      for (const player of activePlayers) {
+        this.arenaEventParticipants.set(String(player.id), {
+          id: String(player.id),
+          name: String(player.name || "Pilot")
+        });
+      }
+      const eventResult = applyArenaEvent(activePlayers, arenaEvent, deltaSeconds, now, WORLD);
+      if (eventResult.hunterDefeatedBy) {
+        const winner = activePlayers.find(player => String(player.id) === eventResult.hunterDefeatedBy);
+        if (winner) {
+          const primary = ensurePlayerCells(winner).reduce((largest, cell) =>
+            !largest || cell.mass > largest.mass ? cell : largest, null);
+          if (primary) primary.mass += 25;
+          winner.arena_hunter_defeats = (Number(winner.arena_hunter_defeats) || 0) + 1;
+          syncPlayerTotals(winner);
+        }
+      }
+      if (now - this.lastArenaEventPersistAt >= 5000) {
+        await this.ctx.storage.put("arena_event", arenaEvent);
+        await this.ctx.storage.put("arena_event_participants", [...this.arenaEventParticipants.values()]);
+        this.lastArenaEventPersistAt = now;
+      }
     }
 
     const pellets = await this.getPellets();
@@ -264,7 +424,11 @@ export class GameRoom {
           const pellet = pellets[index];
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
             pellets.splice(index, 1);
-            cell.mass += Math.max(0.01, Number(pellet.mass) || 0.16);
+            const pelletMass = Math.max(0.01, Number(pellet.mass) || 0.16);
+            const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
+              ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
+              : 1;
+            cell.mass += pelletMass * energyMultiplier;
             massChanged = true;
             if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
@@ -342,7 +506,8 @@ export class GameRoom {
         real_player_count: statePlayers.length,
         pvp_events: pvpEvents,
         viruses,
-        virus_events: virusEvents
+        virus_events: virusEvents,
+        arena_event: arenaEvent || null
       });
       this.lastBroadcastAt = now;
     }
@@ -442,6 +607,13 @@ export class GameRoom {
     if (!Number.isFinite(startedAt) || startedAt + ROUND_DURATION_MS <= now) {
       startedAt = now;
       await this.ctx.storage.put("round_started_at", startedAt);
+      this.arenaEvent = null;
+      this.arenaEventLoadedRound = null;
+      this.nextArenaEventAt = getNextArenaEventAt(startedAt, true);
+      this.arenaEventParticipants.clear();
+      await this.ctx.storage.put("arena_event", null);
+      await this.ctx.storage.put("arena_event_next_at", this.nextArenaEventAt);
+      await this.ctx.storage.put("arena_event_participants", []);
     }
     await this.ctx.storage.put("room_empty_at", null);
     this.roundStartedAt = startedAt;
@@ -473,6 +645,10 @@ export class GameRoom {
 
   async finishRound() {
     this.stopSimulationLoop();
+    if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, Date.now());
+    this.arenaEvent = null;
+    await this.ctx.storage.put("arena_event", null);
+    await this.ctx.storage.put("arena_event_participants", []);
     this.broadcast({ type: "round_end", round_duration_ms: ROUND_DURATION_MS });
     for (const socket of this.ctx.getWebSockets()) {
       try { socket.close(1000, "Round complete"); } catch {}
@@ -687,6 +863,7 @@ export class GameRoom {
     const pellets = await this.getPellets();
     const viruses = await this.getViruses();
     const round = await this.getRoundTimes();
+    const arenaEvent = await this.loadArenaEventState(round.round_started_at);
     const savedState = await this.ctx.storage.get("player_state:" + userId);
     const restored = isRecoverablePlayerState(savedState, round.round_started_at, Date.now());
     if (restored) {
@@ -758,6 +935,7 @@ export class GameRoom {
       players: [...players, player, ...bots],
       pellets,
       viruses,
+      arena_event: arenaEvent || null,
       ...round,
       bot_count: bots.length,
       real_player_count: players.length + 1,

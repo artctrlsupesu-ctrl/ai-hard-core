@@ -434,3 +434,15 @@ test("Asterion local split cells move independently using their own mass and ser
   assert.match(source, /player\.x=primary\.x;player\.y=primary\.y;player\.r=clientCellRadius\(primary\.mass\)/);
   assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost\)/);
 });
+
+test("clan interface exposes creation, tagged identity, chat and shared booster actions", () => {
+  for (const id of ["clans", "clanName", "clanTag", "clanCreateButton", "clanMessages",
+    "clanChatForm", "clanOfferItem", "clanRequestItem", "clanSharedInventory", "clanTreasuryShop"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /data-go="clans"/);
+  assert.match(html, /clanApi\('treasury_buy'/);
+  assert.match(html, /clanApi\('treasury_claim'/);
+  assert.match(html, /clanApi\('offer'/);
+  assert.match(html, /clanApi\('request'/);
+});

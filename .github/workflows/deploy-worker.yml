@@ -57,26 +57,18 @@ jobs:
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
           command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
-      - name: Deploy ASTERION Mini App to Cloudflare Pages production
-        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: pages deploy miniapp --project-name void-agario --branch main
-          wranglerVersion: "4"
-      - name: Verify production Mini App URL is publicly reachable
+remove Pages deployremove Pages check      - name: Verify ASTERION Mini App on the Worker hostname
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
         shell: bash
         run: |
           set -euo pipefail
-          url='https://main.void-agario.pages.dev/'
+          url='https://ai-hard-core.artctrlsupesu.workers.dev/play'
           html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$url")"
           if [[ "$html" != *ASTERION* ]]; then
-            echo "::error::Mini App response does not contain the expected ASTERION page marker."
+            echo "::error::Worker Mini App response does not contain the expected ASTERION marker."
             exit 1
           fi
-          echo "Mini App is reachable: $url"
+          echo "ASTERION Mini App is reachable on Worker: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
         shell: bash

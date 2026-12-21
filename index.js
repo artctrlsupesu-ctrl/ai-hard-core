@@ -4074,10 +4074,24 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0,
+            total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
         const leaders = await db.prepare(`
-          SELECT user_id, display_name, xp, coins, mass_gained
-          FROM VoidPlayerProfiles
-          ORDER BY xp DESC, coins DESC, updated_at ASC
+          SELECT p.user_id, p.display_name, p.xp, p.coins, COALESCE(s.best_score, 0) AS best_score
+          FROM VoidPlayerProfiles p
+          LEFT JOIN VoidPlayerRoundStats s ON s.user_id = p.user_id
+          ORDER BY best_score DESC, p.xp DESC, p.updated_at ASC
           LIMIT 50
         `).all();
         return json({ success: true, leaders: leaders.results || [] });
@@ -4238,7 +4252,7 @@ export default {
           shop: GAME_SHOP_ITEMS,
           price_anchor: ECONOMY_CONFIG.boosterPriceAnchor,
           active_boosters: {
-            ...(activeBoosters || { speed_boost_until: 0, next_round_mass: 0 }),
+            ...(activeBoosters || { speed_boost_until: 0 }),
             ...(boosterEffects || { pellet_magnet_until: 0, eject_efficiency_until: 0 })
           }
         });

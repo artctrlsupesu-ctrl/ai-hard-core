@@ -22,6 +22,15 @@ const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_NAMES = ["NOVA-AI", "PULSAR-AI", "QUARK-AI", "ION-AI"];
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 
+export function getEquippedSkinColor(skinId, fallback = "#6be7ff") {
+  const palette = {
+    skin_azure: "#45cfff",
+    skin_nebula: "#bd78ff",
+    skin_solar: "#ffc857"
+  };
+  return palette[skinId] || fallback;
+}
+
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -1156,6 +1165,7 @@ export class GameRoom {
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
+    let equippedSkinId = "";
     const db = this.env.Allcore_Baza_dannih;
     if (db) {
       try {
@@ -1204,10 +1214,21 @@ export class GameRoom {
           eject_efficiency_until INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
-        const boosts = await db.prepare(`SELECT speed_boost_until, next_round_mass
-          FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first();
-        const effects = await db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until
-          FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, item_id)
+        )`).run();
+        const [boosts, effects, equippedSkin] = await Promise.all([
+          db.prepare(`SELECT speed_boost_until, next_round_mass
+            FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until
+            FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first(),
+          db.prepare(`SELECT item_id FROM VoidInventory
+            WHERE user_id = ? AND item_type = 'skin' AND equipped = 1 LIMIT 1`).bind(userId).first()
+        ]);
+        equippedSkinId = String(equippedSkin?.item_id || "");
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
@@ -1244,9 +1265,10 @@ export class GameRoom {
     const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
     const playerX = restored ? Number(savedState.x) : spawnX;
     const playerY = restored ? Number(savedState.y) : spawnY;
-    const playerColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
+    const savedColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
+    const playerColor = getEquippedSkinColor(equippedSkinId, savedColor);
     const playerCells = restored && Array.isArray(savedState.cells)
-      ? savedState.cells.map(cell => ({ ...cell, vx: 0, vy: 0 }))
+      ? savedState.cells.map(cell => ({ ...cell, color: playerColor, vx: 0, vy: 0 }))
       : [{
           id: userId + ":0",
           x: playerX,
@@ -1264,6 +1286,7 @@ export class GameRoom {
       y: playerY,
       mass: initialMass,
       color: playerColor,
+      equipped_skin: equippedSkinId,
       is_owner: identity.is_owner === true,
       speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),
       pellet_magnet_until: Math.max(pelletMagnetUntil, restored ? Number(savedState.pellet_magnet_until) || 0 : 0),

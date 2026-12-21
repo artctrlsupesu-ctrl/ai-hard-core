@@ -1193,3 +1193,22 @@ test("GameRoom ejects mass from the largest cell and keeps the player total sync
   assert.equal(after.mass, after.cells.reduce((sum, cell) => sum + cell.mass, 0));
   room.stopSimulationLoop();
 });
+
+test("bots evade nearby stronger players before pursuing pellets", async () => {
+  const now = 40_000;
+  const player = makePlayer("strong-pilot", 100, 500, 400);
+  const pellets = [{ id: 1, x: 450, y: 400, r: 3, mass: 0.16, color: "#73dfff" }];
+  const { room, data } = createRoom([player], now, pellets);
+  data.set("admin_bots_override", true);
+  data.set("ai_bots", [{
+    id: "ai-1", name: "NOVA-AI", x: 400, y: 400, mass: 10,
+    color: "#8e91ff", is_bot: true
+  }]);
+
+  await room.updateBots(now + 200);
+
+  const bots = data.get("ai_bots");
+  assert.equal(bots.length, 1);
+  assert.ok(bots[0].x < 400, "bot should move away from the stronger player");
+  room.stopSimulationLoop();
+});

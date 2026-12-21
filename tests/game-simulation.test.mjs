@@ -130,3 +130,76 @@ test("virus does not split a small cell or a cell outside its collision radius",
   assert.equal(small.cells.length, 1);
   assert.equal(far.cells.length, 1);
 });
+
+
+function referenceResolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
+  const events = [];
+  const consumed = new Set();
+  const cells = [];
+  for (const current of players) {
+    for (const cell of ensurePlayerCells(current)) cells.push({ player: current, cell });
+  }
+  for (let i = 0; i < cells.length; i++) {
+    const a = cells[i];
+    if (consumed.has(a.cell.id)) continue;
+    for (let j = i + 1; j < cells.length; j++) {
+      const b = cells[j];
+      if (consumed.has(b.cell.id) || a.player.id === b.player.id) continue;
+      const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
+      const aCanEat = a.cell.mass >= b.cell.mass * config.eatMassRatio &&
+        distance <= cellRadius(a.cell.mass) - cellRadius(b.cell.mass) * config.eatDistanceFactor;
+      const bCanEat = b.cell.mass >= a.cell.mass * config.eatMassRatio &&
+        distance <= cellRadius(b.cell.mass) - cellRadius(a.cell.mass) * config.eatDistanceFactor;
+      if (aCanEat && !bCanEat) {
+        a.cell.mass += b.cell.mass;
+        consumed.add(b.cell.id);
+        events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
+      } else if (bCanEat && !aCanEat) {
+        b.cell.mass += a.cell.mass;
+        consumed.add(a.cell.id);
+        events.push({ eater_id: b.player.id, eaten_id: a.player.id, mass_gained: a.cell.mass });
+        break;
+      }
+    }
+  }
+  if (consumed.size) {
+    for (const current of players) {
+      current.cells = ensurePlayerCells(current).filter(cell => !consumed.has(cell.id));
+      if (current.cells.length) syncPlayerTotals(current);
+      else current.eliminated = true;
+    }
+  }
+  return events;
+}
+
+test("spatial PvP broad phase matches the original all-pairs absorption results at full room capacity", () => {
+  let seed = 0xA57E210;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  const source = Array.from({ length: 32 }, (_, playerIndex) => {
+    const current = player("spatial-" + playerIndex, 10, 0, 0);
+    current.cells = Array.from({ length: 16 }, (_, cellIndex) => ({
+      id: current.id + ":" + cellIndex,
+      x: random() < 0.35 ? 1200 + random() * 80 : random() * 2600,
+      y: random() < 0.35 ? 800 + random() * 80 : random() * 1800,
+      mass: 5 + random() * 1800,
+      color: "#73dfff",
+      vx: 0,
+      vy: 0
+    }));
+    syncPlayerTotals(current);
+    return current;
+  });
+  const optimized = structuredClone(source);
+  const reference = structuredClone(source);
+  const actualEvents = resolvePlayerAbsorption(optimized);
+  const expectedEvents = referenceResolvePlayerAbsorption(reference);
+
+  assert.deepEqual(actualEvents, expectedEvents);
+  assert.deepEqual(
+    optimized.map(current => ({ id: current.id, mass: current.mass, eliminated: current.eliminated, cells: current.cells })),
+    reference.map(current => ({ id: current.id, mass: current.mass, eliminated: current.eliminated, cells: current.cells }))
+  );
+});

@@ -3973,7 +3973,7 @@ export default {
           if (item.effect === "speed_boost") {
             await db.prepare(`UPDATE VoidPlayerBoosters SET speed_boost_until = MAX(speed_boost_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
           } else if (item.effect === "next_round_mass") {
-            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(100, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(item.amount, userId).run();
+            await db.prepare(`UPDATE VoidPlayerBoosters SET next_round_mass = MIN(90, next_round_mass + ?), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(item.amount, userId).run();
           } else if (item.effect === "pellet_magnet") {
             await db.prepare(`UPDATE VoidPlayerBoosterEffects SET pellet_magnet_until = MAX(pellet_magnet_until, ?) + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`).bind(Date.now(), item.durationMs, userId).run();
           } else if (item.effect === "eject_efficiency") {

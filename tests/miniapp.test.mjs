@@ -194,6 +194,17 @@ test("VOID workshop exposes resource crafting and calls the authenticated craft 
   assert.match(source, /data-craft/);
 });
 
+test("arena HUD shows live speed, magnet and eject booster timers", () => {
+  assert.match(html, /id="activeEffectsHud"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function updateActiveEffectsHud\(source=\{\}\)/);
+  assert.match(source, /source\.speed_boost_until/);
+  assert.match(source, /source\.pellet_magnet_until/);
+  assert.match(source, /source\.eject_efficiency_until/);
+  assert.match(source, /data\.type==='booster_state'/);
+  assert.match(source, /updateActiveEffectsHud\(mine\)/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

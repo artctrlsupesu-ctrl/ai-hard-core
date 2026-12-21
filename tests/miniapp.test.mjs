@@ -288,3 +288,12 @@ test("Asterion tells players when an arena-event reward is queued for retry", ()
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /data\.reward_pending\?'ПОДІЮ ЗАВЕРШЕНО · НАГОРОДА ОЧІКУЄ ЗАРАХУВАННЯ'/);
 });
+
+
+test("Asterion refreshes player profile after delayed round and event rewards settle", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /round_reward_settled/);
+  assert.match(source, /arena_event_reward_settled/);
+  assert.match(source, /ВІДКЛАДЕНУ НАГОРОДУ ЗА ПОДІЮ ЗАРАХОВАНО/);
+  assert.match(source, /НАГОРОДУ РАУНДУ ЗАРАХОВАНО/);
+});

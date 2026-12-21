@@ -228,6 +228,9 @@ test("desktop keyboard supports movement, split, mass ejection and dash without 
   assert.match(source, /if\(key==='w'\).*ejectMass\(\)/);
   assert.match(source, /if\(key==='shift'\)\{e\.preventDefault\(\);boost=true;\}/);
   assert.match(source, /function keyboardTarget\(e\)/);
+  assert.match(source, /boosterHotkeys=Object\.freeze\(\{a:'boost_5m',s:'mass_kit',d:'pellet_magnet',f:'eject_efficiency',g:'respawn_reserve'\}\)/);
+  assert.match(source, /boosterHotkeys\[key\].*!e\.repeat&&tg\?\.initData/);
+  assert.match(html, /A\/S\/D\/F\/G — п’ять бустерів/);
   assert.match(html, /Space — розділити · W — викинути масу · Shift — утримувати ривок/);
 });
 

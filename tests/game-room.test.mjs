@@ -897,13 +897,13 @@ test("an eliminated bot stays out of collisions until its delayed respawn", asyn
 test("AI bots receive the double-energy multiplier for ordinary food but not ejected mass", async () => {
   const now = Date.now();
   const bot = { id: "ai-energy", name: "AI ENERGY", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true };
-  const pellet = { id: 1, x: 500, y: 500, r: 3, mass: 0.16, kind: "normal", vx: 0, vy: 0 };
+  const pellet = { id: 1, x: 500, y: 500, r: 3, mass: 2, kind: "normal", vx: 0, vy: 0 };
   const { room, data } = createRoom([makePlayer("human-energy", 10, 1500, 1500)], now, [pellet]);
   room.bots = [bot];
   data.set("ai_bots", [bot]);
   await room.updateBots(now, { type: "double_energy" });
-  assert.ok(Math.abs(room.bots[0].mass - 10.32) < 0.000001);
-  assert.ok(Math.abs(room.bots[0].cells[0].mass - 10.32) < 0.000001);
+  assert.ok(Math.abs(room.bots[0].mass - 14) < 0.000001);
+  assert.ok(Math.abs(room.bots[0].cells[0].mass - 14) < 0.000001);
   room.stopSimulationLoop();
 });
 

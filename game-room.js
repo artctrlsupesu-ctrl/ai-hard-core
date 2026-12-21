@@ -1991,6 +1991,9 @@ export class GameRoom {
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;
+    let doubleMassUntil = 0;
+    let shieldUntil = 0;
+    let absorbRadiusUntil = 0;
     let equippedSkinId = "";
     let equippedCosmetics = getEquippedCosmetics();
     const db = this.env.Allcore_Baza_dannih;
@@ -2040,8 +2043,22 @@ export class GameRoom {
           user_id TEXT PRIMARY KEY,
           pellet_magnet_until INTEGER NOT NULL DEFAULT 0,
           eject_efficiency_until INTEGER NOT NULL DEFAULT 0,
+          double_mass_until INTEGER NOT NULL DEFAULT 0,
+          shield_until INTEGER NOT NULL DEFAULT 0,
+          absorb_radius_until INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
+        for (const [column, definition] of [
+          ["double_mass_until", "INTEGER NOT NULL DEFAULT 0"],
+          ["shield_until", "INTEGER NOT NULL DEFAULT 0"],
+          ["absorb_radius_until", "INTEGER NOT NULL DEFAULT 0"]
+        ]) {
+          try {
+            await db.prepare(`ALTER TABLE VoidPlayerBoosterEffects ADD COLUMN ${column} ${definition}`).run();
+          } catch (error) {
+            if (!/duplicate column/i.test(String(error?.message || error))) throw error;
+          }
+        }
         await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
           user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
           quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
@@ -2051,7 +2068,7 @@ export class GameRoom {
         const [boosts, effects, equippedSkin, equippedItems] = await Promise.all([
           db.prepare(`SELECT speed_boost_until, next_round_mass
             FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
-          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until
             FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first(),
           db.prepare(`SELECT item_id FROM VoidInventory
             WHERE user_id = ? AND item_type = 'skin' AND equipped = 1 LIMIT 1`).bind(userId).first(),
@@ -2064,6 +2081,9 @@ export class GameRoom {
         speedBoostUntil = Number(boosts?.speed_boost_until) || 0;
         pelletMagnetUntil = Number(effects?.pellet_magnet_until) || 0;
         ejectEfficiencyUntil = Number(effects?.eject_efficiency_until) || 0;
+        doubleMassUntil = Number(effects?.double_mass_until) || 0;
+        shieldUntil = Number(effects?.shield_until) || 0;
+        absorbRadiusUntil = Number(effects?.absorb_radius_until) || 0;
         nextRoundMassBonus = Math.max(0, Number(boosts?.next_round_mass) || 0);
       } catch (e) {
         console.error("Game room booster load failed:", e);
@@ -2125,6 +2145,9 @@ export class GameRoom {
       speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),
       pellet_magnet_until: Math.max(pelletMagnetUntil, restored ? Number(savedState.pellet_magnet_until) || 0 : 0),
       eject_efficiency_until: Math.max(ejectEfficiencyUntil, restored ? Number(savedState.eject_efficiency_until) || 0 : 0),
+      double_mass_until: doubleMassUntil,
+      shield_until: shieldUntil,
+      absorb_radius_until: absorbRadiusUntil,
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,
@@ -2293,11 +2316,14 @@ export class GameRoom {
       try {
         const [boosts, effects] = await Promise.all([
           db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(String(player.id)).first(),
-          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(String(player.id)).first()
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(String(player.id)).first()
         ]);
         player.speed_boost_until = Number(boosts?.speed_boost_until) || 0;
         player.pellet_magnet_until = Number(effects?.pellet_magnet_until) || 0;
         player.eject_efficiency_until = Number(effects?.eject_efficiency_until) || 0;
+        player.double_mass_until = Number(effects?.double_mass_until) || 0;
+        player.shield_until = Number(effects?.shield_until) || 0;
+        player.absorb_radius_until = Number(effects?.absorb_radius_until) || 0;
         player.next_round_mass = Math.max(0, Math.min(90, Number(boosts?.next_round_mass) || 0));
         socket.serializeAttachment(player);
         socket.send(JSON.stringify({
@@ -2306,7 +2332,10 @@ export class GameRoom {
             speed_boost_until: player.speed_boost_until,
             next_round_mass: Number(boosts?.next_round_mass) || 0,
             pellet_magnet_until: player.pellet_magnet_until,
-            eject_efficiency_until: player.eject_efficiency_until
+            eject_efficiency_until: player.eject_efficiency_until,
+            double_mass_until: player.double_mass_until,
+            shield_until: player.shield_until,
+            absorb_radius_until: player.absorb_radius_until
           }
         }));
       } catch (error) {

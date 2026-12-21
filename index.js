@@ -2,7 +2,7 @@ import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
-import { CLAN_CONFIG, claimClanBooster, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, requestClanBooster } from "./game-clans.js";
+import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3624,6 +3624,15 @@ export default {
             break;
           case "claim":
             result = await claimClanBooster(db, userId, body.message_id);
+            break;
+          case "treasury_buy": {
+            const item = GAME_SHOP_ITEMS.find(entry => entry.id === body.item_id);
+            if (!item || Number(item.stars_price) > 0 && !Number(item.price)) return error("Невідомий предмет.", 404);
+            result = await purchaseFromClanTreasury(db, userId, item);
+            break;
+          }
+          case "treasury_claim":
+            result = await claimFromClanTreasury(db, userId, body.item_id);
             break;
           case "state":
           case undefined:

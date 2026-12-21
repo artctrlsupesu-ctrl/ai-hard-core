@@ -189,7 +189,7 @@ test("VOID renders server-provided virus hazards in the game without a minimap",
   assert.match(source, /viruses=Array\.isArray\(data\.viruses\)\?data\.viruses:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.viruses\)\)viruses=data\.viruses/);
   assert.match(source, /function drawVirus/);
-  assert.match(source, /for\(const v of viruses\)if\(isArenaPointVisible\(v\.x,v\.y,v\.r\)\)drawVirus/);
+  assert.match(source, /for\(const v of viruses\)\{if\(isArenaPointVisible\(v\.x,v\.y,v\.r\)\)drawVirus/);
   assert.doesNotMatch(html, /id="minimap"/);
 });
 
@@ -253,7 +253,7 @@ test("v1.2.0 booster shop preserves MOBA controls and five themes", () => {
   for (const selector of [
     ".glass", ".panel", ".field", ".action", ".back", ".gameitem", ".worker",
     "#globalNav.bottomnav", ".nav-more", ".nav-more-grid button", ".gamehud .hudbox",
-    ".boostmeter", "#minimap", ".roundclock", ".joystick", ".joystick-knob",
+    ".boostmeter", ".roundclock", ".joystick", ".joystick-knob",
     ".gamebuttons button", "#gameSettingsToggle", ".round-end", ".tutorial-guide", "#startupError"
   ]) {
     assert.ok(html.includes(selector), "Theme system is missing coverage for " + selector);
@@ -422,7 +422,7 @@ test("Asterion uses a low-cost black arena backdrop", () => {
   assert.match(source, /ctx\.fillStyle='#000';ctx\.fillRect\(0,0,w,h\)/);
   assert.match(source, /drawArenaBackdrop\(w,h\)/);
   assert.doesNotMatch(source, /createLinearGradient\(/);
-  assert.doesNotMatch(source, /createRadialGradient\(/);
+  assert.match(source, /function drawArenaBackdrop\(w,h\)\{ctx\.fillStyle='#000';ctx\.fillRect\(0,0,w,h\);\}/);
 });
 
 

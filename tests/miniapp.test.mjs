@@ -194,6 +194,10 @@ test("VOID switches between four thematic sector backgrounds with a parallax sta
     assert.ok(source.includes("name:'" + theme + "'"), "Missing sector theme " + theme);
   }
   assert.match(source, /function getSectorTheme/);
+  assert.match(source, /Number\.isFinite\(player\?\.x\)\?player\.x:world\.w\/2/);
+  assert.match(source, /Number\.isFinite\(player\?\.y\)\?player\.y:world\.h\/2/);
+  assert.match(source, /const BACKDROP_STARS=Array\.from\(\{length:52\}/);
+  assert.match(source, /for\(const star of BACKDROP_STARS\)/);
   assert.match(source, /function drawThematicBackdrop/);
   assert.match(source, /drawThematicBackdrop\(w,h,sectorTheme\)/);
   assert.match(source, /ctx\.strokeStyle=sectorTheme\.grid/);

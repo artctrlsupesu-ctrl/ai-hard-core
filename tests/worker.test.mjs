@@ -8,6 +8,22 @@ test("Worker exports the existing GameRoom Durable Object class", () => {
   assert.equal(typeof workerModule.GameRoom, "function");
 });
 
+test("guest and Telegram room-ticket routes reject arbitrary room allocation", async () => {
+  const guest = await worker.fetch(new Request("https://worker.test/game/guest-ticket", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: "attacker-created-room", device_key: "a".repeat(64) })
+  }), {});
+  assert.equal(guest.status, 404);
+
+  const telegram = await worker.fetch(new Request("https://worker.test/game/room-ticket", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: "attacker-created-room", initData: "" })
+  }), {});
+  assert.equal(telegram.status, 404);
+});
+
 test("GET / returns the Worker identity and online status", async () => {
   const response = await worker.fetch(
     new Request("https://worker.test/"),

@@ -74,6 +74,53 @@ test("pellet spatial index preserves reverse-scan collection order and excludes 
   assert.equal(pellets.length, 520 - consumed.size);
 });
 
+
+test("booster synchronization is rate-limited per player before querying D1", async () => {
+  let reads = 0;
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { reads++; return {}; }
+      };
+    }
+  };
+  const player = makePlayer("booster-sync", 40, 500, 500);
+  const socket = createSocket(player);
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return [socket]; }
+  }, { Allcore_Baza_dannih: db });
+
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "sync_boosters" }));
+  const firstSyncAt = socket.attachment.last_booster_sync_at;
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "sync_boosters" }));
+
+  assert.ok(firstSyncAt > 0);
+  assert.equal(socket.attachment.last_booster_sync_at, firstSyncAt);
+  assert.equal(reads, 2);
+  assert.equal(socket.messages.filter(message => message.type === "booster_state").length, 1);
+  room.stopSimulationLoop();
+});
+
+test("failed split and eject actions still consume the non-movement input interval", async () => {
+  const now = Date.now();
+  const { room, sockets } = createRoom([makePlayer("action-throttle", 10, 500, 500)], now);
+  const socket = sockets[0];
+  const player = socket.attachment;
+  player.last_input_at = now - 1000;
+  socket.serializeAttachment(player);
+
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "eject", dx: 1, dy: 0 }));
+  const firstActionAt = socket.attachment.last_input_at;
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "split", dx: 1, dy: 0 }));
+
+  assert.ok(firstActionAt >= now);
+  assert.equal(socket.attachment.last_input_at, firstActionAt);
+  assert.equal(socket.attachment.cells.length, 1);
+  room.stopSimulationLoop();
+});
+
 function makePlayer(id, mass, x, y, input = {}) {
   return {
     id,

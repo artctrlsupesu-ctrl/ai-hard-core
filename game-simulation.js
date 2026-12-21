@@ -154,10 +154,34 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     }
   }
 
+  // Broad-phase spatial buckets avoid comparing every cell pair in a full room.
+  // The largest possible absorption reach is bounded by the radius of total room mass.
+  const totalMass = cells.reduce((sum, entry) => sum + Math.max(0, Number(entry.cell.mass) || 0), 0);
+  const bucketSize = Math.max(128, cellRadius(totalMass));
+  const buckets = new Map();
+  const bucketKey = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
+  for (let index = 0; index < cells.length; index++) {
+    const key = bucketKey(cells[index].cell.x, cells[index].cell.y);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(index);
+  }
+
   for (let i = 0; i < cells.length; i++) {
     const a = cells[i];
     if (consumed.has(a.cell.id)) continue;
-    for (let j = i + 1; j < cells.length; j++) {
+    const bucketX = Math.floor(a.cell.x / bucketSize);
+    const bucketY = Math.floor(a.cell.y / bucketSize);
+    const candidates = [];
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
+        if (nearby) {
+          for (const index of nearby) if (index > i) candidates.push(index);
+        }
+      }
+    }
+    candidates.sort((left, right) => left - right);
+    for (const j of candidates) {
       const b = cells[j];
       if (consumed.has(b.cell.id) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);

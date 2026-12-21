@@ -102,3 +102,27 @@ Use only the broad game concepts and independently implemented rules. Do not cop
 - New player profiles now start with 3,000 gold instead of 1,000. This is a first-account initialization value; existing balances are not automatically topped up. It provides room for roughly 10 mid-priced boosters or a mix of boosters and cosmetics.
 - Clan founding, membership, treasury, chat and item-transfer data are stored in D1 tables prefixed with `VoidClan`. Membership is unique per Telegram user.
 - Clan moderation (officer permissions, kicks, invites, ownership transfer and leaving a clan) remains a later feature; the current build provides founding, joining, member chat and shared item exchange.
+
+
+## Booster economy — v1.1.0
+
+The battle-booster catalog is server-authoritative in `game-economy.js`. Prices and effects are never accepted from client payloads; purchase and activation resolve the item ID against the server catalog.
+
+| Booster | Gold | Effect duration | Effect |
+|---|---:|---:|---|
+| Impulse drive | 120 | 10 s | +10% movement speed |
+| Mass kit | 180 | Next round | +5 starting mass |
+| Biomass magnet | 200 | 10 s | Pulls pellets from up to 2.1 cell radii |
+| Efficient ejection | 200 | 10 s | Ejection costs 4 instead of 5 mass |
+| Respawn reserve | 300 | Next round | +3 starting mass |
+| Warp drive | 300 | 20 s | +10% movement speed |
+| Singularity magnet | 380 | 25 s | Pulls pellets from up to 2.1 cell radii |
+| Double metabolism | 320 | 8 s | Doubles collected pellet mass |
+| Phase shield | 260 | 6 s | Prevents being absorbed by other players |
+| Absorption lens | 280 | 7 s | +35% player absorption reach |
+
+The ten booster prices total 2,540 gold. All three newly purchasable effects use persistent D1 timestamps in `VoidPlayerBoosterEffects` (`double_mass_until`, `shield_until`, `absorb_radius_until`). Existing installations receive idempotent `ALTER TABLE` migrations; existing balances, inventory and effects are preserved.
+
+Purchase debits gold and credits inventory in one D1 batch. Activation consumes one inventory unit and writes its effect in the same gated batch. The room loads persisted effect timestamps on join and on rate-limited `sync_boosters`; gameplay checks timestamps on the server. The client shows exact duration, inventory quantity, active countdowns and craft costs. Crafting remains server-validated against the fixed recipe catalog and resource balances.
+
+Arena pickups remain a separate world-spawn system. Their shield, absorption-radius, double-mass, speed and magnet effects share the same authoritative gameplay paths where applicable; purchased effects persist across reconnects while arena pickups remain temporary round effects.

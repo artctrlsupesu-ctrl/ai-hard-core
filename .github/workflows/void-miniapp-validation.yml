@@ -1,0 +1,41 @@
+name: Validate VOID Mini App
+
+on:
+  push:
+    branches:
+      - "feat/**"
+      - "fix/**"
+    paths:
+      - "miniapp/**"
+      - "tests/miniapp.test.mjs"
+      - ".github/workflows/void-miniapp-validation.yml"
+  pull_request:
+    paths:
+      - "miniapp/**"
+      - "tests/miniapp.test.mjs"
+      - ".github/workflows/void-miniapp-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: void-miniapp-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: VOID Mini App regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run Mini App regression suite
+        run: node --test tests/miniapp.test.mjs

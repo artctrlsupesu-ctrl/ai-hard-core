@@ -237,7 +237,15 @@ test("multiplayer accepts only the two configured public rooms and rejects forge
     room: "attacker-created-room",
     exp: Date.now() + 60_000
   }, "test-room-secret");
-  assert.equal((await verifyGameTicket(valid, "test-room-secret"))?.room, "orbit-01");
+  const verified = await verifyGameTicket(valid, "test-room-secret");
+  assert.equal(verified?.room, "orbit-01");
+  assert.match(verified?.ticket_id || "", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  const second = await createGameTicket({
+    user_id: "123456",
+    room: "orbit-01",
+    exp: Date.now() + 60_000
+  }, "test-room-secret");
+  assert.notEqual((await verifyGameTicket(second, "test-room-secret"))?.ticket_id, verified.ticket_id);
   assert.equal(await verifyGameTicket(invalid, "test-room-secret"), null);
 });
 

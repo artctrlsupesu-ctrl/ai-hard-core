@@ -1,6 +1,14 @@
 name: Validate VOID Mini App
 
 on:
+  push:
+    branches:
+      - "feat/**"
+      - "fix/**"
+    paths:
+      - "miniapp/**"
+      - "tests/miniapp.test.mjs"
+      - ".github/workflows/void-miniapp-validation.yml"
   pull_request:
     paths:
       - "miniapp/**"

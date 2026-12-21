@@ -76,3 +76,11 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 ## Copyright boundary
 
 Use only the broad game concepts and independently implemented rules. Do not copy original art, names, sounds, UI assets, source code, or proprietary text.
+
+
+## Fair progression and competitive balance
+- Account level is progression identity only: it must not multiply cell mass, movement speed, absorption ratio, health, dash stamina, or booster potency.
+- Every combat booster remains available through the same shop/crafting economy regardless of account level. Level milestones should grant cosmetics, profile frames, titles, emotes, or other non-combat rewards only.
+- New-player protection and room matchmaking must use recent match performance / rating and queue population, never lifetime XP as a proxy for combat strength. Until a rating-based queue is implemented, the published rooms remain open rooms and must not be described as skill-based matchmaking.
+- Combat consumables must remain time-limited and capped by server-side effect limits. Avoid permanent account-level combat upgrades.
+- Balance telemetry should compare win rate and survival time by experience cohorts, but cohort data is diagnostic and must not itself grant combat bonuses.

@@ -79,12 +79,12 @@ jobs:
             jq -r '.answer // .error // "Worker returned no answer field."' "$response_file"
             echo
             echo "## Execution metadata"
-            echo "- Tool execution status: `$(jq -r '.tool_execution_status // "unknown"' "$response_file")`"
-            echo "- Tool calls: `$(jq -r '.tool_calls_made // 0' "$response_file")`"
-            echo "- Agent runs: `$(jq -r '.agent_runs_made // 0' "$response_file")`"
-            echo "- External actions: `$(jq -r '.external_actions_performed // false' "$response_file")`"
-            echo "- Source commit: `$GITHUB_SHA`"
-            echo "- Processed at: `$(date -u +%Y-%m-%dT%H:%M:%SZ)`"
+            printf -- '- Tool execution status: `%s`\n' "$(jq -r '.tool_execution_status // "unknown"' "$response_file")"
+            printf -- '- Tool calls: `%s`\n' "$(jq -r '.tool_calls_made // 0' "$response_file")"
+            printf -- '- Agent runs: `%s`\n' "$(jq -r '.agent_runs_made // 0' "$response_file")"
+            printf -- '- External actions: `%s`\n' "$(jq -r '.external_actions_performed // false' "$response_file")"
+            printf -- '- Source commit: `%s`\n' "$GITHUB_SHA"
+            printf -- '- Processed at: `%s`\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > "imperator/outbox/${TASK_NAME}.md"
 
       - name: Commit Imperator response
@@ -97,4 +97,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "imperator/outbox/${TASK_NAME}.md"
           git commit -m "imperator: return ${TASK_NAME} result"
-          git push
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

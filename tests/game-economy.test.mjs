@@ -305,6 +305,29 @@ test("booster activation consumes one inventory unit and gates the effect in the
   assert.deepEqual(submitted[1].args, [5000, item.durationMs, "pilot-boost"]);
 });
 
+test("purchased double-mass, shield and absorb-radius boosters map to server effect columns", async () => {
+  const { activateInventoryBooster } = await import("../game-economy.js");
+  for (const [itemId, column] of [
+    ["double_mass", "double_mass_until"],
+    ["shield_pulse", "shield_until"],
+    ["absorb_lens", "absorb_radius_until"]
+  ]) {
+    let submitted;
+    const db = {
+      prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; },
+      async batch(statements) {
+        submitted = statements;
+        return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
+      }
+    };
+    const item = GAME_SHOP_ITEMS.find(entry => entry.id === itemId);
+    const result = await activateInventoryBooster(db, "pilot-effects", item, 9000);
+    assert.equal(result.success, true);
+    assert.ok(submitted[1].sql.includes(column));
+    assert.deepEqual(submitted[1].args, [9000, item.durationMs, "pilot-effects"]);
+  }
+});
+
 test("booster activation does not apply an effect when inventory consumption affects no row", async () => {
   let submitted;
   const db = {

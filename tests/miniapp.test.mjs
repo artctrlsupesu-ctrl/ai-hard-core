@@ -194,7 +194,7 @@ test("touch devices never reuse stale mouse aim and game canvas is opaque", () =
   assert.match(source, /if\(!mouseAimEnabled&&e\.pointerType!=='mouse'\)return/);
   assert.match(source, /mouseAimEnabled\?mouse\.x:0/);
   assert.match(source, /mouseAimEnabled\?mouse\.y:0/);
-  assert.match(source, /ctx\.fillStyle='#050d1d'/);
+  assert.match(source, /function drawArenaBackdrop\(w,h\)/);
   assert.doesNotMatch(source, /rgba\(5,13,29,\.7\)/);
 });
 
@@ -267,4 +267,16 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
   assert.match(html, /game\/stars\/restore/);
   assert.match(html, /id="restoreStarsPurchases"/);
   assert.match(html, /data-stars=/);
+});
+
+test("Asterion changes arena backdrop by room and active event theme", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function drawArenaBackdrop\(w,h\)/);
+  assert.match(source, /currentRoom==='nebula-02'/);
+  for (const eventType of ["gravity_anomaly", "double_energy", "space_darkness", "meteor_shower", "hunter"]) {
+    assert.ok(source.includes(eventType), "Missing themed backdrop for " + eventType);
+  }
+  assert.match(source, /drawArenaBackdrop\(w,h\)/);
+  assert.match(source, /quality==='low'\?34/);
+  assert.match(source, /ctx\.ellipse\(/);
 });

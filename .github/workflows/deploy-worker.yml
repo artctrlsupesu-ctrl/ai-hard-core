@@ -1,4 +1,5 @@
 name: Deploy Imperator Worker
+# Production deploys run only after validation; feature releases update Worker, Mini App, webhook, and multiplayer checks.
 
 on:
   workflow_dispatch:

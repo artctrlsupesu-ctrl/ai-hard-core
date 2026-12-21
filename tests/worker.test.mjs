@@ -3212,3 +3212,49 @@ test("POST /game/equip requires valid Telegram WebApp authentication", async () 
   assert.match(body.error, /Telegram authentication is not configured/i);
 });
 
+
+test("Telegram Stars invoice and restore routes require verified Mini App authentication", async () => {
+  for (const path of ["/game/stars/invoice", "/game/stars/restore"]) {
+    const response = await worker.fetch(
+      new Request("https://worker.test" + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_id: "trail_comet" })
+      }),
+      {}
+    );
+    assert.equal(response.status, 401);
+    const body = await response.json();
+    assert.match(body.error, /Telegram authentication is not configured/i);
+  }
+});
+
+test("Telegram webhook rejects Stars payments with an invalid signed invoice payload", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/telegram/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret"
+      },
+      body: JSON.stringify({
+        update_id: 9001,
+        message: {
+          from: { id: 12345 },
+          chat: { id: 12345 },
+          successful_payment: {
+            currency: "XTR",
+            total_amount: 20,
+            invoice_payload: "forged",
+            telegram_payment_charge_id: "fake-charge"
+          }
+        }
+      })
+    }),
+    { TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret", CORE_ACCESS_KEY: "test-core-secret" }
+  );
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.match(body.error, /payment verification failed/i);
+});
+

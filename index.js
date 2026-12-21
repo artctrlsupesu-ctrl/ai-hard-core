@@ -1635,7 +1635,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "", allowWr
         await logEvent(db, worker.name, "team_task_failed",
           "Робочий агент не зміг завершити завдання.", { error: e.message });
       } catch {}
-      return { agent: worker.name, role: worker.role, status: "failed", error: e.message || "Невідома помилка агента." };
+      return { agent: worker.name, role: worker.role, status: "failed", writes_enabled: allowWrites === true, error: e.message || "Невідома помилка агента." };
     }
   }));
   return {
@@ -2260,6 +2260,7 @@ function formatTeamExecutionSummary(reports) {
     const status = typeof report.status === "string" ? report.status : "unknown";
     lines.push("- " + name + " — " + status +
       (report.role ? " (" + report.role + ")" : ""));
+    if (typeof report.writes_enabled === "boolean") lines.push("  Запис дозволено: " + (report.writes_enabled ? "так" : "ні"));
     if (report.focus) lines.push("  Фокус: " + report.focus);
     if (report.model) lines.push("  Модель: " + report.model);
     if (Number.isFinite(report.elapsed_ms)) lines.push("  Час роботи: " + report.elapsed_ms + " мс");

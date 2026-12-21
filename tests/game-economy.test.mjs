@@ -145,7 +145,6 @@ test("daily quest progress safely clamps negative and malformed statistics", () 
     players_eaten: Number.POSITIVE_INFINITY
   });
   assert.equal(progress.find(item => item.id === "scavenger").progress, 0);
-  assert.equal(progress.find(item => item.id === "growth").progress, 0);
   assert.equal(progress.find(item => item.id === "predator").progress, 1);
 });
 

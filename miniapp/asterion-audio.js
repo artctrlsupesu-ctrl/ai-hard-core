@@ -11,7 +11,7 @@ const ARENA=[
  {name:'ION PRESSURE',bpm:174,root:34,scale:[0,2,5,7,9],bass:[0,0,5,2,0,7,5,2,9,7,5,2,0,5,2,0]},
  {name:'VOID SIGNAL',bpm:174,root:38,scale:[0,3,5,8,10],bass:[0,3,0,5,8,5,3,0,10,8,5,3,0,5,3,0]}
 ];
-let ctx=null,master=null,musicGain=null,enabled=true,volume=.34,phase='menu',trackIndex=-1,step=0,nextAt=0,timer=null,barCount=0,unlocked=false,noiseBuffer=null,distortion=null;
+let ctx=null,master=null,musicGain=null,enabled=true,volume=.34,phase='menu',trackIndex=-1,step=0,nextAt=0,timer=null,barCount=0,unlocked=false,noiseBuffer=null,distortion=null,phaseStartedAt=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function boot(){
  if(ctx)return true;if(!AudioCtx)return false;
@@ -57,7 +57,7 @@ function current(){return (phase==='menu'?MENU:ARENA)[Math.max(0,trackIndex)]||M
 function crossfade(target=volume,duration=1.4){if(!ctx||!musicGain)return;const now=ctx.currentTime;musicGain.gain.cancelScheduledValues(now);musicGain.gain.setValueAtTime(musicGain.gain.value,now);musicGain.gain.linearRampToValueAtTime(enabled?target:0,now+duration);}
 function setPhase(next){
  if(!['menu','build','countdown','drop'].includes(next))return;
- const wasMenu=phase==='menu';phase=next;
+ const wasMenu=phase==='menu';phase=next;phaseStartedAt=performance.now();
  if(trackIndex<0||(!wasMenu&&next==='menu'))trackIndex=Math.floor(Math.random()*MENU.length);
  step=0;barCount=0;
  if(ctx&&enabled){crossfade(next==='menu'?volume:Math.min(1,volume*1.12),next==='countdown'?.35:next==='drop'?.22:1.1);nextAt=ctx.currentTime+.045;if(!timer)timer=setInterval(tick,20);}
@@ -122,7 +122,7 @@ function setEnabled(value){
  try{localStorage.setItem('asterion_music_enabled',enabled?'1':'0');}catch{}
 }
 function setVolume(value){volume=clamp(Number(value)/100,0,1);if(ctx&&enabled)crossfade(volume,.2);try{localStorage.setItem('asterion_music_volume',String(Math.round(volume*100)));}catch{}}
-function status(){return {phase,track:trackIndex<0?'—':current().name,genre:'NEUROFUNK / JUMP UP',bpm:174,enabled,volume:Math.round(volume*100),unlocked};}
+function status(){return {phase,track:trackIndex<0?'—':current().name,genre:'NEUROFUNK / JUMP UP',bpm:174,enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=100)volume=saved/100;}catch{}
 window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);

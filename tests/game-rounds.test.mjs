@@ -38,3 +38,34 @@ test("round rewards are bounded by measured activity and winner status", () => {
   assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 25 });
   assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 45 });
 });
+
+test("competitive rating is independent of XP and moves provisional players faster", async () => {
+  const { calculateRoundRatingChanges } = await import("../game-rounds.js");
+  const changes = calculateRoundRatingChanges([
+    { id: "rookie", rank: 1, rating: 1000, rated_rounds: 0, xp: 0, level: 1 },
+    { id: "veteran", rank: 2, rating: 1000, rated_rounds: 20, xp: 999999, level: 100 }
+  ]);
+  assert.equal(changes[0].rating_delta, 24);
+  assert.equal(changes[1].rating_delta, -16);
+  assert.equal(changes[0].rating_after, 1024);
+  assert.equal(changes[1].rating_after, 984);
+  assert.equal(changes[0].rated_rounds_after, 1);
+  assert.equal(changes[1].rated_rounds_after, 21);
+});
+
+test("rating changes are bounded, zero-sum before rating floor, and neutral for a solo round", async () => {
+  const { calculateRoundRatingChanges } = await import("../game-rounds.js");
+  const changes = calculateRoundRatingChanges([
+    { id: "a", rank: 1, rating: 1000, rated_rounds: 20 },
+    { id: "b", rank: 2, rating: 1000, rated_rounds: 20 },
+    { id: "c", rank: 3, rating: 1000, rated_rounds: 20 }
+  ]);
+  assert.equal(changes.reduce((sum, item) => sum + item.rating_delta, 0), 0);
+  assert.ok(changes.every(item => Math.abs(item.rating_delta) <= 32));
+  assert.deepEqual(calculateRoundRatingChanges([
+    { id: "solo", rank: 1, rating: 1200, rated_rounds: 5 }
+  ]), [{
+    id: "solo", rating_before: 1200, rating_delta: 0,
+    rating_after: 1200, rated_rounds_after: 5
+  }]);
+});

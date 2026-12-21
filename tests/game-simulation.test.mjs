@@ -43,11 +43,12 @@ test("dash drains server-owned energy, requires directional fresh input, and reg
   assert.equal(updateBoostEnergy(pilot, input, 0.1, 2000), false);
   assert.equal(pilot.boost_energy, 94);
   pilot.boost_energy = 2;
-  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1300), true);
+  const freshInput = { ...input, updated_at: 1300 };
+  assert.equal(updateBoostEnergy(pilot, freshInput, 0.1, 1300), true);
   assert.equal(pilot.boost_energy, 0);
-  assert.equal(updateBoostEnergy(pilot, input, 0.1, 1400), false);
+  assert.equal(updateBoostEnergy(pilot, freshInput, 0.1, 1400), false);
   assert.equal(pilot.boost_energy, 0);
-  assert.equal(updateBoostEnergy(pilot, { ...input, boost: false }, 0.1, 1500), false);
+  assert.equal(updateBoostEnergy(pilot, { ...freshInput, boost: false }, 0.1, 1500), false);
   assert.equal(pilot.boost_energy, 2);
 });
 

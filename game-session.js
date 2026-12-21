@@ -31,6 +31,12 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     cell_sequence: Number(player.cell_sequence) || 0,
     arena_events_survived: Number(player.arena_events_survived) || 0,
     arena_hunter_defeats: Number(player.arena_hunter_defeats) || 0,
+    round_events_survived: Number(player.round_events_survived) || 0,
+    round_hunter_defeats: Number(player.round_hunter_defeats) || 0,
+    round_pellets_collected: Number(player.round_pellets_collected) || 0,
+    round_players_eaten: Number(player.round_players_eaten) || 0,
+    round_mass_gained: Number(player.round_mass_gained) || 0,
+    round_peak_mass: Number(player.round_peak_mass) || Number(player.mass) || 0,
     round_started_at: roundStartedAt,
     saved_at: savedAt
   };

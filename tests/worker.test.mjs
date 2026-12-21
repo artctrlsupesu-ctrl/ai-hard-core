@@ -2431,7 +2431,7 @@ test("nine specialists can read files and the UI designer can create a scoped PR
               ? ["github_list_directory", "github_read_file"]
               : ["github_apply_patch", "github_list_directory", "github_read_file"]
           );
-          const isVisualDesigner = focus.startsWith("Візуальний дизайн:");
+          const isVisualDesigner = system.includes("AI Game UI and Visual Experience Designer");
           if (calls === 0) {
             specialistToolCalls++;
             const callId = "read-" + specialistToolCalls;

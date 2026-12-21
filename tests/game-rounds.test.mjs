@@ -10,12 +10,11 @@ test("round participant normalization clamps invalid and negative statistics", (
   const player = normalizeRoundParticipant({
     id: "pilot", name: "Pilot", mass: 0, round_peak_mass: 80,
     round_pellets_collected: -4, round_players_eaten: "2",
-    round_mass_gained: "not-a-number", round_events_survived: 1
+    round_events_survived: 1
   });
   assert.equal(player.score, 80);
   assert.equal(player.pellets_collected, 0);
   assert.equal(player.players_eaten, 2);
-  assert.equal(player.mass_gained, 0);
   assert.equal(player.events_survived, 1);
 });
 

@@ -1410,6 +1410,17 @@ export class GameRoom {
         if (!Array.isArray(this.pellets) || !this.pellets.length) {
           this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
+        } else {
+          let migrated = false;
+          for (const pellet of this.pellets) {
+            const mass = Number(pellet?.mass);
+            if (!Number.isFinite(mass) || mass < 1) {
+              pellet.mass = 1 + Math.floor(Math.random() * 10);
+              pellet.r = 2.5 + Math.sqrt(pellet.mass) * 1.1;
+              migrated = true;
+            }
+          }
+          if (migrated) await this.ctx.storage.put("pellets", this.pellets);
         }
         return this.pellets;
       })();

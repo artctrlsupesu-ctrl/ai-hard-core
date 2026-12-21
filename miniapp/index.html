@@ -509,7 +509,8 @@ addEventListener('keydown',e=>{
  if(['arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();heldKeys.add(key);refreshKeyboardAim();return;}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)splitCells();return;}
  if(key==='w'){e.preventDefault();if(!e.repeat)ejectMass();return;}
- if(boosterHotkeys[key]&&!e.repeat&&tg?.initData){e.preventDefault();activateBooster(boosterHotkeys[key]);return;}\n if(key==='shift'){e.preventDefault();boost=true;}
+ if(boosterHotkeys[key]&&!e.repeat&&tg?.initData){e.preventDefault();activateBooster(boosterHotkeys[key]);return;}
+ if(key==='shift'){e.preventDefault();boost=true;}
 });
 addEventListener('keyup',e=>{
  const key=e.key.toLowerCase();

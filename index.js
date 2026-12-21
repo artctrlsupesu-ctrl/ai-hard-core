@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3952,12 +3952,8 @@ export default {
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
           if (!item) return error("Unknown shop item.", 404);
-          const debit = await db.prepare(`UPDATE VoidPlayerProfiles SET coins = coins - ?, updated_at = CURRENT_TIMESTAMP
-            WHERE user_id = ? AND coins >= ?`).bind(item.price, userId, item.price).run();
-          if (!debit.meta || debit.meta.changes !== 1) return error("Not enough gold.", 409);
-          await db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
-            VALUES (?, ?, ?, 1)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1`).bind(userId, item.id, item.type).run();
+          const purchase = await purchaseInventoryItem(db, userId, item);
+          if (!purchase.success) return error(purchase.error, 409);
         }
 
         if (path === "/game/activate") {

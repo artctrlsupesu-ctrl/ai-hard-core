@@ -1,4 +1,22 @@
 export const PLAYER_RECOVERY_TTL_MS = 60_000;
+export const GAME_TICKET_REPLAY_WINDOW_MS = 90_000;
+
+export async function consumeGameTicket(storage, ticketId, expiresAt, now = Date.now()) {
+  if (!storage || typeof storage.get !== "function" || typeof storage.put !== "function") return false;
+  if (typeof ticketId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticketId) ||
+      !Number.isFinite(expiresAt) || expiresAt <= now ||
+      expiresAt > now + GAME_TICKET_REPLAY_WINDOW_MS + 5_000) return false;
+
+  const stored = await storage.get("used_game_tickets");
+  const active = Array.isArray(stored)
+    ? stored.filter(entry => entry && Number.isFinite(entry.expires_at) && entry.expires_at > now)
+    : [];
+  if (active.some(entry => entry.id === ticketId)) return false;
+  active.push({ id: ticketId, expires_at: expiresAt });
+  await storage.put("used_game_tickets", active);
+  return true;
+}
 
 export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now(), expectedUserId = null) {
   if (!saved || typeof saved !== "object") return false;

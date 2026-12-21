@@ -1143,6 +1143,7 @@ export class GameRoom {
     if (pelletSpatialIndex.compact() > 0) pelletsChanged = true;
 
     for (const player of activePlayers) {
+      const socket = socketsByPlayerId.get(player.id);
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
       player.life_peak_mass = Math.max(Number(player.life_peak_mass) || 0, Number(player.mass) || 0);
       player.mass_before_absorption = Number(player.mass) || 0;
@@ -1211,7 +1212,6 @@ export class GameRoom {
         }
       }
       await this.trackRoundParticipant(player, now);
-      const socket = socketsByPlayerId.get(player.id);
       if (socket) {
         socket.serializeAttachment(player);
         const update = profileUpdates.find(item => item.playerId === player.id);

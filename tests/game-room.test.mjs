@@ -132,6 +132,42 @@ test("booster synchronization is rate-limited per player before querying D1", as
   room.stopSimulationLoop();
 });
 
+test("movement and action inputs reject missing or non-numeric direction vectors", async () => {
+  const now = Date.now();
+
+  const moveRoom = createRoom([makePlayer("invalid-move", 40, 500, 500)], now);
+  const moveSocket = moveRoom.sockets[0];
+  const moveBefore = moveSocket.attachment;
+  await moveRoom.room.processWebSocketMessage(moveSocket, JSON.stringify({ type: "move" }));
+  assert.equal(moveSocket.attachment.input_dx, moveBefore.input_dx);
+  assert.equal(moveSocket.attachment.input_dy, moveBefore.input_dy);
+  assert.equal(moveSocket.attachment.last_input_at, moveBefore.last_input_at);
+  moveRoom.room.stopSimulationLoop();
+
+  const splitRoom = createRoom([makePlayer("invalid-split", 100, 500, 500)], now);
+  const splitSocket = splitRoom.sockets[0];
+  const splitBefore = splitSocket.attachment;
+  await splitRoom.room.processWebSocketMessage(splitSocket, JSON.stringify({
+    type: "split", dx: null, dy: 1
+  }));
+  assert.equal(splitSocket.attachment.cells.length, 1);
+  assert.equal(splitSocket.attachment.mass, splitBefore.mass);
+  assert.equal(splitSocket.attachment.last_input_at, splitBefore.last_input_at);
+  splitRoom.room.stopSimulationLoop();
+
+  const ejectRoom = createRoom([makePlayer("invalid-eject", 100, 500, 500)], now);
+  const ejectSocket = ejectRoom.sockets[0];
+  const ejectBefore = ejectSocket.attachment;
+  const pelletsBefore = ejectRoom.data.get("pellets");
+  await ejectRoom.room.processWebSocketMessage(ejectSocket, JSON.stringify({
+    type: "eject", dx: "not-a-number", dy: 0
+  }));
+  assert.equal(ejectSocket.attachment.mass, ejectBefore.mass);
+  assert.deepEqual(ejectRoom.data.get("pellets"), pelletsBefore);
+  assert.equal(ejectSocket.attachment.last_input_at, ejectBefore.last_input_at);
+  ejectRoom.room.stopSimulationLoop();
+});
+
 test("failed split and eject actions still consume the non-movement input interval", async () => {
   const now = Date.now();
   const { room, sockets } = createRoom([makePlayer("action-throttle", 10, 500, 500)], now);

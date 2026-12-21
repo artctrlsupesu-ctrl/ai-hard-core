@@ -797,11 +797,19 @@ export class GameRoom {
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
     }
     const pvpEvents = resolvePlayerAbsorption(activePlayers);
+    const absorbPalette = { absorb_pulse: "#6fffe0", absorb_nova: "#ffc857" };
     for (const event of pvpEvents) {
       const eater = activePlayers.find(player => String(player.id) === String(event.eater_id));
       if (eater) {
         eater.round_players_eaten = (Number(eater.round_players_eaten) || 0) + 1;
         eater.round_mass_gained = (Number(eater.round_mass_gained) || 0) + (Number(event.mass_gained) || 0);
+        const effectId = String(eater.equipped_absorb_effect || "");
+        if (Object.prototype.hasOwnProperty.call(absorbPalette, effectId)) {
+          event.effect_id = effectId;
+          event.effect_color = absorbPalette[effectId];
+          event.x = Number(eater.x) || 0;
+          event.y = Number(eater.y) || 0;
+        }
       }
     }
     if (pvpEvents.length) {

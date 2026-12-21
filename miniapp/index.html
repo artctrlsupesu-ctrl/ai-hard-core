@@ -155,7 +155,7 @@ async function revealImperatorForOwner(){
   });
   if(!response.ok)return;
   const result=await response.json();
-  if(result.success&&result.imperator_access===true){imperatorOwner=true;entry.hidden=false;}if(result.success&&result.is_owner===true){isGameOwner=true;$('#adminBotsToggle').hidden=false;}
+  if(result.success&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;}
  }catch{}
 }
 

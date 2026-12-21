@@ -4,7 +4,11 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   splitImpulse: 420,
   mergeDelayMs: 15_000,
   baseSpeed: 230,
-  boostMultiplier: 1.1,
+  boostMultiplier: 1.55,
+  speedBoostMultiplier: 1.1,
+  boostEnergyMax: 100,
+  boostEnergyDrainPerSecond: 50,
+  boostEnergyRegenPerSecond: 20,
   staleInputMs: 250,
   eatMassRatio: 1.15,
   eatDistanceFactor: 0.25,
@@ -93,6 +97,20 @@ export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAME
   return splitCount;
 }
 
+export function updateBoostEnergy(player, input, deltaSeconds, now = Date.now(), config = GAMEPLAY_CONFIG) {
+  const dt = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
+  const current = Math.max(0, Math.min(config.boostEnergyMax,
+    Number.isFinite(Number(player.boost_energy)) ? Number(player.boost_energy) : config.boostEnergyMax));
+  const fresh = input && now - (Number(input.updated_at) || 0) <= config.staleInputMs;
+  const direction = Math.hypot(Number(input?.dx) || 0, Number(input?.dy) || 0);
+  const requested = fresh && input.boost === true && direction > 0.001;
+  const active = requested && current > 0;
+  player.boost_energy = Math.max(0, Math.min(config.boostEnergyMax,
+    current + (active ? -config.boostEnergyDrainPerSecond : requested ? 0 : config.boostEnergyRegenPerSecond) * dt));
+  player.boost_active = active;
+  return active;
+}
+
 export function movePlayerCells(player, input, deltaSeconds, now = Date.now(), world = { width: 2600, height: 1800 }, config = GAMEPLAY_CONFIG) {
   const cells = ensurePlayerCells(player);
   const dt = Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0));
@@ -102,9 +120,11 @@ export function movePlayerCells(player, input, deltaSeconds, now = Date.now(), w
   const magnitude = Math.hypot(dx, dy);
   if (magnitude > 1) { dx /= magnitude; dy /= magnitude; }
   const boost = inputIsFresh && input.boost === true;
+  const speedBoost = inputIsFresh && input.speed_boost === true;
 
   for (const cell of cells) {
-    const speed = cellSpeed(cell.mass, boost, config);
+    const speed = cellSpeed(cell.mass, boost, config) *
+      (speedBoost ? config.speedBoostMultiplier : 1);
     cell.x = Math.max(0, Math.min(world.width, cell.x + dx * speed * dt + (Number(cell.vx) || 0) * dt));
     cell.y = Math.max(0, Math.min(world.height, cell.y + dy * speed * dt + (Number(cell.vy) || 0) * dt));
     const drag = Math.exp(-5 * dt);

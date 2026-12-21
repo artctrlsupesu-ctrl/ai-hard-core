@@ -216,6 +216,8 @@ test("arena events are announced and their hazards are visible in the game world
   assert.match(source, /event\.type==='hunter'/);
   assert.match(source, /function drawDarknessOverlay\(\)/);
   assert.match(source, /arenaEvent\?\.type!=='space_darkness'/);
+  assert.match(source, /const darkness=arenaEvent\?\.type==='space_darkness'/);
+  assert.match(source, /Math\.hypot\(v\.x-player\.x,v\.y-player\.y\)<=visibility/);
 });
 
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {

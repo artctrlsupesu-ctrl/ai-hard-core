@@ -10,12 +10,14 @@ on:
       - fix/imperator-github-auth-model-normalization
       - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
+      - feat/asterion-live-arena
   pull_request:
     branches:
       - main
       - feat/imperator-ai-worker-team
       - feat/imperator-execution-proof-2026-12-19
       - feat/void-space-miniapp
+      - feat/asterion-live-arena
 
 permissions:
   contents: read

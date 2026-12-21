@@ -183,6 +183,17 @@ test("arena HUD displays authoritative dash stamina and documents its recovery",
   assert.match(source, /classList\.toggle\('depleted'/);
 });
 
+test("VOID workshop exposes resource crafting and calls the authenticated craft endpoint", () => {
+  assert.match(html, /id="craftingList"/);
+  assert.match(html, /МАЙСТЕРНЯ РЕСУРСІВ/);
+  assert.match(html, /Ресурси надходять після завершення раундів/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /d\.crafting\|\|\[\]/);
+  assert.match(source, /async function craftItem\(recipeId\)/);
+  assert.match(source, /API_BASE\+'\/game\/craft'/);
+  assert.match(source, /data-craft/);
+});
+
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);

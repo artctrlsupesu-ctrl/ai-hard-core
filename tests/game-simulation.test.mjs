@@ -297,3 +297,27 @@ test("32-player arena simulation sustains three minutes of consecutive 20 Hz tic
     ));
   }
 });
+
+test("PvP absorption tracks consumed cell objects rather than potentially colliding IDs", () => {
+  const eater = player("id-collision-eater", 100, 500, 500);
+  const victim = player("id-collision-victim", 50, 500, 500);
+  const unrelated = player("id-collision-unrelated", 20, 1500, 1200);
+  eater.cells = [{ id: "shared-cell-id", x: 500, y: 500, mass: 100, color: "#fff" }];
+  victim.cells = [{ id: "shared-cell-id", x: 500, y: 500, mass: 50, color: "#fff" }];
+  unrelated.cells = [{ id: "shared-cell-id", x: 1500, y: 1200, mass: 20, color: "#fff" }];
+  syncPlayerTotals(eater);
+  syncPlayerTotals(victim);
+  syncPlayerTotals(unrelated);
+
+  const events = resolvePlayerAbsorption([eater, victim, unrelated]);
+
+  assert.equal(events.length, 1);
+  assert.equal(events[0].eater_id, eater.id);
+  assert.equal(events[0].eaten_id, victim.id);
+  assert.equal(eater.mass, 150);
+  assert.equal(victim.cells.length, 0);
+  assert.equal(victim.eliminated, true);
+  assert.equal(unrelated.cells.length, 1);
+  assert.equal(unrelated.cells[0].id, "shared-cell-id");
+  assert.equal(unrelated.mass, 20);
+});

@@ -44,17 +44,21 @@
 </style>
 <nav id="globalNav" class="bottomnav" aria-label="Головна навігація">
  <button data-go="game" aria-label="Гра"><span>◉</span>ГРА</button>
- <button data-go="shop" aria-label="Магазин"><span>✦</span>МАГ</button>
- <button data-go="boosters" aria-label="Бустери"><span>⚡</span>БУСТ</button>
- <button data-go="inventory" aria-label="Інвентар"><span>▣</span>ІНВ</button>
- <button data-go="quests" aria-label="Завдання"><span>☷</span>ЗАВД</button>
- <button data-go="rewards" aria-label="Нагороди"><span>★</span>НАГ</button>
- <button data-go="achievements" aria-label="Досягнення"><span>◆</span>ДОС</button>
- <button data-go="rating" aria-label="Рейтинг"><span>◈</span>ТОП</button><button data-go="clans" aria-label="Клани"><span>♜</span>КЛАНИ</button>
- <button data-go="profile" aria-label="Профіль"><span>●</span>ПРОФ</button>
- <button data-go="economy" aria-label="Економіка"><span>¤</span>ЕКО</button>
- <button data-go="settings" aria-label="Налаштування"><span>⚙</span>НАЛ</button>
+ <button data-go="shop" aria-label="Магазин"><span>✦</span>МАГАЗИН</button>
+ <button data-go="quests" aria-label="Завдання"><span>☷</span>ЗАВДАННЯ</button>
+ <button data-go="clans" aria-label="Клани"><span>♜</span>КЛАНИ</button>
+ <button data-go="profile" aria-label="Профіль"><span>●</span>ПРОФІЛЬ</button>
+ <button id="navMoreToggle" type="button" aria-expanded="false" aria-controls="navMorePanel"><span>☰</span>ЩЕ</button>
 </nav>
+<div id="navMorePanel" class="nav-more" hidden>
+ <div class="nav-more-head"><b>ЦЕНТР КЕРУВАННЯ</b><button id="navMoreClose" type="button" aria-label="Закрити">✕</button></div>
+ <div class="nav-more-grid">
+  <button data-go="boosters"><span>⚡</span>БУСТЕРИ</button><button data-go="inventory"><span>▣</span>ІНВЕНТАР</button>
+  <button data-go="rewards"><span>★</span>НАГОРОДИ</button><button data-go="achievements"><span>◆</span>ДОСЯГНЕННЯ</button>
+  <button data-go="rating"><span>◈</span>РЕЙТИНГ</button><button data-go="economy"><span>¤</span>ЕКОНОМІКА</button>
+  <button data-go="settings"><span>⚙</span>НАЛАШТУВАННЯ</button>
+ </div>
+</div>
 <script>
 (()=>{'use strict';
  function showStartupError(message){
@@ -133,6 +137,74 @@ body[data-theme="minimal"] .action,body[data-theme="minimal"] .menu button{backg
 body[data-theme="minimal"] .logo{text-shadow:none}
 body[data-theme] .field,body[data-theme] .gameitem{border-color:color-mix(in srgb,var(--cyan) 35%,transparent)}
 body[data-theme] #globalNav.bottomnav,body[data-theme] .hudbox,body[data-theme] .boostmeter,body[data-theme] .game-settings-toggle{border-color:color-mix(in srgb,var(--cyan) 42%,transparent)}
+</style><style id="asterion-theme-layouts">
+/* Shared mobile-game information architecture: five frequent destinations + an expandable secondary hub. */
+:root{--ui-radius:18px;--ui-font:system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-theme]{font-family:var(--ui-font)}
+#globalNav.bottomnav{display:flex;align-items:stretch;justify-content:space-around;gap:5px;max-width:760px;margin:0 auto;padding:7px 9px;overflow:visible}
+#globalNav.bottomnav button{flex:1 1 0;min-width:0;min-height:52px;gap:4px;font-family:var(--ui-font);font-size:9px;letter-spacing:.04em}
+#globalNav.bottomnav button span{font-size:18px}
+.nav-more{position:fixed;z-index:260;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));max-width:740px;margin:0 auto;padding:16px;border:1px solid #72cfff55;border-radius:20px;background:rgba(5,14,30,.97);box-shadow:0 18px 60px #000b;backdrop-filter:blur(18px)}
+.nav-more[hidden]{display:none!important}
+.nav-more-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;letter-spacing:.12em;font-size:11px}
+.nav-more-head button{border:0;border-radius:9px;padding:8px 11px;background:#ffffff12;color:inherit}
+.nav-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nav-more-grid button{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px;border:1px solid #6bbde733;border-radius:12px;background:#ffffff08;color:inherit;text-align:left;font:700 11px var(--ui-font);letter-spacing:.04em}
+.nav-more-grid button span{font-size:17px}
+body[data-theme="cosmos"]{--ui-font:system-ui,-apple-system,"Segoe UI",sans-serif}
+body[data-theme="cosmos"] .nav-more{background:rgba(5,14,30,.97);border-color:#72cfff55}
+body[data-theme="cosmos"] .menu{gap:12px;width:min(100%,390px)}
+body[data-theme="cosmos"] .menu button{border-radius:14px;min-height:58px}
+body[data-theme="imperium"]{--ui-font:Georgia,"Times New Roman",serif;background:#090603}
+body[data-theme="imperium"] .header .brand,body[data-theme="imperium"] .panel h2,body[data-theme="imperium"] .nav-more-head{font-family:Georgia,serif;letter-spacing:.13em;text-transform:uppercase}
+body[data-theme="imperium"] .glass,body[data-theme="imperium"] .nav-more{border-radius:5px;background:linear-gradient(145deg,rgba(48,31,15,.97),rgba(18,12,7,.96));border:1px solid #b9823c88;box-shadow:inset 0 0 0 2px #6f4a2670,0 12px 36px #0009}
+body[data-theme="imperium"] .menu{width:min(100%,430px);gap:7px}
+body[data-theme="imperium"] .menu button{min-height:62px;border-radius:4px;border:1px solid #c18b48;background:linear-gradient(90deg,#4d2e17,#24170d);font-family:Georgia,serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:inset 4px 0 #d4a04e}
+body[data-theme="imperium"] .menu button:first-child{border-left:5px solid #e0b45f}
+body[data-theme="imperium"] #globalNav.bottomnav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:5px;background:linear-gradient(90deg,#24170d,#100b07);border:1px solid #bd8748;padding:6px}
+body[data-theme="imperium"] #globalNav.bottomnav button{border-radius:3px;color:#d7bd91;font-family:Georgia,serif;font-size:8px;letter-spacing:0}
+body[data-theme="imperium"] #globalNav.bottomnav button.active{background:#68421e;color:#ffe3a2;border-color:#e1b35e}
+body[data-theme="imperium"] .nav-more-grid button{border-radius:4px;background:#2c1b0d;border-color:#98652e;color:#f2d5a0;font-family:Georgia,serif}
+body[data-theme="neon"]{--ui-font:"Courier New",monospace;background:#090313}
+body[data-theme="neon"] .brand,body[data-theme="neon"] .panel h2,body[data-theme="neon"] .nav-more-head{font-family:"Courier New",monospace;text-transform:uppercase;letter-spacing:.16em;text-shadow:0 0 12px #ff59e888}
+body[data-theme="neon"] .glass{border-radius:10px;background:linear-gradient(135deg,rgba(38,8,49,.96),rgba(9,4,25,.96));border:1px solid #e65bff88;box-shadow:0 0 22px #d44cff22,inset 0 0 18px #ad3be811}
+body[data-theme="neon"] .menu{width:min(100%,420px);gap:9px}
+body[data-theme="neon"] .menu button{min-height:56px;border-radius:8px;border:1px solid #f05dff;background:linear-gradient(100deg,#341047,#17113c);font-family:"Courier New",monospace;letter-spacing:.07em;box-shadow:4px 4px 0 #6b35a8}
+body[data-theme="neon"] .menu button:nth-child(2){margin-left:18px}
+body[data-theme="neon"] #globalNav.bottomnav{left:50%;right:auto;width:max-content;max-width:calc(100% - 20px);transform:translateX(-50%);border-radius:999px;background:rgba(15,5,29,.96);border:1px solid #ed65ff88;box-shadow:0 0 24px #d84dff33;padding:6px}
+body[data-theme="neon"] #globalNav.bottomnav button{flex:0 0 52px;border-radius:999px;color:#d9b8f1;font-family:"Courier New",monospace;font-size:8px}
+body[data-theme="neon"] #globalNav.bottomnav button span{font-size:19px}
+body[data-theme="neon"] #globalNav.bottomnav button.active{background:#57216a;color:#fff;border-color:#ff8df4;box-shadow:0 0 16px #ff59e8aa}
+body[data-theme="neon"] .nav-more{border-radius:12px;border-color:#ed65ff;background:rgba(19,5,34,.98);box-shadow:0 0 30px #d84dff44}
+body[data-theme="neon"] .nav-more-grid button{border-radius:8px;border-color:#b84bd8;background:#1b0d30;font-family:"Courier New",monospace}
+body[data-theme="ocean"]{--ui-font:"Trebuchet MS",Verdana,sans-serif;background:#021114}
+body[data-theme="ocean"] .header .brand,body[data-theme="ocean"] .panel h2{font-family:"Trebuchet MS",sans-serif;letter-spacing:.04em}
+body[data-theme="ocean"] .glass,body[data-theme="ocean"] .nav-more{border-radius:26px;background:linear-gradient(145deg,rgba(5,48,51,.95),rgba(3,20,29,.95));border:1px solid #54e6d277;box-shadow:0 12px 35px #00191b99}
+body[data-theme="ocean"] .menu{width:min(100%,400px);gap:10px}
+body[data-theme="ocean"] .menu button{min-height:60px;border-radius:22px;background:linear-gradient(100deg,#075d61,#104b6b);border:1px solid #57e7d488;font-family:"Trebuchet MS",sans-serif;letter-spacing:.03em}
+body[data-theme="ocean"] #globalNav.bottomnav{border-radius:24px;background:rgba(3,31,36,.96);border:1px solid #54e6d277;padding:8px}
+body[data-theme="ocean"] #globalNav.bottomnav button{border-radius:18px;color:#9bcacb;font-family:"Trebuchet MS",sans-serif;font-size:9px}
+body[data-theme="ocean"] #globalNav.bottomnav button.active{background:#0b6261;color:#e2fffa;border-color:#71f3d7}
+body[data-theme="ocean"] .nav-more-grid button{border-radius:18px;background:#064147;border-color:#54e6d277;font-family:"Trebuchet MS",sans-serif}
+body[data-theme="minimal"]{--ui-font:Arial,Helvetica,sans-serif;background:#101216}
+body[data-theme="minimal"] .glass{border-radius:12px;background:rgba(25,28,34,.98);border:1px solid #858d9b44;box-shadow:none;backdrop-filter:none}
+body[data-theme="minimal"] .header .brand,body[data-theme="minimal"] .panel h2{font-family:Arial,sans-serif;letter-spacing:.015em;font-weight:700}
+body[data-theme="minimal"] .menu{width:min(100%,420px);gap:0;border-top:1px solid #ffffff24}
+body[data-theme="minimal"] .menu button{min-height:60px;border:0;border-bottom:1px solid #ffffff24;border-radius:0;background:transparent;box-shadow:none;padding:18px 8px;font-family:Arial,sans-serif;letter-spacing:.02em}
+body[data-theme="minimal"] .menu button:first-child{border-radius:0;background:#e4e8ef;color:#171a20;margin:12px 0}
+body[data-theme="minimal"] #globalNav.bottomnav{left:0;right:0;bottom:0;max-width:none;border:0;border-top:1px solid #858d9b55;border-radius:0;background:rgba(20,23,29,.98);padding:5px 3px calc(5px + env(safe-area-inset-bottom));backdrop-filter:none}
+body[data-theme="minimal"] #globalNav.bottomnav button{border-radius:5px;color:#b0b7c2;font-family:Arial,sans-serif;font-size:9px}
+body[data-theme="minimal"] #globalNav.bottomnav button.active{background:#343a44;color:#fff;border-color:#9aa3b177}
+body[data-theme="minimal"] .nav-more{left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0;background:#1b1f26;border-color:#858d9b55;box-shadow:0 -12px 40px #0009}
+body[data-theme="minimal"] .nav-more-grid button{border-radius:7px;background:#252a32;border-color:#858d9b55;font-family:Arial,sans-serif}
+@media(min-width:900px){
+ body[data-theme="imperium"] #globalNav.bottomnav{left:12px;right:auto;top:50%;bottom:auto;width:78px;transform:translateY(-50%);grid-template-columns:1fr;grid-template-rows:repeat(6,56px)}
+ body[data-theme="imperium"] .screen{padding-left:112px;padding-right:28px}
+ body[data-theme="neon"] #globalNav.bottomnav{bottom:20px}
+ body[data-theme="ocean"] #globalNav.bottomnav{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100% - 32px))}
+}
+@media(max-width:380px){#globalNav.bottomnav button{font-size:8px}#globalNav.bottomnav button span{font-size:16px}.nav-more{left:6px;right:6px;padding:12px}}
+@media(prefers-reduced-motion:reduce){body[data-theme] *,body[data-theme] *:before,body[data-theme] *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style></head>
 <body>
 <canvas id="space"></canvas>
@@ -145,7 +217,7 @@ body[data-theme] #globalNav.bottomnav,body[data-theme] .hudbox,body[data-theme] 
  <div class="foot">EXPLORE • GROW • DOMINATE</div>
 
 </section>
-<section id="settings" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">НАЛАШТУВАННЯ</div></div><div class="glass panel"><h2>ІНТЕРФЕЙС</h2><div class="setting"><span>Зоряний фон</span><input id="starsToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Звукові ефекти</span><input id="soundToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Показувати FPS</span><input id="fpsToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Стиль інтерфейсу</span><select id="interfaceTheme" class="field" style="width:auto;min-width:150px"><option value="cosmos">Космос</option><option value="imperium">Імперіум</option><option value="neon">Неон</option><option value="ocean">Океан</option><option value="minimal">Мінімалізм</option></select></div><div class="setting"><span>Якість графіки</span><select id="graphicsQuality" class="field" style="width:auto;min-width:130px"><option value="low">Мінімальна</option><option value="medium">Середня</option><option value="high">Висока</option></select></div><div class="setting"><span>Редактор розташування кнопок</span><input id="hudEditToggle" class="toggle" type="checkbox"></div><p class="muted">Увімкни редактор, відкрий гру та перетягни джойстик і бойові кнопки. Координати збережуться на цьому пристрої.</p><p class="muted">Налаштування зберігаються на цьому пристрої.</p></div></section>
+<section id="settings" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">НАЛАШТУВАННЯ</div></div><div class="glass panel"><h2>ІНТЕРФЕЙС</h2><div class="setting"><span>Зоряний фон</span><input id="starsToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Звукові ефекти</span><input id="soundToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Показувати FPS</span><input id="fpsToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Стиль інтерфейсу</span><select id="interfaceTheme" class="field" style="width:auto;min-width:150px"><option value="cosmos">Космос</option><option value="imperium">Імперіум</option><option value="neon">Неон</option><option value="ocean">Океан</option><option value="minimal">Мінімалізм</option></select></div><p id="themeDescription" class="muted">Космічна панель керування з прозорими картками й зоряними акцентами.</p><div class="setting"><span>Якість графіки</span><select id="graphicsQuality" class="field" style="width:auto;min-width:130px"><option value="low">Мінімальна</option><option value="medium">Середня</option><option value="high">Висока</option></select></div><div class="setting"><span>Редактор розташування кнопок</span><input id="hudEditToggle" class="toggle" type="checkbox"></div><p class="muted">Увімкни редактор, відкрий гру та перетягни джойстик і бойові кнопки. Координати збережуться на цьому пристрої.</p><p class="muted">Налаштування зберігаються на цьому пристрої.</p></div></section>
 <section id="inventory" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">ІНВЕНТАР</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>МОЇ ПРЕДМЕТИ</h2><b id="inventoryCoins">ЗОЛОТО · 0</b></div><p class="muted">Твоє золото та звичайні ресурси. Новий пілот починає з 3000 золота й максимум п'яти одиниць кожного звичайного ресурсу.</p><div id="inventoryResources" class="itemlist"></div><button id="restoreStarsPurchases" class="action" type="button">ВІДНОВИТИ ПОКУПКИ ⭐</button><div id="inventoryList" class="itemlist">Завантаження...</div></div></section>
 <section id="shop" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">МАГАЗИН</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>КАТАЛОГ</h2><b id="shopCoins">ЗОЛОТО · 0</b></div><p class="muted">Покупки списують золото з твого ігрового рахунку.</p><p id="priceAnchor" class="muted">Сім бустерів мають різні тривалості та ефекти.</p><div id="shopList" class="itemlist">Завантаження...</div></div></section>
 <section id="clans" class="screen"><div class="header"><button class="back" data-home>← НАЗАД</button><div class="brand">КЛАНИ ASTERION</div></div><div class="glass panel"><h2>ТВІЙ КЛАН</h2><div id="clanOverview" class="itemlist">Завантаження...</div><div id="clanCreate" class="itemlist"><input id="clanName" class="field" maxlength="32" placeholder="Назва нового клану"><input id="clanTag" class="field" maxlength="5" placeholder="ТЕГ · 2–5 символів"><button id="clanCreateButton" class="action">СТВОРИТИ КЛАН</button><p class="muted">Кожен гравець може бути лише в одному клані. Засновник отримує управління кланом.</p></div><div id="clanJoinList" class="itemlist"></div><div id="clanTools" hidden><h2>КЛАНОВИЙ ЧАТ</h2><div id="clanMessages" class="chatlog"></div><form id="clanChatForm" class="row"><input id="clanChatInput" class="field grow" maxlength="240" placeholder="Повідомлення клану..."><button class="action" type="submit">➤</button></form><h2>СПІЛЬНИЙ БУСТЕРНИЙ ОБМІН</h2><div class="row"><select id="clanOfferItem" class="field grow"></select><input id="clanBoosterQty" class="field" style="width:76px" type="number" min="1" max="20" value="1"><button id="clanOfferButton" class="action" type="button">ВІДДАТИ</button></div><div class="row" style="margin-top:8px"><select id="clanRequestItem" class="field grow"></select><button id="clanRequestButton" class="back" type="button">ПОПРОСИТИ</button></div><h2>СПІЛЬНА КАЗНА</h2><div id="clanSharedInventory" class="itemlist"></div><div id="clanTreasuryShop" class="itemlist"></div></div></div></section>
@@ -176,14 +248,15 @@ const volatileStorage=new Map();
 function readLocal(key){try{return localStorage.getItem(key);}catch{return volatileStorage.get(key)??null;}}
 function writeLocal(key,value){const text=String(value);try{localStorage.setItem(key,text);}catch{volatileStorage.set(key,text);}}
 const themeNames={cosmos:'Космос',imperium:'Імперіум',neon:'Неон',ocean:'Океан',minimal:'Мінімалізм'};
-function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProperty.call(themeNames,theme)?theme:'cosmos';document.body.dataset.theme=selected;const picker=$('#interfaceTheme');if(picker)picker.value=selected;writeLocal('void_interface_theme',selected);}
+const themeDescriptions={cosmos:'Космічна панель керування: прозорі картки, холодне світіння та компактна нижня навігація.',imperium:'Тактичний командний місток: бронзові секції, рубані панелі, засічкові заголовки та чіткий порядок наказів.',neon:'Кіберпанк-консоль: моноширинні шрифти, неонові контури, компактний плаваючий док і яскравий активний розділ.',ocean:'Морська навігаційна система: м’які бірюзові поверхні, округлі вкладки, спокійна типографіка й великі зони натискання.',minimal:'Лаконічна панель: нейтральні кольори, чистий гротеск, пласкі списки та мінімум декоративних елементів.'};
+function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProperty.call(themeNames,theme)?theme:'cosmos';document.body.dataset.theme=selected;const picker=$('#interfaceTheme');if(picker)picker.value=selected;const description=$('#themeDescription');if(description)description.textContent=themeDescriptions[selected];writeLocal('void_interface_theme',selected);}
 
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;nav.hidden=!!gameOn;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));const more=$('#navMorePanel');if(more){const moreIds=['boosters','inventory','rewards','achievements','rating','economy','settings'];const inMore=moreIds.includes(active);more.hidden=!inMore&&!more.classList.contains('open');const toggle=$('#navMoreToggle');if(toggle){toggle.classList.toggle('active',inMore||!more.hidden);toggle.setAttribute('aria-expanded',String(!more.hidden));}}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
  {screen:'home',title:'ГОЛОВНЕ МЕНЮ',text:'Це стартовий екран. Звідси відкривається арена та всі розділи ASTERION.'},
@@ -217,7 +290,9 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game')startGame();else if(gameOn)stopGame();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}show(b.dataset.go);});
+$('#navMoreToggle')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;panel.hidden=!panel.hidden;panel.classList.toggle('open',!panel.hidden);$('#navMoreToggle').setAttribute('aria-expanded',String(!panel.hidden));});
+$('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.classList.remove('open');}$('#navMoreToggle')?.setAttribute('aria-expanded','false');});
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 const gameKeys=new Set();
 function isTypingTarget(target){return !!target?.closest?.('input,textarea,select,[contenteditable="true"]');}

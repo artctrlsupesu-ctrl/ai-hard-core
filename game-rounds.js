@@ -5,7 +5,12 @@ export const ROUND_REWARD_CONFIG = Object.freeze({
   xpPerAbsorption: 3,
   xpPerEvent: 2,
   winnerBonusXp: 10,
-  coinsPerPickup: 1
+  pelletBlockSize: 10,
+  coinsPerPelletBlock: 5,
+  coinsPerAbsorption: 10,
+  coinsPerEvent: 3,
+  winnerBonusCoins: 5,
+  coinsPerPickup: 5
 });
 
 function nonNegative(value) {
@@ -55,7 +60,11 @@ export function calculateRoundReward(participant, isWinner = false) {
       player.players_eaten * config.xpPerAbsorption +
       player.events_survived * config.xpPerEvent +
       (isWinner ? config.winnerBonusXp : 0),
-    coins: player.coins_collected * config.coinsPerPickup
+    coins: Math.floor(player.pellets_collected / config.pelletBlockSize) * config.coinsPerPelletBlock +
+      player.players_eaten * config.coinsPerAbsorption +
+      player.events_survived * config.coinsPerEvent +
+      player.coins_collected * config.coinsPerPickup +
+      (isWinner ? config.winnerBonusCoins : 0)
   };
 }
 

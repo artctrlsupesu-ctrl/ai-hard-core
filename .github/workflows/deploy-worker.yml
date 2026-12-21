@@ -11,6 +11,7 @@ on:
       - "game-*.js"
       - "request-auth.js"
       - "wrangler.jsonc"
+      - "miniapp/index.html"
       - ".github/workflows/deploy-worker.yml"
 
 permissions:
@@ -46,7 +47,7 @@ jobs:
         run: node --test
 
       - name: Deploy active Worker branch to Cloudflare production
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

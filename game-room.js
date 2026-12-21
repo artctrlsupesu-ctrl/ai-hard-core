@@ -1142,7 +1142,7 @@ export class GameRoom {
       }
       if (gainedMass > 0) {
       }
-      if (gained || gainedMass > 0) this.queuePelletRewards(player, gained, gainedMass);
+      if (gained || gainedMass > 0) this.queuePelletRewards(player, gained);
     }
 
     const profileUpdates = await this.flushQueuedPelletRewards(now);
@@ -1659,17 +1659,15 @@ export class GameRoom {
     return pelletsChanged;
   }
 
-  queuePelletRewards(player, count, massGained = count * 0.22) {
+  queuePelletRewards(player, count) {
     const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
-    const actualMassGained = Math.max(0, Number(massGained) || 0);
-    if (!player?.id || (pelletsCollected <= 0 && actualMassGained <= 0)) return;
+    if (!player?.id || pelletsCollected <= 0) return;
     const id = String(player.id);
     const previous = this.pendingPelletRewards.get(id) || {
-      player: { id, name: String(player.name || "Pilot") }, count: 0, massGained: 0
+      player: { id, name: String(player.name || "Pilot") }, count: 0
     };
     previous.player.name = String(player.name || previous.player.name || "Pilot");
     previous.count += pelletsCollected;
-    previous.massGained += actualMassGained;
     this.pendingPelletRewards.set(id, previous);
   }
 

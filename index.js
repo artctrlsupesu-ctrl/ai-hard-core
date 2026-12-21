@@ -3577,6 +3577,45 @@ export default {
     }
 
 
+    if (path === "/game/tutorial/start" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot";
+      try {
+        await db.batch([
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0, mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+            user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id)
+          )`),
+          db.prepare(`CREATE TABLE IF NOT EXISTS VoidTutorialSessions (
+            user_id TEXT PRIMARY KEY, started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )`)
+        ]);
+        await ensureNewPlayerEconomy(db, userId, displayName);
+        await db.batch([
+          db.prepare(`INSERT OR IGNORE INTO VoidTutorialSessions (user_id) VALUES (?)`).bind(userId),
+          db.prepare(`INSERT INTO VoidInventory (user_id, item_id, item_type, quantity, equipped)
+            SELECT ?, 'boost_5m', 'booster', 1, 0 WHERE changes() = 1
+            ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = quantity + 1`).bind(userId)
+        ]);
+        return json({ success: true, training_booster: "boost_5m" });
+      } catch (e) {
+        console.error("Tutorial start failed:", e);
+        return error("Could not prepare tutorial session.", 500);
+      }
+    }
+
     if (path === "/game/tutorial/claim" && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

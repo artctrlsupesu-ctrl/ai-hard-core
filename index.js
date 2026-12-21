@@ -3289,6 +3289,25 @@ function detectFileMetadata(bytes,fileName,options={}) {
 // DAILY GAME ECONOMY
 // --------------------------------------------------
 
+async function migrateTwoCurrencyEconomy(db) {
+  await migrateTwoCurrencyEconomy(db);
+  for (const [table, column] of [
+    ["VoidPlayerProfiles", "mass_gained"],
+    ["VoidDailyStats", "mass_gained"],
+    ["VoidPlayerRoundStats", "total_mass_gained"],
+    ["VoidPlayerBoosters", "next_round_mass"]
+  ]) {
+    try {
+      await db.prepare(`ALTER TABLE ${table} DROP COLUMN ${column}`).run();
+    } catch (error) {
+      const message = String(error?.message || error);
+      if (!/no such column|no such table|cannot drop column/i.test(message)) {
+        console.warn("Legacy economy cleanup deferred:", table + "." + column, message);
+      }
+    }
+  }
+}
+
 async function ensureVoidDailyTables(db) {
   await db.prepare(`
     CREATE TABLE IF NOT EXISTS VoidDailyStats (
@@ -3848,7 +3867,7 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
-        await db.prepare("DROP TABLE IF EXISTS VoidPlayerResources").run();
+        await migrateTwoCurrencyEconomy(db);
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
             user_id TEXT PRIMARY KEY,

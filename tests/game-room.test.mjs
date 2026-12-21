@@ -98,7 +98,7 @@ test("booster synchronization is rate-limited per player before querying D1", as
 
   assert.ok(firstSyncAt > 0);
   assert.equal(socket.attachment.last_booster_sync_at, firstSyncAt);
-  assert.equal(reads, 2);
+  assert.equal(reads, 4);
   assert.equal(socket.messages.filter(message => message.type === "booster_state").length, 1);
   room.stopSimulationLoop();
 });

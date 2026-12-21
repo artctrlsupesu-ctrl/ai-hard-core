@@ -199,6 +199,43 @@ test("booster synchronization is rate-limited per player before querying D1", as
   room.stopSimulationLoop();
 });
 
+test("booster sync restores purchased double-mass, shield and absorption effects from D1", async () => {
+  const now = Date.now();
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes("VoidPlayerBoosters")) return { speed_boost_until: 0, next_round_mass: 0 };
+          return {
+            pellet_magnet_until: 0,
+            eject_efficiency_until: 0,
+            double_mass_until: now + 8000,
+            shield_until: now + 6000,
+            absorb_radius_until: now + 7000
+          };
+        }
+      };
+    }
+  };
+  const player = makePlayer("booster-effects-sync", 40, 500, 500);
+  const socket = createSocket(player);
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return [socket]; }
+  }, { Allcore_Baza_dannih: db });
+
+  await room.processWebSocketMessage(socket, JSON.stringify({ type: "sync_boosters" }));
+  assert.equal(socket.attachment.double_mass_until, now + 8000);
+  assert.equal(socket.attachment.shield_until, now + 6000);
+  assert.equal(socket.attachment.absorb_radius_until, now + 7000);
+  const state = socket.messages.find(message => message.type === "booster_state");
+  assert.equal(state.active_boosters.double_mass_until, now + 8000);
+  assert.equal(state.active_boosters.shield_until, now + 6000);
+  assert.equal(state.active_boosters.absorb_radius_until, now + 7000);
+  room.stopSimulationLoop();
+});
+
 test("removed and leaving sockets are excluded from players, simulation, and broadcasts", async () => {
   const now = 20_000;
   const removed = makePlayer("removed-session", 80, 500, 500, { dx: 1, updated_at: now });

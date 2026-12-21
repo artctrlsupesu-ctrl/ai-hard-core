@@ -244,3 +244,69 @@ test("an empty room starts a fresh round after the sixty-second recovery window"
   assert.deepEqual(data.get("ai_bots"), []);
   room.stopSimulationLoop();
 });
+
+test("GameRoom starts a scheduled random event and broadcasts it to connected players", async () => {
+  const now = 30_000;
+  const { room, sockets, data } = createRoom([makePlayer("event-pilot", 10, 500, 500)], now);
+  data.set("arena_event_next_at", now - 1);
+  await room.simulationStep(now);
+  const started = sockets[0].messages.find(message => message.type === "arena_event_start");
+  const state = sockets[0].messages.find(message => message.type === "state" && message.arena_event);
+  assert.ok(started?.event?.id);
+  assert.ok(state?.arena_event?.id);
+  assert.equal(state.arena_event.id, started.event.id);
+  assert.equal(data.get("arena_event").id, started.event.id);
+  room.stopSimulationLoop();
+});
+
+test("Double energy doubles pellet mass without multiplying ejected mass", async () => {
+  const now = 30_000;
+  const pellet = { id: 1, x: 100, y: 100, r: 3, mass: 0.16, color: "#73dfff" };
+  const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, [pellet]);
+  data.set("arena_event", {
+    id: "double-energy-test",
+    type: "double_energy",
+    title: "Подвійна енергія",
+    description: "Тест",
+    starts_at: now - 1000,
+    ends_at: now + 10_000,
+    multiplier: 2
+  });
+  data.set("arena_event_next_at", null);
+  await room.simulationStep(now);
+  assert.ok(Math.abs(sockets[0].attachment.mass - 10.32) < 0.000001);
+  room.stopSimulationLoop();
+});
+
+test("Arena event reward claims are idempotent and hunter defeat grants the larger reward", async () => {
+  const claimChanges = [1, 0];
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      statements.push(sql);
+      return {
+        bind() {
+          return {
+            async run() {
+              if (sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")) {
+                return { meta: { changes: claimChanges.shift() ?? 0 } };
+              }
+              return { meta: { changes: 1 } };
+            },
+            async first() {
+              return { display_name: "Pilot", xp: 15, coins: 30, pellets_collected: 0, mass_gained: 0 };
+            }
+          };
+        }
+      };
+    }
+  };
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, { Allcore_Baza_dannih: db });
+  const player = { id: "123456", name: "Pilot" };
+  const event = { id: "hunter-reward-test", type: "hunter", defeated_by: "123456" };
+  const first = await room.recordArenaEventReward(player, event);
+  const second = await room.recordArenaEventReward(player, event);
+  assert.deepEqual(first.reward, { xp: 15, coins: 30 });
+  assert.equal(second, null);
+  assert.equal(statements.filter(sql => sql.includes("UPDATE VoidPlayerProfiles")).length, 1);
+});

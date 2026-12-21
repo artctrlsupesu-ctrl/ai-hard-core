@@ -82,6 +82,50 @@ if (BOOSTER_PRICE_TOTAL !== ECONOMY_CONFIG.boosterPriceAnchor) {
   throw new Error("VOID economy price anchor mismatch.");
 }
 
+export async function craftInventoryItem(db, userId, recipe, itemType = "booster") {
+  if (!db || typeof db.batch !== "function" || !userId ||
+      !recipe || typeof recipe.id !== "string" || typeof recipe.item_id !== "string") {
+    return { success: false, error: "Invalid crafting request." };
+  }
+  const ingredients = Object.entries(recipe.cost || {})
+    .filter(([key, amount]) => /^[a-z_]{1,24}$/.test(key) && Number.isSafeInteger(amount) && amount > 0);
+  if (!ingredients.length || ingredients.length !== Object.keys(recipe.cost || {}).length) {
+    return { success: false, error: "Invalid crafting recipe." };
+  }
+  const debits = ingredients.map(([resourceKey, amount]) => db.prepare(`
+    UPDATE VoidPlayerResources
+    SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP
+    WHERE user_id = ? AND resource_key = ? AND quantity >= ?
+  `).bind(amount, String(userId), resourceKey, amount));
+  const debitResults = await db.batch(debits);
+  const paid = ingredients.filter((_, index) => Number(debitResults?.[index]?.meta?.changes) === 1);
+  if (paid.length !== ingredients.length) {
+    if (paid.length) {
+      await db.batch(paid.map(([resourceKey, amount]) => db.prepare(`
+        UPDATE VoidPlayerResources
+        SET quantity = MIN(999, quantity + ?), updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND resource_key = ?
+      `).bind(amount, String(userId), resourceKey)));
+    }
+    return { success: false, error: "Not enough crafting resources." };
+  }
+  try {
+    await db.prepare(`
+      INSERT INTO VoidInventory (user_id, item_id, item_type, quantity)
+      VALUES (?, ?, ?, 1)
+      ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = VoidInventory.quantity + 1
+    `).bind(String(userId), recipe.item_id, itemType).run();
+    return { success: true, item_id: recipe.item_id };
+  } catch (error) {
+    await db.batch(ingredients.map(([resourceKey, amount]) => db.prepare(`
+      UPDATE VoidPlayerResources
+      SET quantity = MIN(999, quantity + ?), updated_at = CURRENT_TIMESTAMP
+      WHERE user_id = ? AND resource_key = ?
+    `).bind(amount, String(userId), resourceKey)));
+    throw error;
+  }
+}
+
 export async function ensureNewPlayerEconomy(db, userId, displayName) {
   const result = await db.prepare(`
     INSERT OR IGNORE INTO VoidPlayerProfiles (user_id, display_name, coins)

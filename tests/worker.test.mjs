@@ -3345,7 +3345,7 @@ test("POST /game/equip requires valid Telegram WebApp authentication", async () 
     new Request("https://worker.test/game/equip", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item_id: "trail_comet" })
+      body: JSON.stringify({ item_id: "bundle_5" })
     }),
     {}
   );
@@ -3361,7 +3361,7 @@ test("Telegram Stars invoice and restore routes require verified Mini App authen
       new Request("https://worker.test" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_id: "trail_comet" })
+        body: JSON.stringify({ item_id: "bundle_5" })
       }),
       {}
     );
@@ -3386,7 +3386,7 @@ test("Telegram webhook rejects Stars payments with an invalid signed invoice pay
           chat: { id: 12345 },
           successful_payment: {
             currency: "XTR",
-            total_amount: 20,
+            total_amount: 5,
             invoice_payload: "forged",
             telegram_payment_charge_id: "fake-charge"
           }
@@ -3403,24 +3403,24 @@ test("Telegram webhook rejects Stars payments with an invalid signed invoice pay
 
 test("Telegram Stars invoice payloads are signed, bound to a user and item, and expire", async () => {
   const now = Date.now();
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", now + 60_000, "test-core-secret");
+  const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", now + 60_000, "test-core-secret");
   assert.deepEqual(
     await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now),
-    { user_id: "12345", item_id: "trail_comet", expires_at: now + 60_000 }
+    { user_id: "12345", item_id: "bundle_5", expires_at: now + 60_000 }
   );
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload + "0", "test-core-secret", now), null);
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload, "wrong-secret", now), null);
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now + 61_000), null);
   assert.deepEqual(
     await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now + 61_000, true),
-    { user_id: "12345", item_id: "trail_comet", expires_at: now + 60_000 }
+    { user_id: "12345", item_id: "bundle_5", expires_at: now + 60_000 }
   );
 });
 
 
 test("Telegram Stars successful-payment webhook grants the verified cosmetic once even after invoice expiry", async () => {
   const now = Date.now();
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", now - 60_000, "test-core-secret");
+  const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", now - 60_000, "test-core-secret");
   const statements = [];
   const db = {
     prepare(sql) {
@@ -3452,7 +3452,7 @@ test("Telegram Stars successful-payment webhook grants the verified cosmetic onc
           chat: { id: 12345 },
           successful_payment: {
             currency: "XTR",
-            total_amount: 20,
+            total_amount: 5,
             invoice_payload: payload,
             telegram_payment_charge_id: "telegram-charge-9002"
           }
@@ -3474,7 +3474,7 @@ test("Telegram Stars successful-payment webhook grants the verified cosmetic onc
 
 
 test("Telegram Stars duplicate successful-payment webhook cannot grant the same charge twice", async () => {
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() - 60_000, "test-core-secret");
+  const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", Date.now() - 60_000, "test-core-secret");
   const statements = [];
   const db = {
     prepare(sql) {
@@ -3506,7 +3506,7 @@ test("Telegram Stars duplicate successful-payment webhook cannot grant the same 
           chat: { id: 12345 },
           successful_payment: {
             currency: "XTR",
-            total_amount: 20,
+            total_amount: 5,
             invoice_payload: payload,
             telegram_payment_charge_id: "telegram-charge-duplicate"
           }
@@ -3525,8 +3525,8 @@ test("Telegram Stars duplicate successful-payment webhook cannot grant the same 
 });
 
 
-test("Telegram Stars pre-checkout approves only the signed user's exact cosmetic price", async () => {
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() + 60_000, "test-core-secret");
+test("Telegram Stars pre-checkout approves only the signed user's exact gold-bundle price", async () => {
+  const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", Date.now() + 60_000, "test-core-secret");
   const originalFetch = globalThis.fetch;
   let telegramCall;
   globalThis.fetch = async (url, options) => {
@@ -3547,7 +3547,7 @@ test("Telegram Stars pre-checkout approves only the signed user's exact cosmetic
             id: "checkout-9004",
             from: { id: 12345 },
             currency: "XTR",
-            total_amount: 20,
+            total_amount: 5,
             invoice_payload: payload
           }
         })
@@ -3568,7 +3568,7 @@ test("Telegram Stars pre-checkout approves only the signed user's exact cosmetic
 });
 
 test("Telegram Stars pre-checkout rejects a mismatched amount and tells Telegram why", async () => {
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", Date.now() + 60_000, "test-core-secret");
+  const payload = await workerModule.createStarsInvoicePayload("12345", "bundle_5", Date.now() + 60_000, "test-core-secret");
   const originalFetch = globalThis.fetch;
   let telegramCall;
   globalThis.fetch = async (url, options) => {

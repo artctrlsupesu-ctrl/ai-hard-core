@@ -303,7 +303,7 @@ async function purchaseWithStars(itemId){
  try{
   const response=await fetch(API_BASE+'/game/stars/invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,item_id:itemId})});
   const data=await response.json();if(!response.ok||!data.invoice_url)throw new Error(data.error||'Не вдалося створити рахунок Telegram Stars.');
-  tg.openInvoice(data.invoice_url,status=>{if(status==='paid'){restoreStarsPurchases().then(()=>loadEconomy());alert('Оплату підтверджено Telegram. Предмет додано до інвентарю.');}else if(status==='failed'){alert('Telegram не підтвердив оплату. Спробуй ще раз.');}});
+  tg.openInvoice(data.invoice_url,status=>{if(status==='paid'){restoreStarsPurchases().then(()=>new Promise(resolve=>setTimeout(resolve,1200))).then(()=>restoreStarsPurchases()).then(()=>loadEconomy());alert('Оплату підтверджено Telegram. Синхронізую предмет з інвентарем.');}else if(status==='failed'){alert('Telegram не підтвердив оплату. Спробуй ще раз.');}});
  }catch(error){alert(error.message);}
 }
 async function restoreStarsPurchases(){

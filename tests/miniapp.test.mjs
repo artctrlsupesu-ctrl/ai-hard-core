@@ -20,9 +20,23 @@ test("Asterion original soundtrack engine parses and defines menu plus arena mus
   new Script(audioSource, { filename: "miniapp/asterion-audio.js" });
   assert.match(audioSource, /const MENU=\[/);
   assert.match(audioSource, /const ARENA=\[/);
+  assert.match(audioSource, /NEUROFUNK \/ JUMP UP/);
+  assert.match(audioSource, /phase==='countdown'/);
+  assert.match(audioSource, /phase==='drop'/);
   assert.match(html, /asterion-audio\.js/);
   assert.match(html, /id="musicToggle"/);
   assert.match(html, /id="musicVolume"/);
+});
+
+test("Asterion synchronizes neurofunk build-up, five-second arena countdown and drop with movement lock", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(html, /id="arenaCountdown"/);
+  assert.match(source, /setPhase\('build'\)/);
+  assert.match(source, /launchGame\(true\)/);
+  assert.match(source, /const endAt=Date\.now\(\)\+5000/);
+  assert.match(source, /gameReady=true;window\.AsterionMusic\?\.setPhase\('drop'\)/);
+  assert.match(source, /const keyboard=gameReady\?keyboardVector\(\):null/);
+  assert.match(source, /launchGame\(false\)/);
 });
 
 test("Asterion presents elimination stats and waits for explicit continue or exit", () => {

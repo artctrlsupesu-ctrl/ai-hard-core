@@ -101,7 +101,7 @@
 })();
 </script>
 <style>
-.screen{padding-bottom:112px}
+.screen{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 #globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:250;display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:7px;background:rgba(3,10,22,.94);border:1px solid #8ddfff3b;border-radius:16px;backdrop-filter:blur(14px);scrollbar-width:none;overscroll-behavior-x:contain}
 #globalNav.bottomnav[hidden]{display:none!important}#globalNav.bottomnav::-webkit-scrollbar{display:none}
 #globalNav.bottomnav button{flex:0 0 64px;min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 3px;border:1px solid transparent;border-radius:10px;background:transparent;color:#b9d9ee;font-size:9px;font-weight:800;white-space:nowrap}
@@ -1021,5 +1021,19 @@ body[data-theme="minimal"] #navMorePanel{left:8px;right:8px;bottom:calc(58px + e
 body[data-theme="minimal"] .header{padding-bottom:10px;border-bottom:1px solid var(--ui-border)}
 body[data-theme="minimal"] .panel{border-radius:8px;box-shadow:none}
 @media(max-width:420px){body[data-theme="imperium"] #globalNav.bottomnav{left:4px;width:66px}body[data-theme="imperium"] .screen:not(#game){padding-left:82px;padding-right:10px}body[data-theme="imperium"] #navMorePanel{left:76px;width:calc(100vw - 84px)}body[data-theme="neon"] #globalNav.bottomnav{width:calc(100vw - 12px);gap:1px;padding:5px}body[data-theme="neon"] #globalNav.bottomnav button{font-size:8px;gap:3px}}
+/* Small-screen and landscape overflow protection for menus and content. */
+.nav-more{max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}
+body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+@media(max-height:520px) and (orientation:landscape){
+ .screen:not(#game){padding-top:calc(52px + env(safe-area-inset-top));padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .nav-more{max-height:calc(100dvh - 84px)}
+ body[data-theme="imperium"] #globalNav.bottomnav{top:auto;bottom:calc(5px + env(safe-area-inset-bottom));left:8px;right:8px;transform:none;width:auto;max-width:none;max-height:none;display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden}
+ body[data-theme="imperium"] #globalNav.bottomnav button{flex:1 0 0;min-width:0;min-height:42px}
+ body[data-theme="imperium"] .screen:not(#game){padding-left:14px;padding-right:14px}
+ body[data-theme="imperium"] #navMorePanel{left:8px;right:8px;top:8px;bottom:auto;transform:none;width:auto;max-height:calc(100dvh - 76px)}
+ body[data-theme="neon"] .screen:not(#game){padding-top:calc(70px + env(safe-area-inset-top))}
+ body[data-theme="ocean"] .screen:not(#game){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+
 </style>
 </body></html>

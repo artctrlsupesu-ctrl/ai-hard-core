@@ -1138,7 +1138,7 @@ export class GameRoom {
       if (gained) {
         player.round_pellets_collected = (Number(player.round_pellets_collected) || 0) + gained;
       }
-      if (gained || gainedMass > 0) this.queuePelletRewards(player, gained);
+      if (gained) this.queuePelletRewards(player, gained);
     }
 
     const profileUpdates = await this.flushQueuedPelletRewards(now);

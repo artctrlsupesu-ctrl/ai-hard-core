@@ -1097,7 +1097,10 @@ export class GameRoom {
           if (!pellet) continue;
           if (Math.hypot(cell.x - pellet.x, cell.y - pellet.y) <= radius + pellet.r) {
             pelletSpatialIndex.consume(index);
-            const pelletMass = Math.max(0.01, Number(pellet.mass) || 0.16);
+            const storedPelletMass = Number(pellet.mass);
+            const pelletMass = Number.isFinite(storedPelletMass) && storedPelletMass > 0
+              ? storedPelletMass
+              : 0.16;
             const energyMultiplier = arenaEvent?.type === "double_energy" && pellet.kind !== "ejected"
               ? Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
               : 1;

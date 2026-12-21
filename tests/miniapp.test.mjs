@@ -637,6 +637,9 @@ test("v1.1.0 exposes ten purchasable boosters, duration labels and resource craf
  for(const id of ["double_mass","shield_pulse","absorb_lens"])assert.ok(html.includes(id));
  assert.match(html,/id="craftingList"/);
  assert.match(html,/data-craft/);
+ assert.match(html,/БОЙОВІ БУСТЕРИ/);
+ assert.match(html,/КОСМЕТИКА/);
+ assert.match(html,/resourceBalances/);
  assert.match(html,/ТРИВАЛІСТЬ/);
  assert.match(html,/double_mass_until/);
  assert.match(html,/shield_until/);

@@ -523,7 +523,7 @@ test("local mass ejection deducts from the primary cell and creates a mass-beari
 
 test("Asterion client uses the authoritative server cell-radius curve for camera and rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function clientCellRadius\(mass\)\{return 10\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*1\.7;\}/);
+  assert.match(source, /function clientCellRadius\(mass\)\{return 8\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*2\.35;\}/);
   assert.match(source, /r:clientCellRadius\(10\)/);
   assert.match(source, /r=clientCellRadius\(largestCellMass\(player\.cells,player\.mass\)\)/);
   assert.match(source, /r=clientCellRadius\(c\.mass\)/);
@@ -564,4 +564,18 @@ test("clan interface exposes creation, tagged identity, chat and shared booster 
   assert.match(html, /clanApi\('treasury_claim'/);
   assert.match(html, /clanApi\('offer'/);
   assert.match(html, /clanApi\('request'/);
+});
+
+test("Telegram expands before gameplay while preserving native close and minimize controls",()=>{
+ const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+ assert.match(source,/function lockTelegramViewport\(\)\{if\(!tg\)return;safeTelegramCall\('expand'\);safeTelegramCall\('enableVerticalSwipes','7\.7'\)/);
+ assert.doesNotMatch(source,/safeTelegramCall\('disableVerticalSwipes'/);
+ assert.match(source,/safeTelegramCall\('expand'\)/);
+});
+
+test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
+ const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+ assert.match(source,/function resetHudLayout\(\)/);
+ assert.match(source,/el\.style\.width='';el\.style\.height='';el\.style\.flex='none'/);
+ assert.match(source,/hudResetLayout/);
 });

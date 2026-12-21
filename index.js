@@ -2510,6 +2510,8 @@ async function verifyStarsInvoicePayload(payload, secret, now = Date.now()) {
   return valid ? { user_id: parts[1], item_id: parts[2], expires_at: expiresAt } : null;
 }
 
+export { createStarsInvoicePayload, verifyStarsInvoicePayload };
+
 async function telegramStatus(env) {
   const [me, webhook] = await Promise.all([
     telegramApi(env, "getMe"),

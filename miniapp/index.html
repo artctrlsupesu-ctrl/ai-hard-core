@@ -135,6 +135,10 @@ body.hud-editing #joystick{opacity:1;visibility:visible;pointer-events:auto}
 const API_BASE='https://ai-hard-core.artctrlsupesu.workers.dev';
 const $=s=>document.querySelector(s), screens=[...document.querySelectorAll('.screen')];let tg=window.Telegram?.WebApp||null,telegramAttached=false;
 const escapeHtml=value=>String(value??'').replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));
+const volatileStorage=new Map();
+function readLocal(key){try{return localStorage.getItem(key);}catch{return volatileStorage.get(key)??null;}}
+function writeLocal(key,value){const text=String(value);try{localStorage.setItem(key,text);}catch{volatileStorage.set(key,text);}}
+
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;safeTelegramCall('ready');safeTelegramCall('expand');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');safeTelegramCall('requestFullscreen','8.0');revealImperatorForOwner();}
@@ -378,11 +382,11 @@ async function connectMultiplayer(asGuest=false,isReconnect=false){
  try{
   let endpoint='/game/room-ticket',payload={room,initData:tg?.initData||''};
   if(asGuest){
-   let deviceKey=localStorage.getItem('void_guest_device_key');
+   let deviceKey=readLocal('void_guest_device_key');
    if(!/^[a-f0-9]{64}$/i.test(deviceKey||'')){
     const bytes=crypto.getRandomValues(new Uint8Array(32));
     deviceKey=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-    localStorage.setItem('void_guest_device_key',deviceKey);
+    writeLocal('void_guest_device_key',deviceKey);
    }
    endpoint='/game/guest-ticket';payload={room,device_key:deviceKey};
   }

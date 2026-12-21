@@ -468,7 +468,7 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
   const first = await room.recordArenaEventReward(player, event);
   const second = await room.recordArenaEventReward(player, event);
   assert.deepEqual(first.reward, { xp: 15, coins: 30 });
-  assert.equal(second, null);
+  assert.deepEqual(second, { already_claimed: true });
   assert.equal(profileUpdateCount, 1);
   assert.ok(statements.some(sql => sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")));
 });
@@ -625,3 +625,31 @@ test("GameRoom attaches only server-approved absorption cosmetics to PvP events"
   room.stopSimulationLoop();
 });
 
+
+
+test("failed round rewards remain durable and retry without losing the participant", async () => {
+  const now = 120_000;
+  const { room, data } = createRoom([
+    makePlayer("pending-reward-pilot", 65, 700, 700)
+  ], now);
+  await room.simulationStep(now);
+  const roundStartedAt = data.get("round_started_at");
+  let attempts = 0;
+  room.recordRoundReward = async () => {
+    attempts++;
+    return attempts === 1 ? null : { reward: { xp: 5, coins: 10 } };
+  };
+
+  await room.finalizeRound(roundStartedAt, now + 1000);
+  const pending = data.get("pending_round_rewards");
+  assert.equal(attempts, 1);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].participant.id, "pending-reward-pilot");
+  assert.equal(pending[0].attempts, 1);
+  assert.equal(pending[0].next_attempt_at, now + 16_000);
+
+  await room.retryPendingRoundRewards(now + 16_000);
+  assert.equal(attempts, 2);
+  assert.deepEqual(data.get("pending_round_rewards"), []);
+  room.stopSimulationLoop();
+});

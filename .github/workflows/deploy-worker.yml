@@ -13,8 +13,7 @@ on:
       - "request-auth.js"
       - "wrangler.jsonc"
       - "miniapp/index.html"
-      - "tests/miniapp.test.mjs"
-      - "tests/worker.test.mjs"
+      - "tests/**"
       - ".github/workflows/deploy-worker.yml"
 
 permissions:

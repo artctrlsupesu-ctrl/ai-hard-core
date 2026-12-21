@@ -806,6 +806,25 @@ test("AI bot policy counts living players rather than eliminated connected socke
   room.stopSimulationLoop();
 });
 
+test("an eliminated bot stays out of collisions until its delayed respawn", async () => {
+  const now = Date.now();
+  const bot = {
+    id: "ai-delayed", name: "AI DELAYED", x: 700, y: 700, mass: 75,
+    color: "#fff", is_bot: true, eliminated: true, respawn_at: now + 1500, cells: []
+  };
+  const { room, sockets, data } = createRoom([makePlayer("solo-pilot", 10, 1500, 1500)], now);
+  room.bots = [bot];
+  data.set("ai_bots", [bot]);
+  await room.simulationStep(now);
+  assert.equal(room.bots[0].eliminated, true);
+  assert.equal(room.bots[0].cells.length, 0);
+  assert.equal(sockets[0].messages.filter(message => message.type === "state").at(-1).players.find(player => player.id === "ai-delayed").eliminated, true);
+  await room.simulationStep(now + 2000);
+  assert.equal(room.bots[0].eliminated, false);
+  assert.equal(room.bots[0].mass, 10);
+  room.stopSimulationLoop();
+});
+
 test("AI bots absorb the full mass value of ejected pellets", async () => {
   const now = Date.now();
   const bot = { id: "ai-test", name: "AI TEST", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true };

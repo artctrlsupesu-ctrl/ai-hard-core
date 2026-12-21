@@ -516,7 +516,7 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
   assert.ok(source.includes("connectionPending=false"));
   assert.ok(source.includes("gameOn||multiplayer||reconnectInProgress||connectionPending"));
   assert.ok(source.includes("if(!userExit&&!roundEnded)scheduleReconnect()"));
-  assert.ok(source.includes("function stopGame(){if(sc&&!document.hidden&&starOn)"));
+  assert.ok(source.includes("function stopGame(){if(countdownTimer)"));
 });
 
 

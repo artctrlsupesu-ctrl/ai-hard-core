@@ -437,6 +437,25 @@ test("queued mass boosters add their bonus above the ten-mass starting cell and 
   assert.equal(getStartingMassFromBonus(Number.NaN), 10);
 });
 
+test("GameRoom caches room entities and batches pellet reward persistence", async () => {
+  const now = 20_000;
+  const { room } = createRoom([makePlayer("cache-pilot", 10, 100, 100, { dx: 0, updated_at: now })], now);
+  const firstViruses = await room.getViruses();
+  assert.equal(await room.getViruses(), firstViruses);
+  const firstBots = await room.getBots(1);
+  assert.equal(await room.getBots(1), firstBots);
+  room.queuePelletRewards({ id: "cache-pilot", name: "Pilot" }, 2, 0.32);
+  room.queuePelletRewards({ id: "cache-pilot", name: "Pilot" }, 3, 0.48);
+  assert.equal(room.pendingPelletRewards.get("cache-pilot").count, 5);
+  assert.deepEqual(await room.flushQueuedPelletRewards(now + 100), []);
+  assert.equal(room.pendingPelletRewards.get("cache-pilot").count, 5);
+  room.recordPelletRewards = async (_player, count, mass) => ({ count, mass });
+  const flushed = await room.flushQueuedPelletRewards(now + 1100);
+  assert.deepEqual(flushed, [{ playerId: "cache-pilot", profile: { count: 5, mass: 0.8 } }]);
+  assert.equal(room.pendingPelletRewards.size, 0);
+  room.stopSimulationLoop();
+});
+
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {
   const now = 10_000;
   const { room, sockets } = createRoom([

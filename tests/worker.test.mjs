@@ -2363,17 +2363,17 @@ test("nine specialists can read files and the UI designer can create a scoped PR
     const target = String(url);
     assert.equal(options.headers?.Authorization, "Bearer specialist-test-token");
     let data;
-    if (options.method === "GET" && target.includes("/contents/index.js?")) {
+    if ((!options.method || options.method === "GET") && target.includes("/contents/index.js?")) {
       data = {
         type: "file", path: "index.js", sha: "verified-specialist-file-sha",
         size: 19, content: Buffer.from("export default 'proof';").toString("base64")
       };
-    } else if (options.method === "GET" && target.includes("/contents/miniapp/index.html?")) {
+    } else if ((!options.method || options.method === "GET") && target.includes("/contents/miniapp/index.html?")) {
       data = {
         type: "file", path: "miniapp/index.html", sha: "verified-specialist-file-sha",
         size: 40, content: Buffer.from("<title>VOID — Cosmic Agar.io</title>").toString("base64")
       };
-    } else if (options.method === "GET" && target.includes("/git/ref/heads/feat/void-space-miniapp")) {
+    } else if ((!options.method || options.method === "GET") && target.includes("/git/ref/heads/feat/void-space-miniapp")) {
       data = { object: { sha: "sha-miniapp-base" } };
     } else if (options.method === "POST" && target.endsWith("/git/refs")) {
       data = { ref: "refs/heads/fix/imperator-auto-specialist" };

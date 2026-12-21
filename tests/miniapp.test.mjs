@@ -28,12 +28,12 @@ test("Asterion original soundtrack engine parses and defines menu plus arena mus
   assert.match(html, /id="musicVolume"/);
 });
 
-test("Asterion synchronizes neurofunk build-up, five-second arena countdown and drop with movement lock", () => {
+test("Asterion synchronizes layered preparation build-up, short final sequence and drop with movement lock", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(html, /id="arenaCountdown"/);
   assert.match(source, /setPhase\('build'\)/);
   assert.match(source, /launchGame\(true\)/);
-  assert.match(source, /const endAt=Date\.now\(\)\+5000/);
+  assert.match(source, /const endAt=Date\.now\(\)\+1250/);\n  assert.match(source, /5500-elapsed/);\n  assert.match(source, /ПІДГОТОВКА ГРИ/);
   assert.match(source, /gameReady=true;window\.AsterionMusic\?\.setPhase\('drop'\)/);
   assert.match(source, /const keyboard=gameReady\?keyboardVector\(\):null/);
   assert.match(source, /launchGame\(false\)/);

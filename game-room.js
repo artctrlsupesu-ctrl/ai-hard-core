@@ -1100,7 +1100,6 @@ export class GameRoom {
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     for (const player of activePlayers) {
       let gained = 0;
-      let gainedMass = 0;
       let massChanged = false;
       for (const cell of ensurePlayerCells(player)) {
         const baseRadius = cellRadius(cell.mass);
@@ -1129,7 +1128,6 @@ export class GameRoom {
             const boosterMultiplier = Number(player.double_mass_until) > now ? 2 : 1;
             const awardedMass = pelletMass * energyMultiplier * boosterMultiplier;
             cell.mass += awardedMass;
-            gainedMass += awardedMass;
             massChanged = true;
             if (pellet.kind !== "ejected") gained++;
             pelletsChanged = true;
@@ -1139,8 +1137,6 @@ export class GameRoom {
       if (massChanged) syncPlayerTotals(player);
       if (gained) {
         player.round_pellets_collected = (Number(player.round_pellets_collected) || 0) + gained;
-      }
-      if (gainedMass > 0) {
       }
       if (gained || gainedMass > 0) this.queuePelletRewards(player, gained);
     }

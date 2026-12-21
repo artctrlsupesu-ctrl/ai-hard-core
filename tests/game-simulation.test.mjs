@@ -20,9 +20,10 @@ function player(id, mass, x = 500, y = 500) {
 test("cell radius and speed follow mass; dash and purchased speed boosts are separate", () => {
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
-  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.55);
+  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 180);
+  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
   assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
-  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.55) < 0.000001);
+  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);
   movePlayerCells(normal, { dx: 1, dy: 0, updated_at: 1000 }, 0.1, 1000);

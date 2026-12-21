@@ -2152,6 +2152,7 @@ export class GameRoom {
     this.ctx.acceptWebSocket(server);
     const alivePlayerCount = players.filter(player => player.eliminated !== true && Number(player.mass) > 0).length;
     const bots = await this.getBots(alivePlayerCount + (player.eliminated === true ? 0 : 1));
+    await this.updateWorldBounds([...players, player, ...bots]);
     const arenaBoosters = await this.getArenaBoosters([], Date.now());
     server.send(JSON.stringify({
       type: "welcome",

@@ -356,3 +356,23 @@ export function getDailyQuestProgress(stats = {}, claimedIds = []) {
     };
   });
 }
+
+
+// XP thresholds grow by 50 per level: 100 XP for level 2, then 150, 200, etc.
+export function getPlayerLevelProgress(totalXp = 0) {
+  let remaining = Math.max(0, Math.floor(Number(totalXp) || 0));
+  let level = 1;
+  let requiredXp = 100;
+  while (remaining >= requiredXp && level < 10000) {
+    remaining -= requiredXp;
+    level += 1;
+    requiredXp = 100 + (level - 1) * 50;
+  }
+  return {
+    level,
+    current_level_xp: remaining,
+    next_level_xp: requiredXp,
+    progress: Math.max(0, Math.min(1, remaining / requiredXp)),
+    total_xp: Math.max(0, Math.floor(Number(totalXp) || 0))
+  };
+}

@@ -56,7 +56,7 @@ export function syncPlayerTotals(player) {
   return player;
 }
 
-export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAMEPLAY_CONFIG) {
+export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAMEPLAY_CONFIG, world = { width: 2600, height: 1800 }) {
   const cells = ensurePlayerCells(player);
   const magnitude = Math.hypot(dx, dy);
   if (!Number.isFinite(magnitude) || magnitude < 0.001) return 0;
@@ -78,8 +78,8 @@ export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAME
     const sequence = player.cell_sequence;
     cells.push({
       id: String(player.id) + ":" + now + ":" + sequence,
-      x: Math.max(0, cell.x + nx * offset),
-      y: Math.max(0, cell.y + ny * offset),
+      x: Math.max(0, Math.min(world.width, cell.x + nx * offset)),
+      y: Math.max(0, Math.min(world.height, cell.y + ny * offset)),
       mass: halfMass,
       color: cell.color || player.color,
       vx: nx * config.splitImpulse,
@@ -213,7 +213,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
 }
 
 
-export function splitCellByVirus(player, cellId, virus, now = Date.now(), config = GAMEPLAY_CONFIG) {
+export function splitCellByVirus(player, cellId, virus, now = Date.now(), config = GAMEPLAY_CONFIG, world = { width: 2600, height: 1800 }) {
   const cells = ensurePlayerCells(player);
   const index = cells.findIndex(cell => cell.id === cellId);
   if (index < 0) return 0;
@@ -237,8 +237,8 @@ export function splitCellByVirus(player, cellId, virus, now = Date.now(), config
     player.cell_sequence = (Number(player.cell_sequence) || 0) + 1;
     cells.push({
       id: String(player.id) + ":virus:" + now + ":" + player.cell_sequence,
-      x: Math.max(0, original.x + dx * offset),
-      y: Math.max(0, original.y + dy * offset),
+      x: Math.max(0, Math.min(world.width, original.x + dx * offset)),
+      y: Math.max(0, Math.min(world.height, original.y + dy * offset)),
       mass: fragmentMass,
       color: original.color || player.color,
       vx: dx * config.splitImpulse * 0.85,

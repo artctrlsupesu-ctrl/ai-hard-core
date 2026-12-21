@@ -944,7 +944,15 @@ export class GameRoom {
       return;
     }
     // Reward retries are handled by the Durable Object alarm, not every 20 Hz tick.
-    const roundStartedAt = this.roundStartedAt;
+    let roundStartedAt = this.roundStartedAt;
+    // Direct recovery/test entry points may reach a tick before getRoundTimes ran.
+    if (!Number.isFinite(roundStartedAt)) {
+      const persistedStart = await this.ctx.storage.get("round_started_at");
+      if (Number.isFinite(persistedStart)) {
+        roundStartedAt = persistedStart;
+        this.roundStartedAt = persistedStart;
+      }
+    }
     this.roundEndsAt = Number.isFinite(roundStartedAt)
       ? roundStartedAt + ROUND_DURATION_MS
       : null;
@@ -1391,7 +1399,14 @@ export class GameRoom {
       if (player?.id) await this.ctx.storage.delete("player_state:" + player.id);
       return;
     }
-    const roundStartedAt = this.roundStartedAt;
+    let roundStartedAt = this.roundStartedAt;
+    if (!Number.isFinite(roundStartedAt)) {
+      const persistedStart = await this.ctx.storage.get("round_started_at");
+      if (Number.isFinite(persistedStart)) {
+        roundStartedAt = persistedStart;
+        this.roundStartedAt = persistedStart;
+      }
+    }
     if (!Number.isFinite(roundStartedAt)) return;
     await this.ctx.storage.put(
       "player_state:" + player.id,

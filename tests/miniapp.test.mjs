@@ -33,7 +33,9 @@ test("Asterion synchronizes layered preparation build-up, short final sequence a
   assert.match(html, /id="arenaCountdown"/);
   assert.match(source, /setPhase\('build'\)/);
   assert.match(source, /launchGame\(true\)/);
-  assert.match(source, /const endAt=Date\.now\(\)\+1250/);\n  assert.match(source, /5500-elapsed/);\n  assert.match(source, /ПІДГОТОВКА ГРИ/);
+  assert.match(source, /const endAt=Date\.now\(\)\+1250/);
+  assert.match(source, /5500-elapsed/);
+  assert.match(html, /ПІДГОТОВКА ГРИ/);
   assert.match(source, /gameReady=true;window\.AsterionMusic\?\.setPhase\('drop'\)/);
   assert.match(source, /const keyboard=gameReady\?keyboardVector\(\):null/);
   assert.match(source, /launchGame\(false\)/);

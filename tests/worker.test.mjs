@@ -2552,7 +2552,7 @@ test("nine specialists can read files and the UI designer can create a scoped PR
     const body = await response.json();
     assert.equal(body.agent_runs_made, 9, JSON.stringify(body));
     assert.equal(specialistToolCalls, 9);
-    assert.equal(specialistPatchCalls, 1);
+    assert.equal(specialistPatchCalls, 1, JSON.stringify(body));
     assert.equal(specialistCalls.size, 9);
     assert.equal(savedReports, 9);
     assert.equal(body.external_actions_performed, true);

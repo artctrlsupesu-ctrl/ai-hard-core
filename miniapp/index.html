@@ -372,12 +372,12 @@ function scheduleReconnect(){
  reconnectTimer=setTimeout(()=>{reconnectTimer=null;if(!userExit&&!roundEnded)connectMultiplayer(currentGuestMode,true);},delay);
 }
 async function connectMultiplayer(asGuest=false,isReconnect=false){
- connectionPending=true;
  if(!isReconnect){requestGameFullscreen();userExit=false;currentGuestMode=asGuest;currentRoom=$('#roomName').value.trim().toLowerCase();reconnectAttempts=0;reconnectInProgress=false;}
  const status=$('#gameStatus'),room=isReconnect?currentRoom:currentRoom||$('#roomName').value.trim().toLowerCase();
  if(!/^[a-z0-9-]{1,32}$/.test(room)){status.textContent='НАЗВА: ЛАТИНСЬКІ ЛІТЕРИ, ЦИФРИ ТА ДЕФІС';return;}
  const useTelegram=!asGuest&&!!tg?.initData;
  if(!useTelegram&&!asGuest){status.textContent='ОБЕРИ TELEGRAM АБО ГОСТЬОВИЙ ВХІД';return;}
+ connectionPending=true;
  status.textContent=isReconnect?'ОТРИМАННЯ НОВОГО КВИТКА ДЛЯ ВІДНОВЛЕННЯ...':(asGuest?'СТВОРЕННЯ ГОСТЬОВОГО ПРОФІЛЮ...':'АВТОРИЗАЦІЯ ТА ПОШУК КІМНАТИ...');
  $('#multiStart').disabled=true;$('#guestStart').disabled=true;
  try{

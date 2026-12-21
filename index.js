@@ -3455,7 +3455,13 @@ export default {
             PRIMARY KEY(user_id, achievement_id)
           )
         `).run();
-        const [profile, roundStats, achievements] = await Promise.all([
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, item_id)
+        )`).run();
+        const [profile, roundStats, achievements, equippedFrame] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, pellets_collected, mass_gained
             FROM VoidPlayerProfiles WHERE user_id = ?
@@ -3468,13 +3474,16 @@ export default {
           db.prepare(`
             SELECT achievement_id, unlocked_at FROM VoidPlayerAchievements
             WHERE user_id = ? ORDER BY unlocked_at ASC
-          `).bind(targetUserId).all()
+          `).bind(targetUserId).all(),
+          db.prepare(`SELECT item_id FROM VoidInventory
+            WHERE user_id = ? AND item_type = 'profile_frame' AND equipped = 1 LIMIT 1`).bind(targetUserId).first()
         ]);
         if (!profile) return error("Public pilot profile was not found.", 404);
         return json({
           success: true,
           profile: {
             ...profile,
+            equipped_profile_frame: ["frame_cyan", "frame_gold"].includes(String(equippedFrame?.item_id || "")) ? equippedFrame.item_id : "",
             round_stats: roundStats || {
               rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
               total_events_survived: 0, total_hunter_defeats: 0
@@ -3638,12 +3647,14 @@ export default {
         }
 
         if (path === "/game/equip") {
-          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && x.type === "skin");
+          const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(x.type));
           if (!item) return error("This item cannot be equipped.", 400);
-          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).first();
+          const owned = await db.prepare(`SELECT quantity FROM VoidInventory WHERE user_id = ? AND item_id = ? AND item_type = ?`).bind(userId, item.id, item.type).first();
           if (!owned || owned.quantity < 1) return error("Item is not in your inventory.", 403);
-          await db.prepare(`UPDATE VoidInventory SET equipped = 0 WHERE user_id = ? AND item_type = 'skin'`).bind(userId).run();
-          await db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ?`).bind(userId, item.id).run();
+          await db.batch([
+            db.prepare(`UPDATE VoidInventory SET equipped = 0 WHERE user_id = ? AND item_type = ?`).bind(userId, item.type),
+            db.prepare(`UPDATE VoidInventory SET equipped = 1 WHERE user_id = ? AND item_id = ? AND item_type = ?`).bind(userId, item.id, item.type)
+          ]);
         }
 
         const [profile, inventory, resources, activeBoosters, boosterEffects] = await Promise.all([

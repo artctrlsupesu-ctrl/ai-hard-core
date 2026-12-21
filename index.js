@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, GAME_STARS_OFFERS, getStarsOffer, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
@@ -2861,9 +2861,9 @@ async function handleTelegramWebhook(request, env) {
   if (update.pre_checkout_query) {
     const query = update.pre_checkout_query;
     const signed = await verifyStarsInvoicePayload(query.invoice_payload, env.CORE_ACCESS_KEY);
-    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
-    const valid = !!item && String(query.from?.id) === signed.user_id &&
-      query.currency === "XTR" && Number(query.total_amount) === Number(item.stars_price);
+    const offer = signed ? getStarsOffer(signed.item_id) : null;
+    const valid = !!offer && String(query.from?.id) === signed.user_id &&
+      query.currency === "XTR" && Number(query.total_amount) === offer.stars;
     const answer = await telegramApi(env, "answerPreCheckoutQuery", {
       pre_checkout_query_id: query.id,
       ok: valid,
@@ -2877,9 +2877,9 @@ async function handleTelegramWebhook(request, env) {
   if (message?.successful_payment) {
     const payment = message.successful_payment;
     const signed = await verifyStarsInvoicePayload(payment.invoice_payload, env.CORE_ACCESS_KEY, Date.now(), true);
-    const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
-    if (!item || String(message.from?.id) !== signed.user_id ||
-        payment.currency !== "XTR" || Number(payment.total_amount) !== Number(item.stars_price) ||
+    const offer = signed ? getStarsOffer(signed.item_id) : null;
+    if (!offer || String(message.from?.id) !== signed.user_id ||
+        payment.currency !== "XTR" || Number(payment.total_amount) !== offer.stars ||
         typeof payment.telegram_payment_charge_id !== "string" || !payment.telegram_payment_charge_id) {
       return error("Telegram Stars payment verification failed.", 400);
     }
@@ -2899,25 +2899,47 @@ async function handleTelegramWebhook(request, env) {
         claim_token TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`).run();
+      await ensureNewPlayerEconomy(db, String(signed.user_id), "Pilot");
       const claimToken = crypto.randomUUID();
-      const results = await db.batch([
+      const paymentGuard = `EXISTS (
+        SELECT 1 FROM VoidStarsPayments
+        WHERE telegram_payment_charge_id = ? AND claim_token = ?
+          AND user_id = ? AND item_id = ?
+      )`;
+      const statements = [
         db.prepare(`INSERT OR IGNORE INTO VoidStarsPayments
           (telegram_payment_charge_id, user_id, item_id, item_type, stars_amount, currency, claim_token)
-          VALUES (?, ?, ?, ?, ?, 'XTR', ?)`).bind(
-            payment.telegram_payment_charge_id, signed.user_id, item.id, item.type, item.stars_price, claimToken
+          VALUES (?, ?, ?, 'stars_offer', ?, 'XTR', ?)`).bind(
+            payment.telegram_payment_charge_id, signed.user_id, offer.id, offer.stars, claimToken
           ),
-        db.prepare(`UPDATE VoidInventory SET quantity = quantity + 1
-          WHERE user_id = ? AND item_id = ? AND EXISTS (
-            SELECT 1 FROM VoidStarsPayments WHERE telegram_payment_charge_id = ?
-              AND claim_token = ? AND user_id = ? AND item_id = ?
-          )`).bind(signed.user_id, item.id, payment.telegram_payment_charge_id, claimToken, signed.user_id, item.id),
-        db.prepare(`INSERT OR IGNORE INTO VoidInventory (user_id, item_id, item_type, quantity)
-          SELECT ?, ?, ?, 1 WHERE EXISTS (
-            SELECT 1 FROM VoidStarsPayments WHERE telegram_payment_charge_id = ?
-              AND claim_token = ? AND user_id = ? AND item_id = ?
-          )`).bind(signed.user_id, item.id, item.type, payment.telegram_payment_charge_id, claimToken, signed.user_id, item.id)
-      ]);
-      return json({ ok: true, payment_processed: Number(results?.[0]?.meta?.changes) === 1, duplicate: Number(results?.[0]?.meta?.changes) !== 1 });
+        db.prepare(`UPDATE VoidPlayerProfiles
+          SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ? AND ${paymentGuard}`).bind(
+            offer.gold, String(signed.user_id), payment.telegram_payment_charge_id, claimToken, String(signed.user_id), offer.id
+          )
+      ];
+      for (const reward of offer.items) {
+        const item = GAME_SHOP_ITEMS.find(entry => entry.id === reward.id && entry.type === "booster");
+        if (!item || !Number.isSafeInteger(reward.quantity) || reward.quantity < 1) {
+          throw new Error("Stars offer contains an invalid booster reward.");
+        }
+        statements.push(db.prepare(`INSERT INTO VoidInventory
+          (user_id, item_id, item_type, quantity)
+          SELECT ?, ?, ?, ? WHERE ${paymentGuard}
+          ON CONFLICT(user_id, item_id) DO UPDATE
+          SET quantity = VoidInventory.quantity + excluded.quantity`).bind(
+            String(signed.user_id), item.id, item.type, reward.quantity,
+            payment.telegram_payment_charge_id, claimToken, String(signed.user_id), offer.id
+          ));
+      }
+      const results = await db.batch(statements);
+      return json({
+        ok: true,
+        payment_processed: Number(results?.[0]?.meta?.changes) === 1,
+        duplicate: Number(results?.[0]?.meta?.changes) !== 1,
+        credited_gold: Number(results?.[0]?.meta?.changes) === 1 ? offer.gold : 0,
+        granted_boosters: Number(results?.[0]?.meta?.changes) === 1 ? offer.items : []
+      });
     } catch (e) {
       console.error("Telegram Stars payment persistence failed:", e);
       return error("Could not save the Telegram Stars purchase.", 503);
@@ -4129,24 +4151,32 @@ export default {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
-      const item = GAME_SHOP_ITEMS.find(entry => entry.id === body?.item_id &&
-        ["booster", "skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) &&
-        Number.isSafeInteger(Number(entry.stars_price)) && Number(entry.stars_price) > 0);
-      if (!item) return error("This item is not available for Telegram Stars.", 400);
+      const offer = getStarsOffer(body?.offer_id);
+      if (!offer) return error("This gold or bundle offer is not available.", 400);
       if (!getTelegramBotToken(env) || !env.CORE_ACCESS_KEY) return error("Telegram Stars payments are not configured.", 503);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
       try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+          user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL DEFAULT 'Pilot',
+          xp INTEGER NOT NULL DEFAULT 0, coins INTEGER NOT NULL DEFAULT 0,
+          pellets_collected INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        await ensureNewPlayerEconomy(db, String(auth.user.id),
+          [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || auth.user.username || "Pilot");
         const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
-        const invoicePayload = await createStarsInvoicePayload(auth.user.id, item.id, expiresAt, env.CORE_ACCESS_KEY);
+        const invoicePayload = await createStarsInvoicePayload(auth.user.id, offer.id, expiresAt, env.CORE_ACCESS_KEY);
         const invoice = await telegramApi(env, "createInvoiceLink", {
-          title: ("ASTERION · " + item.name).slice(0, 32),
-          description: String(item.description || "Косметичний предмет ASTERION").slice(0, 255),
+          title: ("ASTERION · " + offer.name).slice(0, 32),
+          description: String(offer.description || "Золото та бонуси ASTERION").slice(0, 255),
           payload: invoicePayload,
           provider_token: "",
           currency: "XTR",
-          prices: [{ label: item.name, amount: Number(item.stars_price) }]
+          prices: [{ label: offer.name, amount: offer.stars }]
         });
         if (!invoice.success || typeof invoice.result !== "string") return error(invoice.error || "Telegram did not create the invoice.", invoice.status || 502);
-        return json({ success: true, invoice_url: invoice.result, item_id: item.id, stars_price: Number(item.stars_price) });
+        return json({ success: true, invoice_url: invoice.result, offer_id: offer.id, stars_price: offer.stars });
       } catch (e) {
         console.error("Telegram Stars invoice creation failed:", e);
         return error("Could not create the Telegram Stars invoice.", 503);
@@ -4275,6 +4305,7 @@ export default {
           profile: withGoldAlias(profile),
           inventory: inventory.results || [],
           shop: GAME_SHOP_ITEMS,
+          stars_offers: GAME_STARS_OFFERS,
           price_anchor: ECONOMY_CONFIG.boosterPriceAnchor,
           active_boosters: {
             ...(activeBoosters || { speed_boost_until: 0 }),

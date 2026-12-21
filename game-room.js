@@ -654,6 +654,7 @@ export class GameRoom {
             reward: result?.reward || null,
             resource_reward: calculateRoundResourceReward(participant, participant.is_winner === true),
             profile: result?.profile || null,
+            already_claimed: result?.already_claimed === true,
             reward_pending: !result
           }));
         } catch {}

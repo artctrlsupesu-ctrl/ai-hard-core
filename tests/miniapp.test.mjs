@@ -214,7 +214,7 @@ test("v1.0.013 HUD editor includes every MOBA ability slot",()=>{
 });
 
 test("v1.0.012 MOBA controls and five themes cover every interface surface", () => {
-  assert.match(html, /Release v1\\.0\\.014: compact controls, typography and responsive HUD spacing/);
+  assert.match(html, /Release v1\.0\.014: compact controls, typography and responsive HUD spacing/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);

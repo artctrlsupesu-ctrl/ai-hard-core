@@ -419,6 +419,12 @@ test("Asterion caches static arena background, pauses hidden star animation duri
   assert.ok(source.includes("ctx.shadowBlur=graphicsQuality==='low'?0:graphicsQuality==='medium'?6:12"));
 });
 
+test("Asterion defaults mobile to medium graphics and caps high-quality mobile DPR", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.ok(source.includes("matchMedia('(max-width: 700px)').matches?'medium':'high'"));
+  assert.ok(source.includes("quality==='medium'?(mobile?1:1.25):(mobile?1.15:1.5)"));
+});
+
 test("Asterion culls off-screen pellets, viruses, bots and player cells before Canvas drawing", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("function isArenaPointVisible(x,y,r=0)"));

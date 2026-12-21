@@ -602,6 +602,10 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(eliminationState.bot_count, 3, "bots return once only one human pilot remains alive");
   await room.simulationStep(now + 5000);
   assert.equal(sockets[1].attachment.eliminated, true, "elimination must not auto-respawn");
+  await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "split", dx: 1, dy: 0 }));
+  await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "eject", dx: 1, dy: 0 }));
+  assert.equal(sockets[1].attachment.mass, 0, "dead players cannot regain mass through gameplay inputs");
+  assert.equal(sockets[1].attachment.cells.length, 0, "dead players cannot recreate cells before choosing to respawn");
   await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "respawn" }));
   assert.equal(sockets[1].attachment.eliminated, false);
   assert.equal(sockets[1].attachment.mass, 10);

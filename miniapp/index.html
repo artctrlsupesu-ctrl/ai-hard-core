@@ -290,7 +290,7 @@ function renderGameBoosterTray(items,catalog){
  if(!boosters.length){const empty=document.createElement('p');empty.textContent='Немає бустерів. Придбай або створи їх до наступного раунду.';panel.append(empty);return;}
  boosters.forEach(item=>{
   const button=document.createElement('button');button.type='button';button.dataset.gameActivate=item.item_id;
-  button.textContent=(names[item.item_id]||String(catalog.find(product=>product.id===item.item_id)?.name||item.item_id))+' ×'+Number(item.quantity);
+  const product=catalog.find(entry=>entry.id===item.item_id);button.textContent=(names[item.item_id]||String(product?.name||item.item_id))+' ×'+Number(item.quantity);button.title=String(product?.description||'Активувати бустер');button.setAttribute('aria-label',String(product?.name||item.item_id)+' · кількість '+Number(item.quantity));
   button.addEventListener('click',()=>activateBooster(item.item_id));
   panel.append(button);
  });
@@ -368,7 +368,7 @@ $('#restoreStars')?.addEventListener('click',async()=>{const button=$('#restoreS
 
 $('#gameBoosterToggle').onclick=()=>{$('#gameBoosterPanel').hidden=!$('#gameBoosterPanel').hidden;};
 function queueBoosterSync(){if(boosterSyncTimer)clearTimeout(boosterSyncTimer);boosterSyncTimer=setTimeout(()=>{boosterSyncTimer=null;if(roomSocket?.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:'sync_boosters'}));},1050);}
-async function activateBooster(itemId){try{const r=await fetch(API_BASE+'/game/activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',item_id:itemId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося активувати бустер.');if(roomSocket?.readyState===WebSocket.OPEN)queueBoosterSync();await loadEconomy();}catch(e){alert(e.message);}}
+async function activateBooster(itemId){const button=Array.from(document.querySelectorAll('[data-game-activate]')).find(item=>item.dataset.gameActivate===itemId);if(button)button.disabled=true;try{const r=await fetch(API_BASE+'/game/activate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',item_id:itemId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося активувати бустер.');if(roomSocket?.readyState===WebSocket.OPEN)queueBoosterSync();await loadEconomy();}catch(e){if(button)button.disabled=false;alert(e.message);}}
 async function equipItem(itemId){
  try{const r=await fetch(API_BASE+'/game/equip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',item_id:itemId})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося екіпірувати предмет.');await loadEconomy();}
  catch(e){alert(e.message);}

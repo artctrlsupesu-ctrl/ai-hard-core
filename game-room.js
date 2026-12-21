@@ -1149,7 +1149,8 @@ export class GameRoom {
     }
     // Bots participate in the same authoritative absorption pass as human players.
     // Keep the bot objects shared with this.bots so their mass/cell changes persist.
-    const botsForAbsorption = await this.getBots(activePlayers.length);
+    const botsForAbsorption = (await this.getBots(activePlayers.length))
+      .filter(bot => bot.eliminated !== true);
     const absorptionParticipants = [...activePlayers, ...botsForAbsorption];
     const pvpEvents = resolvePlayerAbsorption(absorptionParticipants);
     for (const bot of botsForAbsorption) {

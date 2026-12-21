@@ -109,6 +109,39 @@ test("multiplayer accepts only the two configured public rooms and rejects forge
   assert.equal(await verifyGameTicket(invalid, "test-room-secret"), null);
 });
 
+test("32-player room completes a simulation tick with the maximum 16 cells per player", async () => {
+  let cellIndex = 0;
+  const players = Array.from({ length: 32 }, (_, playerIndex) => {
+    const player = makePlayer("load-pilot-" + playerIndex, 160, 50, 50);
+    player.cells = Array.from({ length: 16 }, () => {
+      const index = cellIndex++;
+      return {
+        id: player.id + ":" + index,
+        x: 50 + (index % 25) * 100,
+        y: 50 + Math.floor(index / 25) * 80,
+        mass: 10,
+        color: player.color,
+        vx: 0,
+        vy: 0,
+        merge_ready_at: 0
+      };
+    });
+    player.x = player.cells[0].x;
+    player.y = player.cells[0].y;
+    return player;
+  });
+  const { room, sockets } = createRoom(players, 50_000);
+  await room.simulationStep(50_000);
+  assert.equal(sockets.length, 32);
+  for (const socket of sockets) {
+    assert.equal(socket.attachment.cells.length, 16);
+    const state = socket.messages.find(message => message.type === "state");
+    assert.equal(state.real_player_count, 32);
+    assert.equal(state.players.length, 32);
+  }
+  room.stopSimulationLoop();
+});
+
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {
   const now = 10_000;
   const { room, sockets } = createRoom([

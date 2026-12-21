@@ -2425,13 +2425,22 @@ test("nine specialists can read files and the UI designer can create a scoped PR
           const calls = specialistCalls.get(focus) || 0;
           specialistCalls.set(focus, calls + 1);
           assert.equal(options.tool_choice, calls === 0 ? "required" : "auto");
+          const isVisualDesigner = system.includes("AI Game UI and Visual Experience Designer");
+          if (calls === 1) {
+            const readId = specialistCallIds.get(focus);
+            const readMessage = options.messages.find(message =>
+              message.role === "tool" && message.tool_call_id === readId
+            );
+            assert.ok(readMessage, "specialist must receive its own file-read result");
+            const readResult = JSON.parse(readMessage.content);
+            assert.equal(readResult.success, true, JSON.stringify(readResult));
+          }
           assert.deepEqual(
             options.tools.map(tool => tool.function.name).sort(),
             calls === 0
               ? ["github_list_directory", "github_read_file"]
               : ["github_apply_patch", "github_list_directory", "github_read_file"]
           );
-          const isVisualDesigner = system.includes("AI Game UI and Visual Experience Designer");
           if (calls === 0) {
             specialistToolCalls++;
             const callId = "read-" + specialistToolCalls;

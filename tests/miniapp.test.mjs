@@ -202,6 +202,21 @@ test("VOID workshop exposes resource crafting and calls the authenticated craft 
   assert.match(source, /data-craft/);
 });
 
+test("all owned boosters can be activated from the live match without leaving the room", () => {
+  assert.match(html, /id="gameBoosterToggle"/);
+  assert.match(html, /id="gameBoosterPanel"/);
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function renderGameBoosterTray\(items,catalog\)/);
+  assert.match(source, /item\.item_type==='booster'&&Number\(item\.quantity\)>0/);
+  assert.match(source, /button\.dataset\.gameActivate=item\.item_id/);
+  assert.match(source, /button\.addEventListener\('click',\(\)=>activateBooster\(item\.item_id\)\)/);
+  assert.match(source, /\$\('#gameBoosterToggle'\)\.onclick/);
+  assert.match(source, /\$\('#gameBoosterToggle'\)\.hidden=!tg\?\.initData/);
+  assert.match(source, /if\(tg\?\.initData\)loadEconomy\(\)/);
+  assert.match(source, /type:'sync_boosters'/);
+  assert.match(source, /API_BASE\+'\/game\/activate'/);
+});
+
 test("live round standings rank the top five players and safely mark the current pilot", () => {
   assert.match(html, /id="liveStandings"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");

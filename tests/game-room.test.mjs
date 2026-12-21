@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -424,6 +424,17 @@ test("player mass-gained stats use actual event multipliers and include ejected 
   assert.deepEqual(ejectedProfile.args, ["mass-stat-pilot", "Pilot", 0, 0, 0, 5]);
   assert.equal(ejectedDaily.args[2], 0);
   assert.equal(ejectedDaily.args[3], 5);
+});
+
+test("queued mass boosters add their bonus above the ten-mass starting cell and stay capped", () => {
+  assert.equal(getStartingMassFromBonus(0), 10);
+  assert.equal(getStartingMassFromBonus(3), 13);
+  assert.equal(getStartingMassFromBonus(5), 15);
+  assert.equal(getStartingMassFromBonus(8), 18);
+  assert.equal(getStartingMassFromBonus(90), 100);
+  assert.equal(getStartingMassFromBonus(120), 100);
+  assert.equal(getStartingMassFromBonus(-5), 10);
+  assert.equal(getStartingMassFromBonus(Number.NaN), 10);
 });
 
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {

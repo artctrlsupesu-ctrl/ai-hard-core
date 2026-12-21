@@ -1735,7 +1735,7 @@ export class GameRoom {
   async processWebSocketMessage(socket, message) {
     let player;
     try { player = socket.deserializeAttachment(); } catch { return; }
-    if (!player || !player.id) return;
+    if (!player || !player.id || player.removed === true || player.leaving === true) return;
 
     let data;
     try {

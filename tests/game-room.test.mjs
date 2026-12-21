@@ -607,6 +607,24 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   room.stopSimulationLoop();
 });
 
+test("absorbing one fragment does not count as eliminating a multi-cell player", async () => {
+  const now = Date.now();
+  const eater = makePlayer("fragment-eater", 100, 500, 500);
+  const victim = makePlayer("fragment-victim", 50, 500, 500);
+  victim.cells = [
+    { id: "fragment-victim:a", x: 500, y: 500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 },
+    { id: "fragment-victim:b", x: 1500, y: 1500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
+  ];
+  const { room, sockets } = createRoom([eater, victim], now);
+  await room.simulationStep(now);
+  assert.equal(sockets[1].attachment.eliminated, undefined);
+  assert.equal(sockets[1].attachment.mass, 25);
+  assert.equal(sockets[0].attachment.round_players_eaten || 0, 0);
+  const state = sockets[0].messages.find(message => message.type === "state");
+  assert.equal(state.pvp_events[0].player_eliminated, false);
+  room.stopSimulationLoop();
+});
+
 test("GameRoom accepts split input and persists the resulting cells in the socket attachment", async () => {
   const now = Date.now();
   const { room, sockets } = createRoom([
@@ -788,6 +806,8 @@ test("AI bots absorb the full mass value of ejected pellets", async () => {
   data.set("ai_bots", [bot]);
   await room.updateBots(now);
   assert.equal(room.bots[0].mass, 15);
+  assert.equal(room.bots[0].cells[0].mass, 15, "bot cell mass must stay synchronized with its total");
+  assert.equal(room.bots[0].cells[0].x, room.bots[0].x);
   assert.equal(data.get("pellets").some(item => item.kind === "ejected"), false);
   room.stopSimulationLoop();
 });

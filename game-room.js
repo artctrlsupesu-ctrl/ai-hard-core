@@ -11,7 +11,8 @@ import {
   resolvePlayerAbsorption,
   splitPlayerCells,
   splitCellByVirus,
-  syncPlayerTotals
+  syncPlayerTotals,
+  updateBoostEnergy
 } from "./game-simulation.js";
 
 export const GAME_ROOM_IDS = Object.freeze(["orbit-01", "nebula-02"]);
@@ -965,15 +966,23 @@ export class GameRoom {
           player.input_dx = 0;
           player.input_dy = 0;
           player.input_boost = false;
+          player.boost_energy = GAMEPLAY_CONFIG.boostEnergyMax;
+          player.boost_active = false;
           player.input_updated_at = now;
           try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
         }
       } else {
-        movePlayerCells(player, {
+        const movementInput = {
           dx: player.input_dx,
           dy: player.input_dy,
-          boost: player.input_boost === true || Number(player.speed_boost_until) > now,
+          boost: player.input_boost === true,
           updated_at: player.input_updated_at
+        };
+        const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now);
+        movePlayerCells(player, {
+          ...movementInput,
+          boost: dashActive,
+          speed_boost: Number(player.speed_boost_until) > now
         }, deltaSeconds, now, WORLD);
         mergePlayerCells(player, now);
         activePlayers.push(player);
@@ -1679,6 +1688,10 @@ export class GameRoom {
       input_dy: 0,
       input_boost: false,
       input_updated_at: Date.now(),
+      boost_energy: restored && Number.isFinite(Number(savedState.boost_energy))
+        ? clamp(Number(savedState.boost_energy), 0, GAMEPLAY_CONFIG.boostEnergyMax)
+        : GAMEPLAY_CONFIG.boostEnergyMax,
+      boost_active: false,
       cells: playerCells,
       eliminated: restored && savedState.eliminated === true,
       eliminated_at: restored ? Number(savedState.eliminated_at) || 0 : 0,

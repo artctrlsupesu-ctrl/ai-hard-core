@@ -47,6 +47,15 @@ test("arena world expands by 800x600 at every 500 total player mass and persists
  room.stopSimulationLoop();second.stopSimulationLoop();
 });
 
+test("arena expansion includes combined human and AI pilot mass",async()=>{
+ const {room,data}=createRoom([makePlayer("human-pilot",240,500,500)]);
+ const bot={...makePlayer("ai-pilot",260,900,900),is_bot:true};
+ assert.equal(await room.updateWorldBounds([...room.getPlayers(),bot]),true);
+ assert.deepEqual(room.world,{width:3400,height:2400});
+ assert.equal(data.get("arena_world").mass_tier,1);
+ room.stopSimulationLoop();
+});
+
 test("legacy stored pellets are migrated to one-to-ten mass rewards",async()=>{
  const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:0.16}];
  const {room,data}=createRoom([],10_000,oldPellets);

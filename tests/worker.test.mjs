@@ -1655,7 +1655,9 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
         headers: { "Content-Type": "application/json" }
       });
     }
-    if (String(url).endsWith("/setWebhook")) {
+    if (String(url).endsWith("/setMyCommands") ||
+        String(url).endsWith("/setChatMenuButton") ||
+        String(url).endsWith("/setWebhook")) {
       return new Response(JSON.stringify({ ok: true, result: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" }
@@ -1676,10 +1678,21 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
     const body = await response.json();
     assert.equal(body.success, true);
     assert.equal(body.webhook_url, "https://worker.test/telegram/webhook");
-    assert.equal(calls.length, 2);
+    assert.equal(body.checks.bot_commands, true);
+    assert.equal(body.checks.persistent_game_menu, true);
+    assert.equal(calls.length, 4);
     assert.match(calls[0].url, /getWebhookInfo$/);
-    assert.match(calls[1].url, /setWebhook$/);
-    const payload = JSON.parse(calls[1].options.body);
+    assert.match(calls[1].url, /setMyCommands$/);
+    const commands = JSON.parse(calls[1].options.body).commands;
+    assert.ok(commands.some(command => command.command === "play"));
+    assert.ok(commands.some(command => command.command === "game"));
+    assert.match(calls[2].url, /setChatMenuButton$/);
+    const menu = JSON.parse(calls[2].options.body).menu_button;
+    assert.equal(menu.type, "web_app");
+    assert.equal(menu.text, "ГРАТИ В ASTERION");
+    assert.equal(menu.web_app.url, "https://void-agario.pages.dev");
+    assert.match(calls[3].url, /setWebhook$/);
+    const payload = JSON.parse(calls[3].options.body);
     assert.equal(payload.url, "https://worker.test/telegram/webhook");
     assert.equal(payload.allowed_updates[0], "message");
     assert.equal(payload.drop_pending_updates, false);

@@ -61,7 +61,7 @@ test("Imperator exposes owner preferences and approval-first proposals", () => {
   for (const id of ["toneRange", "lengthRange", "projectIdeas", "addIdeas", "webIdeas", "showAgentWork", "showRiskAssessment"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
-  for (const agent of ["Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI", "QA Engineer AI", "Security Engineer AI"]) {
+  for (const agent of ["Architect AI", "Programmer AI", "Backend Developer AI", "Frontend Developer AI", "QA Engineer AI", "Security Engineer AI", "Game Designer AI", "Game Balance AI", "UI Visual Designer AI"]) {
     assert.ok(html.includes(agent), "Missing selectable agent " + agent);
   }
   assert.match(html, /proposal_mode:proposalMode/);

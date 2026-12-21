@@ -5,6 +5,14 @@ export function isRecoverablePlayerState(saved, roundStartedAt, now = Date.now()
   if (!saved.id || saved.leaving === true) return false;
   if (expectedUserId !== null && String(saved.id) !== String(expectedUserId)) return false;
   if (!Number.isFinite(saved.saved_at) || !Number.isFinite(roundStartedAt)) return false;
+  if (!Number.isFinite(saved.x) || !Number.isFinite(saved.y) ||
+      !Number.isFinite(saved.mass) || saved.mass < 0) return false;
+  if (!Array.isArray(saved.cells) || saved.cells.length > 64) return false;
+  if (!saved.cells.every(cell =>
+    cell && typeof cell === "object" &&
+    Number.isFinite(cell.x) && Number.isFinite(cell.y) &&
+    Number.isFinite(cell.mass) && cell.mass >= 0
+  )) return false;
   const age = now - saved.saved_at;
   return age >= 0 && age <= PLAYER_RECOVERY_TTL_MS &&
     saved.round_started_at === roundStartedAt;

@@ -1269,10 +1269,11 @@ async function githubApplyPatch(env, args) {
   ].includes(baseBranch);
   const workerPath = ["feat/asterion-live-arena", "feat/imperator-ai-worker-team"].includes(baseBranch) &&
     (["index.js", "game-room.js", "game-economy.js", "game-simulation.js",
-      "game-session.js", "game-events.js", "game-rounds.js", "game-cosmetics.js"].includes(path) ||
+      "game-session.js", "game-events.js", "game-rounds.js", "game-cosmetics.js",
+      "docs/VOID_GAME_MECHANICS.md"].includes(path) ||
       (path.startsWith("tests/") && path.endsWith(".mjs")));
   const miniAppPath = baseBranch === "feat/void-space-miniapp" &&
-    (path === "miniapp/index.html" || path === "miniapp/README.md");
+    (path === "miniapp/index.html" || path === "miniapp/README.md" || path === "tests/miniapp.test.mjs");
   const allowedPath = workerPath || miniAppPath;
   if (!env.GITHUB_TOKEN) {
     return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
@@ -1575,7 +1576,7 @@ async function delegateToWorkerTeam(db, env, task, evidenceContext = "") {
               "\nОПИС РОЛІ: " + (agent.description || worker.description) +
               "\nПРОФІЛЬ АНАЛІЗУ: " + worker.focus +
               "\nПАМ'ЯТЬ: " + JSON.stringify(memory) +
-              "\nТи окремий аналітичний агент Імператора. Ти маєш обмежений read-only доступ до GitHub і можеш самостійно читати файли. Якщо завдання стосується коду, аудиту чи реалізації, обов'язково прочитай відповідні файли перед висновками. Якщо читання не вдалося, познач висновок як непідтверджений. Не вигадуй докази, не приписуй собі тести, редагування або зовнішні зміни."
+              "\nТи окремий спеціалізований агент Імператора. Ти маєш read-only доступ для огляду репозиторію та обмежене право створювати Pull Request через github_apply_patch лише у межах дозволеної для твоєї ролі зони. Перед патчем обов’язково прочитай саме той файл і передай точний SHA; перевірка ролі/гілки/шляху виконується сервером. Не зливай PR і не запускай production-деплой. Якщо завдання стосується коду, обов’язково прочитай відповідні файли перед висновками. Якщо читання не вдалося, познач висновок як непідтверджений. Не вигадуй докази, тести чи результати."
           },
           { role: "user", content: specialistTask }
         ],
@@ -1766,7 +1767,7 @@ const IMPERATOR_TOOLS = [
   },
   {
     name: "delegate_to_team",
-    description: "Паралельно передати спільне завдання шістьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, програмування, backend, frontend, QA, security). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає окремий структурований аналіз; агенти мають read-only доступ до GitHub і не виконують зовнішніх записів.",
+    description: "Паралельно передати спільне завдання дев’ятьом агентам з РІЗНИМИ спеціалізованими фокусами (архітектура, програмування, backend, frontend, QA, security, геймдизайн, баланс, візуальний дизайн). За можливості передай evidence_context з перевіреними фрагментами файлів/результатів і точними шляхами. Кожен агент повертає структурований аналіз; визначені ролі можуть створити обмежений Pull Request лише у своїй зоні файлів. Жоден агент не зливає PR і не розгортає production.",
     parameters: {
       type: "object",
       properties: {
@@ -2229,7 +2230,7 @@ function formatTeamExecutionSummary(reports) {
   const lines = [
     "",
     "",
-    "ЗВІТИ СПЕЦІАЛІСТІВ (окремі AI-виклики; це аналіз, не зовнішнє виконання):"
+    "ЗВІТИ СПЕЦІАЛІСТІВ (окремі AI-виклики; створені PR перелічені лише за підтвердженим результатом):"
   ];
   for (const report of reports) {
     const name = typeof report.agent === "string" ? report.agent : "Невідомий агент";
@@ -2244,15 +2245,20 @@ function formatTeamExecutionSummary(reports) {
       lines.push("  ⚠️ Обов'язкова перевірка джерел не відбулася; висновок не підтверджений кодом.");
     }
     if (Number(report.tool_execution_failures) > 0) {
-      lines.push("  Помилок read-only інструментів: " + report.tool_execution_failures);
+      lines.push("  Помилок інструментів: " + report.tool_execution_failures);
     }
     if (Number(report.tool_calls_made) > 0) {
-      lines.push("  Реальних read-only викликів: " + report.tool_calls_made);
+      lines.push("  Реальних викликів інструментів: " + report.tool_calls_made);
     }
     if (Array.isArray(report.files_reviewed) && report.files_reviewed.length) {
       lines.push("  Прочитані файли: " + report.files_reviewed.map(file =>
         file.path + "@" + file.ref + " [" + file.sha + "]"
       ).join(", "));
+    }
+    if (Array.isArray(report.pull_requests) && report.pull_requests.length) {
+      for (const pr of report.pull_requests) {
+        lines.push("  Pull Request: " + pr.url + " · " + pr.path + " · " + pr.base_branch);
+      }
     }
     if (typeof report.result === "string" && report.result.trim()) {
       const excerpt = report.result.trim().slice(0, 900);
@@ -2462,6 +2468,9 @@ ${JSON.stringify(memory)}
         agentRunsMade += Number(toolResult.completed || 0) +
           Number(toolResult.partial || 0) +
           Number(toolResult.failed || 0);
+        if (toolResult.external_actions_performed === true) {
+          externalActionsPerformed = true;
+        }
       } else if (functionName === "delegate_to_agent" &&
           toolResult?.status === "responded") {
         agentRunsMade++;

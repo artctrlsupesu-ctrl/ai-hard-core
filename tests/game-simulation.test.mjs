@@ -23,6 +23,8 @@ test("cell radius and speed follow mass; dash and purchased speed boosts are sep
   assert.equal(GAMEPLAY_CONFIG.baseSpeed, 180);
   assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
   assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
+  assert.equal(cellSpeed(10), 180);
+  assert.equal(cellSpeed(10, true), 252);
   assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);

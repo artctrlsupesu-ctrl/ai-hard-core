@@ -1,0 +1,48 @@
+name: Deploy Asterion Mini App Preview
+
+on:
+  push:
+    branches:
+      - feat/asterion-live-arena
+    paths:
+      - "miniapp/**"
+      - "tests/miniapp.test.mjs"
+      - ".github/workflows/deploy-miniapp-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asterion-miniapp-preview
+  cancel-in-progress: true
+
+jobs:
+  validate-and-deploy:
+    name: Validate and publish Mini App preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout active game branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/asterion-live-arena
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Mini App entry point
+        run: test -s miniapp/index.html
+
+      - name: Run Mini App regression tests
+        run: node --test tests/miniapp.test.mjs
+
+      - name: Deploy branch preview to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
+          command: pages deploy miniapp --project-name void-agario --branch feat-asterion-live-arena
+          wranglerVersion: "4"

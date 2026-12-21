@@ -36,6 +36,17 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   return { room, sockets, data, now };
 }
 
+test("arena world expands by 800x600 at every 500 total player mass and persists its size",async()=>{
+ const {room,data}=createRoom([makePlayer("mass-tier-one",500,500,500)]);
+ assert.equal(await room.updateWorldBounds(room.getPlayers()),true);
+ assert.deepEqual(room.world,{width:3400,height:2400});
+ assert.equal(data.get("arena_world").mass_tier,1);
+ const second=createRoom([makePlayer("mass-tier-two",1000,500,500)]).room;
+ assert.equal(await second.updateWorldBounds(second.getPlayers()),true);
+ assert.deepEqual(second.world,{width:4200,height:3000});
+ room.stopSimulationLoop();second.stopSimulationLoop();
+});
+
 test("world pellets carry visible mass rewards from one to ten",()=>{
  const light=randomPellet(1,()=>0);
  const heavy=randomPellet(2,()=>0.999999);

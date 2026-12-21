@@ -578,6 +578,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   const big = makePlayer("big", 100, 500, 500);
   const small = makePlayer("small", 50, 500, 500);
   Object.assign(small, {
+    round_joined_at: now - 12000,
     life_started_at: now - 5000,
     life_peak_mass: 75,
     round_peak_mass: 75,
@@ -592,6 +593,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(sockets[1].attachment.respawn_at, 0);
   const death = sockets[1].messages.find(message => message.type === "player_eliminated");
   assert.ok(death);
+  assert.equal(death.summary.round_time_ms, 12000);
   assert.equal(death.summary.survival_ms, 5000);
   assert.equal(death.summary.final_mass, 50);
   assert.equal(death.summary.peak_mass, 75);

@@ -573,7 +573,10 @@ test("camera zoom follows mass without cancelling cell growth",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
  assert.match(source,/function clientCellRadius\(mass\)\{return 8\+Math\.sqrt\(Math\.max\(1,Number\(mass\)\|\|1\)\)\*3\.2;\}/);
  assert.match(source,/function cameraZoomForMass\(mass\)/);
- assert.match(source,/const scale=cameraZoomForMass\(largestCellMass\(player\.cells,player\.mass\)\)/);
+ assert.match(source,/function cameraFocusForCells\(cells,fallback\)/);
+ assert.match(source,/function cameraZoomForCells\(cells,w,h,fallbackMass=10\)/);
+ assert.match(source,/const cameraFocus=cameraFocusForCells\(player\.cells,player\)/);
+ assert.match(source,/const scale=cameraZoomForCells\(player\.cells,w,h,largestCellMass\(player\.cells,player\.mass\)\)/);
 });
 
 test("client applies authoritative arena expansion updates",()=>{

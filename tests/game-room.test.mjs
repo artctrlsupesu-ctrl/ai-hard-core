@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, getStartingMassFromBonus, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,35 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {
+  const booster = createArenaBooster("test-speed", "speed", () => 0.5);
+  assert.equal(booster.type, "speed");
+  assert.equal(booster.x, 1300);
+  assert.equal(booster.y, 900);
+  assert.equal(booster.r, 17);
+  const pilot = makePlayer("booster-pilot", 40, 500, 500);
+  assert.equal(applyArenaBooster(pilot, "double_mass", 5000), true);
+  assert.equal(pilot.double_mass_until, 5000 + ARENA_BOOSTER_DEFINITIONS.double_mass.durationMs);
+  assert.equal(pilot.last_arena_booster, "double_mass");
+  assert.equal(applyArenaBooster(pilot, "not-a-booster", 5000), false);
+});
+
+test("arena pickup is server-authoritative, removed from the field, and respawns after its cooldown", async () => {
+  const pilot = makePlayer("pickup-pilot", 40, 500, 500);
+  const { room, data } = createRoom([pilot], 10_000);
+  room.arenaBoosters = [{ id: "pickup-shield", type: "shield", x: 500, y: 500, r: 17 }];
+  const livePlayer = room.getPlayers()[0];
+  const visible = await room.getArenaBoosters([livePlayer], 10_000);
+  assert.equal(visible.length, 0);
+  assert.equal(livePlayer.shield_until, 16_000);
+  assert.equal(room.arenaBoosters[0].collected_at, 10_000);
+  assert.equal(data.get("arena_boosters")[0].respawn_at, 20_000);
+  const respawned = await room.getArenaBoosters([], 20_001);
+  assert.equal(respawned.length, 1);
+  assert.equal(respawned[0].type, "shield");
+  room.stopSimulationLoop();
+});
 
 test("pellet spatial index preserves reverse-scan collection order and excludes consumed pellets", () => {
   const pellets = Array.from({ length: 520 }, (_, index) => ({

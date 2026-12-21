@@ -5,7 +5,7 @@ export const ECONOMY_CONFIG = Object.freeze({
     Object.freeze({ id: "alloy", name: "Сплав", startingAmount: 5 }),
     Object.freeze({ id: "energy", name: "Енергія", startingAmount: 5 })
   ]),
-  boosterPriceAnchor: 1680
+  boosterPriceAnchor: 2540
 });
 
 export const GAME_SHOP_ITEMS = Object.freeze([
@@ -21,7 +21,7 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   }),
   Object.freeze({
     id: "pellet_magnet", name: "Магніт біомаси", type: "booster",
-    description: "Радіус збору частинок +10% на 10 секунд.", price: 200,
+    description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 200,
     effect: "pellet_magnet", durationMs: 10000
   }),
   Object.freeze({
@@ -41,8 +41,23 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   }),
   Object.freeze({
     id: "singularity_magnet", name: "Магніт сингулярності", type: "booster",
-    description: "Радіус збору частинок +10% на 25 секунд.", price: 380,
+    description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 380,
     effect: "pellet_magnet", durationMs: 25000
+  }),
+  Object.freeze({
+    id: "double_mass", name: "Подвійний метаболізм", type: "booster",
+    description: "Подвоює масу, отриману зі звичайних частинок, протягом 8 секунд.", price: 320,
+    effect: "double_mass", durationMs: 8000
+  }),
+  Object.freeze({
+    id: "shield_pulse", name: "Фазовий щит", type: "booster",
+    description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 260,
+    effect: "shield", durationMs: 6000
+  }),
+  Object.freeze({
+    id: "absorb_lens", name: "Лінза поглинання", type: "booster",
+    description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 280,
+    effect: "absorb_radius", durationMs: 7000
   }),
   Object.freeze({
     id: "skin_azure", name: "Azure", type: "skin",
@@ -71,7 +86,10 @@ export const GAME_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "craft_eject_efficiency", item_id: "eject_efficiency", name: "Ефективний викид", cost: Object.freeze({ biomass: 1, alloy: 3, energy: 2 }) }),
   Object.freeze({ id: "craft_respawn_reserve", item_id: "respawn_reserve", name: "Резерв відродження", cost: Object.freeze({ biomass: 2, alloy: 2, energy: 2 }) }),
   Object.freeze({ id: "craft_warp_drive", item_id: "warp_drive", name: "Варп-прискорювач", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) }),
-  Object.freeze({ id: "craft_singularity_magnet", item_id: "singularity_magnet", name: "Магніт сингулярності", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) })
+  Object.freeze({ id: "craft_singularity_magnet", item_id: "singularity_magnet", name: "Магніт сингулярності", cost: Object.freeze({ biomass: 3, alloy: 2, energy: 3 }) }),
+  Object.freeze({ id: "craft_double_mass", item_id: "double_mass", name: "Подвійний метаболізм", cost: Object.freeze({ biomass: 4, alloy: 2, energy: 3 }) }),
+  Object.freeze({ id: "craft_shield_pulse", item_id: "shield_pulse", name: "Фазовий щит", cost: Object.freeze({ biomass: 2, alloy: 3, energy: 3 }) }),
+  Object.freeze({ id: "craft_absorb_lens", item_id: "absorb_lens", name: "Лінза поглинання", cost: Object.freeze({ biomass: 3, alloy: 3, energy: 2 }) })
 ]);
 
 export function calculateRoundResourceReward(participant = {}, isWinner = false) {
@@ -182,7 +200,7 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
   }
 
   let effectStatement;
-  if (item.effect === "speed_boost" || item.effect === "pellet_magnet" || item.effect === "eject_efficiency") {
+  if (["speed_boost", "pellet_magnet", "eject_efficiency", "double_mass", "shield", "absorb_radius"].includes(item.effect)) {
     if (!Number.isSafeInteger(item.durationMs) || item.durationMs <= 0 ||
         !Number.isFinite(now) || now < 0) {
       return { success: false, error: "Invalid booster duration." };
@@ -194,7 +212,14 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
         WHERE user_id = ? AND changes() = 1
       `).bind(now, item.durationMs, String(userId));
     } else {
-      const column = item.effect === "pellet_magnet" ? "pellet_magnet_until" : "eject_efficiency_until";
+      const columns = {
+        pellet_magnet: "pellet_magnet_until",
+        eject_efficiency: "eject_efficiency_until",
+        double_mass: "double_mass_until",
+        shield: "shield_until",
+        absorb_radius: "absorb_radius_until"
+      };
+      const column = columns[item.effect];
       effectStatement = db.prepare(`
         UPDATE VoidPlayerBoosterEffects
         SET ${column} = MAX(${column}, ?) + ?, updated_at = CURRENT_TIMESTAMP

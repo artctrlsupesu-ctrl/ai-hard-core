@@ -531,6 +531,14 @@ test("Asterion client uses the authoritative server cell-radius curve for camera
 });
 
 
+test("Compact and landscape layouts reserve safe areas and keep menus scrollable", () => {
+  assert.match(html, /\.screen\{padding-bottom:calc\(112px \+ env\(safe-area-inset-bottom\)\)\}/);
+  assert.match(html, /\.nav-more\{max-height:calc\(100dvh - 100px\);overflow-y:auto/);
+  assert.match(html, /@media\(max-height:520px\) and \(orientation:landscape\)/);
+  assert.match(html, /body\[data-theme="imperium"\] #globalNav\.bottomnav\{top:auto;bottom:/);
+  assert.match(html, /body\[data-theme="imperium"\] #navMorePanel\{left:8px;right:8px;top:8px/);
+});
+
 test("Asterion local movement matches server speed curve and configured boost multiplier", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 180\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);

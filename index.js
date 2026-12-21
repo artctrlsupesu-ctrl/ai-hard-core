@@ -6,7 +6,7 @@ import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan,
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const ASTERION_MINI_APP_URL = "https://void-agario.pages.dev";
+const ASTERION_MINI_APP_URL = "https://main.void-agario.pages.dev";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().

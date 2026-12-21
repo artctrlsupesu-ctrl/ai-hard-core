@@ -6,7 +6,7 @@
 
 ### Telegram Mini App
 
-Для цифрових товарів і послуг, які продаються всередині Telegram-бота або Mini App, використовуємо виключно Telegram Stars (валюта XTR). Це стосується косметики, інвентарю, преміум-функцій, підписок та інших цифрових переваг. Не показувати в Telegram Mini App кнопки PayPal або Google Play Billing для купівлі таких предметів; не відкривати зовнішній checkout як обхід Stars.
+Для цифрових товарів і послуг, які продаються всередині Telegram-бота або Mini App, використовуємо виключно Telegram Stars (валюта XTR). Це стосується косметики, інвентарю, преміум-функцій, підписок та інших цифрових переваг. Користувач Android може придбати самі Telegram Stars через стандартну покупку Google Play у клієнті Telegram, а потім витратити ці Stars в ASTERION. Це не окремий прямий Google Play checkout від ASTERION. Не показувати в Telegram Mini App кнопки PayPal або Google Play Billing для купівлі таких предметів; не відкривати зовнішній checkout як обхід Stars.
 
 Поточна реалізація Stars уже має:
 - підписаний сервером invoice payload, прив'язаний до Telegram user ID, item ID та строку дії;

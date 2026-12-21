@@ -421,7 +421,72 @@ let gameAdminAccess=false,gameAdminPermissions=[];
   const permissions=[...document.querySelectorAll('[data-admin-permission]:checked')].map(input=>input.dataset.adminPermission);
   try{await gameAdminApi({action:'grant_admin',telegram_id:$('#adminNewId').value.trim(),permissions});$('#adminNewId').value='';document.querySelectorAll('[data-admin-permission]').forEach(input=>input.checked=false);await loadGameAdmin();}
   catch(error){$('#adminActionStatus').textContent=error.message;}
- });}
+ });
+const starCanvas=$('#space'),sc=starCanvas?.getContext?.('2d')||null;let stars=[],shooters=[],starOn=true,graphicsQuality='high',lastStarFrame=0;
+function resizeStars(){if(!starCanvas||!sc)return;const dpr=Math.min(window.devicePixelRatio||1,1.5);starCanvas.width=Math.max(1,Math.floor(innerWidth*dpr));starCanvas.height=Math.max(1,Math.floor(innerHeight*dpr));starCanvas.style.width=innerWidth+'px';starCanvas.style.height=innerHeight+'px';sc.setTransform(dpr,0,0,dpr,0,0);const qualityFactor=graphicsQuality==='low'?.25:graphicsQuality==='medium'?.55:1;const mobile=matchMedia('(max-width: 700px)').matches;const cap=mobile?140:260;stars=Array.from({length:Math.min(cap,Math.floor(innerWidth*innerHeight/4200*qualityFactor))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,v:Math.random()*.22+.04,p:Math.random()*6.28}));}
+function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;if(t-lastStarFrame<33){requestAnimationFrame(starFrame);return;}lastStarFrame=t;sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
+try{applyInterfaceTheme(readLocal('void_interface_theme')||'cosmos');starOn=localStorage.getItem('void_stars')!=='0';$('#starsToggle').checked=starOn;$('#soundToggle').checked=localStorage.getItem('void_sound')==='1';$('#fpsToggle').checked=localStorage.getItem('void_fps')==='1';graphicsQuality=localStorage.getItem('void_quality')||(matchMedia('(max-width: 700px)').matches?'medium':'high');$('#graphicsQuality').value=graphicsQuality;}catch{}
+if(sc){resizeStars();addEventListener('resize',resizeStars);addEventListener('orientationchange',resizeStars);requestAnimationFrame(starFrame);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sc&&!gameOn&&starOn){lastStarFrame=0;requestAnimationFrame(starFrame);}});
+$('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}if(starOn&&!gameOn&&!document.hidden){lastStarFrame=0;requestAnimationFrame(starFrame);}else sc?.clearRect(0,0,innerWidth,innerHeight);};
+$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
+$('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
+$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
+$('#interfaceTheme').onchange=e=>applyInterfaceTheme(e.target.value);
+$('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
+$('#ratingGlobal').onclick=()=>loadLeaderboard('global');
+$('#ratingDaily').onclick=()=>loadLeaderboard('daily');
+async function loadLeaderboard(mode='global'){
+ const target=$('#leaders');target.textContent='Завантаження рейтингу...';const publicPanel=$('#publicProfile');if(publicPanel){publicPanel.hidden=true;publicPanel.replaceChildren();}
+ const daily=mode==='daily';$('#ratingGlobal').classList.toggle('action',!daily);$('#ratingGlobal').classList.toggle('back',daily);$('#ratingDaily').classList.toggle('action',daily);$('#ratingDaily').classList.toggle('back',!daily);$('#ratingDescription').textContent=daily?'Результати пілотів за сьогоднішній день.':'Глобальний рейтинг за досвідом і золотом.';
+ if(!tg?.initData){target.textContent='Відкрий ASTERION через Telegram, щоб переглянути рейтинг.';return;}
+ try{
+  const r=await fetch(API_BASE+(daily?'/game/daily-leaderboard':'/game/leaderboard'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||'Рейтинг недоступний.');
+  target.replaceChildren();
+  if(!d.leaders?.length){target.textContent='Рейтинг поки порожній. Збери перші зоряні частинки!';return;}
+  d.leaders.forEach((p,i)=>{
+   const row=document.createElement('div');row.className='leader';
+   const name=document.createElement('span');name.textContent=String(i+1).padStart(2,'0')+' · '+(p.display_name||'Pilot');
+   const score=document.createElement('small');score.textContent=daily?(Math.floor(Number(p.best_score)||0)+' МАСИ · '+(Number(p.rounds_played)||0)+' РАУНДІВ · '+(Number(p.events_survived)||0)+' ПОДІЙ'):(Number(p.xp)||0)+' XP · ◈ '+(Number(p.coins)||0);
+   row.append(name,score);if(p.user_id){row.tabIndex=0;row.setAttribute('role','button');row.addEventListener('click',()=>loadPublicProfile(p.user_id));row.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();loadPublicProfile(p.user_id);}});}target.append(row);
+  });
+ }catch(error){target.textContent=String(error.message||error).slice(0,140);}
+}
+async function loadPublicProfile(userId){
+ const panel=$('#publicProfile');if(!panel||!tg?.initData)return;panel.hidden=false;panel.textContent='Завантаження профілю пілота...';
+ try{
+  const response=await fetch(API_BASE+'/game/public-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,user_id:String(userId)})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Публічний профіль недоступний.');
+  const profile=data.profile||{},stats=profile.round_stats||{};panel.replaceChildren();
+  const heading=document.createElement('h3');heading.textContent='ПРОФІЛЬ · '+String(profile.display_name||'Pilot');
+  const framePalette={frame_cyan:'#55dfff',frame_gold:'#ffc857'},frameColor=framePalette[String(profile.equipped_profile_frame||'')];
+  if(frameColor){panel.style.border='2px solid '+frameColor;panel.style.boxShadow='0 0 18px '+frameColor+'55';}else{panel.style.border='';panel.style.boxShadow='';}
+  const overview=document.createElement('p');overview.textContent='Рівень '+(levelProgress(Number(profile.xp)||0).level)+' · '+(Number(profile.xp)||0)+' XP · Частинки '+(Number(profile.pellets_collected)||0);
+  const rounds=document.createElement('p');rounds.textContent='Раундів '+(Number(stats.rounds_played)||0)+' · Перемог '+(Number(stats.wins)||0)+' · Найкраща маса '+Math.floor(Number(stats.best_score)||0);
+  const combat=document.createElement('p');combat.textContent='Поглинань '+(Number(stats.total_absorptions)||0)+' · Подій пережито '+(Number(stats.total_events_survived)||0)+' · Мисливців подолано '+(Number(stats.total_hunter_defeats)||0);
+  const achievements=document.createElement('p');const names={first_steps:'Перші кроки',collector:'Збирач',cosmic_collector:'Космічний колекціонер',growth_master:'Майстер зростання',sector_veteran:'Ветеран сектору',first_victory:'Перша перемога',predator:'Мисливець на пілотів',event_survivor:'Стійкість до хаосу',hunter_slayer:'Переможець мисливця'};achievements.textContent='Досягнення: '+((profile.achievements||[]).map(item=>names[item.achievement_id]||'Досягнення').join(', ')||'Поки немає');
+  panel.append(heading,overview,rounds,combat,achievements);
+ }catch(error){panel.textContent=String(error.message||error).slice(0,160);}
+}
+const log=$('#chatlog'),status=$('#chatstatus');
+const preferenceDefaults={tone:70,length:55,projectIdeas:true,addIdeas:true,webIdeas:true,showAgentWork:true,showRiskAssessment:true,agents:['Architect AI','Programmer AI','Backend Developer AI','Frontend Developer AI','QA Engineer AI','Security Engineer AI']};
+function getImperatorPreferences(){try{return {...preferenceDefaults,...JSON.parse(localStorage.getItem('void_imperator_preferences')||'{}')};}catch{return {...preferenceDefaults};}}
+let imperatorPreferences=getImperatorPreferences(),approvalPending=false;
+function saveImperatorPreferences(){imperatorPreferences={tone:Number($('#toneRange').value),length:Number($('#lengthRange').value),projectIdeas:$('#projectIdeas').checked,addIdeas:$('#addIdeas').checked,webIdeas:$('#webIdeas').checked,showAgentWork:$('#showAgentWork').checked,showRiskAssessment:$('#showRiskAssessment').checked,agents:[...document.querySelectorAll('[data-agent]:checked')].map(x=>x.dataset.agent)};try{localStorage.setItem('void_imperator_preferences',JSON.stringify(imperatorPreferences));}catch{}$('#toneValue').textContent=imperatorPreferences.tone+'% · '+(imperatorPreferences.tone<35?'різко':imperatorPreferences.tone<70?'стримано':'культурно');$('#lengthValue').textContent=imperatorPreferences.length+'% · '+(imperatorPreferences.length<35?'коротко':imperatorPreferences.length<70?'збалансовано':'докладно');}
+function initImperatorPreferences(){for(const [id,key] of [['toneRange','tone'],['lengthRange','length'],['projectIdeas','projectIdeas'],['addIdeas','addIdeas'],['webIdeas','webIdeas'],['showAgentWork','showAgentWork']]){const el=$('#'+id);if(el)el.type==='range'?el.value=imperatorPreferences[key]:el.checked=!!imperatorPreferences[key];}document.querySelectorAll('[data-agent]').forEach(el=>el.checked=imperatorPreferences.agents.includes(el.dataset.agent));saveImperatorPreferences();}
+['toneRange','lengthRange','projectIdeas','addIdeas','webIdeas','showAgentWork','showRiskAssessment'].forEach(id=>$('#'+id).addEventListener('input',saveImperatorPreferences));document.querySelectorAll('[data-agent]').forEach(el=>el.addEventListener('change',saveImperatorPreferences));
+initImperatorPreferences();
+function showProposalApproval(){const host=$('#proposalActions');host.replaceChildren();const button=document.createElement('button');button.className='proposal-action';button.type='button';button.textContent='✓ ЗАТВЕРДИТИ ФАНТОМНУ ВЕРСІЮ';button.onclick=()=>{approvalPending=true;const input=$('#chatinput');input.value='ЗАТВЕРДЖУЮ останню фантомну версію. Перевір узгоджені зміни й виконай погоджену реалізацію. Не виходь за межі цієї пропозиції.';$('#chatform').requestSubmit();host.replaceChildren();};host.append(button);}
+function appendInlineMarkdown(parent,text){
+ const normalized=String(text).replace(/\\([\\*_#|\-])/g,'$1');
+ const parts=normalized.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+ for(const part of parts){
+  if(part.startsWith('**')&&part.endsWith('**')){const strong=document.createElement('strong');strong.textContent=part.slice(2,-2);parent.append(strong);}
+  else if(part.startsWith('*')&&part.endsWith('*')){const em=document.createElement('em');em.textContent=part.slice(1,-1);parent.append(em);}
+  else parent.append(document.createTextNode(part));
+ }
+}
 function renderMarkdown(target,source){
  const lines=String(source||'').replace(/\r/g,'').split('\n');let i=0;
  while(i<lines.length){

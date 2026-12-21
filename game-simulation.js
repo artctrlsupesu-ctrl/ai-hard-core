@@ -21,7 +21,7 @@ export const GAMEPLAY_CONFIG = Object.freeze({
 });
 
 export function cellRadius(mass) {
-  return 8 + Math.sqrt(Math.max(1, Number(mass) || 1)) * 2.35;
+  return 8 + Math.sqrt(Math.max(1, Number(mass) || 1)) * 3.2;
 }
 
 export function cellSpeed(mass, boost = false, config = GAMEPLAY_CONFIG) {

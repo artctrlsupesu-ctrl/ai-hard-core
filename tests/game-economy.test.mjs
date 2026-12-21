@@ -249,8 +249,8 @@ test("gold purchase debits currency and credits inventory in one atomic D1 batch
   const result = await (await import("../game-economy.js")).purchaseInventoryItem(db, "pilot-atomic", item);
   assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
   assert.equal(submitted.length, 2);
-  assert.match(submitted[0].sql, /UPDATE VoidPlayerProfiles[\\s\\S]*coins >= \\?/);
-  assert.match(submitted[1].sql, /INSERT INTO VoidInventory[\\s\\S]*WHERE changes\\(\\) = 1[\\s\\S]*ON CONFLICT/);
+  assert.ok(submitted[0].sql.includes("UPDATE VoidPlayerProfiles") && submitted[0].sql.includes("coins >= ?"));
+  assert.ok(submitted[1].sql.includes("INSERT INTO VoidInventory") && submitted[1].sql.includes("WHERE changes() = 1") && submitted[1].sql.includes("ON CONFLICT"));
   assert.deepEqual(submitted[0].args, [item.price, "pilot-atomic", item.price]);
   assert.deepEqual(submitted[1].args, ["pilot-atomic", item.id, item.type]);
 });
@@ -269,7 +269,7 @@ test("gold purchase never grants an item when the conditional debit changes no b
   const result = await purchaseInventoryItem(db, "pilot-poor", item);
   assert.deepEqual(result, { success: false, error: "Not enough gold." });
   assert.equal(submitted.length, 2);
-  assert.match(submitted[1].sql, /WHERE changes\\(\\) = 1/);
+  assert.ok(submitted[1].sql.includes("WHERE changes() = 1"));
 });
 
 test("gold purchase rejects malformed item data before touching the database", async () => {
@@ -297,9 +297,9 @@ test("booster activation consumes one inventory unit and gates the effect in the
   const result = await activateInventoryBooster(db, "pilot-boost", item, 5000);
   assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
   assert.equal(submitted.length, 3);
-  assert.match(submitted[0].sql, /UPDATE VoidInventory[\\s\\S]*quantity >= 1/);
-  assert.match(submitted[1].sql, /UPDATE VoidPlayerBoosterEffects[\\s\\S]*changes\\(\\) = 1/);
-  assert.match(submitted[2].sql, /DELETE FROM VoidInventory[\\s\\S]*quantity <= 0/);
+  assert.ok(submitted[0].sql.includes("UPDATE VoidInventory") && submitted[0].sql.includes("quantity >= 1"));
+  assert.ok(submitted[1].sql.includes("UPDATE VoidPlayerBoosterEffects") && submitted[1].sql.includes("changes() = 1"));
+  assert.ok(submitted[2].sql.includes("DELETE FROM VoidInventory") && submitted[2].sql.includes("quantity <= 0"));
   assert.deepEqual(submitted[0].args, ["pilot-boost", item.id]);
   assert.deepEqual(submitted[1].args, [5000, item.durationMs, "pilot-boost"]);
 });
@@ -318,7 +318,7 @@ test("booster activation does not apply an effect when inventory consumption aff
   const result = await activateInventoryBooster(db, "pilot-empty", item, 5000);
   assert.deepEqual(result, { success: false, error: "Booster is not in your inventory." });
   assert.equal(submitted.length, 3);
-  assert.match(submitted[1].sql, /changes\\(\\) = 1/);
+  assert.ok(submitted[1].sql.includes("changes() = 1"));
 });
 
 test("booster activation validates effect values before touching inventory", async () => {

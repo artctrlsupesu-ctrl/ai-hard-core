@@ -110,3 +110,11 @@ test("daily quest progress is capped, claimable once, and uses configured reward
 test("daily quest date key follows Kyiv local calendar", () => {
   assert.equal(getKyivDateKey(new Date("2026-12-20T12:00:00.000Z")), "2026-12-20");
 });
+
+
+test("cosmetic catalog exposes separate non-pay-to-win equipment categories", () => {
+  const cosmetics = GAME_SHOP_ITEMS.filter(item => ["trail", "absorb_effect", "profile_frame"].includes(item.type));
+  assert.deepEqual(new Set(cosmetics.map(item => item.type)), new Set(["trail", "absorb_effect", "profile_frame"]));
+  assert.equal(new Set(cosmetics.map(item => item.id)).size, cosmetics.length);
+  assert.ok(cosmetics.every(item => item.price > 0 && !item.effect && !item.amount));
+});

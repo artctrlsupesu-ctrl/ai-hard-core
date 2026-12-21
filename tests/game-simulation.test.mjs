@@ -159,7 +159,7 @@ test("shield blocks absorption while active and expires on the server clock", ()
 
 test("absorption-radius booster extends only the boosted player's eating reach", () => {
   const hunter = player("radius-hunter", 100, 500, 500);
-  const prey = player("radius-prey", 50, 528, 500);
+  const prey = player("radius-prey", 50, 540, 500);
   assert.equal(resolvePlayerAbsorption([hunter, prey], { ...GAMEPLAY_CONFIG, now: 1000 }).length, 0);
   const boostedHunter = player("radius-boosted", 100, 500, 500);
   boostedHunter.absorb_radius_until = 2000;

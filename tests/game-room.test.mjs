@@ -391,6 +391,70 @@ test("two connected players resolve server-authoritative PvP in the same room ti
   room.stopSimulationLoop();
 });
 
+test("PvP daily stats are coalesced and written in one D1 batch outside the hot path", async () => {
+  const batches = [];
+  let schemaRuns = 0;
+  const db = {
+    prepare(sql) {
+      const statement = {
+        sql, args: [],
+        bind(...args) { statement.args = args; return statement; },
+        async run() { schemaRuns++; return { meta: { changes: 0 } }; }
+      };
+      return statement;
+    },
+    async batch(statements) { batches.push(statements.map(item => ({ sql: item.sql, args: item.args }))); return []; }
+  };
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return []; }
+  }, { Allcore_Baza_dannih: db });
+  const now = 10_000;
+  room.queuePvpDailyStats([
+    { eater_id: "pilot-a", mass_gained: 12 },
+    { eater_id: "pilot-a", mass_gained: 8 },
+    { eater_id: "pilot-b", mass_gained: 5 }
+  ], now);
+
+  assert.equal(await room.flushQueuedPvpDailyStats(now + 999), 0);
+  assert.equal(batches.length, 0);
+  assert.equal(await room.flushQueuedPvpDailyStats(now + 1000), 2);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].length, 2);
+  assert.deepEqual(batches[0].map(item => item.args.slice(0, 1)), [["pilot-a"], ["pilot-b"]]);
+  assert.equal(batches[0][0].args[2], 2);
+  assert.equal(batches[0][0].args[3], 20);
+  assert.equal(batches[0][1].args[2], 1);
+  assert.equal(batches[0][1].args[3], 5);
+  assert.equal(room.pendingPvpDailyStats.size, 0);
+  assert.equal(schemaRuns, 1);
+  room.stopSimulationLoop();
+});
+
+test("failed PvP daily-stat batch remains queued for retry", async () => {
+  let fail = true;
+  let batches = 0;
+  const db = {
+    prepare() {
+      return { bind() { return this; }, async run() { return {}; } };
+    },
+    async batch() { batches++; if (fail) throw new Error("temporary D1 failure"); return []; }
+  };
+  const room = new GameRoom({
+    storage: { async get() {}, async put() {} },
+    getWebSockets() { return []; }
+  }, { Allcore_Baza_dannih: db });
+  room.queuePvpDailyStats([{ eater_id: "retry-pilot", mass_gained: 7 }], 20_000);
+
+  assert.equal(await room.flushQueuedPvpDailyStats(21_000, true), 0);
+  assert.equal(room.pendingPvpDailyStats.size, 1);
+  fail = false;
+  assert.equal(await room.flushQueuedPvpDailyStats(22_000, true), 1);
+  assert.equal(room.pendingPvpDailyStats.size, 0);
+  assert.equal(batches, 2);
+  room.stopSimulationLoop();
+});
+
 test("player mass-gained stats use actual event multipliers and include ejected mass", async () => {
   const statements = [];
   const db = {

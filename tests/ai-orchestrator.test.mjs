@@ -354,3 +354,37 @@ test("runAI accepts Workers AI responses with top-level tool calls", async () =>
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("runAI auto-discovers only configured provider secrets and tries them in stable priority order", async () => {
+  const attempts = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    attempts.push({ url: String(url), auth: options.headers.Authorization, body: JSON.parse(options.body) });
+    if (attempts.length === 1) return new Response("provider unavailable", { status: 503 });
+    return new Response(JSON.stringify({
+      choices: [{ message: { role: "assistant", content: "auto-discovered provider recovered" } }]
+    }), { status: 200 });
+  };
+  try {
+    const result = await runAI({
+      Imperator: { async run() { throw new Error("Primary unavailable."); } },
+      GEMINI_API_KEY: "gemini-test-secret",
+      GROQ_API_KEY: "groq-test-secret"
+    }, "@cf/test/model", {
+      messages: [{ role: "user", content: "test" }],
+      max_completion_tokens: 123
+    });
+
+    assert.equal(result.choices[0].message.content, "auto-discovered provider recovered");
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert.equal(attempts[0].auth, "Bearer gemini-test-secret");
+    assert.equal(attempts[0].body.model, "gemini-3.8-flash");
+    assert.equal(attempts[1].url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(attempts[1].auth, "Bearer groq-test-secret");
+    assert.equal(attempts[1].body.model, "openai/gpt-oss-120b");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -389,3 +389,12 @@ test("Asterion low graphics quality reduces canvas pixel ratio and expensive eff
   assert.match(source, /gridStep=quality==='low'\?200:quality==='medium'\?150:100/);
   assert.match(source, /shadowBlur=quality==='low'\?0:quality==='medium'\?3:8/);
 });
+
+
+test("local mass ejection deducts from the primary cell and creates a mass-bearing pellet", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /primary\.mass-=cost/);
+  assert.match(source, /player\.mass=player\.cells\.reduce/);
+  assert.match(source, /mass:cost,color:player\.color,kind:'ejected'/);
+  assert.match(source, /vx:dx\*280,vy:dy\*280/);
+});

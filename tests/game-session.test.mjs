@@ -65,6 +65,8 @@ test("recovery accepts the exact TTL boundary and rejects corrupted spatial or m
   assert.equal(isRecoverablePlayerState({ ...snapshot, x: Number.NaN }, 7000, 20000), false);
   assert.equal(isRecoverablePlayerState({ ...snapshot, y: Number.POSITIVE_INFINITY }, 7000, 20000), false);
   assert.equal(isRecoverablePlayerState({ ...snapshot, mass: -1 }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({ ...snapshot, x: 2601 }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({ ...snapshot, y: -1 }, 7000, 20000), false);
   assert.equal(isRecoverablePlayerState({
     ...snapshot,
     cells: [{ id: "cell-1", x: 100, y: Number.NaN, mass: 25 }]

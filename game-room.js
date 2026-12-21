@@ -821,9 +821,9 @@ export class GameRoom {
       if (gainedMass > 0) {
         player.round_mass_gained = (Number(player.round_mass_gained) || 0) + gainedMass;
       }
-      if (gained) {
+      if (gained || gainedMass > 0) {
         try {
-          const profile = await this.recordPelletRewards(player, gained);
+          const profile = await this.recordPelletRewards(player, gained, gainedMass);
           if (profile) profileUpdates.push({ playerId: player.id, profile });
         } catch (error) {
           console.error("Pellet reward update failed:", error);
@@ -1133,9 +1133,11 @@ export class GameRoom {
     });
   }
 
-  async recordPelletRewards(player, count) {
+  async recordPelletRewards(player, count, massGained = count * 0.16) {
     const db = this.env.Allcore_Baza_dannih;
-    if (!db || count <= 0) return;
+    const pelletsCollected = Math.max(0, Math.floor(Number(count) || 0));
+    const actualMassGained = Math.max(0, Number(massGained) || 0);
+    if (!db || (pelletsCollected <= 0 && actualMassGained <= 0)) return;
     if (!this.profileTableReady) {
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
@@ -1180,7 +1182,7 @@ export class GameRoom {
         pellets_collected = VoidPlayerProfiles.pellets_collected + excluded.pellets_collected,
         mass_gained = VoidPlayerProfiles.mass_gained + excluded.mass_gained,
         updated_at = CURRENT_TIMESTAMP
-    `).bind(player.id, player.name, count, count * 2, count, count * 0.16).run();
+    `).bind(player.id, player.name, pelletsCollected, pelletsCollected * 2, pelletsCollected, actualMassGained).run();
     const statDate = getKyivDateKey();
     await db.prepare(`
       INSERT INTO VoidDailyStats (user_id, stat_date, pellets_collected, mass_gained)
@@ -1188,7 +1190,7 @@ export class GameRoom {
       ON CONFLICT(user_id, stat_date) DO UPDATE SET
         pellets_collected = VoidDailyStats.pellets_collected + excluded.pellets_collected,
         mass_gained = VoidDailyStats.mass_gained + excluded.mass_gained
-    `).bind(player.id, statDate, count, count * 0.16).run();
+    `).bind(player.id, statDate, pelletsCollected, actualMassGained).run();
     return await db.prepare(`
       SELECT display_name, xp, coins, pellets_collected, mass_gained
       FROM VoidPlayerProfiles WHERE user_id = ?

@@ -6,7 +6,7 @@ import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan,
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const ASTERION_MINI_APP_URL = "https://main.void-agario.pages.dev";
+const ASTERION_MINI_APP_URL = "https://ai-hard-core.artctrlsupesu.workers.dev/play";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().
@@ -3336,6 +3336,15 @@ export default {
       const headers = new Headers(corsHeaders);
       if (requestedHeaders) headers.set("Access-Control-Allow-Headers", requestedHeaders);
       return new Response(null, { status: 204, headers });
+    }
+
+    // Serve the ASTERION Mini App from the same Worker hostname as its API.
+    // This avoids a separate Pages hostname/DNS dependency for Telegram launch.
+    if ((path === "/play" || path === "/play/") && method === "GET") {
+      if (!env.ASSETS) return error("Mini App static assets are not configured.", 503);
+      const assetUrl = new URL(request.url);
+      assetUrl.pathname = "/";
+      return env.ASSETS.fetch(new Request(assetUrl, request));
     }
 
     if (path === "/" && method === "GET") {

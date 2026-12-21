@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, getEquippedSkinColor, getEquippedCosmetics } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -88,6 +88,25 @@ test("round deadline is restored after a Durable Object restart and the round fi
   assert.ok(sockets[0].messages.some(message => message.type === "round_result"));
   assert.ok(sockets[0].messages.some(message => message.type === "round_end"));
   restartedRoom.stopSimulationLoop();
+});
+
+test("multiplayer accepts only the two configured public rooms and rejects forged room tickets", async () => {
+  assert.deepEqual(GAME_ROOM_IDS, ["orbit-01", "nebula-02"]);
+  assert.equal(isAllowedGameRoom("orbit-01"), true);
+  assert.equal(isAllowedGameRoom("nebula-02"), true);
+  assert.equal(isAllowedGameRoom("attacker-created-room"), false);
+  const valid = await createGameTicket({
+    user_id: "123456",
+    room: "orbit-01",
+    exp: Date.now() + 60_000
+  }, "test-room-secret");
+  const invalid = await createGameTicket({
+    user_id: "123456",
+    room: "attacker-created-room",
+    exp: Date.now() + 60_000
+  }, "test-room-secret");
+  assert.equal((await verifyGameTicket(valid, "test-room-secret"))?.room, "orbit-01");
+  assert.equal(await verifyGameTicket(invalid, "test-room-secret"), null);
 });
 
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {

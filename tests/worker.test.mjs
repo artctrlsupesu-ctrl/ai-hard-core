@@ -3181,3 +3181,19 @@ test("POST /game/daily-leaderboard requires Telegram authentication", async () =
   const body = await response.json();
   assert.match(body.error, /Telegram authentication is not configured/i);
 });
+
+
+test("POST /game/public-profile requires Telegram authentication", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/game/public-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: "12345" })
+    }),
+    {}
+  );
+
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.error, /Telegram authentication is not configured/i);
+});

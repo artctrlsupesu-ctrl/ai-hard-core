@@ -578,8 +578,9 @@ export class GameRoom {
           roundParticipant.completed_event_ids = [...completedIds].slice(-16);
           await this.ctx.storage.put("round_participants", [...this.roundParticipants.values()]);
         }
-      } else if (connectedPlayer && !Array.isArray(connectedPlayer.round_completed_event_ids) ||
-                 connectedPlayer && !connectedPlayer.round_completed_event_ids.includes(String(event.id))) {
+      } else if (connectedPlayer &&
+                 (!Array.isArray(connectedPlayer.round_completed_event_ids) ||
+                  !connectedPlayer.round_completed_event_ids.includes(String(event.id)))) {
         connectedPlayer.round_completed_event_ids = [...completedIds].slice(-16);
         socket.serializeAttachment(connectedPlayer);
         await this.trackRoundParticipant(connectedPlayer, now, true);

@@ -402,6 +402,21 @@ export class GameRoom {
       );
       if (result) {
         completed++;
+        const socket = this.ctx.getWebSockets().find(candidate => {
+          try { return String(candidate.deserializeAttachment()?.id) === String(entry.participant.id); }
+          catch { return false; }
+        });
+        if (socket) {
+          try {
+            socket.send(JSON.stringify({
+              type: "round_reward_settled",
+              round_id: entry.round_id,
+              reward: result.reward || null,
+              profile: result.profile || null,
+              already_claimed: result.already_claimed === true
+            }));
+          } catch {}
+        }
         continue;
       }
       const attempts = Math.min(10, (Number(entry.attempts) || 0) + 1);
@@ -615,6 +630,21 @@ export class GameRoom {
       const result = await this.recordArenaEventReward(entry.participant, entry.event);
       if (result) {
         completed++;
+        const socket = this.ctx.getWebSockets().find(candidate => {
+          try { return String(candidate.deserializeAttachment()?.id) === String(entry.participant.id); }
+          catch { return false; }
+        });
+        if (socket) {
+          try {
+            socket.send(JSON.stringify({
+              type: "arena_event_reward_settled",
+              event_id: entry.event.id,
+              reward: result.reward || null,
+              profile: result.profile || null,
+              already_claimed: result.already_claimed === true
+            }));
+          } catch {}
+        }
         continue;
       }
       const attempts = Math.min(10, (Number(entry.attempts) || 0) + 1);

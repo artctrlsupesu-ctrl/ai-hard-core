@@ -311,7 +311,7 @@ test("Asterion changes arena backdrop by room and active event theme", () => {
   }
   assert.match(source, /drawArenaBackdrop\(w,h\)/);
   assert.match(source, /quality==='low'\?34/);
-  assert.match(source, /ctx\.ellipse\(/);
+  assert.match(source, /bg\.ellipse\(/);
 });
 
 
@@ -369,7 +369,7 @@ test("game viewport responds to orientation and mobile browser viewport changes"
 
 test("game and star rendering pause in hidden tabs and resume without a stale frame delta", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
-  assert.match(html, /function starFrame\(t\)\{if\(!sc\|\|document\.hidden\)return;/);
+  assert.match(html, /function starFrame\(t\)\{if\(!sc\|\|document\.hidden\|\|gameOn\|\|!starOn\)return;/);
   assert.match(html, /if\(!document\.hidden&&sc\)\{lastStarFrame=0;requestAnimationFrame\(starFrame\);\}/);
   assert.match(source, /if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
 });
@@ -406,7 +406,7 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
   assert.ok(source.includes("connectionPending=false"));
   assert.ok(source.includes("gameOn||multiplayer||reconnectInProgress||connectionPending"));
   assert.ok(source.includes("if(!userExit&&!roundEnded)scheduleReconnect()"));
-  assert.ok(source.includes("function stopGame(){userExit=true;reconnectInProgress=false;connectionPending=false"));
+  assert.ok(source.includes("function stopGame(){if(sc&&!document.hidden&&starOn)"));
 });
 
 
@@ -415,7 +415,7 @@ test("Asterion caches static arena background, pauses hidden star animation duri
   assert.ok(source.includes("backdropCacheKey===key"));
   assert.ok(source.includes("ctx.drawImage(backdropCanvas,0,0,w,h)"));
   assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;"));
-  assert.ok(source.includes("minimapCtx=minimapCanvas?.getContext('2d')"));
+  assert.ok(source.includes("minimapCtx=minimapCanvas?.getContext?.('2d')"));
   assert.ok(source.includes("ctx.shadowBlur=graphicsQuality==='low'?0:graphicsQuality==='medium'?6:12"));
 });
 

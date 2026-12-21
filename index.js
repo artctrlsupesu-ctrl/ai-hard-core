@@ -3447,6 +3447,14 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerAchievements (
+            user_id TEXT NOT NULL,
+            achievement_id TEXT NOT NULL,
+            unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, achievement_id)
+          )
+        `).run();
         const [profile, roundStats, achievements] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, pellets_collected, mass_gained

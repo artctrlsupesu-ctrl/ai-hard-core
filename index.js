@@ -1499,7 +1499,7 @@ async function ensureImperatorWorkerTeam(db) {
     if (agent) {
       await db.prepare(`
         UPDATE Agents
-        SET role = ?, description = ?, is_active = 1, updated_at = CURRENT_TIMESTAMP
+        SET role = ?, description = ?, is_active = 1
         WHERE name = ?
       `).bind(worker.role, worker.description, worker.name).run();
       existing.push({ name: worker.name, active: true, profile_updated: true });

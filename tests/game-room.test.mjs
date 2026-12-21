@@ -920,6 +920,35 @@ test("Durable Object alarm retries queued round and event rewards without connec
   room.stopSimulationLoop();
 });
 
+test("replayed room tickets are rejected before an existing player socket can be replaced", async () => {
+  const ticketId = "123e4567-e89b-42d3-a456-426614174000";
+  const expiresAt = Date.now() + 60_000;
+  const secret = "room-ticket-test-secret";
+  const ticket = await createGameTicket({
+    user_id: "123456",
+    room: "orbit-01",
+    exp: expiresAt,
+    ticket_id: ticketId
+  }, secret);
+  const stored = new Map([["used_game_tickets", [{ id: ticketId, expires_at: expiresAt }]]]);
+  const existingSocket = createSocket({ id: "123456", removed: false });
+  let socketLookups = 0;
+  const room = new GameRoom({
+    storage: {
+      async get(key) { return stored.get(key); },
+      async put(key, value) { stored.set(key, structuredClone(value)); }
+    },
+    getWebSockets() { socketLookups++; return [existingSocket]; }
+  }, { CORE_ACCESS_KEY: secret });
+  const response = await room.fetch({
+    url: "https://game.example/game/room-connect?room=orbit-01&ticket=" + encodeURIComponent(ticket),
+    headers: new Headers({ Upgrade: "websocket" })
+  });
+  assert.equal(response.status, 401);
+  assert.equal(socketLookups, 0);
+  assert.equal(existingSocket.attachment.removed, false);
+});
+
 test("game tickets reject expired, tampered, oversized, and wrong-secret credentials", async () => {
   const expired = await createGameTicket({
     user_id: "123456", room: "orbit-01", exp: Date.now() - 1

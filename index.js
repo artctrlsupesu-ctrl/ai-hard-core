@@ -4216,8 +4216,22 @@ export default {
           user_id TEXT PRIMARY KEY,
           pellet_magnet_until INTEGER NOT NULL DEFAULT 0,
           eject_efficiency_until INTEGER NOT NULL DEFAULT 0,
+          double_mass_until INTEGER NOT NULL DEFAULT 0,
+          shield_until INTEGER NOT NULL DEFAULT 0,
+          absorb_radius_until INTEGER NOT NULL DEFAULT 0,
           updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )`).run();
+        for (const [column, definition] of [
+          ["double_mass_until", "INTEGER NOT NULL DEFAULT 0"],
+          ["shield_until", "INTEGER NOT NULL DEFAULT 0"],
+          ["absorb_radius_until", "INTEGER NOT NULL DEFAULT 0"]
+        ]) {
+          try {
+            await db.prepare(`ALTER TABLE VoidPlayerBoosterEffects ADD COLUMN ${column} ${definition}`).run();
+          } catch (error) {
+            if (!/duplicate column/i.test(String(error?.message || error))) throw error;
+          }
+        }
         await ensureNewPlayerEconomy(db, userId, displayName);
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
@@ -4259,7 +4273,7 @@ export default {
           db.prepare(`SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY created_at DESC`).bind(userId).all(),
           db.prepare(`SELECT resource_key, quantity FROM VoidPlayerResources WHERE user_id = ? ORDER BY resource_key`).bind(userId).all(),
           db.prepare(`SELECT speed_boost_until, next_round_mass FROM VoidPlayerBoosters WHERE user_id = ?`).bind(userId).first(),
-          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first()
+          db.prepare(`SELECT pellet_magnet_until, eject_efficiency_until, double_mass_until, shield_until, absorb_radius_until FROM VoidPlayerBoosterEffects WHERE user_id = ?`).bind(userId).first()
         ]);
         return json({
           success: true,

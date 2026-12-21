@@ -1091,3 +1091,34 @@ test("invalid stored pellet mass falls back to a finite standard food value", as
   assert.ok(Math.abs(player.round_mass_gained - 0.16) < 1e-9);
   room.stopSimulationLoop();
 });
+
+
+test("GameRoom ejects mass from the largest cell and keeps the player total synchronized", async () => {
+  const now = Date.now();
+  const player = makePlayer("multi-cell-ejector", 50, 500, 500);
+  player.cells = [
+    { id: "multi-cell-ejector:a", x: 500, y: 500, mass: 30, color: "#fff", vx: 0, vy: 0 },
+    { id: "multi-cell-ejector:b", x: 550, y: 500, mass: 20, color: "#fff", vx: 0, vy: 0 }
+  ];
+  const { room, sockets, data } = createRoom([player], now);
+  const socket = sockets[0];
+  const before = socket.attachment;
+  before.last_input_at = now - 1000;
+  socket.serializeAttachment(before);
+
+  await room.processWebSocketMessage(socket, JSON.stringify({
+    type: "eject",
+    dx: 1,
+    dy: 0
+  }));
+
+  const after = socket.attachment;
+  const ejected = data.get("pellets").find(pellet => pellet.kind === "ejected");
+  assert.ok(ejected);
+  assert.equal(ejected.mass, 5);
+  assert.equal(after.cells.find(cell => cell.id.endsWith(":a")).mass, 25);
+  assert.equal(after.cells.find(cell => cell.id.endsWith(":b")).mass, 20);
+  assert.equal(after.mass, 45);
+  assert.equal(after.mass, after.cells.reduce((sum, cell) => sum + cell.mass, 0));
+  room.stopSimulationLoop();
+});

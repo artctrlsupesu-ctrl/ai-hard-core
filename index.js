@@ -1,7 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
-import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, QUEST_CONFIG, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
+import { ECONOMY_CONFIG, GAME_CRAFT_RECIPES, GAME_SHOP_ITEMS, QUEST_CONFIG, craftInventoryItem, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, withGoldAlias } from "./game-economy.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3763,7 +3763,7 @@ export default {
       }
     }
 
-    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
+    if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate" || path === "/game/craft") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
@@ -3804,6 +3804,13 @@ export default {
         await ensureNewPlayerEconomy(db, userId, displayName);
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosters (user_id) VALUES (?)`).bind(userId).run();
         await db.prepare(`INSERT OR IGNORE INTO VoidPlayerBoosterEffects (user_id) VALUES (?)`).bind(userId).run();
+
+        if (path === "/game/craft") {
+          const recipe = GAME_CRAFT_RECIPES.find(item => item.id === body.item_id);
+          if (!recipe) return error("Unknown crafting recipe.", 404);
+          const result = await craftInventoryItem(db, userId, recipe, "booster");
+          if (!result.success) return error(result.error, 409);
+        }
 
         if (path === "/game/purchase") {
           const item = GAME_SHOP_ITEMS.find(x => x.id === body.item_id);
@@ -3861,6 +3868,7 @@ export default {
           inventory: inventory.results || [],
           resources: resources.results || [],
           shop: GAME_SHOP_ITEMS,
+          crafting: GAME_CRAFT_RECIPES,
           price_anchor: ECONOMY_CONFIG.boosterPriceAnchor,
           active_boosters: {
             ...(activeBoosters || { speed_boost_until: 0, next_round_mass: 0 }),

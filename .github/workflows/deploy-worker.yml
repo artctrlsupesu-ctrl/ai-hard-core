@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: imperator-worker-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   validate-and-deploy:
@@ -46,6 +46,7 @@ jobs:
         run: node --test
 
       - name: Deploy active Worker branch to Cloudflare production
+        if: github.event_name == 'workflow_dispatch'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -53,6 +54,7 @@ jobs:
           command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
       - name: Smoke-test live multiplayer Worker and Durable Object
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail

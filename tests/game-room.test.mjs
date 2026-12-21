@@ -47,6 +47,16 @@ test("arena world expands by 800x600 at every 500 total player mass and persists
  room.stopSimulationLoop();second.stopSimulationLoop();
 });
 
+test("legacy stored pellets are migrated to one-to-ten mass rewards",async()=>{
+ const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:0.16}];
+ const {room,data}=createRoom([],10_000,oldPellets);
+ const migrated=await room.getPellets();
+ assert.ok(migrated.every(p=>Number.isFinite(p.mass)&&p.mass>=1&&p.mass<=10));
+ assert.ok(migrated.every(p=>p.r>3));
+ assert.equal(data.get("pellets")[0].mass,migrated[0].mass);
+ room.stopSimulationLoop();
+});
+
 test("world pellets carry visible mass rewards from one to ten",()=>{
  const light=randomPellet(1,()=>0);
  const heavy=randomPellet(2,()=>0.999999);

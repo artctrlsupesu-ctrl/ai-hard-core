@@ -97,7 +97,7 @@ jobs:
             console.log("Pending updates:", x.webhook.pending_update_count ?? 0);
           ' "$status" "$expected"
       - name: Smoke-test live multiplayer Worker and Durable Object
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')
         shell: bash
         run: |
           set -euo pipefail

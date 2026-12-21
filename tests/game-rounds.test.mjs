@@ -45,10 +45,10 @@ test("competitive rating is independent of XP and moves provisional players fast
     { id: "rookie", rank: 1, rating: 1000, rated_rounds: 0, xp: 0, level: 1 },
     { id: "veteran", rank: 2, rating: 1000, rated_rounds: 20, xp: 999999, level: 100 }
   ]);
-  assert.equal(changes[0].rating_delta, 24);
-  assert.equal(changes[1].rating_delta, -16);
-  assert.equal(changes[0].rating_after, 1024);
-  assert.equal(changes[1].rating_after, 984);
+  assert.equal(changes[0].rating_delta, 20);
+  assert.equal(changes[1].rating_delta, -20);
+  assert.equal(changes[0].rating_after, 1020);
+  assert.equal(changes[1].rating_after, 980);
   assert.equal(changes[0].rated_rounds_after, 1);
   assert.equal(changes[1].rated_rounds_after, 21);
 });

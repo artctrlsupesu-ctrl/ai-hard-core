@@ -419,6 +419,14 @@ test("Asterion caches static arena background, pauses hidden star animation duri
   assert.ok(source.includes("ctx.shadowBlur=graphicsQuality==='low'?0:graphicsQuality==='medium'?6:12"));
 });
 
+test("Asterion culls off-screen pellets, viruses, bots and player cells before Canvas drawing", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.ok(source.includes("function isArenaPointVisible(x,y,r=0)"));
+  assert.ok(source.includes("if(!isArenaPointVisible(p.x,p.y,p.r))continue"));
+  assert.ok(source.includes("if(!isArenaPointVisible(x,y,r))continue"));
+  assert.ok(source.includes("if(isArenaPointVisible(v.x,v.y,v.r))drawVirus"));
+});
+
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /quality==='low'\?1:quality==='medium'\?1\.25:1\.5/);

@@ -155,7 +155,9 @@ export class GameRoom {
 
   async trackRoundParticipant(player, now = Date.now(), force = false) {
     if (!player?.id) return null;
-    const roundStartedAt = await this.ctx.storage.get("round_started_at");
+    const roundStartedAt = Number.isFinite(this.roundStartedAt)
+      ? this.roundStartedAt
+      : await this.ctx.storage.get("round_started_at");
     if (!Number.isFinite(roundStartedAt)) return null;
     await this.loadRoundParticipants(roundStartedAt);
     const normalized = normalizeRoundParticipant({
@@ -977,16 +979,25 @@ export class GameRoom {
   }
 
   async finishRound() {
+    if (this.roundEndsAt === null) return;
     this.stopSimulationLoop();
-    if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, Date.now());
+    const now = Date.now();
+    const roundStartedAt = Number.isFinite(this.roundStartedAt)
+      ? this.roundStartedAt
+      : await this.ctx.storage.get("round_started_at");
+    if (this.arenaEvent) await this.completeArenaEvent(this.arenaEvent, now);
+    if (Number.isFinite(roundStartedAt)) await this.finalizeRound(roundStartedAt, now);
     this.arenaEvent = null;
     await this.ctx.storage.put("arena_event", null);
     await this.ctx.storage.put("arena_event_participants", []);
+    await this.ctx.storage.put("round_participants", []);
     this.broadcast({ type: "round_end", round_duration_ms: ROUND_DURATION_MS });
     for (const socket of this.ctx.getWebSockets()) {
       try { socket.close(1000, "Round complete"); } catch {}
     }
     await this.ctx.storage.put("round_started_at", null);
+    this.roundParticipants.clear();
+    this.roundParticipantsLoadedRound = null;
     this.roundStartedAt = null;
     this.roundEndsAt = null;
   }

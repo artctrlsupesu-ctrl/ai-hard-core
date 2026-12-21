@@ -1557,7 +1557,7 @@ export class GameRoom {
     const round = await this.getRoundTimes();
     const arenaEvent = await this.loadArenaEventState(round.round_started_at);
     const savedState = await this.ctx.storage.get("player_state:" + userId);
-    const restored = isRecoverablePlayerState(savedState, round.round_started_at, Date.now());
+    const restored = isRecoverablePlayerState(savedState, round.round_started_at, Date.now(), userId);
     if (restored) {
       initialMass = Math.max(0, Number(savedState.mass) || 0);
       await this.ctx.storage.delete("player_state:" + userId);

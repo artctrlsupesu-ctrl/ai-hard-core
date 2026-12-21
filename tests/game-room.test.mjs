@@ -327,3 +327,28 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
   assert.equal(profileUpdateCount, 1);
   assert.ok(statements.some(sql => sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")));
 });
+
+
+test("Expired round is finalized before a fresh room round replaces its state", async () => {
+  const now = 500_000;
+  const previousRound = now - 310_000;
+  const data = new Map([
+    ["round_started_at", previousRound],
+    ["room_empty_at", now - 1000],
+    ["round_participants", [{ id: "pilot-1", name: "Pilot", peak_mass: 42 }]]
+  ]);
+  const storage = {
+    async get(key) { return data.get(key); },
+    async put(key, value) { data.set(key, structuredClone(value)); },
+    async delete(key) { data.delete(key); }
+  };
+  const room = new GameRoom({ storage, getWebSockets() { return []; } }, {});
+  const finalized = [];
+  room.loadArenaEventState = async () => { room.arenaEvent = null; return null; };
+  room.finalizeRound = async startedAt => { finalized.push(startedAt); return []; };
+  const next = await room.getRoundTimes();
+  assert.deepEqual(finalized, [previousRound]);
+  assert.ok(next.round_started_at > previousRound);
+  assert.equal(data.get("round_started_at"), next.round_started_at);
+  assert.deepEqual(data.get("round_participants"), []);
+});

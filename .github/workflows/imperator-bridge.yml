@@ -1,0 +1,84 @@
+name: ChatGPT Imperator Bridge
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: imperator-bridge-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.event.issue.user.login == 'artctrlsupesu-ctrl' && startsWith(github.event.issue.title, '[IMPERATOR]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate bridge secret
+        id: secret
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+        run: |
+          if [ -z "$CORE_ACCESS_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report missing secret
+        if: steps.secret.outputs.configured != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments" \
+            -f body="Міст не запущено: у репозиторії не налаштовано Actions secret `CORE_ACCESS_KEY`. Додайте його в Settings → Secrets and variables → Actions. Значення секрету не публікуйте в Issue."
+          exit 1
+
+      - name: Send task to Imperator
+        id: imperator
+        if: steps.secret.outputs.configured == 'true'
+        env:
+          CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          WORKER_URL: https://ai-hard-core.artctrlsupesu.workers.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload="$(jq -n --arg title "$ISSUE_TITLE" --arg body "$ISSUE_BODY" --arg number "$ISSUE_NUMBER" '{message: ("Виконай доручення власника репозиторію. Джерело: GitHub Issue #" + $number + "\n" + $title + "\n\n" + ($body // ""))}')"
+          response_file="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
+            --request POST "${WORKER_URL}/chat" \
+            --header "Authorization: Bearer ${CORE_ACCESS_KEY}" \
+            --header "X-Imperator-GitHub-Token: ${GH_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "$payload")"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            safe_body="$(jq -r '.error // .message // "Worker request failed"' "$response_file" 2>/dev/null || echo "Worker request failed")"
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments" \
+              -f body="Імператор не повернув успішну відповідь. HTTP ${status}. Деталь: ${safe_body}"
+            exit 1
+          fi
+          answer="$(jq -r '.answer // "Worker відповів без поля answer."' "$response_file")"
+          status_text="$(jq -r '.tool_execution_status // "unknown"' "$response_file")"
+          calls="$(jq -r '.tool_calls_made // 0' "$response_file")"
+          external="$(jq -r '.external_actions_performed // false' "$response_file")"
+          {
+            echo "## Відповідь Імператора"
+            echo
+            echo "$answer"
+            echo
+            echo "---"
+            echo "- Статус інструментів: `$status_text`"
+            echo "- Виклики інструментів: `$calls`"
+            echo "- Зовнішні дії позначені Worker: `$external`"
+          } > comment.md
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments" \
+            --method POST --input comment.md

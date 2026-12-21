@@ -68,7 +68,7 @@ test("round deadline is restored after a Durable Object restart and the round fi
   const player = makePlayer("restart-round-pilot", 42, 700, 700);
   const { room, sockets, data } = createRoom([player], now);
   await room.simulationStep(now);
-  assert.equal(room.roundEndsAt, null);
+  assert.equal(room.roundEndsAt, data.get("round_started_at") + 300_000);
   room.stopSimulationLoop();
 
   const restartedRoom = new GameRoom({

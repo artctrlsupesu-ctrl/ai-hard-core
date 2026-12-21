@@ -618,7 +618,7 @@ function drawGame(){
  const gridStep=quality==='low'?200:quality==='medium'?150:100;
  for(let x=0;x<=world.w;x+=gridStep){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}
  for(let y=0;y<=world.h;y+=gridStep){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
- for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=quality==='high'&&!matchMedia('(max-width: 700px)').matches?5:0;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
+ for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=quality==='low'?0:quality==='medium'?3:8;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
  ctx.shadowBlur=0;
  if(!multiplayer)for(const b of bots){if(isArenaPointVisible(b.x,b.y,b.r))cell(b.x,b.y,b.r,b.color,b.name);}
  for(const v of viruses){if(isArenaPointVisible(v.x,v.y,v.r))drawVirus(v.x,v.y,v.r);}

@@ -263,7 +263,7 @@ export class GameRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this.world = { ...this.world };
+    this.world = { ...WORLD };
     this.worldMassTier = null;
     this.pellets = null;
     this.pelletsPromise = null;

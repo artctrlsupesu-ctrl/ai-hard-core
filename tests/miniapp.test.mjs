@@ -188,6 +188,20 @@ test("VOID client retries dropped multiplayer sessions with bounded backoff and 
 });
 
 
+test("VOID pauses the ambient starfield during gameplay and resumes it safely", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /let stars=\[\],shooters=\[\],starOn=true,graphicsQuality='high',lastStarFrame=0,starRAF=0/);
+  assert.match(source, /function startStarAnimation\(\)/);
+  assert.match(source, /function stopStarAnimation\(\)/);
+  assert.match(source, /if\(!sc\|\|gameOn\|\|document\.hidden\|\|starRAF\)return/);
+  assert.match(source, /starRAF=requestAnimationFrame\(starFrame\)/);
+  assert.match(source, /starRAF=0;if\(!sc\|\|gameOn\|\|document\.hidden\)return/);
+  assert.match(source, /stopStarAnimation\(\).*gameOn=true/);
+  assert.match(source, /gameOn=false;cancelAnimationFrame\(raf\);startStarAnimation\(\)/);
+  assert.match(source, /if\(document\.hidden\)\{stopStarAnimation\(\)/);
+  assert.match(source, /\}else startStarAnimation\(\)/);
+});
+
 test("VOID switches between four thematic sector backgrounds with a parallax star field", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   for (const theme of ["NEBULA", "CRYO", "VERDANT", "EMBER"]) {

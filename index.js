@@ -3662,6 +3662,69 @@ export default {
       }
     }
 
+    if (path === "/game/stars/invoice" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const item = GAME_SHOP_ITEMS.find(entry => entry.id === body?.item_id &&
+        ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) &&
+        Number.isSafeInteger(Number(entry.stars_price)) && Number(entry.stars_price) > 0);
+      if (!item) return error("This item is not available for Telegram Stars.", 400);
+      if (!getTelegramBotToken(env) || !env.CORE_ACCESS_KEY) return error("Telegram Stars payments are not configured.", 503);
+      try {
+        const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+        const invoicePayload = await createStarsInvoicePayload(auth.user.id, item.id, expiresAt, env.CORE_ACCESS_KEY);
+        const invoice = await telegramApi(env, "createInvoiceLink", {
+          title: ("ASTERION · " + item.name).slice(0, 32),
+          description: String(item.description || "Косметичний предмет ASTERION").slice(0, 255),
+          payload: invoicePayload,
+          provider_token: "",
+          currency: "XTR",
+          prices: [{ label: item.name, amount: Number(item.stars_price) }]
+        });
+        if (!invoice.success || typeof invoice.result !== "string") return error(invoice.error || "Telegram did not create the invoice.", invoice.status || 502);
+        return json({ success: true, invoice_url: invoice.result, item_id: item.id, stars_price: Number(item.stars_price) });
+      } catch (e) {
+        console.error("Telegram Stars invoice creation failed:", e);
+        return error("Could not create the Telegram Stars invoice.", 503);
+      }
+    }
+
+    if (path === "/game/stars/restore" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY(user_id, item_id)
+        )`).run();
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidStarsPayments (
+          telegram_payment_charge_id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL,
+          stars_amount INTEGER NOT NULL, currency TEXT NOT NULL,
+          claim_token TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        const purchases = await db.prepare(`SELECT DISTINCT item_id, item_type
+          FROM VoidStarsPayments WHERE user_id = ? AND currency = 'XTR'`).bind(String(auth.user.id)).all();
+        const statements = (purchases.results || []).filter(purchase =>
+          GAME_SHOP_ITEMS.some(item => item.id === purchase.item_id && item.type === purchase.item_type &&
+            ["skin", "trail", "absorb_effect", "profile_frame"].includes(item.type))
+        ).map(purchase => db.prepare(`INSERT OR IGNORE INTO VoidInventory
+          (user_id, item_id, item_type, quantity) VALUES (?, ?, ?, 1)`).bind(String(auth.user.id), purchase.item_id, purchase.item_type));
+        if (statements.length) await db.batch(statements);
+        return json({ success: true, restored_items: statements.length });
+      } catch (e) {
+        console.error("Telegram Stars restore failed:", e);
+        return error("Could not restore Telegram Stars purchases.", 503);
+      }
+    }
+
     if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

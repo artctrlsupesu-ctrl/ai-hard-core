@@ -3962,7 +3962,7 @@ export default {
           showAgentWork: body.preferences.showAgentWork === true,
           showRiskAssessment: body.preferences.showRiskAssessment !== false,
           agents: Array.isArray(body.preferences.agents)
-            ? body.preferences.agents.filter(name => IMPERATOR_WORKER_TEAM.some(agent => agent.name === name)).slice(0, 6)
+            ? body.preferences.agents.filter(name => IMPERATOR_WORKER_TEAM.some(agent => agent.name === name)).slice(0, 9)
             : []
         } : null;
         const proposalMode = body.proposal_mode === true;

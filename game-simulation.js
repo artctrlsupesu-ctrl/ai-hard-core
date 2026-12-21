@@ -205,10 +205,17 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
       const b = cells[j];
       if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
-      const aCanEat = a.cell.mass >= b.cell.mass * config.eatMassRatio &&
-        distance <= cellRadius(a.cell.mass) - cellRadius(b.cell.mass) * config.eatDistanceFactor;
-      const bCanEat = b.cell.mass >= a.cell.mass * config.eatMassRatio &&
-        distance <= cellRadius(b.cell.mass) - cellRadius(a.cell.mass) * config.eatDistanceFactor;
+      const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
+      const aShielded = Number(a.player.shield_until) > now;
+      const bShielded = Number(b.player.shield_until) > now;
+      const aReach = cellRadius(a.cell.mass) *
+        (Number(a.player.absorb_radius_until) > now ? 1.35 : 1);
+      const bReach = cellRadius(b.cell.mass) *
+        (Number(b.player.absorb_radius_until) > now ? 1.35 : 1);
+      const aCanEat = !bShielded && a.cell.mass >= b.cell.mass * config.eatMassRatio &&
+        distance <= aReach - cellRadius(b.cell.mass) * config.eatDistanceFactor;
+      const bCanEat = !aShielded && b.cell.mass >= a.cell.mass * config.eatMassRatio &&
+        distance <= bReach - cellRadius(a.cell.mass) * config.eatDistanceFactor;
       if (aCanEat && !bCanEat) {
         a.cell.mass += b.cell.mass;
         consumed.add(b.cell);

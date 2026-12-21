@@ -248,3 +248,14 @@ test("Asterion exposes privacy-safe public profiles from leaderboard entries", (
   assert.match(source, /loadPublicProfile\(p\.user_id\)/);
   assert.match(source, /Досягнення:/);
 });
+
+
+test("Asterion renders cosmetic trails, absorption bursts and allowlisted profile frames", () => {
+  assert.match(html, /function drawCosmeticTrails\(\)/);
+  assert.match(html, /function drawAbsorbBursts\(\)/);
+  assert.match(html, /trail_comet:'#6fe7ff'/);
+  assert.match(html, /absorb_nova:'#ffc857'/);
+  assert.match(html, /framePalette=\{frame_cyan:'#55dfff',frame_gold:'#ffc857'\}/);
+  assert.match(html, /\['skin','trail','absorb_effect','profile_frame'\]\.includes\(item\.item_type\)/);
+  assert.match(html, /graphicsQuality.*value==='low'/);
+});

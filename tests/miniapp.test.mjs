@@ -1,3 +1,4 @@
+// Regression checks for the current ASTERION Mini App navigation and first-run flow.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Script } from "node:vm";

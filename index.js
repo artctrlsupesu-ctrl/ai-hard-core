@@ -3413,6 +3413,73 @@ export default {
       }
     }
 
+    if (path === "/game/public-profile" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const targetUserId = String(body?.user_id || "").trim();
+      if (!/^[a-zA-Z0-9:_-]{1,80}$/.test(targetUserId)) return error("Invalid public profile ID.", 400);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerProfiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL DEFAULT 'Pilot',
+            xp INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            pellets_collected INTEGER NOT NULL DEFAULT 0,
+            mass_gained REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerRoundStats (
+            user_id TEXT PRIMARY KEY,
+            rounds_played INTEGER NOT NULL DEFAULT 0,
+            wins INTEGER NOT NULL DEFAULT 0,
+            best_score REAL NOT NULL DEFAULT 0,
+            total_absorptions INTEGER NOT NULL DEFAULT 0,
+            total_pellets INTEGER NOT NULL DEFAULT 0,
+            total_mass_gained REAL NOT NULL DEFAULT 0,
+            total_events_survived INTEGER NOT NULL DEFAULT 0,
+            total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+        const [profile, roundStats, achievements] = await Promise.all([
+          db.prepare(`
+            SELECT display_name, xp, pellets_collected, mass_gained
+            FROM VoidPlayerProfiles WHERE user_id = ?
+          `).bind(targetUserId).first(),
+          db.prepare(`
+            SELECT rounds_played, wins, best_score, total_absorptions,
+                   total_events_survived, total_hunter_defeats
+            FROM VoidPlayerRoundStats WHERE user_id = ?
+          `).bind(targetUserId).first(),
+          db.prepare(`
+            SELECT achievement_id, unlocked_at FROM VoidPlayerAchievements
+            WHERE user_id = ? ORDER BY unlocked_at ASC
+          `).bind(targetUserId).all()
+        ]);
+        if (!profile) return error("Public pilot profile was not found.", 404);
+        return json({
+          success: true,
+          profile: {
+            ...profile,
+            round_stats: roundStats || {
+              rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
+              total_events_survived: 0, total_hunter_defeats: 0
+            },
+            achievements: achievements.results || []
+          }
+        });
+      } catch (e) {
+        console.error("Game public profile error:", e);
+        return error("Unable to load public pilot profile.", 503);
+      }
+    }
+
     if (path === "/game/daily-leaderboard" && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
@@ -3443,7 +3510,7 @@ export default {
         `).run();
         const date = getKyivDateKey();
         const leaders = await db.prepare(`
-          SELECT p.display_name, d.rounds_played, d.events_survived, d.best_score
+          SELECT d.user_id, p.display_name, d.rounds_played, d.events_survived, d.best_score
           FROM VoidDailyRoundStats d
           INNER JOIN VoidPlayerProfiles p ON p.user_id = d.user_id
           WHERE d.stat_date = ?
@@ -3476,7 +3543,7 @@ export default {
           )
         `).run();
         const leaders = await db.prepare(`
-          SELECT display_name, xp, coins, mass_gained
+          SELECT user_id, display_name, xp, coins, mass_gained
           FROM VoidPlayerProfiles
           ORDER BY xp DESC, coins DESC, mass_gained DESC, updated_at ASC
           LIMIT 50

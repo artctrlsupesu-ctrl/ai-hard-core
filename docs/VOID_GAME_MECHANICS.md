@@ -33,7 +33,7 @@ The original exact mass/speed equations, split cap, merge delay, virus feed thre
 - Unexpected disconnects force a final server-side participant-stat snapshot before the socket is removed; the 60-second recovery snapshot remains bound to the same round.
 - Speed decreases with the square root of cell mass; temporary speed boost uses the implemented 1.1 multiplier.
 - The room seeds 12 green virus hazards. A cell with mass 125 or more that collides with a virus is split into up to 8 fragments (subject to the 16-cell cap); smaller cells can use the virus as cover.
-- Ejected mass travels server-side. Seven ejected pellets fed into a virus create another virus, up to a room cap of 20.
+- Ejected mass travels server-side. Seven ejected pellets fed into a virus create another virus, up to a room cap of 20. Player profile and daily `mass_gained` statistics record the actual collected mass, including double-energy multipliers and reabsorbed ejected mass; pellet counts and pellet-based XP remain separate.
 - The legacy shop item ID `boost_5m` is retained for existing inventory compatibility; its actual configured duration is 10 seconds, not five minutes.
 - Five server-authoritative random events are implemented: gravity anomaly, double energy, space darkness, meteor shower, and hunter.
 - The first event is scheduled 18–26 seconds after a round begins; later events are scheduled 28–42 seconds after the previous event ends. Each event lasts up to 20 seconds.

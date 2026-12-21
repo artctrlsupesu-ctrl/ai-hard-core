@@ -1906,7 +1906,9 @@ async function runSpecialistWithReadOnlyTools(env, model, messages, requireReadO
   for (let round = 0; round < maxRounds; round++) {
     const response = await runAI(env, resolveWorkersAIModel(model), {
       messages,
-      tools: IMPERATOR_SPECIALIST_TOOLS,
+      tools: filesReviewed.length
+        ? IMPERATOR_SPECIALIST_TOOLS
+        : IMPERATOR_SPECIALIST_TOOLS.filter(tool => tool.function.name !== "github_apply_patch"),
       tool_choice: requireReadOnlyTool && round === 0 ? "required" : "auto",
       parallel_tool_calls: false,
       reasoning_effort: "high",

@@ -1,6 +1,6 @@
-# VOID — mechanics research and implementation boundary
+# ASTERION — mechanics research and implementation boundary
 
-Research snapshot: 2026-12-20. The reference is the legacy VK/browser game commonly listed as “Агарио: Голодные Игры” / “Yummy: Hungry Games”. Public descriptions and archived reviews are incomplete; they do not expose the original server formulas. VOID implements functional analogues, not copied assets, branding, or source code.
+Research snapshot: 2026-12-20. The reference is the legacy VK/browser game commonly listed as “Агарио: Голодные Игры” / “Yummy: Hungry Games”. Public descriptions and archived reviews are incomplete; they do not expose the original server formulas. ASTERION implements functional analogues, not copied assets, branding, or source code.
 
 ## Publicly documented reference mechanics
 
@@ -19,19 +19,24 @@ Research snapshot: 2026-12-20. The reference is the legacy VK/browser game commo
 
 ## Unknown / not verified
 
-The original exact mass/speed equations, split cap, merge delay, virus feed threshold, virus spawn schedule, booster effects and cooldowns, progression XP curve, VIP pricing, match modes, and anti-cheat rules were not established from reliable public documentation. Do not label VOID's values as original-game values.
+The original exact mass/speed equations, split cap, merge delay, virus feed threshold, virus spawn schedule, booster effects and cooldowns, progression XP curve, VIP pricing, match modes, and anti-cheat rules were not established from reliable public documentation. Do not label ASTERION's values as original-game values.
 
-## VOID implementation in this stage
+## ASTERION implementation in this stage
 
 - Player mass is represented as independent server-owned cells.
 - A split divides eligible cell mass evenly, applies a directional impulse, and caps a player at 16 cells.
 - Cells become merge-eligible after a 15-second delay and merge when they overlap closely enough.
 - PvP absorption requires a 1.15 mass ratio and a collision threshold based on cell radii.
 - Movement and cell state are simulated server-side at a 20 Hz active-room tick; stale directional input becomes neutral after 250 ms.
-- Speed decreases with the square root of cell mass; temporary speed boost uses the existing 1.25 multiplier.
+- Speed decreases with the square root of cell mass; temporary speed boost uses the implemented 1.1 multiplier.
 - The room seeds 12 green virus hazards. A cell with mass 125 or more that collides with a virus is split into up to 8 fragments (subject to the 16-cell cap); smaller cells can use the virus as cover.
 - Ejected mass travels server-side. Seven ejected pellets fed into a virus create another virus, up to a room cap of 20.
-- These are VOID's initial balance constants, not claims about the reference game's source formulas.
+- The legacy shop item ID `boost_5m` is retained for existing inventory compatibility; its actual configured duration is 10 seconds, not five minutes.
+- Five server-authoritative random events are implemented: gravity anomaly, double energy, space darkness, meteor shower, and hunter.
+- The first event is scheduled 18–26 seconds after a round begins; later events are scheduled 28–42 seconds after the previous event ends. Each event lasts up to 20 seconds.
+- Gravity anomaly applies a bounded pull toward a 250-unit zone. Double energy doubles the mass gained from normal pellets; ejected mass is not multiplied. Space darkness applies a client-side visibility vignette. Meteor shower warns about three impact zones and can damage each player at most once per meteor without reducing a starter cell below 10 mass. Hunter pursues nearby pilots; a sufficiently large cell can defeat it.
+- Event participation is tracked in Durable Object storage. Completion awards 5 XP and 10 coins to participants; defeating the hunter awards 15 XP and 30 coins. A unique `VoidPlayerEventClaims` key prevents duplicate claims. Legacy `Void*` D1 table names remain unchanged for data compatibility.
+- These are ASTERION's initial balance constants, not claims about the reference game's source formulas.
 
 ## Next mechanics stages
 

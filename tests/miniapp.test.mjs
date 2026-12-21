@@ -301,6 +301,10 @@ test("Asterion refreshes player profile after delayed round and event rewards se
 test("Asterion escapes dynamic economy and quest strings before HTML interpolation", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /const escapeHtml=value=>String\(value\?\?''\)\.replace/);
+  const helperLine = source.split("\\n").find(line => line.startsWith("const escapeHtml="));
+  assert.ok(helperLine);
+  const escaped = new Script(helperLine + '\nescapeHtml("<img src=x onerror=\"alert(1)\">&");').runInNewContext();
+  assert.equal(escaped, '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;');
   assert.match(source, /escapeHtml\(resourceNames\[resource\.resource_key\]\|\|resource\.resource_key\)/);
   assert.match(source, /escapeHtml\(product\.name\)/);
   assert.match(source, /escapeHtml\(product\.description\)/);

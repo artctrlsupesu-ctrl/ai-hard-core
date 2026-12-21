@@ -63,6 +63,33 @@ function makePlayer(id, mass, x, y, input = {}) {
   };
 }
 
+test("round deadline is restored after a Durable Object restart and the round finalizes on time", async () => {
+  const now = 50_000;
+  const player = makePlayer("restart-round-pilot", 42, 700, 700);
+  const { room, sockets, data } = createRoom([player], now);
+  await room.simulationStep(now);
+  assert.equal(room.roundEndsAt, null);
+  room.stopSimulationLoop();
+
+  const restartedRoom = new GameRoom({
+    storage: {
+      async get(key) { return data.get(key); },
+      async put(key, value) { data.set(key, structuredClone(value)); },
+      async delete(key) { data.delete(key); }
+    },
+    getWebSockets() { return sockets; }
+  }, {});
+
+  const roundStartedAt = data.get("round_started_at");
+  await restartedRoom.simulationStep(roundStartedAt + 300_001);
+
+  assert.equal(restartedRoom.roundEndsAt, null);
+  assert.equal(data.get("round_started_at"), null);
+  assert.ok(sockets[0].messages.some(message => message.type === "round_result"));
+  assert.ok(sockets[0].messages.some(message => message.type === "round_end"));
+  restartedRoom.stopSimulationLoop();
+});
+
 test("GameRoom simulation moves cells on a fixed server tick and ignores stale input", async () => {
   const now = 10_000;
   const { room, sockets } = createRoom([

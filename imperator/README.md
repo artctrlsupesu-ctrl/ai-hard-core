@@ -5,15 +5,21 @@ This folder is the repository-based task handoff area.
 ## Submit a task
 
 1. Create a new Markdown file in `imperator/inbox/`, for example `imperator/inbox/asterion-balance-audit.md`.
-2. Write one clear task, context, constraints, and expected result.
-3. Commit and push the file to `feat/asterion-live-arena` (or the bridge branch while testing).
-4. GitHub Actions sends the task to the configured Imperator Worker.
-5. The response is committed to `imperator/outbox/<task-name>.md`.
+2. Describe the task, relevant context, constraints, and expected deliverable. Keep it under 3,900 characters.
+3. Commit and push the file to `feat/asterion-live-arena`.
+4. GitHub Actions sends the task text to the protected Worker `/chat` endpoint, along with a short-lived GitHub Actions token in `X-Imperator-GitHub-Token`.
+5. The Imperator tool loop can use the repository tools available to the Worker. Its answer and execution metadata are committed to `imperator/outbox/<task-name>.md`.
 
-Do not put passwords, API keys, access tokens, or other secrets in task files.
+## Safety
 
-## Important current limitation
+- Only pushes made by the repository owner account are processed.
+- The Worker access key is read from the repository Actions secret `CORE_ACCESS_KEY`.
+- GitHub token is passed only for the request; never put credentials in task files.
+- Review Imperator's outbox report and code diffs before merging or deploying changes.
+- A report is not proof of deployment; verify production separately.
 
-The currently deployed Worker `/chat` endpoint uses its Workers AI binding to produce an analytical text response. It does not currently expose the repository-editing/tool-execution loop through this endpoint. Therefore an outbox response is an analysis/report, not proof that code was changed or deployed.
+## Operational prerequisites
 
-A follow-up Worker integration must connect this inbox to the actual Imperator tool executor and return verified tool results before tasks can autonomously modify code.
+- The workflow must be merged into `feat/asterion-live-arena`.
+- Cloudflare Worker production must be deployed from the matching code revision.
+- Repository Settings → Secrets and variables → Actions must contain `CORE_ACCESS_KEY`, matching the Worker secret. Never paste the value into chat or commit it.

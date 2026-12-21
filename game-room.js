@@ -1,4 +1,4 @@
-import { calculateRoundResourceReward, ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
 import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
@@ -399,9 +399,8 @@ export class GameRoom {
     if (!db || !participant?.id || !roundId) return null;
     const userId = String(participant.id);
     const reward = calculateRoundReward(participant, isWinner);
-    const resourceReward = calculateRoundResourceReward(participant, isWinner);
     const claimToken = crypto.randomUUID();
-    const statDate = getKyivDateKey();
+    const statDate = getKyivDateKey(now);
     try {
       if (!this.roundRewardTablesReady) {
         await db.prepare(`
@@ -413,15 +412,6 @@ export class GameRoom {
             pellets_collected INTEGER NOT NULL DEFAULT 0,
             mass_gained REAL NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          )
-        `).run();
-        await db.prepare(`
-          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-            user_id TEXT NOT NULL,
-            resource_key TEXT NOT NULL,
-            quantity INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(user_id, resource_key)
           )
         `).run();
         await db.prepare(`
@@ -441,7 +431,6 @@ export class GameRoom {
             best_score REAL NOT NULL DEFAULT 0,
             total_absorptions INTEGER NOT NULL DEFAULT 0,
             total_pellets INTEGER NOT NULL DEFAULT 0,
-            total_mass_gained REAL NOT NULL DEFAULT 0,
             total_events_survived INTEGER NOT NULL DEFAULT 0,
             total_hunter_defeats INTEGER NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -467,12 +456,12 @@ export class GameRoom {
         `).bind(userId, String(roundId), claimToken),
         db.prepare(`
           UPDATE VoidPlayerProfiles
-          SET display_name = ?, xp = xp + ?, coins = coins + ?, updated_at = CURRENT_TIMESTAMP
+          SET display_name = ?, xp = xp + ?, updated_at = CURRENT_TIMESTAMP
           WHERE user_id = ? AND EXISTS (
             SELECT 1 FROM VoidPlayerRoundClaims
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
-        `).bind(String(participant.name || "Pilot"), reward.xp, reward.coins, userId, userId, String(roundId), claimToken),
+        `).bind(String(participant.name || "Pilot"), reward.xp, userId, userId, String(roundId), claimToken),
         db.prepare(`
           INSERT OR IGNORE INTO VoidPlayerRoundStats (user_id)
           SELECT ? WHERE EXISTS (
@@ -487,7 +476,6 @@ export class GameRoom {
             best_score = MAX(best_score, ?),
             total_absorptions = total_absorptions + ?,
             total_pellets = total_pellets + ?,
-            total_mass_gained = total_mass_gained + ?,
             total_events_survived = total_events_survived + ?,
             total_hunter_defeats = total_hunter_defeats + ?,
             updated_at = CURRENT_TIMESTAMP
@@ -500,7 +488,6 @@ export class GameRoom {
           Number(participant.score ?? participant.peak_mass) || 0,
           Number(participant.players_eaten) || 0,
           Number(participant.pellets_collected) || 0,
-          Number(participant.mass_gained) || 0,
           Number(participant.events_survived) || 0,
           Number(participant.hunter_defeats) || 0,
           userId, userId, String(roundId), claimToken
@@ -521,17 +508,7 @@ export class GameRoom {
             SELECT 1 FROM VoidPlayerRoundClaims
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
-        `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken),
-        ...Object.entries(resourceReward).map(([resourceKey, quantity]) => db.prepare(`
-          INSERT INTO VoidPlayerResources (user_id, resource_key, quantity)
-          SELECT ?, ?, ? WHERE EXISTS (
-            SELECT 1 FROM VoidPlayerRoundClaims
-            WHERE user_id = ? AND round_id = ? AND claim_token = ?
-          )
-          ON CONFLICT(user_id, resource_key) DO UPDATE SET
-            quantity = MIN(999, VoidPlayerResources.quantity + excluded.quantity),
-            updated_at = CURRENT_TIMESTAMP
-        `).bind(userId, resourceKey, quantity, userId, String(roundId), claimToken))
+        `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
       ]);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1 ||
@@ -539,16 +516,16 @@ export class GameRoom {
           Number(results?.[5]?.meta?.changes) !== 1) return null;
       const [profile, stats] = await Promise.all([
         db.prepare(`
-          SELECT display_name, xp, coins, pellets_collected, mass_gained
+          SELECT display_name, xp, coins, pellets_collected
           FROM VoidPlayerProfiles WHERE user_id = ?
         `).bind(userId).first(),
         db.prepare(`
           SELECT rounds_played, wins, best_score, total_absorptions, total_pellets,
-                 total_mass_gained, total_events_survived, total_hunter_defeats
+                 total_events_survived, total_hunter_defeats
           FROM VoidPlayerRoundStats WHERE user_id = ?
         `).bind(userId).first()
       ]);
-      return { reward, resource_reward: resourceReward, profile, stats };
+      return { reward, profile, stats };
     } catch (error) {
       console.error("Round reward failed:", error);
       return null;
@@ -755,15 +732,6 @@ export class GameRoom {
             pellets_collected INTEGER NOT NULL DEFAULT 0,
             mass_gained REAL NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          )
-        `).run();
-        await db.prepare(`
-          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-            user_id TEXT NOT NULL,
-            resource_key TEXT NOT NULL,
-            quantity INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(user_id, resource_key)
           )
         `).run();
         await db.prepare(`
@@ -1845,15 +1813,6 @@ export class GameRoom {
         )
       `).run();
       this.profileTableReady = true;
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-          user_id TEXT NOT NULL,
-          resource_key TEXT NOT NULL,
-          quantity INTEGER NOT NULL DEFAULT 0,
-          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          PRIMARY KEY(user_id, resource_key)
-        )
-      `).run();
       await ensureNewPlayerEconomy(db, player.id, player.name);
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS VoidDailyStats (
@@ -2008,15 +1967,6 @@ export class GameRoom {
             pellets_collected INTEGER NOT NULL DEFAULT 0,
             mass_gained REAL NOT NULL DEFAULT 0,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-          )
-        `).run();
-        await db.prepare(`
-          CREATE TABLE IF NOT EXISTS VoidPlayerResources (
-            user_id TEXT NOT NULL,
-            resource_key TEXT NOT NULL,
-            quantity INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(user_id, resource_key)
           )
         `).run();
         await db.prepare(`

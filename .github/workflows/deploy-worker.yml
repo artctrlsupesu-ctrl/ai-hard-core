@@ -72,7 +72,10 @@ jobs:
           set -euo pipefail
           url='https://main.void-agario.pages.dev/'
           html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$url")"
-          printf '%s' "$html" | grep -q 'ASTERION'
+          if [[ "$html" != *ASTERION* ]]; then
+            echo "::error::Mini App response does not contain the expected ASTERION page marker."
+            exit 1
+          fi
           echo "Mini App is reachable: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/asterion-live-arena')

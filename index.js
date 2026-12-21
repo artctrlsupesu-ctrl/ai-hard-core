@@ -2493,7 +2493,7 @@ async function createStarsInvoicePayload(userId, itemId, expiresAt, secret) {
   return message + "|" + hex;
 }
 
-async function verifyStarsInvoicePayload(payload, secret, now = Date.now()) {
+async function verifyStarsInvoicePayload(payload, secret, now = Date.now(), allowExpired = false) {
   if (!secret || typeof payload !== "string" || payload.length > 256) return null;
   const parts = payload.split("|");
   if (parts.length !== 5 || parts[0] !== "v1" ||
@@ -2502,7 +2502,9 @@ async function verifyStarsInvoicePayload(payload, secret, now = Date.now()) {
       !/^[0-9]{10,16}$/.test(parts[3]) ||
       !/^[a-f0-9]{64}$/.test(parts[4])) return null;
   const expiresAt = Number(parts[3]);
-  if (!Number.isSafeInteger(expiresAt) || expiresAt < now || expiresAt > now + 24 * 60 * 60 * 1000) return null;
+  if (!Number.isSafeInteger(expiresAt) ||
+      (!allowExpired && expiresAt < now) ||
+      expiresAt > now + 24 * 60 * 60 * 1000) return null;
   const message = parts.slice(0, 4).join("|");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const signature = Uint8Array.from(parts[4].match(/.{2}/g), byte => parseInt(byte, 16));
@@ -2702,7 +2704,7 @@ async function handleTelegramWebhook(request, env) {
   const message = update.message;
   if (message?.successful_payment) {
     const payment = message.successful_payment;
-    const signed = await verifyStarsInvoicePayload(payment.invoice_payload, env.CORE_ACCESS_KEY);
+    const signed = await verifyStarsInvoicePayload(payment.invoice_payload, env.CORE_ACCESS_KEY, Date.now(), true);
     const item = signed ? GAME_SHOP_ITEMS.find(entry => entry.id === signed.item_id && ["skin", "trail", "absorb_effect", "profile_frame"].includes(entry.type) && Number(entry.stars_price) > 0) : null;
     if (!item || String(message.from?.id) !== signed.user_id ||
         payment.currency !== "XTR" || Number(payment.total_amount) !== Number(item.stars_price) ||

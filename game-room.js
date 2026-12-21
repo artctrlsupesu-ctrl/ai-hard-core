@@ -597,8 +597,11 @@ export class GameRoom {
 
     const roundStartedAt = await this.ctx.storage.get("round_started_at");
     this.roundStartedAt = Number.isFinite(roundStartedAt) ? roundStartedAt : null;
+    this.roundEndsAt = Number.isFinite(roundStartedAt)
+      ? roundStartedAt + ROUND_DURATION_MS
+      : null;
     if (Number.isFinite(roundStartedAt)) await this.loadRoundParticipants(roundStartedAt);
-    if (Number.isFinite(roundStartedAt) && now >= roundStartedAt + ROUND_DURATION_MS) {
+    if (Number.isFinite(roundStartedAt) && now >= this.roundEndsAt) {
       await this.finishRound();
       return;
     }

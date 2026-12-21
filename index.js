@@ -3342,10 +3342,18 @@ export default {
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
           )
         `).run();
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS VoidPlayerAchievements (
+            user_id TEXT NOT NULL,
+            achievement_id TEXT NOT NULL,
+            unlocked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, achievement_id)
+          )
+        `).run();
         const userId = String(auth.user.id);
         const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot";
         await ensureNewPlayerEconomy(db, userId, displayName);
-        const [profile, resources, roundStats] = await Promise.all([
+        const [profile, resources, loadedRoundStats] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, coins, pellets_collected, mass_gained
             FROM VoidPlayerProfiles WHERE user_id = ?
@@ -3360,13 +3368,42 @@ export default {
             FROM VoidPlayerRoundStats WHERE user_id = ?
           `).bind(userId).first()
         ]);
+        const roundStats = loadedRoundStats || {
+          rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
+          total_pellets: 0, total_mass_gained: 0, total_events_survived: 0,
+          total_hunter_defeats: 0
+        };
+        const achievementDefinitions = [
+          { id: "first_steps", name: "Перші кроки", description: "Збери 10 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 10 },
+          { id: "collector", name: "Збирач", description: "Збери 100 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 100 },
+          { id: "cosmic_collector", name: "Космічний колекціонер", description: "Збери 500 частинок.", progress: Number(profile?.pellets_collected) || 0, target: 500 },
+          { id: "growth_master", name: "Майстер зростання", description: "Набери 100 одиниць маси.", progress: Number(profile?.mass_gained) || 0, target: 100 },
+          { id: "sector_veteran", name: "Ветеран сектору", description: "Здобудь 1000 досвіду.", progress: Number(profile?.xp) || 0, target: 1000 },
+          { id: "first_victory", name: "Перша перемога", description: "Переможи в одному раунді.", progress: Number(roundStats.wins) || 0, target: 1 },
+          { id: "predator", name: "Мисливець на пілотів", description: "Поглинь 10 суперників.", progress: Number(roundStats.total_absorptions) || 0, target: 10 },
+          { id: "event_survivor", name: "Стійкість до хаосу", description: "Переживи 5 випадкових подій.", progress: Number(roundStats.total_events_survived) || 0, target: 5 },
+          { id: "hunter_slayer", name: "Переможець мисливця", description: "Подолай мисливця один раз.", progress: Number(roundStats.total_hunter_defeats) || 0, target: 1 }
+        ];
+        const unlockStatements = achievementDefinitions
+          .filter(item => item.progress >= item.target)
+          .map(item => db.prepare(`
+            INSERT OR IGNORE INTO VoidPlayerAchievements (user_id, achievement_id)
+            VALUES (?, ?)
+          `).bind(userId, item.id));
+        if (unlockStatements.length) await db.batch(unlockStatements);
+        const unlockedRows = await db.prepare(`
+          SELECT achievement_id, unlocked_at FROM VoidPlayerAchievements WHERE user_id = ?
+        `).bind(userId).all();
+        const unlocked = new Map((unlockedRows.results || []).map(item => [item.achievement_id, item.unlocked_at]));
+        const achievements = achievementDefinitions.map(item => ({
+          ...item,
+          progress: Math.min(item.target, Math.max(0, item.progress)),
+          unlocked: unlocked.has(item.id),
+          unlocked_at: unlocked.get(item.id) || null
+        }));
         return json({
           success: true,
-          profile: { ...withGoldAlias(profile), round_stats: roundStats || {
-            rounds_played: 0, wins: 0, best_score: 0, total_absorptions: 0,
-            total_pellets: 0, total_mass_gained: 0, total_events_survived: 0,
-            total_hunter_defeats: 0
-          } },
+          profile: { ...withGoldAlias(profile), round_stats: roundStats, achievements },
           resources: resources.results || [],
           starting_resources: ECONOMY_CONFIG.commonResources
         });

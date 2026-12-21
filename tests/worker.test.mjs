@@ -3261,7 +3261,7 @@ test("Telegram webhook rejects Stars payments with an invalid signed invoice pay
 
 test("Telegram Stars invoice payloads are signed, bound to a user and item, and expire", async () => {
   const now = Date.now();
-  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", now + 60_000, "test-core-secret");
+  const payload = await workerModule.createStarsInvoicePayload("12345", "trail_comet", now - 60_000, "test-core-secret");
   assert.deepEqual(
     await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now),
     { user_id: "12345", item_id: "trail_comet", expires_at: now + 60_000 }
@@ -3269,6 +3269,10 @@ test("Telegram Stars invoice payloads are signed, bound to a user and item, and 
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload + "0", "test-core-secret", now), null);
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload, "wrong-secret", now), null);
   assert.equal(await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now + 61_000), null);
+  assert.deepEqual(
+    await workerModule.verifyStarsInvoicePayload(payload, "test-core-secret", now + 61_000, true),
+    { user_id: "12345", item_id: "trail_comet", expires_at: now + 60_000 }
+  );
 });
 
 

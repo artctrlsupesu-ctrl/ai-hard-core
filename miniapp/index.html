@@ -267,7 +267,8 @@ $('#modeBack').onclick=()=>show('home');
 $('#roundAgain').onclick=()=>{stopGame();$('#roundEnd').classList.remove('active');$('#roundResult').textContent='';$('#gameSettingsPanel').classList.remove('active');$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';};
 $('#multiStart').onclick=()=>connectMultiplayer(false);$('#guestStart').onclick=()=>connectMultiplayer(true);
 async function loadEconomy(){
- const inventory=$('#inventoryList'),shop=$('#shopList');
+ const inventory=$('#inventoryList'),shop=$('#shopList'),restoreButton=$('#restoreStarsPurchases');
+ if(restoreButton)restoreButton.hidden=!tg?.initData;
  if(!tg?.initData){for(const id of ['inventoryList','shopList','boosterList','activeBoosters','inventoryResources','economyOverview']){const el=$('#'+id);if(el)el.textContent='Відкрий гру через Telegram.';}return;}
  try{
   const r=await fetch(API_BASE+'/game/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});

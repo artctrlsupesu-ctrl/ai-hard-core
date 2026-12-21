@@ -1260,23 +1260,25 @@ async function executeApprovedGitHubAction(env, approval) {
 }
 
 async function githubApplyPatch(env, args) {
-  const baseBranch = args?.base_branch || "feat/imperator-ai-worker-team";
+  const baseBranch = args?.base_branch || "feat/asterion-live-arena";
   const path = typeof args?.path === "string" ? args.path : "";
   const allowedBranch = [
+    "feat/asterion-live-arena",
     "feat/imperator-ai-worker-team",
     "feat/void-space-miniapp"
   ].includes(baseBranch);
-  const workerPath = baseBranch === "feat/imperator-ai-worker-team" &&
-    (path === "index.js" || path === "game-room.js" ||
+  const workerPath = ["feat/asterion-live-arena", "feat/imperator-ai-worker-team"].includes(baseBranch) &&
+    (["index.js", "game-room.js", "game-economy.js", "game-simulation.js",
+      "game-session.js", "game-events.js", "game-rounds.js", "game-cosmetics.js"].includes(path) ||
       (path.startsWith("tests/") && path.endsWith(".mjs")));
   const miniAppPath = baseBranch === "feat/void-space-miniapp" &&
-    path === "miniapp/index.html";
+    (path === "miniapp/index.html" || path === "miniapp/README.md");
   const allowedPath = workerPath || miniAppPath;
   if (!env.GITHUB_TOKEN) {
     return { success: false, failure_class: "missing_token", error: "Worker secret GITHUB_TOKEN is not configured." };
   }
   if (!allowedBranch) {
-    return { success: false, error: "Automatic patches are limited to the two configured feature branches." };
+    return { success: false, error: "Automatic patches are limited to the configured game and miniapp feature branches." };
   }
   if (!allowedPath || !validGitHubPath(path)) {
     return { success: false, error: "This path is outside the automatic patch allowlist." };
@@ -1774,7 +1776,7 @@ const IMPERATOR_TOOLS = [
       properties: {
         path: { type: "string", description: "Дозволений шлях: index.js, game-room.js, miniapp/index.html або файл tests/*.mjs." },
         expected_sha: { type: "string", description: "Точний SHA файлу, отриманий із github_read_file." },
-        base_branch: { type: "string", enum: ["feat/imperator-ai-worker-team", "feat/void-space-miniapp"], description: "Гілка, у якій лежить файл. Для miniapp/index.html використовуй feat/void-space-miniapp." },
+        base_branch: { type: "string", enum: ["feat/asterion-live-arena", "feat/imperator-ai-worker-team", "feat/void-space-miniapp"], description: "Гілка, у якій лежить файл. Для серверних game-*.js використовуй feat/asterion-live-arena, для miniapp — feat/void-space-miniapp." },
         severity: { type: "string", enum: ["small", "medium"], description: "Оцінка масштабу виправлення. Критичні зміни відхиляються." },
         replacements: {
           type: "array",

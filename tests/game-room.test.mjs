@@ -352,3 +352,61 @@ test("Expired round is finalized before a fresh room round replaces its state", 
   assert.equal(data.get("round_started_at"), next.round_started_at);
   assert.deepEqual(data.get("round_participants"), []);
 });
+
+
+test("Round rewards are idempotent and persist the ranked peak score", async () => {
+  const claimChanges = [1, 0];
+  const statements = [];
+  let profileUpdates = 0;
+  let roundStatUpdates = 0;
+  const db = {
+    prepare(sql) {
+      const statement = {
+        args: [],
+        bind(...args) { statement.args = args; statements.push({ sql, args }); return statement; },
+        async run(previousChanges = 0) {
+          if (sql.includes("INSERT OR IGNORE INTO VoidPlayerRoundClaims")) {
+            return { meta: { changes: claimChanges.shift() ?? 0 } };
+          }
+          if (/UPDATE VoidPlayerProfiles|INSERT OR IGNORE INTO VoidPlayerRoundStats|UPDATE VoidPlayerRoundStats|INSERT OR IGNORE INTO VoidDailyRoundStats|UPDATE VoidDailyRoundStats/.test(sql)) {
+            const changes = previousChanges === 1 ? 1 : 0;
+            if (sql.includes("UPDATE VoidPlayerProfiles") && changes === 1) profileUpdates++;
+            if (sql.includes("UPDATE VoidPlayerRoundStats") && changes === 1) roundStatUpdates++;
+            return { meta: { changes } };
+          }
+          return { meta: { changes: 1 } };
+        },
+        async first() {
+          return sql.includes("FROM VoidPlayerRoundStats")
+            ? { rounds_played: 1, wins: 0, best_score: 55, total_absorptions: 1 }
+            : { display_name: "Pilot", xp: 29, coins: 55, pellets_collected: 20, mass_gained: 3.2 };
+        }
+      };
+      return statement;
+    },
+    async batch(batchStatements) {
+      const results = [];
+      let previousChanges = 0;
+      for (const statement of batchStatements) {
+        const result = await statement.run(previousChanges);
+        previousChanges = Number(result?.meta?.changes) || 0;
+        results.push(result);
+      }
+      return results;
+    }
+  };
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, { Allcore_Baza_dannih: db });
+  const participant = {
+    id: "123456", name: "Pilot", score: 55, final_mass: 30,
+    pellets_collected: 20, players_eaten: 1, mass_gained: 3.2,
+    events_survived: 2, hunter_defeats: 0
+  };
+  const first = await room.recordRoundReward(participant, "orbit-01:5000", false);
+  const second = await room.recordRoundReward(participant, "orbit-01:5000", false);
+  assert.deepEqual(first.reward, { xp: 14, coins: 25 });
+  assert.equal(first.stats.best_score, 55);
+  assert.equal(second, null);
+  assert.equal(profileUpdates, 1);
+  assert.equal(roundStatUpdates, 1);
+  assert.ok(statements.some(item => item.sql.includes("UPDATE VoidPlayerRoundStats") && item.args[1] === 55));
+});

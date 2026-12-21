@@ -12,14 +12,14 @@ import {
 } from "../game-economy.js";
 
 test("new player testing balance is gold only; there are no crafting resources", () => {
-  assert.equal(ECONOMY_CONFIG.startingGold, 3000);
+  assert.equal(ECONOMY_CONFIG.startingGold, 1000);
   assert.equal("commonResources" in ECONOMY_CONFIG, false);
 });
 
-test("the eight booster prices total exactly 2060 gold", () => {
+test("the eight booster prices total exactly 2000 gold", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
   assert.equal(boosters.length, 8);
-  assert.equal(BOOSTER_PRICE_TOTAL, 2060);
+  assert.equal(BOOSTER_PRICE_TOTAL, 2000);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 
@@ -57,7 +57,7 @@ test("new player profile receives only the temporary testing gold balance exactl
   };
   const created = await ensureNewPlayerEconomy(db, "user-1", "Pilot");
   assert.equal(created, true);
-  assert.deepEqual(statements[0].args, ["user-1", "Pilot", 3000]);
+  assert.deepEqual(statements[0].args, ["user-1", "Pilot", 1000]);
   assert.equal(statements.some(item => item.sql.includes("VoidPlayerResources")), false);
 });
 
@@ -118,7 +118,7 @@ test("cosmetic catalog exposes separate non-pay-to-win equipment categories", ()
 
 test("Telegram Stars are used only for gold packs and curated booster bundles", async () => {
   const { GAME_STARS_OFFERS, getStarsOffer } = await import("../game-economy.js");
-  assert.deepEqual(GAME_STARS_OFFERS.map(offer => offer.stars), [1, 2, 5, 5, 10, 20]);
+  assert.deepEqual(GAME_STARS_OFFERS.map(offer => offer.stars), [1, 2, 5, 10, 20]);
   assert.ok(GAME_STARS_OFFERS.every(offer => offer.stars >= 1 && offer.stars <= 20));
   assert.ok(GAME_SHOP_ITEMS.every(item => item.stars_price === undefined));
   const promo = getStarsOffer("bundle_5");

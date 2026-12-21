@@ -286,9 +286,12 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
       statements.push(sql);
       const statement = {
         bind() { return statement; },
-        async run() {
+        async run(previousChanges = 0) {
           if (sql.includes("INSERT OR IGNORE INTO VoidPlayerEventClaims")) {
             return { meta: { changes: claimChanges.shift() ?? 0 } };
+          }
+          if (sql.includes("changes() = 1")) {
+            return { meta: { changes: previousChanges === 1 ? 1 : 0 } };
           }
           return { meta: { changes: 1 } };
         },
@@ -297,6 +300,16 @@ test("Arena event reward claims are idempotent and hunter defeat grants the larg
         }
       };
       return statement;
+    },
+    async batch(statements) {
+      const results = [];
+      let previousChanges = 0;
+      for (const statement of statements) {
+        const result = await statement.run(previousChanges);
+        previousChanges = Number(result?.meta?.changes) || 0;
+        results.push(result);
+      }
+      return results;
     }
   };
   const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, { Allcore_Baza_dannih: db });

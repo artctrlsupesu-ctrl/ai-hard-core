@@ -48,3 +48,28 @@ test("recovery snapshots must belong to the Telegram identity requesting the res
   assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "owner-123"), true);
   assert.equal(isRecoverablePlayerState(snapshot, 5000, 20000, "attacker-456"), false);
 });
+
+
+test("recovery accepts the exact TTL boundary and rejects corrupted spatial or mass state", () => {
+  const snapshot = createRecoverablePlayerState({
+    id: "pilot-boundary",
+    x: 100,
+    y: 200,
+    mass: 25,
+    cells: [{ id: "cell-1", x: 100, y: 200, mass: 25 }]
+  }, 7000, 10000);
+
+  assert.equal(isRecoverablePlayerState(snapshot, 7000, 70000), true);
+  assert.equal(isRecoverablePlayerState(snapshot, 7000, 70001), false);
+  assert.equal(isRecoverablePlayerState({ ...snapshot, x: Number.NaN }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({ ...snapshot, y: Number.POSITIVE_INFINITY }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({ ...snapshot, mass: -1 }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...snapshot,
+    cells: [{ id: "cell-1", x: 100, y: Number.NaN, mass: 25 }]
+  }, 7000, 20000), false);
+  assert.equal(isRecoverablePlayerState({
+    ...snapshot,
+    cells: Array.from({ length: 65 }, () => ({ x: 1, y: 1, mass: 1 }))
+  }, 7000, 20000), false);
+});

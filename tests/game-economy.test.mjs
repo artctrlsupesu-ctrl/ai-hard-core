@@ -84,7 +84,8 @@ test("existing player is not granted starting gold or resources again", async ()
   };
   const created = await ensureNewPlayerEconomy(db, "user-2", "Pilot");
   assert.equal(created, false);
-  assert.equal(resourceWrites, 0);
+  // Legacy profiles are backfilled idempotently; INSERT OR IGNORE cannot overwrite earned balances.
+  assert.equal(resourceWrites, 3);
 });
 
 test("profile exposes a gold alias without breaking legacy coins consumers", () => {

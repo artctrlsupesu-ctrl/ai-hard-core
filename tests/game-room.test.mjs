@@ -122,22 +122,46 @@ test("arena expansion includes combined human and AI mass and contracts after pl
  room.stopSimulationLoop();
 });
 
-test("legacy stored pellets are migrated to one-to-ten mass rewards",async()=>{
- const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:0.16}];
+test("legacy stored pellets are migrated to balanced one-to-three mass rewards",async()=>{
+ const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:10},{id:3,x:300,y:300,r:3,mass:0.16}];
  const {room,data}=createRoom([],10_000,oldPellets);
  const migrated=await room.getPellets();
- assert.ok(migrated.every(p=>Number.isFinite(p.mass)&&p.mass>=1&&p.mass<=10));
- assert.ok(migrated.every(p=>p.r>3));
+ assert.ok(migrated.every(p=>Number.isFinite(p.mass)&&p.mass>=1&&p.mass<=3));
+ assert.ok(migrated.every(p=>p.r>2.5));
+ assert.equal(migrated[1].mass,3);
  assert.equal(data.get("pellets")[0].mass,migrated[0].mass);
  room.stopSimulationLoop();
 });
 
-test("world pellets carry visible mass rewards from one to ten",()=>{
+test("world pellets carry balanced mass rewards from one to three",()=>{
  const light=randomPellet(1,()=>0);
  const heavy=randomPellet(2,()=>0.999999);
  assert.equal(light.mass,1);
- assert.equal(heavy.mass,10);
+ assert.equal(heavy.mass,3);
  assert.ok(light.r>2.5&&heavy.r>light.r);
+});
+
+test("pellet respawn is time-limited and scales gradually with arena area",()=>{
+ const {room}=createRoom([],10_000,Array.from({length:276},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1})));
+ assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),4);
+ assert.equal(room.pellets.length,280);
+ room.world={width:750,height:750};
+ room.pellets.length=270;
+ room.lastPelletRefillAt=20_000;
+ room.pelletRefillCredit=0;
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),6);
+});
+
+test("mass milestones expand the arena at 1000, 5000 and 10000 mass",async()=>{
+ for (const [mass,size,tier] of [[1000,750,1],[5000,1000,2],[10000,1250,3]]) {
+  const {room}=createRoom([],10_000,[]);
+  const pilot=makePlayer("milestone-"+mass,mass,250,250);
+  assert.equal(await room.updateWorldBounds([pilot]),true);
+  assert.deepEqual(room.world,{width:size,height:size});
+  assert.equal(room.worldMassTier,tier);
+  room.stopSimulationLoop();
+ }
 });
 
 test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {

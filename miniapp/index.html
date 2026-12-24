@@ -86,12 +86,12 @@
   if(event.target&&event.target!==window)return;
   const loading=document.getElementById('loading');
   const home=document.getElementById('home');
-  if(loading?.classList.contains('active')||!home?.classList.contains('active'))showStartupError('Не вдалося запустити ASTERION. '+(event.message||'Помилка JavaScript.'));
+  if(loading?.classList.contains('active'))showStartupError('Не вдалося запустити ASTERION. '+(event.message||'Помилка JavaScript.'));
  });
  window.addEventListener('unhandledrejection',event=>{
   const loading=document.getElementById('loading');
   const home=document.getElementById('home');
-  if(loading?.classList.contains('active')||!home?.classList.contains('active'))showStartupError('Помилка під час запуску: '+String(event.reason?.message||event.reason||'Невідома помилка Promise.'));
+  if(loading?.classList.contains('active'))showStartupError('Помилка під час запуску: '+String(event.reason?.message||event.reason||'Невідома помилка Promise.'));
  });
  document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
   const loading=document.getElementById('loading');
@@ -465,7 +465,7 @@ function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTel
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',syncTelegramViewport);tg.onEvent?.('fullscreenFailed',()=>safeTelegramCall('expand'));tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.hidden=!!gameOn||active==='home';nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',!$('#navMorePanel')?.hidden&&button.dataset.menu===$('#navMorePanel')?.dataset.group));const more=$('#navMorePanel');if(more&&gameOn){more.hidden=true;more.dataset.group='';more.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.hidden=true;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',!$('#navMorePanel')?.hidden&&button.dataset.menu===$('#navMorePanel')?.dataset.group));const more=$('#navMorePanel');if(more&&gameOn){more.hidden=true;more.dataset.group='';more.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
  {screen:'game',title:'АРЕНА',text:'Це головний екран ASTERION. Тут обирається сектор і запускається матч. Натисни «Далі», щоб познайомитися з іншими можливостями.'},
@@ -895,7 +895,7 @@ let joystickBaseStyle=null;
 function moveJoystick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let x=e.clientX-cx,y=e.clientY-cy;const d=Math.hypot(x,y)||1;if(d>limit){x=x/d*limit;y=y/d*limit;}joystick.dx=x/limit;joystick.dy=y/limit;knob.style.transform=`translate(${x}px,${y}px)`;}
 function restoreJoystickPosition(){if(!joystickBaseStyle)return;for(const [key,value] of Object.entries(joystickBaseStyle))joy.style[key]=value;joystickBaseStyle=null;}
 function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';joy.classList.remove('visible');restoreJoystickPosition();}
-function spawnDynamicJoystick(e){if(!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.25||e.clientY<innerHeight*.5)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
+function spawnDynamicJoystick(e){if(!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55||e.clientY<0||e.clientY>innerHeight)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
 joy.addEventListener('pointerdown',e=>{if(hudEditing||(joystick.active&&joystick.pointerId!==e.pointerId))return;e.preventDefault();if(!joystickBaseStyle)joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
@@ -1140,4 +1140,8 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .home-play{background:linear-gradient(180deg,#756044,#45364a)!important;border:2px solid #d0b987!important;color:#fff0d0}
 .home-other{background:linear-gradient(180deg,#3b3a57,#22243b)!important;border:2px solid #8981a2!important;color:#e8e1f2}
 .home-tutorial{color:#c0b4d2}.home-footer{color:#9689a6}
+
+/* ASTERION navigation cleanup: internal screens use their own return control. */
+#globalNav,#navMorePanel{display:none!important}
+.screen{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 </style></body></html>

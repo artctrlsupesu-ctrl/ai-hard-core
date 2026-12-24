@@ -31,7 +31,7 @@ const WORLD = { width: 500, height: 500 };
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 8000;
 const PELLET_RESPAWN_PER_SECOND = 8;
-const MAX_PELLET_RESPAWN_PER_SECOND = 8;
+const MAX_PELLET_RESPAWN_PER_SECOND = 7;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);

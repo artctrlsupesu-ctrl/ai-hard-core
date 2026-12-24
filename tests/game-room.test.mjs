@@ -157,26 +157,28 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  const {room}=createRoom([]);
  room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
- assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),8);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),7);
  assert.equal(room.pellets.length,280);
  room.world={width:750,height:750};
  room.pellets.length=270;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
- assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),8);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),7);
 });
 
 
 test("three minutes of maximum food collection, including double-energy booster, stays below 10000 mass", () => {
-  let mass = 20 + 280 * 3 * 2; // Worst case: all initial pellets are collected with double energy.
+  let availablePellets = 280; // Full initial field.
   for (let second = 1; second <= 180; second++) {
-    const targetSize = getArenaTargetSize([makePlayer("growth-test", mass, 250, 250)]);
+    const targetSize = getArenaTargetSize([makePlayer("growth-test", 10000, 250, 250)]);
     const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
-    assert.ok(refillRate <= 8);
-    mass += refillRate * 3 * 2;
-    mass = Math.max(10, mass - 0.0035 * Math.pow(Math.max(10, mass), 0.8));
+    assert.ok(refillRate <= 7);
+    availablePellets += refillRate;
   }
-  assert.ok(mass < 10000, "even maximum food refill and double-energy collection stays below 10000 mass");
+  // Upper bound: assume the pilot saves every available pellet until the end,
+  // so hunger has no opportunity to reduce the accumulated food reward.
+  const maximumMass = 20 + availablePellets * 3 * 2;
+  assert.ok(maximumMass < 10000, "initial food plus 180 seconds of maximum refill and double-energy remains below 10000 mass");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {

@@ -607,8 +607,8 @@ test("two connected players resolve server-authoritative PvP in the same room ti
 
   const state = sockets[0].messages.find(message => message.type === "state");
   assert.equal(state.real_player_count, 2);
-  assert.equal(state.players.length, 26, "24 AI pilots remain active alongside the two connected players");
-  assert.equal(state.bot_count, 24);
+  assert.equal(state.players.length, 8, "solo AI population stays small after one pilot is eliminated");
+  assert.equal(state.bot_count, 6);
   assert.deepEqual(state.pvp_events.map(event => ({
     eater_id: event.eater_id,
     eaten_id: event.eaten_id,

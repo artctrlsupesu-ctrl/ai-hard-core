@@ -1,24 +1,16 @@
 # ASTERION gameplay balance
 
-This pass targets fair solo play first, then scales the AI population with human activity.
+## Balance pass — mass, hunger, food and arena scale
 
-## Main issues found
-- Food replenishment was guarded by the old 200-pellet threshold. Once the field dropped below that threshold, the room stopped replacing consumed pellets and the arena could starve.
-- Solo rooms spawned 24 AI pilots on a 500x500 map. That created too much competition for the available food.
-- AI movement used a fixed 24 world units every 150 ms (about 160 units/s), independent of mass and faster than the player movement model.
-- Player speed used an inverse square-root mass curve, making large pilots lose maneuverability too quickly.
+- Fresh pilots start at 20 mass; recoverable sessions retain their saved mass.
+- Food pellets award 1–3 mass instead of 1–10. Existing stored pellets are migrated into that range.
+- The initial field remains dense (280 pellets on a 500×500 arena), but consumed pellets no longer respawn instantly.
+- Food replenishes at 4 pellets/second on the base arena, scaling with arena area up to 12/second.
+- Hunger is authoritative on the server and drains mass using a nonlinear curve: 0.0035 × mass^0.8 per second. The loss grows with player size while retaining a 10-mass floor.
+- Hunger is applied proportionally across split cells, so splitting cannot avoid upkeep.
+- Arena milestones use the largest active pilot and total active room mass: 1,000 → 750×750, 5,000 → 1,000×1,000, 10,000 → 1,250×1,250. Player population can expand the arena further, with the existing hard tier cap.
+- AI pilots also pay hunger upkeep and consume the same replenished food pool.
 
-## Current targets
-- Food: 280 pellets at 500x500, 420 at 750x750, capped at 1,200.
-- AI: 6 opponents for solo play; +2 for each additional human; capped at 16.
-- Fresh pilot mass: 20. Restored sessions keep their saved mass.
-- Bot movement: same mass-dependent speed curve as human pilots; bot mass capped at 500.
-- Movement: 110 base speed with a gradual mass curve (power 0.18); dash 1.25x; timed speed effect 1.08x.
-- PvP: 1.12 mass ratio; slightly more forgiving contact distance.
-- Virus: triggers at 180 mass and creates 6 fragments; merge delay 12 seconds.
-- Arena pickups: shorter effect windows and 15-second respawn.
+## Protected systems
 
-## Safety constraints
-- Shop prices, Stars offers, player profiles, saved progress, clan data and paid-currency balances are not changed.
-- All authoritative movement, absorption, food rewards and pickup effects remain server-side.
-- The food refill helper only adds missing pellets; it does not delete existing room objects.
+Shop prices, Stars offers, inventory, player profiles, saved progression, clan data and paid-currency balances are unchanged. Movement, PvP, boosts, food absorption and hunger remain server-authoritative. Existing player and object coordinates are preserved by the arena scaling routine.

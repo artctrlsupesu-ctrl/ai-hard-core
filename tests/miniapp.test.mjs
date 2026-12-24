@@ -17,7 +17,7 @@ test("VOID inline JavaScript parses without syntax errors", () => {
 });
 
 test("profile mass is normalized before formatting and arena backdrop uses soft dark fantasy",()=>{
- const source=readFileSync(new URL("../miniapp/index.html",import.meta.url),"utf8");
+ const source=html;
  assert.match(source,/const totalMass=Number\(p\.mass\?\?p\.total_mass\?\?p\.mass_collected\?\?0\)\|\|0/);
  assert.match(source,/totalMass\.toFixed\(1\)/);
  assert.doesNotMatch(source,/mass\.toFixed\(1\)/);
@@ -425,17 +425,14 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
   assert.match(html, /КУПИТИ ЗА ЗОЛОТО/);
 });
 
-test("Asterion uses a low-cost black arena backdrop", () => {
+test("Asterion uses a layered dark-fantasy arena backdrop", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function drawArenaBackdrop\(w,h\)/);
-  assert.match(source, /ctx\.fillStyle='#000';ctx\.fillRect\(0,0,w,h\)/);
-  assert.match(source, /drawArenaBackdrop\(w,h\)/);
-  assert.doesNotMatch(source, /createLinearGradient\(/);
-  assert.match(source, /function drawArenaBackdrop\(w,h\)\{ctx\.fillStyle='#000';ctx\.fillRect\(0,0,w,h\);\}/);
-});
-
-
-test("Asterion tells players when an arena-event reward is queued for retry", () => {
+  assert.match(source, /function drawArenaBackdrop\\(w,h\\)/);
+  assert.match(source, /ctx\\.createLinearGradient\\(0,0,0,h\\)/);
+  assert.match(source, /ctx\\.createRadialGradient\\(/);
+  assert.match(source, /Distant, deliberately soft silhouettes/);
+  assert.match(source, /drawArenaBackdrop\\(w,h\\)/);
+});test("Asterion tells players when an arena-event reward is queued for retry", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /data\.reward_pending\?'ПОДІЮ ЗАВЕРШЕНО · НАГОРОДА ОЧІКУЄ ЗАРАХУВАННЯ'/);
 });
@@ -529,15 +526,15 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
 });
 
 
-test("Asterion uses a flat black arena background and removes minimap rendering", () => {
+test("Asterion keeps the layered fantasy arena and removes minimap rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("function drawArenaBackdrop(w,h){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);}"));
+  assert.match(source, /function drawArenaBackdrop\\(w,h\\)\\{\\s*const sky=ctx\\.createLinearGradient/);
+  assert.match(source, /const haze=ctx\\.createRadialGradient/);
+  assert.match(source, /Distant, deliberately soft silhouettes/);
   assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;"));
-  assert.doesNotMatch(source, /minimapCanvas|minimapCtx|drawMinimap\(\);/);
+  assert.doesNotMatch(source, /minimapCanvas|minimapCtx|drawMinimap\\(\\);/);
   assert.ok(source.includes("ctx.shadowBlur=0;"));
-});
-
-test("Asterion defaults mobile to medium graphics and caps high-quality mobile DPR", () => {
+});test("Asterion defaults mobile to medium graphics and caps high-quality mobile DPR", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("matchMedia('(max-width: 700px)').matches?'medium':'high'"));
   assert.ok(source.includes("quality==='medium'?(mobile?1:1.25):(mobile?1.15:1.5)"));
@@ -635,20 +632,22 @@ test("Telegram expands before gameplay while preserving native close and minimiz
  assert.match(source,/safeTelegramCall\('expand'\)/);
 });
 
-test("v1.0.015 home menu follows the supplied clean Agar-style layout in landscape and portrait",()=>{
-  assert.match(html, /Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
- assert.match(html,/<section id="home" class="screen home-screen">/);
- for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.match(html,new RegExp('id="'+id+'"'));
- assert.match(html,/class="home-main-actions"/);
- assert.match(html,/class="home-play" data-go="game"/);
- assert.match(html,/class="home-other" data-go="profile"/);
- for(const target of ["shop","boosters","quests","inventory","settings","profile"])assert.match(html,new RegExp('data-go="'+target+'"'));
- assert.match(html,/\.home-main-actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
- assert.match(html,/@media\(max-width:600px\),\(orientation:portrait\)/);
- assert.match(html,/\.home-main-actions\{grid-template-columns:1fr/);
- assert.match(html,/nav\.hidden=!!gameOn\|\|active==='home'/);
-});
-test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
+test("v1.2.0 home menu uses a primary play button and swipeable section carousel",()=>{
+  assert.match(html, /Release v1\\.2\\.0: two-currency economy, no crafting, match-only mass records/);
+  assert.match(html,/<section id="home" class="screen home-screen">/);
+  for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.match(html,new RegExp('id="'+id+'"'));
+  assert.match(html,/class="home-main-actions"/);
+  assert.match(html,/class="home-play" data-go="game"/);
+  assert.match(html,/class="home-carousel-track" id="homeCarouselTrack"/);
+  for(const target of ["shop","boosters","quests","inventory","rewards","achievements","clans","rating","profile","settings"]) {
+    assert.match(html,new RegExp('class="home-carousel-card" data-go="'+target+'"'));
+  }
+  assert.match(html,/ГОРТАЙ СВАЙПОМ/);
+  assert.match(html,/\\.home-carousel-track\\{display:flex;gap:10px;overflow-x:auto/);
+  assert.match(html,/scroll-snap-type:x mandatory/);
+  assert.match(html,/@media\\(max-width:600px\\)/);
+  assert.match(html,/nav\\.hidden=!!gameOn\\|\\|active==='home'/);
+});test("v1.0.014 uses a compact HUD with tighter labels and spacing on mobile and landscape",()=>{
  assert.match(html,/Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
  assert.match(html,/#globalNav\.bottomnav button\{flex-basis:60px;min-width:60px;padding:6px 2px;font-size:8px/);
  assert.match(html,/\.gamebuttons\{right:13px;grid-template-columns:repeat\(3,52px\);gap:6px\}/);

@@ -337,6 +337,7 @@ test("removed and leaving sockets are excluded from players, simulation, and bro
   leaving.leaving = true;
   const active = makePlayer("active-session", 40, 400, 400, { dx: 1, updated_at: now });
   const { room, sockets } = createRoom([removed, leaving, active], now);
+  room.adminBotsOverride = false;
 
   assert.deepEqual(room.getPlayers().map(player => player.id), ["active-session"]);
   await room.simulationStep(now);
@@ -776,6 +777,7 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
     { id: "fragment-victim:b", x: 400, y: 400, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([eater, victim], now);
+  room.adminBotsOverride = false;
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);
   assert.equal(sockets[1].attachment.mass, 25);

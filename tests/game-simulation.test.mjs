@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GAMEPLAY_CONFIG,
+  applyMassHunger,
+  calculateMassHungerPerSecond,
   cellRadius,
   cellSpeed,
   ensurePlayerCells,
@@ -16,6 +18,31 @@ import {
 function player(id, mass, x = 500, y = 500) {
   return { id, name: id, x, y, mass, color: "#73dfff" };
 }
+
+test("mass hunger grows nonlinearly with size and preserves a 10-mass floor", () => {
+  const rates = [100, 500, 1000, 5000, 10000].map(mass => calculateMassHungerPerSecond(mass));
+  assert.ok(rates.every((rate, index) => index === 0 || rate > rates[index - 1]));
+  assert.ok(rates[4] < rates[0] * 100, "large pilots lose more mass without an unbounded penalty");
+  const small = player("hungry-small", 100);
+  const large = player("hungry-large", 10000);
+  const smallLoss = applyMassHunger(small, 1);
+  const largeLoss = applyMassHunger(large, 1);
+  assert.ok(largeLoss > smallLoss);
+  assert.ok(Math.abs(small.mass - (100 - smallLoss)) < 1e-9);
+  assert.ok(Math.abs(large.mass - (10000 - largeLoss)) < 1e-8);
+  const split = player("hungry-split", 1000);
+  split.cells = [
+    { id: "a", x: 10, y: 10, mass: 600, color: "#fff" },
+    { id: "b", x: 20, y: 20, mass: 400, color: "#fff" }
+  ];
+  const before = split.mass;
+  const splitLoss = applyMassHunger(split, 1);
+  assert.ok(Math.abs(before - split.mass - splitLoss) < 1e-8);
+  assert.ok(Math.abs(split.cells[0].mass / split.cells[1].mass - 1.5) < 1e-8);
+  const minimum = player("minimum-mass", 10);
+  assert.equal(applyMassHunger(minimum, 10), 0);
+  assert.equal(minimum.mass, 10);
+});
 
 test("cell size grows visibly as mass increases",()=>{
  assert.ok(cellRadius(100)>cellRadius(10)*1.5);

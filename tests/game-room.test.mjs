@@ -56,7 +56,9 @@ test("depleted food fields refill back to their target instead of remaining perm
 });
 test("pellet target density scales with the compact arena without growing linearly", () => {
   assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 280);
-  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 420);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 630);
+  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 1120);
+  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 1200);
   assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 1200);
 });
 
@@ -109,35 +111,60 @@ test("AI population does not inflate the human population tier",async()=>{
  room.stopSimulationLoop();
 });
 
-test("arena expansion includes combined human and AI mass and contracts after players leave",async()=>{
+test("arena expansion includes combined human and AI mass and contracts below the first mass milestone",async()=>{
  const {room,data}=createRoom([makePlayer("human-pilot",1800,500,500)]);
  const bot={...makePlayer("ai-pilot",300,900,900),is_bot:true};
  assert.equal(await room.updateWorldBounds([...room.getPlayers(),bot]),true);
  assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
  const persisted=room.getPlayers();
- assert.equal(await room.updateWorldBounds(persisted),true);
- assert.deepEqual(room.world,{width:500,height:500});
- assert.equal(data.get("arena_world").mass_tier,0);
+ assert.equal(await room.updateWorldBounds(persisted),false);
+ assert.deepEqual(room.world,{width:750,height:750});
+ assert.equal(data.get("arena_world").mass_tier,1);
  room.stopSimulationLoop();
 });
 
-test("legacy stored pellets are migrated to one-to-ten mass rewards",async()=>{
- const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:0.16}];
+test("legacy stored pellets are migrated to balanced one-to-three mass rewards",async()=>{
+ const oldPellets=[{id:1,x:100,y:100,r:3},{id:2,x:200,y:200,r:3,mass:10},{id:3,x:300,y:300,r:3,mass:0.16}];
  const {room,data}=createRoom([],10_000,oldPellets);
  const migrated=await room.getPellets();
- assert.ok(migrated.every(p=>Number.isFinite(p.mass)&&p.mass>=1&&p.mass<=10));
- assert.ok(migrated.every(p=>p.r>3));
+ assert.ok(migrated.every(p=>Number.isFinite(p.mass)&&p.mass>=1&&p.mass<=3));
+ assert.ok(migrated.every(p=>p.r>2.5));
+ assert.equal(migrated[1].mass,3);
  assert.equal(data.get("pellets")[0].mass,migrated[0].mass);
  room.stopSimulationLoop();
 });
 
-test("world pellets carry visible mass rewards from one to ten",()=>{
+test("world pellets carry balanced mass rewards from one to three",()=>{
  const light=randomPellet(1,()=>0);
  const heavy=randomPellet(2,()=>0.999999);
  assert.equal(light.mass,1);
- assert.equal(heavy.mass,10);
+ assert.equal(heavy.mass,3);
  assert.ok(light.r>2.5&&heavy.r>light.r);
+});
+
+test("pellet respawn is time-limited and scales gradually with arena area",()=>{
+ const {room}=createRoom([]);
+ room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
+ assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),8);
+ assert.equal(room.pellets.length,280);
+ room.world={width:750,height:750};
+ room.pellets.length=270;
+ room.lastPelletRefillAt=20_000;
+ room.pelletRefillCredit=0;
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),12);
+});
+
+test("mass milestones expand the arena at 1000, 5000 and 10000 mass",async()=>{
+ for (const [mass,size,tier] of [[1000,750,1],[5000,1000,2],[10000,1250,3]]) {
+  const {room}=createRoom([],10_000,[]);
+  const pilot=makePlayer("milestone-"+mass,mass,250,250);
+  assert.equal(await room.updateWorldBounds([pilot]),true);
+  assert.deepEqual(room.world,{width:size,height:size});
+  assert.equal(room.worldMassTier,tier);
+  room.stopSimulationLoop();
+ }
 });
 
 test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {
@@ -596,6 +623,7 @@ test("two connected players resolve server-authoritative PvP in the same room ti
   const bigger = makePlayer("live-pvp-bigger", 100, 500, 500);
   const smaller = makePlayer("live-pvp-smaller", 40, 500, 500);
   const { room, sockets } = createRoom([bigger, smaller], 60_000);
+  room.lastSimulationAt = 60_000;
   await room.simulationStep(60_000);
 
   const winner = sockets[0].attachment;
@@ -765,6 +793,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
     round_players_eaten: 1
   });
   const { room, sockets } = createRoom([big, small], now);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.mass, 150);
   assert.equal(sockets[1].attachment.eliminated, true);
@@ -808,6 +837,7 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   const { room, sockets } = createRoom([eater, victim], now);
   room.adminBotsOverride = false;
   room.pellets = [];
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);
   assert.equal(sockets[1].attachment.mass, 25);
@@ -845,6 +875,7 @@ test("GameRoom automatically merges eligible same-player cells during the server
     { id: "merger:b", x: 500, y: 500, mass: 50, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([p]);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 1);
   assert.equal(sockets[0].attachment.mass, 100);
@@ -859,6 +890,7 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   ]);
   room.adminBotsOverride = false;
   room.pellets = [];
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 6);
   assert.ok(Math.abs(sockets[0].attachment.mass - 200) < 1e-9);
@@ -928,6 +960,7 @@ test("reabsorbing ejected mass restores its full mass value without a pellet rew
   const { room, sockets } = createRoom([
     makePlayer("reabsorber", 100, 500, 500)
   ], now, [ejected]);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.mass, 105);
   room.stopSimulationLoop();
@@ -1038,9 +1071,10 @@ test("AI bots absorb the full mass value of ejected pellets", async () => {
   const { room, data } = createRoom([makePlayer("human-pilot", 10, 1500, 1500)], now, [pellet]);
   room.bots = [bot];
   data.set("ai_bots", [bot]);
+  room.lastBotUpdateAt = now - 150;
   await room.updateBots(now);
-  assert.equal(room.bots[0].mass, 15);
-  assert.equal(room.bots[0].cells[0].mass, 15, "bot cell mass must stay synchronized with its total");
+  assert.ok(Math.abs(room.bots[0].mass - 15) < 0.02, "bot absorbs the full pellet reward, less its small hunger upkeep");
+  assert.ok(Math.abs(room.bots[0].cells[0].mass - room.bots[0].mass) < 1e-9, "bot cell mass must stay synchronized with its total");
   assert.equal(room.bots[0].cells[0].x, room.bots[0].x);
   assert.equal(data.get("pellets").some(item => item.kind === "ejected"), false);
   room.stopSimulationLoop();
@@ -1079,6 +1113,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
     multiplier: 2
   });
   data.set("arena_event_next_at", null);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.ok(Math.abs(sockets[0].attachment.mass - 17) < 0.000001);
   room.stopSimulationLoop();
@@ -1524,6 +1559,26 @@ test("game tickets reject expired, tampered, oversized, and wrong-secret credent
 });
 
 
+test("server simulation applies mass hunger continuously and respects the minimum mass", async () => {
+  const now = 20_000;
+  const { room, sockets } = createRoom([makePlayer("hunger-live", 1000, 250, 250)], now, []);
+  room.adminBotsOverride = false;
+  room.pellets = [];
+  room.lastSimulationAt = now - 100;
+  await room.simulationStep(now);
+  assert.ok(sockets[0].attachment.mass < 1000);
+  assert.ok(sockets[0].attachment.mass > 999);
+  const tiny = makePlayer("hunger-floor", 10, 300, 300);
+  const floorRoom = createRoom([tiny], now, []);
+  floorRoom.room.adminBotsOverride = false;
+  floorRoom.room.pellets = [];
+  floorRoom.room.lastSimulationAt = now - 100;
+  await floorRoom.room.simulationStep(now);
+  assert.equal(floorRoom.sockets[0].attachment.mass, 10);
+  room.stopSimulationLoop();
+  floorRoom.room.stopSimulationLoop();
+});
+
 test("pellet collection adds its exact mass only to the live match", async () => {
   const now = 10_000;
   const { room, sockets, data } = createRoom([
@@ -1536,6 +1591,7 @@ test("pellet collection adds its exact mass only to the live match", async () =>
     mass: 1,
     color: "#73dfff"
   }]);
+  room.lastSimulationAt = now;
 
   await room.simulationStep(now);
 
@@ -1565,7 +1621,7 @@ test("invalid stored pellet mass falls back to a finite standard food value", as
   const player = sockets[0].attachment;
   assert.equal(Number.isFinite(player.mass), true);
   const awarded = Number(player.mass) - 10;
-  assert.ok(awarded >= 1 && awarded <= 10);
+  assert.ok(awarded >= 1 && awarded <= 3);
   room.stopSimulationLoop();
 });
 

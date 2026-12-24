@@ -14,6 +14,7 @@ import {
   splitPlayerCells,
   splitCellByVirus,
   syncPlayerTotals,
+  applyMassHunger,
   updateBoostEnergy
 } from "./game-simulation.js";
 
@@ -29,21 +30,24 @@ const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 1200;
+const PELLET_RESPAWN_PER_SECOND = 8;
+const MAX_PELLET_RESPAWN_PER_SECOND = 20;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const baseArea = WORLD.width * WORLD.height;
-  // Scale food with arena size, with a hard cap for mobile performance.
-  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
+  // Preserve food density as the arena expands; cap entity count for mobile performance.
+  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * (width * height) / baseArea)));
 }
 
-export function replenishPellets(pellets, world = WORLD, random = Math.random) {
+export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
   if (!Array.isArray(pellets)) return 0;
   const target = getPelletTargetCount(world);
+  const limit = Number.isFinite(Number(maxToAdd)) ? Math.max(0, Math.floor(Number(maxToAdd))) : Infinity;
   let nextId = pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
   const before = pellets.length;
-  while (pellets.length < target) pellets.push(randomPellet(nextId++, random, world));
+  while (pellets.length < target && pellets.length - before < limit) pellets.push(randomPellet(nextId++, random, world));
   return pellets.length - before;
 }
 const ROUND_DURATION_MS = 5 * 60 * 1000;
@@ -234,7 +238,7 @@ export function createVirusSpatialIndex(viruses, requestedBucketSize = 128) {
 }
 
 export function randomPellet(id, random = Math.random, world = WORLD) {
-  const mass = 1 + Math.floor(Math.max(0, Math.min(0.999999, Number(random()) || 0)) * 10);
+  const mass = 1 + Math.floor(Math.max(0, Math.min(0.999999, Number(random()) || 0)) * 3);
   return {
     id,
     x: random() * world.width,
@@ -320,6 +324,8 @@ export class GameRoom {
     this.pendingPelletRewards = new Map();
     this.lastBroadcastPellets = null;
     this.lastPelletRewardFlushAt = 0;
+    this.lastPelletRefillAt = 0;
+    this.pelletRefillCredit = 0;
     this.pendingPvpDailyStats = new Map();
     this.lastPvpDailyStatsFlushAt = 0;
     this.dailyStatsTableReady = false;
@@ -1219,6 +1225,7 @@ export class GameRoom {
     if (pelletSpatialIndex.compact() > 0) pelletsChanged = true;
 
     for (const player of activePlayers) {
+      applyMassHunger(player, deltaSeconds);
       player.round_peak_mass = Math.max(Number(player.round_peak_mass) || 0, Number(player.mass) || 0);
       player.life_peak_mass = Math.max(Number(player.life_peak_mass) || 0, Number(player.mass) || 0);
       player.mass_before_absorption = Number(player.mass) || 0;
@@ -1305,7 +1312,6 @@ export class GameRoom {
     const botPelletsChanged = await this.updateBots(now, arenaEvent);
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
-      if (replenishPellets(pellets, this.world) > 0) pelletsChanged = true;
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1316,7 +1322,7 @@ export class GameRoom {
     const statePlayers = this.getPlayers();
     // Include AI pilots and all mass gained during this tick; expand before broadcasting.
     const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
-    if (replenishPellets(pellets, this.world) > 0) {
+    if (this.replenishPelletsOverTime(pellets, now) > 0) {
       pelletsChanged = true;
       await this.ctx.storage.put("pellets", pellets);
     }
@@ -1400,9 +1406,11 @@ export class GameRoom {
     const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
     const humanPlayers = activePlayers.filter(player => player.is_bot !== true);
     const totalMass = activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
-    // Two pilots with about 2,000 combined mass get a 750x750 arena.
-    // Bots contribute their mass, but their fixed population must not inflate the player-count tier.
-    const massTier = Math.floor(totalMass / 2000);
+    // Milestones use both the largest active pilot and combined room mass.
+    // 1,000 -> 750x750; 5,000 -> 1,000x1,000; 10,000 -> 1,250x1,250.
+    const largestMass = activePlayers.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0);
+    const massMilestoneTier = mass => mass >= 10000 ? 3 : mass >= 5000 ? 2 : mass >= 1000 ? 1 : 0;
+    const massTier = Math.max(massMilestoneTier(totalMass), massMilestoneTier(largestMass));
     const populationTier = Math.floor(Math.max(0, humanPlayers.length - 2) / 4);
     const nextTier = Math.min(8, Math.max(massTier, populationTier));
     const targetSize = WORLD.width + nextTier * 250;
@@ -1558,6 +1566,32 @@ export class GameRoom {
       !Number(coin.collected_at) && now >= Number(coin.spawn_at));
   }
 
+  replenishPelletsOverTime(pellets, now = Date.now()) {
+    if (!Array.isArray(pellets)) return 0;
+    if (!this.lastPelletRefillAt) {
+      this.lastPelletRefillAt = now;
+      return 0;
+    }
+    const elapsed = clamp((now - this.lastPelletRefillAt) / 1000, 0, 1);
+    this.lastPelletRefillAt = now;
+    const areaScale = Math.sqrt(
+      (Math.max(1, Number(this.world.width) || WORLD.width) * Math.max(1, Number(this.world.height) || WORLD.height)) /
+      (WORLD.width * WORLD.height)
+    );
+    const target = getPelletTargetCount(this.world);
+    if (pellets.length >= target) {
+      this.pelletRefillCredit = 0;
+      return 0;
+    }
+    const rate = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
+    this.pelletRefillCredit = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, this.pelletRefillCredit + elapsed * rate);
+    const available = Math.floor(this.pelletRefillCredit);
+    if (available <= 0) return 0;
+    const added = replenishPellets(pellets, this.world, Math.random, available);
+    this.pelletRefillCredit = Math.max(0, this.pelletRefillCredit - added);
+    return added;
+  }
+
   async getPellets() {
     if (this.pellets) return this.pellets;
     if (!this.pelletsPromise) {
@@ -1570,8 +1604,11 @@ export class GameRoom {
           let migrated = false;
           for (const pellet of this.pellets) {
             const mass = Number(pellet?.mass);
-            if (!Number.isFinite(mass) || mass < 1) {
-              pellet.mass = 1 + Math.floor(Math.random() * 10);
+            const invalidMass = !Number.isFinite(mass) || mass <= 0;
+            const standardFoodOutOfRange = pellet?.kind !== "ejected" && (mass < 1 || mass > 3);
+            if (invalidMass || standardFoodOutOfRange) {
+              pellet.mass = invalidMass ? (1 + Math.floor(Math.random() * 3)) :
+                pellet.kind === "ejected" ? mass : clamp(mass, 1, 3);
               pellet.r = 2.5 + Math.sqrt(pellet.mass) * 1.1;
               migrated = true;
             }
@@ -1780,6 +1817,7 @@ export class GameRoom {
         bot.eliminated = false;
         bot.respawn_at = 0;
       }
+      applyMassHunger(bot, botDeltaSeconds);
       if (!["cautious", "balanced", "aggressive"].includes(bot.ai_style)) {
         const botIndex = Math.max(0, Number(String(bot.id).replace(/\D/g, "")) - 1);
         bot.ai_style = ["cautious", "balanced", "aggressive"][botIndex % 3];
@@ -1863,7 +1901,6 @@ export class GameRoom {
         }
       }
     }
-    if (replenishPellets(pellets, this.world) > 0) pelletsChanged = true;
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.

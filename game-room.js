@@ -6,6 +6,7 @@ import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState
 import {
   GAMEPLAY_CONFIG,
   cellRadius,
+  cellSpeed,
   ensurePlayerCells,
   mergePlayerCells,
   movePlayerCells,
@@ -26,19 +27,34 @@ const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 500, height: 500 };
 
-const PELLET_COUNT = 200;
-const MAX_PELLET_COUNT = 900;
+const PELLET_COUNT = 280;
+const MAX_PELLET_COUNT = 1200;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const baseArea = WORLD.width * WORLD.height;
-  // Square-root scaling keeps food density useful without letting the count grow linearly with area.
+  // Scale food with arena size, with a hard cap for mobile performance.
   return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
 }
+
+export function replenishPellets(pellets, world = WORLD, random = Math.random) {
+  if (!Array.isArray(pellets)) return 0;
+  const target = getPelletTargetCount(world);
+  let nextId = pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
+  const before = pellets.length;
+  while (pellets.length < target) pellets.push(randomPellet(nextId++, random, world));
+  return pellets.length - before;
+}
 const ROUND_DURATION_MS = 5 * 60 * 1000;
-const BOT_COUNT = 24;
-const BOT_NAMES = Array.from({ length: BOT_COUNT }, (_, index) => `ASTERION-${String(index + 1).padStart(2, "0")}`);
+const MIN_BOT_COUNT = 6;
+const MAX_BOT_COUNT = 16;
+const BOT_NAMES = Array.from({ length: MAX_BOT_COUNT }, (_, index) => `ASTERION-${String(index + 1).padStart(2, "0")}`);
+
+export function getBotTargetCount(realPlayerCount = 0) {
+  const humans = Math.max(0, Math.floor(Number(realPlayerCount) || 0));
+  return Math.min(MAX_BOT_COUNT, MIN_BOT_COUNT + Math.max(0, humans - 1) * 2);
+}
 const COLORS = ["#73dfff", "#8e91ff", "#d18cff", "#5affc3"];
 
 export function getEquippedSkinColor(skinId, fallback = "#6be7ff") {
@@ -230,11 +246,11 @@ export function randomPellet(id, random = Math.random, world = WORLD) {
 }
 
 export const ARENA_BOOSTER_DEFINITIONS = Object.freeze({
-  speed: { label: "ШВИДКІСТЬ", durationMs: 7000, color: "#64d9ff", glyph: "S" },
-  double_mass: { label: "ПОДВІЙНА МАСА", durationMs: 7000, color: "#ffc857", glyph: "2×" },
-  magnet: { label: "МАГНІТ", durationMs: 9000, color: "#78ffbd", glyph: "M" },
-  shield: { label: "ЩИТ", durationMs: 6000, color: "#a98bff", glyph: "◆" },
-  absorb_radius: { label: "РАДІУС", durationMs: 7000, color: "#ff83c8", glyph: "◎" }
+  speed: { label: "ШВИДКІСТЬ", durationMs: 6000, color: "#64d9ff", glyph: "S" },
+  double_mass: { label: "ПОДВІЙНА МАСА", durationMs: 5000, color: "#ffc857", glyph: "2×" },
+  magnet: { label: "МАГНІТ", durationMs: 8000, color: "#78ffbd", glyph: "M" },
+  shield: { label: "ЩИТ", durationMs: 5000, color: "#a98bff", glyph: "◆" },
+  absorb_radius: { label: "РАДІУС", durationMs: 5000, color: "#ff83c8", glyph: "◎" }
 });
 
 export function createArenaBooster(id, type, random = Math.random, world = WORLD) {
@@ -1289,10 +1305,7 @@ export class GameRoom {
     const botPelletsChanged = await this.updateBots(now, arenaEvent);
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
-      let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      if (pellets.length >= PELLET_COUNT) {
-        while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
-      }
+      if (replenishPellets(pellets, this.world) > 0) pelletsChanged = true;
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1303,14 +1316,9 @@ export class GameRoom {
     const statePlayers = this.getPlayers();
     // Include AI pilots and all mass gained during this tick; expand before broadcasting.
     const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
-    if (pellets.length >= PELLET_COUNT) {
-      let nextPelletId = pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
-      const targetPelletCount = getPelletTargetCount(this.world);
-      while (pellets.length < targetPelletCount) {
-        pellets.push(randomPellet(nextPelletId++, Math.random, this.world));
-        pelletsChanged = true;
-      }
-      if (pelletsChanged) await this.ctx.storage.put("pellets", pellets);
+    if (replenishPellets(pellets, this.world) > 0) {
+      pelletsChanged = true;
+      await this.ctx.storage.put("pellets", pellets);
     }
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({
@@ -1484,7 +1492,7 @@ export class GameRoom {
         if (!hit) continue;
         applyArenaBooster(player, booster.type, now);
         booster.collected_at = now;
-        booster.respawn_at = now + 10000;
+        booster.respawn_at = now + 15000;
         this.broadcast({
           type: "booster_pickup",
           player_id: String(player.id),
@@ -1604,23 +1612,28 @@ export class GameRoom {
       }
       return this.bots;
     }
-    // Migrate older rooms from the previous 3-bot setup and keep exactly 24 active pilots.
+    // Keep a small AI population for solo play and scale gently with real players.
     const previousBotCount = bots.length;
-    if (bots.length > BOT_COUNT) bots = bots.slice(0, BOT_COUNT);
-    while (bots.length < BOT_COUNT) {
+    const targetBotCount = getBotTargetCount(realPlayerCount);
+    if (bots.length > targetBotCount) bots = bots.slice(0, targetBotCount);
+    while (bots.length < targetBotCount) {
       const index = bots.length;
-      const columns = 6;
-      const rows = Math.ceil(BOT_COUNT / columns);
-      const marginX = Math.min(180, this.world.width * 0.18);
-      const marginY = Math.min(180, this.world.height * 0.18);
-      const x = marginX + (index % columns) * (this.world.width - marginX * 2) / (columns - 1);
-      const y = marginY + Math.floor(index / columns) * (this.world.height - marginY * 2) / Math.max(1, rows - 1);
+      const columns = Math.min(4, Math.ceil(Math.sqrt(targetBotCount * 1.5)));
+      const rows = Math.ceil(targetBotCount / columns);
+      const marginX = Math.min(120, this.world.width * 0.18);
+      const marginY = Math.min(120, this.world.height * 0.18);
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      const x = columns === 1 ? this.world.width / 2 :
+        marginX + column * (this.world.width - marginX * 2) / (columns - 1);
+      const y = rows === 1 ? this.world.height / 2 :
+        marginY + row * (this.world.height - marginY * 2) / (rows - 1);
       bots.push({
         id: "ai-" + (index + 1),
         name: BOT_NAMES[index],
         x,
         y,
-        mass: 10 + (index % 5),
+        mass: 8 + (index % 3),
         color: COLORS[(index + 1) % COLORS.length],
         is_bot: true,
         ai_style: ["cautious", "balanced", "aggressive"][index % 3],
@@ -1747,6 +1760,9 @@ export class GameRoom {
 
   async updateBots(now = Date.now(), arenaEvent = null) {
     if (now - this.lastBotUpdateAt < 150) return false;
+    const botDeltaSeconds = this.lastBotUpdateAt
+      ? clamp((now - this.lastBotUpdateAt) / 1000, 0, 0.25)
+      : 0.15;
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);
@@ -1823,7 +1839,7 @@ export class GameRoom {
       }
 
       const distance = Math.hypot(dx, dy) || 1;
-      const step = Math.min(distance, 24);
+      const step = Math.min(distance, cellSpeed(bot.mass) * botDeltaSeconds);
       bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);
@@ -1842,15 +1858,12 @@ export class GameRoom {
           const pelletMass = pellet.kind !== "ejected" && arenaEvent?.type === "double_energy"
             ? baseMass * Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
             : baseMass;
-          primaryCell.mass = Math.min(100000, Number(primaryCell.mass) + pelletMass);
+          primaryCell.mass = Math.min(500, Number(primaryCell.mass) + pelletMass);
           syncPlayerTotals(bot);
         }
       }
     }
-    let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-    if (pellets.length >= PELLET_COUNT) {
-      while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
-    }
+    if (replenishPellets(pellets, this.world) > 0) pelletsChanged = true;
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.
@@ -2055,7 +2068,7 @@ export class GameRoom {
     players = this.getPlayers();
     if (players.length >= MAX_PLAYERS) return new Response("Room is full", { status: 409 });
 
-    let initialMass = 10;
+    let initialMass = 20;
     let speedBoostUntil = 0;
     let pelletMagnetUntil = 0;
     let ejectEfficiencyUntil = 0;

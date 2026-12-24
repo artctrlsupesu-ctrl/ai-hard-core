@@ -3187,7 +3187,7 @@ test("Imperator chat accepts owner preferences and filters mutation tools in pro
   assert.match(source, /VOID_PROPOSAL_READY/);
 });
 
-test("GameRoom automatically keeps 24 AI pilots for any number of real players", async () => {
+test("GameRoom scales its AI population with real players", async () => {
   const sockets = [];
   const store = new Map();
   const ctx = {
@@ -3199,11 +3199,11 @@ test("GameRoom automatically keeps 24 AI pilots for any number of real players",
   };
   const room = new workerModule.GameRoom(ctx, {});
   const onePlayerBots = await room.getBots(1);
-  assert.equal(onePlayerBots.length, 24);
+  assert.equal(onePlayerBots.length, 6);
   assert.ok(onePlayerBots.every(bot => bot.is_bot === true));
   const twoPlayerBots = await room.getBots(2);
-  assert.equal(twoPlayerBots.length, 24);
-  assert.equal(store.get("ai_bots").length, 24);
+  assert.equal(twoPlayerBots.length, 8);
+  assert.equal(store.get("ai_bots").length, 8);
 });
 
 test("GameRoom owner override can add AI pilots when multiple real players are present", async () => {
@@ -3217,7 +3217,7 @@ test("GameRoom owner override can add AI pilots when multiple real players are p
   };
   const room = new workerModule.GameRoom(ctx, {});
   const bots = await room.getBots(4);
-  assert.equal(bots.length, 24);
+  assert.equal(bots.length, 12);
 });
 
 test("GameRoom round duration is exactly five minutes", async () => {

@@ -31,18 +31,19 @@ test("cell radius and speed follow mass; dash and purchased speed boosts are sep
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
   assert.ok(cellSpeed(1000) < cellSpeed(100));
-  assert.ok(cellSpeed(10) < 150, "small pilots receive a 20% reduction from the previous server base speed");
-  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 120);
-  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
-  assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
-  assert.equal(cellSpeed(10), 120);
-  assert.ok(Math.abs(cellSpeed(10, true) - 168) < 1e-9);
-  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
+  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 110);
+  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.25);
+  assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.08);
+  assert.equal(cellSpeed(10), 110);
+  assert.ok(cellSpeed(1000) > 40, "large pilots retain useful maneuverability");
+  assert.ok(cellSpeed(10) / cellSpeed(1000) < 2.5, "mass slowdown stays gradual");
+  assert.ok(Math.abs(cellSpeed(10, true) - 137.5) < 1e-9);
+  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.25) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);
   movePlayerCells(normal, { dx: 1, dy: 0, updated_at: 1000 }, 0.1, 1000);
   movePlayerCells(boosted, { dx: 1, dy: 0, speed_boost: true, updated_at: 1000 }, 0.1, 1000);
-  assert.ok(Math.abs((boosted.x - 100) / (normal.x - 100) - 1.1) < 0.000001);
+  assert.ok(Math.abs((boosted.x - 100) / (normal.x - 100) - 1.08) < 0.000001);
 });
 
 test("dash drains server-owned energy, requires directional fresh input, and regenerates on release", () => {
@@ -108,7 +109,7 @@ test("manual and virus splits keep every fragment inside world bounds", async ()
   assert.ok(virusEdge.cells.every(cell => cell.x >= 0 && cell.x <= world.width));
   assert.ok(virusEdge.cells.every(cell => cell.y >= 0 && cell.y <= world.height));
   assert.equal(edge.mass, 100);
-  assert.equal(virusEdge.mass, 200);
+  assert.ok(Math.abs(virusEdge.mass - 200) < 1e-9);
 });
 
 test("movement normalizes diagonal input and stale input stops the cell", () => {
@@ -199,8 +200,8 @@ test("virus collision splits a large cell into fragments without losing mass", a
   const count = splitCellByVirus(p, "virus-target:0", { id: 1, x: 500, y: 500, r: 34 }, 5000);
   assert.equal(count, GAMEPLAY_CONFIG.virusFragments);
   assert.equal(p.cells.length, GAMEPLAY_CONFIG.virusFragments);
-  assert.equal(p.mass, 200);
-  assert.ok(p.cells.every(cell => cell.mass === 25));
+  assert.ok(Math.abs(p.mass - 200) < 1e-9);
+  assert.ok(p.cells.every(cell => Math.abs(cell.mass - 200 / GAMEPLAY_CONFIG.virusFragments) < 1e-9));
   assert.ok(p.cells.every(cell => cell.merge_ready_at === 5000 + GAMEPLAY_CONFIG.mergeDelayMs));
 });
 

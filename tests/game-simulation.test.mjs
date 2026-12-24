@@ -30,11 +30,13 @@ test("cell radius visibly scales with mass",()=>{
 test("cell radius and speed follow mass; dash and purchased speed boosts are separate", () => {
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
-  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 180);
+  assert.ok(cellSpeed(1000) < cellSpeed(100));
+  assert.ok(cellSpeed(10) < 180, "small pilots receive a 16.7% base-speed reduction");
+  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 150);
   assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
   assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
-  assert.equal(cellSpeed(10), 180);
-  assert.ok(Math.abs(cellSpeed(10, true) - 252) < 1e-9);
+  assert.equal(cellSpeed(10), 150);
+  assert.ok(Math.abs(cellSpeed(10, true) - 210) < 1e-9);
   assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);

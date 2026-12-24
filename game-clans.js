@@ -6,6 +6,22 @@ export const CLAN_CONFIG = Object.freeze({
   historyLimit: 50
 });
 
+export const CLAN_RESOURCES = Object.freeze([
+  Object.freeze({ id: "core_shard", name: "Осколок ядра", icon: "✦", source: "20 зібраних частинок за матч" }),
+  Object.freeze({ id: "plasma_alloy", name: "Плазмовий сплав", icon: "⬡", source: "Поглинання суперника за матч" }),
+  Object.freeze({ id: "quantum_dust", name: "Квантовий пил", icon: "✧", source: "Пережита подія за матч" })
+]);
+export const CLAN_UPGRADE_COSTS = Object.freeze({
+  1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2 }),
+  2: Object.freeze({ core_shard: 12, plasma_alloy: 8, quantum_dust: 6 }),
+  3: Object.freeze({ core_shard: 24, plasma_alloy: 18, quantum_dust: 12 }),
+  4: Object.freeze({ core_shard: 40, plasma_alloy: 30, quantum_dust: 25 })
+});
+export function getClanLevelPerks(level = 1) {
+  const safeLevel = Math.max(1, Math.min(5, Math.floor(Number(level) || 1)));
+  return { level: safeLevel, xp_percent: safeLevel >= 4 ? 3 : safeLevel >= 2 ? 2 : 0, gold_percent: safeLevel >= 5 ? 3 : safeLevel >= 3 ? 2 : 0 };
+}
+
 const cleanText = (value, max) => typeof value === "string" &&
   value.trim().length > 0 && value.trim().length <= max;
 
@@ -48,7 +64,11 @@ export async function ensureClanSchema(db) {
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY(clan_id, item_id)
     )`)
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))"),
   ]);
+  await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) SELECT clan_id FROM VoidClans").run();
 }
 
 export async function getPlayerClan(db, userId) {

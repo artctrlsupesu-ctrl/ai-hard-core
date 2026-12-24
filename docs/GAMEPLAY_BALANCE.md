@@ -8,7 +8,7 @@
 - Food density scales with arena area up to 8,000 pellets; respawn scales with square-root arena area up to 8 pellets/second to avoid starvation on expanded maps.
 - Hunger is authoritative on the server and drains mass using a nonlinear curve: 0.0035 × mass^0.8 per second, with a 10-mass floor. Hunger is applied proportionally across split cells, so splitting cannot avoid upkeep.
 - AI pilots also pay hunger upkeep and consume the same replenished food pool.
-- Arena target size interpolates continuously through 1,000 → 750×750, 5,000 → 1,000×1,000 and 10,000 → 1,250×1,250 mass milestones. Combined room mass and human population also contribute; the hard cap is 2,500×2,500.
+- Arena target size interpolates continuously through 1,000 → 750×750, 5,000 → 1,000×1,000 and 10,000 → 1,250×1,250 mass milestones. Combined room mass and human population also contribute; the hard cap is 2,250×2,250.
 - Live arena resizing is rate-limited to 12 world units/second with a 250 ms persistence cadence instead of jumping by 250 units at a threshold. Player, bot, food, virus, booster and coin coordinates are scaled together; WebSocket attachments are refreshed.
 - A three-minute worst-case food simulation includes all 280 initial pellets and continuous double-energy collection; the refill ceiling is kept low enough to stay below 10,000 mass.
 

@@ -1615,6 +1615,7 @@ test("invalid stored pellet mass falls back to a finite standard food value", as
     mass: Number.POSITIVE_INFINITY,
     color: "#73dfff"
   }]);
+  room.lastSimulationAt = now;
 
   await room.simulationStep(now);
 

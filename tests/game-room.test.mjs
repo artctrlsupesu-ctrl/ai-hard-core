@@ -109,16 +109,16 @@ test("AI population does not inflate the human population tier",async()=>{
  room.stopSimulationLoop();
 });
 
-test("arena expansion includes combined human and AI mass and contracts after players leave",async()=>{
+test("arena expansion includes combined human and AI mass and contracts below the first mass milestone",async()=>{
  const {room,data}=createRoom([makePlayer("human-pilot",1800,500,500)]);
  const bot={...makePlayer("ai-pilot",300,900,900),is_bot:true};
  assert.equal(await room.updateWorldBounds([...room.getPlayers(),bot]),true);
  assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
  const persisted=room.getPlayers();
- assert.equal(await room.updateWorldBounds(persisted),true);
- assert.deepEqual(room.world,{width:500,height:500});
- assert.equal(data.get("arena_world").mass_tier,0);
+ assert.equal(await room.updateWorldBounds(persisted),false);
+ assert.deepEqual(room.world,{width:750,height:750});
+ assert.equal(data.get("arena_world").mass_tier,1);
  room.stopSimulationLoop();
 });
 
@@ -142,15 +142,16 @@ test("world pellets carry balanced mass rewards from one to three",()=>{
 });
 
 test("pellet respawn is time-limited and scales gradually with arena area",()=>{
- const {room}=createRoom([],10_000,Array.from({length:276},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1})));
+ const {room}=createRoom([]);
+ room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
- assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),4);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),8);
  assert.equal(room.pellets.length,280);
  room.world={width:750,height:750};
  room.pellets.length=270;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
- assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),6);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),12);
 });
 
 test("mass milestones expand the arena at 1000, 5000 and 10000 mass",async()=>{

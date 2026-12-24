@@ -26,6 +26,14 @@ const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 2600, height: 1800 };
 
 const PELLET_COUNT = 200;
+const MAX_PELLET_COUNT = 900;
+
+export function getPelletTargetCount(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const baseArea = WORLD.width * WORLD.height;
+  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
+}
 const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_COUNT = 24;
 const BOT_NAMES = Array.from({ length: BOT_COUNT }, (_, index) => `ASTERION-${String(index + 1).padStart(2, "0")}`);
@@ -1238,7 +1246,7 @@ export class GameRoom {
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
+      while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1416,7 +1424,7 @@ export class GameRoom {
       this.pelletsPromise = (async () => {
         this.pellets = await this.ctx.storage.get("pellets");
         if (!Array.isArray(this.pellets) || !this.pellets.length) {
-          this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1, Math.random, this.world));
+          this.pellets = Array.from({ length: getPelletTargetCount(this.world) }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
         } else {
           let migrated = false;
@@ -1427,6 +1435,13 @@ export class GameRoom {
               pellet.r = 2.5 + Math.sqrt(pellet.mass) * 1.1;
               migrated = true;
             }
+          }
+          if (migrated) await this.ctx.storage.put("pellets", this.pellets);
+          const targetCount = getPelletTargetCount(this.world);
+          let nextId = this.pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
+          while (this.pellets.length < targetCount) {
+            this.pellets.push(randomPellet(nextId++, Math.random, this.world));
+            migrated = true;
           }
           if (migrated) await this.ctx.storage.put("pellets", this.pellets);
         }
@@ -1706,7 +1721,7 @@ export class GameRoom {
       }
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-    while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
+    while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.
@@ -2144,7 +2159,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {
@@ -2171,6 +2186,21 @@ export class GameRoom {
       this.adminBotsOverride = enabled;
       await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
       await this.syncBots(this.getAlivePlayers().length);
+      return;
+    }
+    if (data.type === "owner_add_mass") {
+      if (player.is_owner !== true) return;
+      const lastTestAt = Number(player.last_owner_mass_test_at) || 0;
+      if (now - lastTestAt < 250) return;
+      const cells = ensurePlayerCells(player);
+      const primary = cells.reduce((largest, cell) => !largest || cell.mass > largest.mass ? cell : largest, null);
+      if (!primary) return;
+      primary.mass = Math.min(100000, Number(primary.mass) + 100);
+      player.last_owner_mass_test_at = now;
+      syncPlayerTotals(player);
+      socket.serializeAttachment(player);
+      this.broadcast({ type: "state", server_time: now, players: this.getPlayers(), test_mass_added: 100 });
+      this.startSimulationLoop();
       return;
     }
     if (data.type === "respawn") {

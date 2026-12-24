@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,27 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("pellet target density scales with arena area without growing linearly", () => {
+  assert.equal(getPelletTargetCount({ width: 2600, height: 1800 }), 200);
+  assert.ok(getPelletTargetCount({ width: 6600, height: 4800 }) > 500);
+  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 900);
+});
+
+test("only the owner can add the temporary 100-mass test increment", async () => {
+  const owner = makePlayer("owner-pilot", 10, 500, 500);
+  owner.is_owner = true;
+  const ownerSocket = createSocket(owner);
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return [ownerSocket]; } }, {});
+  await room.processWebSocketMessage(ownerSocket, JSON.stringify({ type: "owner_add_mass" }));
+  assert.equal(ownerSocket.attachment.mass, 110);
+  const regular = makePlayer("regular-pilot", 10, 500, 500);
+  const regularSocket = createSocket(regular);
+  const regularRoom = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return [regularSocket]; } }, {});
+  await regularRoom.processWebSocketMessage(regularSocket, JSON.stringify({ type: "owner_add_mass" }));
+  assert.equal(regularSocket.attachment.mass, 10);
+  room.stopSimulationLoop(); regularRoom.stopSimulationLoop();
+});
 
 test("arena world expands by 800x600 at every 500 total player mass and persists its size",async()=>{
  const {room,data}=createRoom([makePlayer("mass-tier-one",500,500,500)]);

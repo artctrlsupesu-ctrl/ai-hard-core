@@ -37,8 +37,8 @@ export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const baseArea = WORLD.width * WORLD.height;
-  // Scale food with arena size, with a hard cap for mobile performance.
-  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
+  // Preserve food density as the arena expands; cap entity count for mobile performance.
+  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * (width * height) / baseArea)));
 }
 
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {

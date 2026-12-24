@@ -3,7 +3,7 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   maxCellsPerPlayer: 16,
   splitImpulse: 420,
   mergeDelayMs: 15_000,
-  baseSpeed: 150,
+  baseSpeed: 120,
   boostMultiplier: 1.4,
   speedBoostMultiplier: 1.1,
   boostEnergyMax: 100,

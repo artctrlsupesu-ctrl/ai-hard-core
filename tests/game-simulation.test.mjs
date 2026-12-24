@@ -31,12 +31,12 @@ test("cell radius and speed follow mass; dash and purchased speed boosts are sep
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
   assert.ok(cellSpeed(1000) < cellSpeed(100));
-  assert.ok(cellSpeed(10) < 180, "small pilots receive a 16.7% base-speed reduction");
-  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 150);
+  assert.ok(cellSpeed(10) < 150, "small pilots receive a 20% reduction from the previous server base speed");
+  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 120);
   assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
   assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
-  assert.equal(cellSpeed(10), 150);
-  assert.ok(Math.abs(cellSpeed(10, true) - 210) < 1e-9);
+  assert.equal(cellSpeed(10), 120);
+  assert.ok(Math.abs(cellSpeed(10, true) - 168) < 1e-9);
   assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);

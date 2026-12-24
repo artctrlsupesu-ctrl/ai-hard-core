@@ -649,6 +649,9 @@ test("menu pages navigate with horizontal swipes while vertical scrolling and in
   assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
 });
+test("client prediction uses the same reduced base speed as the authoritative server",()=>{
+  assert.ok(html.includes("function clientCellSpeed(mass,boost=false){return 120/60"));
+});
 test("owner receives an in-game WebSocket payload-rate meter while regular players do not",()=>{
   assert.ok(html.includes('id="networkHud" hidden'));
   assert.ok(html.includes("networkRxWindowBytes"));

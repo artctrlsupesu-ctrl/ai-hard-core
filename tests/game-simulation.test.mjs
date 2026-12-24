@@ -31,18 +31,19 @@ test("cell radius and speed follow mass; dash and purchased speed boosts are sep
   assert.ok(cellRadius(100) > cellRadius(25));
   assert.ok(cellSpeed(100) < cellSpeed(25));
   assert.ok(cellSpeed(1000) < cellSpeed(100));
-  assert.ok(cellSpeed(10) < 150, "small pilots receive a 20% reduction from the previous server base speed");
-  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 120);
-  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.4);
-  assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.1);
-  assert.equal(cellSpeed(10), 120);
-  assert.ok(Math.abs(cellSpeed(10, true) - 168) < 1e-9);
-  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.4) < 0.000001);
+  assert.equal(GAMEPLAY_CONFIG.baseSpeed, 110);
+  assert.equal(GAMEPLAY_CONFIG.boostMultiplier, 1.25);
+  assert.equal(GAMEPLAY_CONFIG.speedBoostMultiplier, 1.08);
+  assert.equal(cellSpeed(10), 110);
+  assert.ok(cellSpeed(1000) > 40, "large pilots retain useful maneuverability");
+  assert.ok(cellSpeed(10) / cellSpeed(1000) < 2.5, "mass slowdown stays gradual");
+  assert.ok(Math.abs(cellSpeed(10, true) - 137.5) < 1e-9);
+  assert.ok(Math.abs(cellSpeed(25, true) / cellSpeed(25, false) - 1.25) < 0.000001);
   const normal = player("normal", 25, 100, 100);
   const boosted = player("boosted", 25, 100, 100);
   movePlayerCells(normal, { dx: 1, dy: 0, updated_at: 1000 }, 0.1, 1000);
   movePlayerCells(boosted, { dx: 1, dy: 0, speed_boost: true, updated_at: 1000 }, 0.1, 1000);
-  assert.ok(Math.abs((boosted.x - 100) / (normal.x - 100) - 1.1) < 0.000001);
+  assert.ok(Math.abs((boosted.x - 100) / (normal.x - 100) - 1.08) < 0.000001);
 });
 
 test("dash drains server-owned energy, requires directional fresh input, and regenerates on release", () => {

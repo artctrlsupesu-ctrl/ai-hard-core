@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getBotTargetCount, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -47,10 +47,17 @@ test("pellet synchronization sends a full snapshot once and compact deltas after
   room.stopSimulationLoop();
 });
 
+test("depleted food fields refill back to their target instead of remaining permanently empty",()=>{
+ const pellets=Array.from({length:12},(_,index)=>({id:index+1,x:10+index,y:10,r:3,mass:1}));
+ const added=replenishPellets(pellets,{width:500,height:500},()=>0.5);
+ assert.equal(added,268);
+ assert.equal(pellets.length,280);
+ assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,280);
+});
 test("pellet target density scales with the compact arena without growing linearly", () => {
-  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 200);
-  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 300);
-  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 900);
+  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 280);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 420);
+  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 1200);
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {
@@ -71,7 +78,7 @@ test("only the owner can add the temporary 100-mass test increment", async () =>
 test("AI bots distribute across the compact starting arena instead of clustering at its center",async()=>{
  const {room}=createRoom([]);
  const bots=await room.getBots(0);
- assert.equal(bots.length,24);
+ assert.equal(bots.length,6);
  const xs=bots.map(bot=>bot.x),ys=bots.map(bot=>bot.y);
  assert.ok(Math.min(...xs)>=90&&Math.max(...xs)<=410);
  assert.ok(Math.min(...ys)>=90&&Math.max(...ys)<=410);
@@ -773,7 +780,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(death.summary.players_eaten, 1);
   assert.equal(death.summary.xp_estimate, 30, "includes live pellet XP and the estimated round bonus");
   const eliminationState = sockets[0].messages.filter(message => message.type === "state").at(-1);
-  assert.equal(eliminationState.bot_count, 24, "24 bots remain active after a pilot is eliminated");
+  assert.equal(eliminationState.bot_count, 6, "solo rooms keep a manageable AI population after elimination");
   await room.simulationStep(now + 5000);
   assert.equal(sockets[1].attachment.eliminated, true, "elimination must not auto-respawn");
   await room.processWebSocketMessage(sockets[1], JSON.stringify({ type: "split", dx: 1, dy: 0 }));
@@ -786,7 +793,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
   assert.equal(sockets[1].attachment.life_peak_mass, 10);
   assert.equal(sockets[1].messages.some(message => message.type === "respawn"), true);
   const respawnState = sockets[1].messages.filter(message => message.type === "state").at(-1);
-  assert.equal(respawnState.bot_count, 24, "bots remain active when a second pilot respawns");
+  assert.equal(respawnState.bot_count, 8, "AI population grows modestly when a second pilot joins");
   room.stopSimulationLoop();
 });
 
@@ -974,7 +981,7 @@ test("an empty room starts a fresh round after the sixty-second recovery window"
   room.stopSimulationLoop();
 });
 
-test("24 AI bots remain active regardless of the number of living human pilots", async () => {
+test("AI population scales with real players instead of overwhelming a solo pilot", async () => {
   const alive = makePlayer("living-pilot", 30, 500, 500);
   const dead = makePlayer("eliminated-pilot", 0, 700, 700);
   dead.eliminated = true;
@@ -982,9 +989,12 @@ test("24 AI bots remain active regardless of the number of living human pilots",
   const { room, sockets } = createRoom([alive, dead]);
   sockets[1].serializeAttachment(dead);
   const bots = await room.getBots();
-  assert.equal(bots.length, 24);
-  assert.equal((await room.getBots(2)).length, 24);
-  assert.equal(new Set(bots.map(bot => bot.id)).size, 24);
+  assert.equal(bots.length, 6);
+  assert.equal((await room.getBots(2)).length, 8);
+  assert.equal(getBotTargetCount(1), 6);
+  assert.equal(getBotTargetCount(4), 12);
+  assert.equal(getBotTargetCount(20), 16);
+  assert.equal(new Set(bots.map(bot => bot.id)).size, 6);
   room.stopSimulationLoop();
 });
 
@@ -1618,7 +1628,7 @@ test("bots evade nearby stronger players before pursuing pellets", async () => {
   await room.updateBots(now + 200);
 
   const bots = data.get("ai_bots");
-  assert.equal(bots.length, 24);
+  assert.equal(bots.length, 6);
   assert.ok(bots[0].x < 400, "bot should move away from the stronger player");
   room.stopSimulationLoop();
 });

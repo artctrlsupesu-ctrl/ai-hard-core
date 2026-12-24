@@ -2,18 +2,18 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   minSplitMass: 30,
   maxCellsPerPlayer: 16,
   splitImpulse: 420,
-  mergeDelayMs: 15_000,
-  baseSpeed: 120,
-  boostMultiplier: 1.4,
-  speedBoostMultiplier: 1.1,
+  mergeDelayMs: 12_000,
+  baseSpeed: 110,
+  boostMultiplier: 1.25,
+  speedBoostMultiplier: 1.08,
   boostEnergyMax: 100,
   boostEnergyDrainPerSecond: 50,
   boostEnergyRegenPerSecond: 20,
   staleInputMs: 250,
-  eatMassRatio: 1.15,
-  eatDistanceFactor: 0.25,
-  virusTriggerMass: 125,
-  virusFragments: 8,
+  eatMassRatio: 1.12,
+  eatDistanceFactor: 0.18,
+  virusTriggerMass: 180,
+  virusFragments: 6,
   virusRadius: 34,
   virusFeedCount: 7,
   maxViruses: 20,
@@ -26,8 +26,9 @@ export function cellRadius(mass) {
 
 export function cellSpeed(mass, boost = false, config = GAMEPLAY_CONFIG) {
   const multiplier = boost ? config.boostMultiplier : 1;
-  return config.baseSpeed * multiplier /
-    Math.sqrt(Math.max(1, (Number(mass) || 1) / 10));
+  const safeMass = Math.max(1, Number(mass) || 1);
+  // A soft power curve keeps small pilots responsive without making large pilots crawl.
+  return config.baseSpeed * multiplier * Math.pow(10 / safeMass, 0.18);
 }
 
 export function ensurePlayerCells(player) {

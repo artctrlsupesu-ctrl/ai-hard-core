@@ -717,6 +717,7 @@ test("Menus stay over the live arena during a match and have themed backgrounds 
   assert.match(html, /\.screen#shop::before/);
   assert.match(html, /\.screen#clans::before/);
   assert.match(html, /\.screen#settings::before/);
+  assert.match(html, /\.screen::before,\.screen::after\{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1\}/);
   assert.match(html, /@keyframes gearTurn/);
 });
 

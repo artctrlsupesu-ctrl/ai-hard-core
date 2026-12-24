@@ -264,6 +264,29 @@ export function applyArenaBooster(player, type, now = Date.now()) {
   return true;
 }
 
+const CLIENT_PLAYER_FIELDS = [
+  "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
+  "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
+  "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until",
+  "equipped_trail"
+];
+
+function toClientPlayerSnapshot(player) {
+  if (!player || typeof player !== "object") return null;
+  const snapshot = {};
+  for (const field of CLIENT_PLAYER_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(player, field)) snapshot[field] = player[field];
+  }
+  snapshot.cells = Array.isArray(player.cells) ? player.cells.map(cell => ({
+    id: cell.id,
+    x: cell.x,
+    y: cell.y,
+    mass: cell.mass,
+    color: cell.color
+  })) : [];
+  return snapshot;
+}
+
 export class GameRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -2217,9 +2240,9 @@ export class GameRoom {
     const arenaCoins = await this.getArenaCoins([], Date.now());
     server.send(JSON.stringify({
       type: "welcome",
-      self: player,
+      self: toClientPlayerSnapshot(player),
       world: this.world,
-      players: [...players, player, ...bots],
+      players: [...players, player, ...bots].map(toClientPlayerSnapshot),
       pellets,
       viruses,
       arena_boosters: arenaBoosters,
@@ -2258,7 +2281,13 @@ export class GameRoom {
   }
 
   broadcast(payload, except = null) {
-    const data = JSON.stringify(payload);
+    let outgoing = payload;
+    if (payload?.type === "state" && Array.isArray(payload.players)) {
+      outgoing = { ...payload, players: payload.players.map(toClientPlayerSnapshot) };
+    } else if (payload?.type === "player_joined" && payload.player) {
+      outgoing = { ...payload, player: toClientPlayerSnapshot(payload.player) };
+    }
+    const data = JSON.stringify(outgoing);
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === except) continue;
       try {
@@ -2362,7 +2391,7 @@ export class GameRoom {
       player.input_updated_at = now;
       socket.serializeAttachment(player);
       await this.syncBots(this.getAlivePlayers().length);
-      try { socket.send(JSON.stringify({ type: "respawn", self: player })); } catch {}
+      try { socket.send(JSON.stringify({ type: "respawn", self: toClientPlayerSnapshot(player) })); } catch {}
       this.startSimulationLoop();
       return;
     }

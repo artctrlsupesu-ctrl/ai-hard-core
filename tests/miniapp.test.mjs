@@ -649,6 +649,13 @@ test("menu pages navigate with horizontal swipes while vertical scrolling and in
   assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
 });
+test("owner receives an in-game WebSocket payload-rate meter while regular players do not",()=>{
+  assert.ok(html.includes('id="networkHud" hidden'));
+  assert.ok(html.includes("networkRxWindowBytes"));
+  assert.ok(html.includes("new TextEncoder().encode(event.data).byteLength"));
+  assert.ok(html.includes("networkHud.hidden=!isGameOwner"));
+  assert.ok(html.includes("RX PAYLOAD · ' +rate.toFixed(1)+' KB/s"));
+});
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
  assert.match(source,/function resetHudLayout\(\)/);

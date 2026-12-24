@@ -329,6 +329,28 @@ test("booster sync restores purchased double-mass, shield and absorption effects
   room.stopSimulationLoop();
 });
 
+test("state broadcasts send compact client snapshots without server-only player fields",()=>{
+  const player=makePlayer("compact-pilot",40,120,140);
+  player.is_owner=true;player.input_dx=0.8;player.input_dy=-0.4;player.last_input_at=1234;
+  player.boost_energy=75;player.boost_active=true;player.speed_boost_until=9000;player.equipped_trail="trail_comet";
+  player.cells[0].merge_ready_at=5000;player.cells[0].vx=22;player.cells[0].vy=-11;
+  const {room,sockets}=createRoom([player]);
+  room.broadcast({type:"state",players:[player]});
+  const snapshot=sockets[0].messages.at(-1).players[0];
+  assert.equal(snapshot.id,player.id);
+  assert.equal(snapshot.is_owner,true);
+  assert.equal(snapshot.boost_energy,75);
+  assert.equal(snapshot.equipped_trail,"trail_comet");
+  assert.equal(snapshot.input_dx,undefined);
+  assert.equal(snapshot.last_input_at,undefined);
+  assert.equal(snapshot.cells[0].merge_ready_at,undefined);
+  assert.equal(snapshot.cells[0].vx,undefined);
+  const fullBytes=new TextEncoder().encode(JSON.stringify(player)).byteLength;
+  const compactBytes=new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
+  assert.ok(compactBytes<fullBytes*0.75,"client snapshot should materially reduce per-player payload size");
+  room.stopSimulationLoop();
+});
+
 test("removed and leaving sockets are excluded from players, simulation, and broadcasts", async () => {
   const now = 20_000;
   const removed = makePlayer("removed-session", 80, 500, 500, { dx: 1, updated_at: now });

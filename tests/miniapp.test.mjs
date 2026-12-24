@@ -169,8 +169,8 @@ test("VOID is a static HTML mini app and does not require a Vite build", () => {
 
 
 test("VOID exposes separate split and eject actions and renders authoritative cells", () => {
-  assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>Ⅱ<\/span><small>РОЗДІЛ<\/small>/);
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>↗<\/span><small>ВИКИД<\/small>/);
+  assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>⫶<\/span><small>РОЗДІЛ<\/small>/);
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>📤<\/span><small>ВИКИД<\/small>/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /type:'split'/);
   assert.match(source, /type:'eject'/);

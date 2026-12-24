@@ -17,7 +17,10 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   virusRadius: 34,
   virusFeedCount: 7,
   maxViruses: 20,
-  ejectedMassSpeed: 280
+  ejectedMassSpeed: 280,
+  hungerBaseCoefficient: 0.0035,
+  hungerMassExponent: 0.8,
+  minimumMass: 10
 });
 
 export function cellRadius(mass) {
@@ -59,6 +62,31 @@ export function syncPlayerTotals(player) {
     player.radius = cellRadius(primary.mass);
   }
   return player;
+}
+
+export function calculateMassHungerPerSecond(mass, config = GAMEPLAY_CONFIG) {
+  const safeMass = Math.max(config.minimumMass, Number(mass) || config.minimumMass);
+  return config.hungerBaseCoefficient * Math.pow(safeMass, config.hungerMassExponent);
+}
+
+export function applyMassHunger(player, deltaSeconds, config = GAMEPLAY_CONFIG) {
+  if (!player || typeof player !== "object") return 0;
+  const cells = ensurePlayerCells(player);
+  const totalMass = cells.reduce((sum, cell) => sum + Math.max(0, Number(cell.mass) || 0), 0);
+  const minimumMass = config.minimumMass;
+  if (totalMass <= minimumMass) {
+    syncPlayerTotals(player);
+    return 0;
+  }
+  const dt = Math.max(0, Math.min(1, Number(deltaSeconds) || 0));
+  const loss = Math.min(totalMass - minimumMass, calculateMassHungerPerSecond(totalMass, config) * dt);
+  if (loss <= 0) return 0;
+  for (const cell of cells) {
+    const cellMass = Math.max(0, Number(cell.mass) || 0);
+    cell.mass = Math.max(0, cellMass - loss * (cellMass / totalMass));
+  }
+  syncPlayerTotals(player);
+  return loss;
 }
 
 export function splitPlayerCells(player, dx, dy, now = Date.now(), config = GAMEPLAY_CONFIG, world = { width: 2600, height: 1800 }) {

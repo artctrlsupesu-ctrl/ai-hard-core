@@ -187,7 +187,7 @@ async function processOneTask(env, db, task) {
   if (source.sha !== task.blob_sha) throw new Error("Inbox file changed while the task was being read.");
   const markdown = decodeContent(source.content);
   if (!markdown.trim() || markdown.length > 3800) {
-    throw new Error("Task is empty or exceeds the 3900-character bridge limit.");
+    throw new Error("Task is empty or exceeds the 3800-character bridge limit.");
   }
 
   const response = await fetch(WORKER_URL + "/chat", {

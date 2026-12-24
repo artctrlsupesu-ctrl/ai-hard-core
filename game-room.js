@@ -29,9 +29,9 @@ const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 280;
-const MAX_PELLET_COUNT = 1200;
+const MAX_PELLET_COUNT = 8000;
 const PELLET_RESPAWN_PER_SECOND = 8;
-const MAX_PELLET_RESPAWN_PER_SECOND = 20;
+const MAX_PELLET_RESPAWN_PER_SECOND = 7;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -39,6 +39,33 @@ export function getPelletTargetCount(world = WORLD) {
   const baseArea = WORLD.width * WORLD.height;
   // Preserve food density as the arena expands; cap entity count for mobile performance.
   return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * (width * height) / baseArea)));
+}
+
+export function getPelletRespawnRate(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const areaScale = Math.sqrt((width * height) / (WORLD.width * WORLD.height));
+  return Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
+}
+
+export function getArenaTargetSize(players = []) {
+  const active = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
+  const humans = active.filter(player => player.is_bot !== true);
+  const totalMass = active.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
+  const largestMass = active.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0);
+  const pressure = Math.max(largestMass, totalMass * 0.5);
+  let massTarget = pressure <= 100
+    ? 500
+    : pressure <= 1000
+      ? 500 + ((pressure - 100) / 900) * 250
+      : pressure <= 5000
+        ? 750 + (pressure - 1000) * 0.0625
+        : pressure <= 10000
+          ? 1000 + (pressure - 5000) * 0.05
+          : 1250;
+  const populationTier = Math.floor(Math.max(0, humans.length - 2) / 4);
+  const populationTarget = 500 + populationTier * 250;
+  return Math.min(2500, Math.max(500, massTarget, populationTarget));
 }
 
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
@@ -313,6 +340,7 @@ export class GameRoom {
     this.env = env;
     this.world = { ...WORLD };
     this.worldMassTier = null;
+    this.lastWorldResizeAt = 0;
     this.pellets = null;
     this.pelletsPromise = null;
     this.viruses = null;
@@ -1371,17 +1399,14 @@ export class GameRoom {
     return this.viruses;
   }
 
-  async updateWorldBounds(players = []) {
+  async updateWorldBounds(players = [], now = Date.now()) {
     const storedWorld = await this.ctx.storage.get("arena_world");
     let oldWidth = Math.max(WORLD.width, Number(this.world.width) || WORLD.width);
     let oldHeight = Math.max(WORLD.height, Number(this.world.height) || WORLD.height);
-
     if (storedWorld && Number.isFinite(Number(storedWorld.width)) && Number.isFinite(Number(storedWorld.height))) {
       oldWidth = Math.max(WORLD.width, Number(storedWorld.width));
       oldHeight = Math.max(WORLD.height, Number(storedWorld.height));
     } else {
-      // Older rooms did not persist arena dimensions. Detect their 2600x1800 coordinate space
-      // from already-saved entities before shrinking it, so existing players keep their positions.
       const storedPellets = Array.isArray(this.pellets) ? this.pellets : await this.ctx.storage.get("pellets");
       const storedViruses = Array.isArray(this.viruses) ? this.viruses : await this.ctx.storage.get("viruses");
       const storedBoosters = Array.isArray(this.arenaBoosters) ? this.arenaBoosters : await this.ctx.storage.get("arena_boosters");
@@ -1404,37 +1429,50 @@ export class GameRoom {
     }
 
     const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
-    const humanPlayers = activePlayers.filter(player => player.is_bot !== true);
-    const totalMass = activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
-    // Milestones use both the largest active pilot and combined room mass.
-    // 1,000 -> 750x750; 5,000 -> 1,000x1,000; 10,000 -> 1,250x1,250.
-    const largestMass = activePlayers.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0);
-    const massMilestoneTier = mass => mass >= 10000 ? 3 : mass >= 5000 ? 2 : mass >= 1000 ? 1 : 0;
-    const massTier = Math.max(massMilestoneTier(totalMass), massMilestoneTier(largestMass));
-    const populationTier = Math.floor(Math.max(0, humanPlayers.length - 2) / 4);
-    const nextTier = Math.min(8, Math.max(massTier, populationTier));
-    const targetSize = WORLD.width + nextTier * 250;
-    const dimensionsChanged = Math.abs(oldWidth - targetSize) > 0.5 || Math.abs(oldHeight - targetSize) > 0.5;
-    if (!dimensionsChanged && nextTier === this.worldMassTier) return false;
+    if (storedWorld && Number.isFinite(Number(storedWorld.width)) && Number.isFinite(Number(storedWorld.height))) {
+      this.world = { width: oldWidth, height: oldHeight };
+      this.worldMassTier = Number.isFinite(Number(storedWorld.mass_tier)) ? Number(storedWorld.mass_tier) : null;
+    }
+    const targetSize = getArenaTargetSize(activePlayers);
+    const oldSize = Math.max(oldWidth, oldHeight);
+    // Ignore tiny changes to prevent coordinate drift while a small pilot grows.
+    if (oldSize <= WORLD.width + 0.5 && targetSize <= WORLD.width + 5) {
+      this.lastWorldResizeAt = now;
+      return false;
+    }
+    if (Math.abs(oldWidth - targetSize) <= 0.5 && Math.abs(oldHeight - targetSize) <= 0.5) {
+      this.lastWorldResizeAt = now;
+      return false;
+    }
 
-    const scaleX = targetSize / Math.max(1, oldWidth);
-    const scaleY = targetSize / Math.max(1, oldHeight);
+    // Persist at most every 250 ms and move the boundary at 12 world units/second.
+    // This replaces abrupt 250-unit milestone jumps with smooth, bounded resizing.
+    const elapsed = this.lastWorldResizeAt
+      ? clamp((now - this.lastWorldResizeAt) / 1000, 0, 0.25)
+      : 0.25;
+    if (this.lastWorldResizeAt && elapsed < 0.25) return false;
+    this.lastWorldResizeAt = now;
+    const maxStep = Math.max(0.5, 12 * elapsed);
+    const nextSize = oldSize < targetSize
+      ? Math.min(targetSize, oldSize + maxStep)
+      : Math.max(targetSize, oldSize - maxStep);
+    if (Math.abs(oldSize - nextSize) < 0.5) return false;
+
+    const scaleX = nextSize / Math.max(1, oldWidth);
+    const scaleY = nextSize / Math.max(1, oldHeight);
     const scalePoint = item => {
       if (!item || typeof item !== "object") return;
-      if (Number.isFinite(Number(item.x))) item.x = Math.max(0, Math.min(targetSize, Number(item.x) * scaleX));
-      if (Number.isFinite(Number(item.y))) item.y = Math.max(0, Math.min(targetSize, Number(item.y) * scaleY));
+      if (Number.isFinite(Number(item.x))) item.x = Math.max(0, Math.min(nextSize, Number(item.x) * scaleX));
+      if (Number.isFinite(Number(item.y))) item.y = Math.max(0, Math.min(nextSize, Number(item.y) * scaleY));
       if (Number.isFinite(Number(item.vx))) item.vx = Number(item.vx) * scaleX;
       if (Number.isFinite(Number(item.vy))) item.vy = Number(item.vy) * scaleY;
     };
-
     const scaledPlayers = new Set(players);
     for (const player of players) {
       if (Array.isArray(player?.cells) && player.cells.length) {
         for (const cell of player.cells) scalePoint(cell);
         syncPlayerTotals(player);
-      } else {
-        scalePoint(player);
-      }
+      } else scalePoint(player);
     }
     for (const bot of Array.isArray(this.bots) ? this.bots : []) {
       if (!scaledPlayers.has(bot)) scalePoint(bot);
@@ -1447,16 +1485,24 @@ export class GameRoom {
         if (updated) socket.serializeAttachment(updated);
       } catch {}
     }
-
     for (const item of Array.isArray(this.pellets) ? this.pellets : []) scalePoint(item);
     for (const item of Array.isArray(this.viruses) ? this.viruses : []) scalePoint(item);
     for (const item of Array.isArray(this.arenaBoosters) ? this.arenaBoosters : []) scalePoint(item);
     for (const item of Array.isArray(this.arenaCoins?.items) ? this.arenaCoins.items : []) scalePoint(item);
-    this.world = { width: targetSize, height: targetSize };
-    this.worldMassTier = nextTier;
 
+    const massPressure = Math.max(
+      activePlayers.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0),
+      activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0) * 0.5
+    );
+    const massTier = massPressure >= 10000 ? 3 : massPressure >= 5000 ? 2 : massPressure >= 1000 ? 1 : 0;
+    const populationTier = Math.floor(Math.max(0, activePlayers.filter(player => player.is_bot !== true).length - 2) / 4);
+    this.world = { width: nextSize, height: nextSize };
+    this.worldMassTier = massTier;
     const writes = [
-      this.ctx.storage.put("arena_world", { width: targetSize, height: targetSize, mass_tier: nextTier, version: 2 })
+      this.ctx.storage.put("arena_world", {
+        width: nextSize, height: nextSize, mass_tier: massTier,
+        population_tier: populationTier, target_size: targetSize, version: 3
+      })
     ];
     if (Array.isArray(this.pellets)) writes.push(this.ctx.storage.put("pellets", this.pellets));
     if (Array.isArray(this.viruses)) writes.push(this.ctx.storage.put("viruses", this.viruses));
@@ -1583,7 +1629,7 @@ export class GameRoom {
       this.pelletRefillCredit = 0;
       return 0;
     }
-    const rate = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
+    const rate = getPelletRespawnRate(this.world);
     this.pelletRefillCredit = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, this.pelletRefillCredit + elapsed * rate);
     const available = Math.floor(this.pelletRefillCredit);
     if (available <= 0) return 0;

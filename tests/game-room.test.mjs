@@ -1071,10 +1071,10 @@ test("AI bots absorb the full mass value of ejected pellets", async () => {
   const { room, data } = createRoom([makePlayer("human-pilot", 10, 1500, 1500)], now, [pellet]);
   room.bots = [bot];
   data.set("ai_bots", [bot]);
-  room.lastBotUpdateAt = now;
+  room.lastBotUpdateAt = now - 150;
   await room.updateBots(now);
-  assert.equal(room.bots[0].mass, 15);
-  assert.equal(room.bots[0].cells[0].mass, 15, "bot cell mass must stay synchronized with its total");
+  assert.ok(Math.abs(room.bots[0].mass - 15) < 0.02, "bot absorbs the full pellet reward, less its small hunger upkeep");
+  assert.ok(Math.abs(room.bots[0].cells[0].mass - room.bots[0].mass) < 1e-9, "bot cell mass must stay synchronized with its total");
   assert.equal(room.bots[0].cells[0].x, room.bots[0].x);
   assert.equal(data.get("pellets").some(item => item.kind === "ejected"), false);
   room.stopSimulationLoop();

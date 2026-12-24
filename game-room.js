@@ -1246,7 +1246,9 @@ export class GameRoom {
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+      if (pellets.length >= PELLET_COUNT) {
+        while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+      }
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1723,7 +1725,9 @@ export class GameRoom {
       }
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-    while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+    if (pellets.length >= PELLET_COUNT) {
+      while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+    }
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.

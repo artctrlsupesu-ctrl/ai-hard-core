@@ -335,6 +335,37 @@ test("duplicate daily reward claims do not credit gold", async () => {
 });
 
 
+test("craft recipes are fixed catalog outputs with unique positive ingredients", async () => {
+  const { CRAFT_RECIPES } = await import("../game-economy.js");
+  assert.ok(CRAFT_RECIPES.length >= 3);
+  for (const recipe of CRAFT_RECIPES) {
+    assert.ok(GAME_SHOP_ITEMS.some(item => item.id === recipe.output_item_id));
+    assert.ok(recipe.ingredients.length > 0);
+    assert.equal(new Set(recipe.ingredients.map(item => item.item_id)).size, recipe.ingredients.length);
+    assert.ok(recipe.ingredients.every(item => Number.isSafeInteger(item.quantity) && item.quantity > 0));
+  }
+});
+
+test("crafting uses one guarded inventory update and grants output only when every ingredient exists", async () => {
+  let statements;
+  const db = { prepare(sql) { return { sql, bind(...args) { return { sql, args }; } }; }, async batch(items) { statements = items; return [{ meta: { changes: 2 } }, { meta: { changes: 1 } }, { meta: { changes: 0 } }]; } };
+  const { craftInventoryItem } = await import("../game-economy.js");
+  const result = await craftInventoryItem(db, "pilot-craft", "craft_warp_drive");
+  assert.equal(result.success, true);
+  assert.equal(statements.length, 3);
+  assert.match(statements[0].sql, /SELECT COUNT\(\*\).*quantity >= \(?CASE/s);
+  assert.match(statements[1].sql, /WHERE changes\(\) = \?/);
+  assert.equal(statements[1].args[1], "warp_drive");
+});
+
+test("crafting rejects unknown recipes without touching inventory", async () => {
+  let batches = 0;
+  const db = { prepare() { throw new Error("must not prepare"); }, async batch() { batches++; } };
+  const { craftInventoryItem } = await import("../game-economy.js");
+  const result = await craftInventoryItem(db, "pilot-craft", "unknown");
+  assert.equal(result.success, false);
+  assert.equal(batches, 0);
+});
 test("player levels use an escalating XP curve and report bounded progress", async () => {
   const { getPlayerLevelProgress } = await import("../game-economy.js");
   assert.deepEqual(getPlayerLevelProgress(0), { level: 1, current_level_xp: 0, next_level_xp: 100, progress: 0, total_xp: 0 });

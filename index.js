@@ -2,8 +2,8 @@ import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { processImperatorInbox } from "./imperator-bridge.js";
-import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, GAME_STARS_OFFERS, getStarsOffer, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
-import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
+import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, GAME_STARS_OFFERS, CRAFT_RECIPES, craftInventoryItem, getStarsOffer, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
+import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, upgradeClan, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3798,6 +3798,9 @@ export default {
           case "treasury_claim":
             result = await claimFromClanTreasury(db, userId, body.item_id);
             break;
+          case "upgrade":
+            result = await upgradeClan(db, userId);
+            break;
           case "state":
           case undefined:
             break;
@@ -4231,6 +4234,21 @@ export default {
       }
     }
 
+    if (path === "/game/craft" && method === "POST") {
+      const body = await readBody(request);
+      const auth = await validateTelegramWebApp(body?.initData || "", env);
+      if (!auth.ok) return error(auth.reason, 401);
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("Player database is not configured.", 503);
+      const userId = String(auth.user.id);
+      try {
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidInventory (user_id TEXT NOT NULL, item_id TEXT NOT NULL, item_type TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, equipped INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, item_id))`).run();
+        let result = null;
+        if (body?.recipe_id) { result = await craftInventoryItem(db, userId, String(body.recipe_id)); if (!result.success) return error(result.error, 409); }
+        const inventory = await db.prepare("SELECT item_id, item_type, quantity, equipped FROM VoidInventory WHERE user_id = ? ORDER BY item_id").bind(userId).all();
+        return json({ success: true, result, recipes: CRAFT_RECIPES.map(recipe => ({ ...recipe, output: GAME_SHOP_ITEMS.find(item => item.id === recipe.output_item_id) || null, ingredients: recipe.ingredients.map(ingredient => ({ ...ingredient, item: GAME_SHOP_ITEMS.find(item => item.id === ingredient.item_id) || null })) })), inventory: inventory.results || [] });
+      } catch (e) { console.error("Crafting operation failed:", e); return error("Не вдалося виконати крафт.", 503); }
+    }
     if ((path === "/game/economy" || path === "/game/purchase" || path === "/game/equip" || path === "/game/activate") && method === "POST") {
       const body = await readBody(request);
       const auth = await validateTelegramWebApp(body?.initData || "", env);

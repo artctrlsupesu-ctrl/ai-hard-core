@@ -6,6 +6,22 @@ export const CLAN_CONFIG = Object.freeze({
   historyLimit: 50
 });
 
+export const CLAN_RESOURCES = Object.freeze([
+  Object.freeze({ id: "core_shard", name: "Осколок ядра", icon: "✦", source: "20 зібраних частинок за матч" }),
+  Object.freeze({ id: "plasma_alloy", name: "Плазмовий сплав", icon: "⬡", source: "Поглинання суперника за матч" }),
+  Object.freeze({ id: "quantum_dust", name: "Квантовий пил", icon: "✧", source: "Пережита подія за матч" })
+]);
+export const CLAN_UPGRADE_COSTS = Object.freeze({
+  1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2 }),
+  2: Object.freeze({ core_shard: 12, plasma_alloy: 8, quantum_dust: 6 }),
+  3: Object.freeze({ core_shard: 24, plasma_alloy: 18, quantum_dust: 12 }),
+  4: Object.freeze({ core_shard: 40, plasma_alloy: 30, quantum_dust: 25 })
+});
+export function getClanLevelPerks(level = 1) {
+  const safeLevel = Math.max(1, Math.min(5, Math.floor(Number(level) || 1)));
+  return { level: safeLevel, xp_percent: safeLevel >= 4 ? 3 : safeLevel >= 2 ? 2 : 0, gold_percent: safeLevel >= 5 ? 3 : safeLevel >= 3 ? 2 : 0 };
+}
+
 const cleanText = (value, max) => typeof value === "string" &&
   value.trim().length > 0 && value.trim().length <= max;
 
@@ -47,8 +63,12 @@ export async function ensureClanSchema(db) {
       quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY(clan_id, item_id)
-    )`)
+    )`),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))"),
   ]);
+  await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) SELECT clan_id FROM VoidClans").run();
 }
 
 export async function getPlayerClan(db, userId) {
@@ -72,7 +92,7 @@ export async function getClanState(db, userId) {
     `).all();
     return { clan: null, members: [], messages: [], public_clans: publicClans.results || [] };
   }
-  const [members, messages, sharedInventory] = await Promise.all([
+  const [members, messages, sharedInventory, development, resources] = await Promise.all([
     db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
       WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
@@ -82,10 +102,17 @@ export async function getClanState(db, userId) {
       FROM VoidClanMessages WHERE clan_id = ?
       ORDER BY created_at DESC LIMIT ?`).bind(clan.clan_id, CLAN_CONFIG.historyLimit).all(),
     db.prepare(`SELECT item_id, item_type, quantity FROM VoidClanInventory
-      WHERE clan_id = ? AND quantity > 0 ORDER BY item_id`).bind(clan.clan_id).all()
+      WHERE clan_id = ? AND quantity > 0 ORDER BY item_id`).bind(clan.clan_id).all(),
+    db.prepare("SELECT level FROM VoidClanDevelopment WHERE clan_id = ?").bind(clan.clan_id).first(),
+    db.prepare("SELECT resource_id, quantity FROM VoidClanResources WHERE clan_id = ? ORDER BY resource_id").bind(clan.clan_id).all()
   ]);
+  const level = Math.max(1, Number(development?.level) || 1);
+  const resourceMap = new Map((resources.results || []).map(item => [item.resource_id, Number(item.quantity) || 0]));
   return { clan, members: members.results || [], messages: (messages.results || []).reverse(),
-    shared_inventory: sharedInventory.results || [], public_clans: [] };
+    shared_inventory: sharedInventory.results || [],
+    development: { level, perks: getClanLevelPerks(level), next_upgrade_cost: CLAN_UPGRADE_COSTS[level] || null },
+    resources: CLAN_RESOURCES.map(item => ({ ...item, quantity: resourceMap.get(item.id) || 0 })),
+    public_clans: [] };
 }
 
 export async function createPlayerClan(db, userId, displayName, name, tag) {
@@ -109,6 +136,7 @@ export async function createPlayerClan(db, userId, displayName, name, tag) {
     if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1) {
       return { success: false, error: "Не вдалося створити клан. Можливо, назва або тег уже зайняті." };
     }
+    await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) VALUES (?)").bind(clanId).run();
     return { success: true, clan_id: clanId, starting_treasury: CLAN_CONFIG.startingTreasury };
   } catch (error) {
     if (/unique|constraint/i.test(error.message || "")) {
@@ -227,6 +255,30 @@ export async function claimFromClanTreasury(db, userId, itemId) {
   if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "Цього предмета немає у спільному сховищі." };
   if (Number(results?.[1]?.meta?.changes) !== 1) throw new Error("Clan inventory item was removed without being granted.");
   return { success: true, item_id: itemId };
+}
+
+export async function upgradeClan(db, userId) {
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  if (!["leader", "officer"].includes(clan.role)) return { success: false, error: "Підвищувати рівень клану можуть лише лідер або офіцер." };
+  const development = await db.prepare("SELECT level FROM VoidClanDevelopment WHERE clan_id = ?").bind(clan.clan_id).first();
+  const level = Math.max(1, Number(development?.level) || 1);
+  const cost = CLAN_UPGRADE_COSTS[level];
+  if (!cost) return { success: false, error: "Клан уже досяг максимального рівня." };
+  const ingredients = Object.entries(cost);
+  const caseSql = "CASE resource_id " + ingredients.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END";
+  const caseArgs = ingredients.flatMap(([id, quantity]) => [id, quantity]);
+  const ids = ingredients.map(([id]) => id), placeholders = ids.map(() => "?").join(", "), count = ingredients.length;
+  const results = await db.batch([
+    db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ")) = ?")
+      .bind(...caseArgs, clan.clan_id, ...ids, ...caseArgs, clan.clan_id, ...ids, ...caseArgs, count),
+    db.prepare("UPDATE VoidClanDevelopment SET level = level + 1, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND level = ? AND changes() = ?")
+      .bind(clan.clan_id, level, count)
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== count || Number(results?.[1]?.meta?.changes) !== 1) {
+    return { success: false, error: "У клановому сховищі недостатньо ресурсів для підвищення." };
+  }
+  return { success: true, previous_level: level, level: level + 1, perks: getClanLevelPerks(level + 1) };
 }
 
 export async function claimClanBooster(db, userId, messageId) {

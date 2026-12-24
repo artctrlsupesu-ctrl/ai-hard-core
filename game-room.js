@@ -1349,6 +1349,7 @@ export class GameRoom {
       const storedViruses = Array.isArray(this.viruses) ? this.viruses : await this.ctx.storage.get("viruses");
       const storedBoosters = Array.isArray(this.arenaBoosters) ? this.arenaBoosters : await this.ctx.storage.get("arena_boosters");
       const storedBots = Array.isArray(this.bots) ? this.bots : await this.ctx.storage.get("ai_bots");
+      if (!Array.isArray(this.bots) && Array.isArray(storedBots)) this.bots = storedBots;
       const candidates = [
         ...(Array.isArray(storedPellets) ? storedPellets : []),
         ...(Array.isArray(storedViruses) ? storedViruses : []),
@@ -1387,6 +1388,7 @@ export class GameRoom {
       if (Number.isFinite(Number(item.vy))) item.vy = Number(item.vy) * scaleY;
     };
 
+    const scaledPlayers = new Set(players);
     for (const player of players) {
       if (Array.isArray(player?.cells) && player.cells.length) {
         for (const cell of player.cells) scalePoint(cell);
@@ -1394,6 +1396,9 @@ export class GameRoom {
       } else {
         scalePoint(player);
       }
+    }
+    for (const bot of Array.isArray(this.bots) ? this.bots : []) {
+      if (!scaledPlayers.has(bot)) scalePoint(bot);
     }
     const playerById = new Map(players.filter(player => player && player.is_bot !== true).map(player => [String(player.id), player]));
     for (const socket of this.ctx.getWebSockets()) {

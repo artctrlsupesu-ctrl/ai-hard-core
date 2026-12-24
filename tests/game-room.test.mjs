@@ -109,7 +109,7 @@ test("AI bots contribute mass but are excluded from the human population tier",a
  const {room,data}=createRoom([makePlayer("human-pilot",10,250,250)]);
  const bots=Array.from({length:24},(_,index)=>({...makePlayer("ai-"+(index+1),10,200+index*5,200),is_bot:true}));
  const participants=[...room.getPlayers(),...bots];
- assert.equal(getArenaTargetSize(participants),531.25);
+ assert.ok(Math.abs(getArenaTargetSize(participants) - 506.94444444444446) < 1e-9);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
  assert.deepEqual(room.world,{width:503,height:503});
  assert.equal(data.get("arena_world").population_tier,0);
@@ -127,9 +127,9 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  for(let tick=1;tick<=120;tick++) await room.updateWorldBounds(participants,10_000+tick*250);
  assert.deepEqual(room.world,{width:target,height:target});
  const lowMass=[makePlayer("human-pilot",10,250,250)];
- assert.equal(getArenaTargetSize(lowMass),502.5);
+ assert.equal(getArenaTargetSize(lowMass),500);
  assert.equal(await room.updateWorldBounds(lowMass,40_250),true);
- assert.deepEqual(room.world,{width:target-3,height:target-3});
+ assert.deepEqual(room.world,{width:797,height:797});
  assert.equal(data.get("arena_world").version,3);
  room.stopSimulationLoop();
 });
@@ -183,8 +183,8 @@ test("three minutes of maximum food collection, including double-energy booster,
 
 test("arena target interpolates between mass milestones and accounts for population", () => {
   const pilot = mass => makePlayer("target-" + mass, mass, 250, 250);
-  assert.equal(getArenaTargetSize([pilot(10)]), 502.5);
-  assert.equal(getArenaTargetSize([pilot(500)]), 625);
+  assert.equal(getArenaTargetSize([pilot(10)]), 500);
+  assert.ok(Math.abs(getArenaTargetSize([pilot(500)]) - 611.1111111111111) < 1e-9);
   assert.equal(getArenaTargetSize([pilot(1000)]), 750);
   assert.equal(getArenaTargetSize([pilot(3000)]), 875);
   assert.equal(getArenaTargetSize([pilot(5000)]), 1000);

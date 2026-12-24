@@ -54,13 +54,15 @@ export function getArenaTargetSize(players = []) {
   const totalMass = active.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
   const largestMass = active.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0);
   const pressure = Math.max(largestMass, totalMass * 0.5);
-  let massTarget = pressure <= 1000
-    ? 500 + pressure * 0.25
-    : pressure <= 5000
-      ? 750 + (pressure - 1000) * 0.0625
-      : pressure <= 10000
-        ? 1000 + (pressure - 5000) * 0.05
-        : 1250;
+  let massTarget = pressure <= 100
+    ? 500
+    : pressure <= 1000
+      ? 500 + ((pressure - 100) / 900) * 250
+      : pressure <= 5000
+        ? 750 + (pressure - 1000) * 0.0625
+        : pressure <= 10000
+          ? 1000 + (pressure - 5000) * 0.05
+          : 1250;
   const populationTier = Math.floor(Math.max(0, humans.length - 2) / 4);
   const populationTarget = 500 + populationTier * 250;
   return Math.min(2500, Math.max(500, massTarget, populationTarget));

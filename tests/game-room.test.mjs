@@ -15,7 +15,7 @@ function createSocket(player) {
   };
 }
 
-function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y: 1700, r: 3, color: "#73dfff" }]) {
+function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 10, r: 3, color: "#73dfff" }]) {
   const data = new Map([
     ["round_started_at", now - 1000],
     ["pellets", initialPellets],
@@ -47,9 +47,9 @@ test("pellet synchronization sends a full snapshot once and compact deltas after
   room.stopSimulationLoop();
 });
 
-test("pellet target density scales with arena area without growing linearly", () => {
-  assert.equal(getPelletTargetCount({ width: 2600, height: 1800 }), 200);
-  assert.ok(getPelletTargetCount({ width: 6600, height: 4800 }) > 500);
+test("pellet target density scales with the compact arena without growing linearly", () => {
+  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 200);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 300);
   assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 900);
 });
 
@@ -68,33 +68,50 @@ test("only the owner can add the temporary 100-mass test increment", async () =>
   room.stopSimulationLoop(); regularRoom.stopSimulationLoop();
 });
 
-test("arena world expands by 800x600 at every 500 total player mass and persists its size",async()=>{
- const {room,data}=createRoom([makePlayer("mass-tier-one",500,500,500)]);
- assert.equal(await room.updateWorldBounds(room.getPlayers()),true);
- assert.deepEqual(room.world,{width:3400,height:2400});
+test("AI bots distribute across the compact starting arena instead of clustering at its center",async()=>{
+ const {room}=createRoom([]);
+ const bots=await room.getBots(0);
+ assert.equal(bots.length,24);
+ const xs=bots.map(bot=>bot.x),ys=bots.map(bot=>bot.y);
+ assert.ok(Math.min(...xs)>=90&&Math.max(...xs)<=410);
+ assert.ok(Math.min(...ys)>=90&&Math.max(...ys)<=410);
+ assert.ok(Math.max(...xs)-Math.min(...xs)>=300);
+ assert.ok(Math.max(...ys)-Math.min(...ys)>=250);
+ room.stopSimulationLoop();
+});
+
+test("two pilots with 2000 combined mass receive a 750x750 arena",async()=>{
+ const {room,data,sockets}=createRoom([makePlayer("mass-tier-one",1000,500,500),makePlayer("mass-tier-two",1000,1500,900)]);
+ room.pellets=[{id:1,x:2600,y:1700,r:3,mass:1}];
+ const players=room.getPlayers();
+ assert.equal(await room.updateWorldBounds(players),true);
+ assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
- const second=createRoom([makePlayer("mass-tier-two",1000,500,500)]).room;
- assert.equal(await second.updateWorldBounds(second.getPlayers()),true);
- assert.deepEqual(second.world,{width:4200,height:3000});
- room.stopSimulationLoop();second.stopSimulationLoop();
+ assert.ok(Math.abs(data.get("pellets")[0].x - (2600 * 750 / 2600)) < 0.001);
+ assert.ok(Math.abs(data.get("pellets")[0].y - (1700 * 750 / 1800)) < 0.001);
+ assert.ok(sockets.every(socket=>socket.attachment.x<=750&&socket.attachment.y<=750));
+ room.stopSimulationLoop();
 });
 
-test("arena size responds to active pilot population as well as combined mass",async()=>{
-  const {room,data}=createRoom([makePlayer("human-pilot",10,500,500)]);
-  const bots=Array.from({length:24},(_,index)=>makePlayer("ai-"+(index+1),10,600+index*5,600));
-  const changed=await room.updateWorldBounds([...room.getPlayers(),...bots]);
-  assert.equal(changed,true);
-  assert.deepEqual(room.world,{width:6600,height:4800});
-  assert.equal(data.get("arena_world").mass_tier,5);
-  room.stopSimulationLoop();
+test("AI population does not inflate the human population tier",async()=>{
+ const {room,data}=createRoom([makePlayer("human-pilot",10,500,500)]);
+ const bots=Array.from({length:24},(_,index)=>({...makePlayer("ai-"+(index+1),10,600+index*5,600),is_bot:true}));
+ assert.equal(await room.updateWorldBounds([...room.getPlayers(),...bots]),true);
+ assert.deepEqual(room.world,{width:500,height:500});
+ assert.equal(data.get("arena_world").mass_tier,0);
+ room.stopSimulationLoop();
 });
 
-test("arena expansion includes combined human and AI pilot mass",async()=>{
- const {room,data}=createRoom([makePlayer("human-pilot",240,500,500)]);
- const bot={...makePlayer("ai-pilot",260,900,900),is_bot:true};
+test("arena expansion includes combined human and AI mass and contracts after players leave",async()=>{
+ const {room,data}=createRoom([makePlayer("human-pilot",1800,500,500)]);
+ const bot={...makePlayer("ai-pilot",300,900,900),is_bot:true};
  assert.equal(await room.updateWorldBounds([...room.getPlayers(),bot]),true);
- assert.deepEqual(room.world,{width:3400,height:2400});
+ assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
+ const persisted=room.getPlayers();
+ assert.equal(await room.updateWorldBounds(persisted),true);
+ assert.deepEqual(room.world,{width:500,height:500});
+ assert.equal(data.get("arena_world").mass_tier,0);
  room.stopSimulationLoop();
 });
 
@@ -119,8 +136,8 @@ test("world pellets carry visible mass rewards from one to ten",()=>{
 test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {
   const booster = createArenaBooster("test-speed", "speed", () => 0.5);
   assert.equal(booster.type, "speed");
-  assert.equal(booster.x, 1300);
-  assert.equal(booster.y, 900);
+  assert.equal(booster.x, 250);
+  assert.equal(booster.y, 250);
   assert.equal(booster.r, 17);
   const pilot = makePlayer("booster-pilot", 40, 500, 500);
   assert.equal(applyArenaBooster(pilot, "double_mass", 5000), true);
@@ -318,15 +335,16 @@ test("removed and leaving sockets are excluded from players, simulation, and bro
   removed.removed = true;
   const leaving = makePlayer("leaving-session", 90, 700, 700, { dx: 1, updated_at: now });
   leaving.leaving = true;
-  const active = makePlayer("active-session", 40, 900, 900, { dx: 1, updated_at: now });
+  const active = makePlayer("active-session", 40, 400, 400, { dx: 1, updated_at: now });
   const { room, sockets } = createRoom([removed, leaving, active], now);
+  room.adminBotsOverride = false;
 
   assert.deepEqual(room.getPlayers().map(player => player.id), ["active-session"]);
   await room.simulationStep(now);
 
   assert.equal(sockets[0].attachment.x, 500);
   assert.equal(sockets[1].attachment.x, 700);
-  assert.ok(sockets[2].attachment.x > 900);
+  assert.ok(sockets[2].attachment.x > 400);
   assert.equal(sockets[0].messages.some(message => message.type === "state"), false);
   assert.equal(sockets[1].messages.some(message => message.type === "state"), false);
   assert.equal(sockets[2].messages.some(message => message.type === "state"), true);
@@ -533,6 +551,7 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
     return player;
   });
   const { room, sockets } = createRoom(players, 50_000);
+  room.world = { width: 2600, height: 1800 };
   await room.simulationStep(50_000);
   assert.equal(sockets.length, 32);
   for (const socket of sockets) {
@@ -755,9 +774,11 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   const victim = makePlayer("fragment-victim", 50, 500, 500);
   victim.cells = [
     { id: "fragment-victim:a", x: 500, y: 500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 },
-    { id: "fragment-victim:b", x: 1500, y: 1500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
+    { id: "fragment-victim:b", x: 400, y: 400, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([eater, victim], now);
+  room.adminBotsOverride = false;
+  room.pellets = [];
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);
   assert.equal(sockets[1].attachment.mass, 25);
@@ -807,6 +828,8 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   const { room, sockets } = createRoom([
     makePlayer("virus-hit", 200, 260, 300)
   ]);
+  room.adminBotsOverride = false;
+  room.pellets = [];
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 8);
   assert.equal(sockets[0].attachment.mass, 200);
@@ -827,8 +850,10 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
     vy: 0
   }));
   const { room, sockets, data } = createRoom([
-    makePlayer("feeder", 10, 1500, 900)
+    makePlayer("feeder", 10, 100, 100)
   ], now, ejected);
+  room.adminBotsOverride = false;
+  room.pellets = ejected;
   await room.simulationStep(now);
   const viruses = data.get("viruses");
   assert.equal(viruses.length, 13);
@@ -1009,6 +1034,8 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
     { id: 2, x: 100, y: 100, r: 6, mass: 5, color: "#73dfff", kind: "ejected" }
   ];
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
+  room.adminBotsOverride = false;
+  room.pellets = pellets;
   data.set("arena_event", {
     id: "double-energy-test",
     type: "double_energy",
@@ -1545,6 +1572,7 @@ test("AI bots hunt weaker bots and evade stronger bots independently", async () 
   const larger = { id: "ai-1", name: "HUNTER", x: 400, y: 400, mass: 100, color: "#8e91ff", is_bot: true, ai_style: "aggressive" };
   const smaller = { id: "ai-2", name: "PREY", x: 520, y: 400, mass: 10, color: "#73dfff", is_bot: true, ai_style: "aggressive" };
   const { room, data } = createRoom([], now, [{ id: 1, x: 2400, y: 1600, r: 3, mass: 1, color: "#73dfff" }]);
+  room.world = { width: 2600, height: 1800 };
   data.set("admin_bots_override", true);
   data.set("ai_bots", [larger, smaller]);
   room.bots = [larger, smaller];

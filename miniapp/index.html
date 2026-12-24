@@ -499,6 +499,25 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
+let menuSwipeStart=null;
+document.addEventListener('pointerdown',event=>{
+ const screen=event.target.closest?.('.screen');
+ if(!screen||screen.id==='game'||screen.id==='dev'||event.button>0||
+    event.target.closest?.('button,a,input,select,textarea,[contenteditable="true"],.home-carousel-track,[data-no-page-swipe]'))return;
+ menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY};
+});
+document.addEventListener('pointerup',event=>{
+ if(!menuSwipeStart||menuSwipeStart.pointerId!==event.pointerId)return;
+ const start=menuSwipeStart;menuSwipeStart=null;
+ const dx=event.clientX-start.x,dy=event.clientY-start.y;
+ if(Math.abs(dx)<76||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ const index=menuSwipeOrder.indexOf(start.screenId);
+ if(index<0)return;
+ const next=menuSwipeOrder[index+(dx<0?1:-1)];
+ if(next)show(next);
+});
+document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
 const navGroupNames={development:'РОЗВИТОК',missions:'МІСІЇ',community:'СПІЛЬНОТА',profile:'ПРОФІЛЬ'};
 document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));

@@ -641,6 +641,14 @@ test("v1.2.0 home menu uses a primary play button and swipeable section carousel
   assert.ok(html.includes("@media(max-width:600px)"));
   assert.ok(html.includes("nav.hidden=true"));
 });
+test("menu pages navigate with horizontal swipes while vertical scrolling and inner controls stay independent",()=>{
+  assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
+  assert.ok(html.includes("document.addEventListener('pointerdown'"));
+  assert.ok(html.includes("document.addEventListener('pointerup'"));
+  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
+  assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
+  assert.ok(html.includes("document.addEventListener('pointercancel'"));
+});
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
  assert.match(source,/function resetHudLayout\(\)/);

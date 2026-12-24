@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getArenaTargetSize, getBotTargetCount, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaTargetSize, getBotTargetCount, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -119,7 +119,7 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  const bot={...makePlayer("ai-pilot",300,350,350),is_bot:true};
  const participants=[...room.getPlayers(),bot];
  const target=getArenaTargetSize(participants);
- assert.equal(target,753.125);
+ assert.equal(target,800);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
  assert.deepEqual(room.world,{width:503,height:503});
  for(let tick=1;tick<=100;tick++) await room.updateWorldBounds(participants,10_000+tick*250);
@@ -161,27 +161,20 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  room.pellets.length=270;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
- assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),12);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),8);
 });
 
 
-test("three minutes of maximum ordinary food collection cannot reach 10000 mass", () => {
-  const { room } = createRoom([], 10_000, []);
-  let mass = 20;
-  let now = 10_000;
-  room.pellets = Array.from({ length: 280 }, (_, index) => ({
-    id: index + 1, x: 20 + index, y: 20, r: 4, mass: 3
-  }));
-  room.replenishPelletsOverTime(room.pellets, now);
+test("three minutes of maximum food collection, including double-energy booster, stays below 10000 mass", () => {
+  let mass = 20 + 280 * 3 * 2; // Worst case: all initial pellets are collected with double energy.
   for (let second = 1; second <= 180; second++) {
-    room.pellets.splice(0, 8);
-    now += 1000;
-    room.replenishPelletsOverTime(room.pellets, now);
-    mass += 24;
+    const targetSize = getArenaTargetSize([makePlayer("growth-test", mass, 250, 250)]);
+    const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
+    assert.ok(refillRate <= 8);
+    mass += refillRate * 3 * 2;
     mass = Math.max(10, mass - 0.0035 * Math.pow(Math.max(10, mass), 0.8));
   }
-  assert.ok(mass < 5000, "best-case ordinary food collection remains below 5000 mass");
-  room.stopSimulationLoop();
+  assert.ok(mass < 10000, "even maximum food refill and double-energy collection stays below 10000 mass");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {

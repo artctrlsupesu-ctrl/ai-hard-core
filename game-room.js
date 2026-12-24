@@ -31,7 +31,7 @@ const WORLD = { width: 500, height: 500 };
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 8000;
 const PELLET_RESPAWN_PER_SECOND = 8;
-const MAX_PELLET_RESPAWN_PER_SECOND = 80;
+const MAX_PELLET_RESPAWN_PER_SECOND = 8;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -39,6 +39,13 @@ export function getPelletTargetCount(world = WORLD) {
   const baseArea = WORLD.width * WORLD.height;
   // Preserve food density as the arena expands; cap entity count for mobile performance.
   return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * (width * height) / baseArea)));
+}
+
+export function getPelletRespawnRate(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const areaScale = Math.sqrt((width * height) / (WORLD.width * WORLD.height));
+  return Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
 }
 
 export function getArenaTargetSize(players = []) {
@@ -1420,6 +1427,10 @@ export class GameRoom {
     }
 
     const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
+    if (storedWorld && Number.isFinite(Number(storedWorld.width)) && Number.isFinite(Number(storedWorld.height))) {
+      this.world = { width: oldWidth, height: oldHeight };
+      this.worldMassTier = Number.isFinite(Number(storedWorld.mass_tier)) ? Number(storedWorld.mass_tier) : null;
+    }
     const targetSize = getArenaTargetSize(activePlayers);
     const oldSize = Math.max(oldWidth, oldHeight);
     if (Math.abs(oldWidth - targetSize) <= 0.5 && Math.abs(oldHeight - targetSize) <= 0.5) {
@@ -1611,7 +1622,7 @@ export class GameRoom {
       this.pelletRefillCredit = 0;
       return 0;
     }
-    const rate = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
+    const rate = getPelletRespawnRate(this.world);
     this.pelletRefillCredit = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, this.pelletRefillCredit + elapsed * rate);
     const available = Math.floor(this.pelletRefillCredit);
     if (available <= 0) return 0;

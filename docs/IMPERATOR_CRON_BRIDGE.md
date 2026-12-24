@@ -21,6 +21,8 @@ The existing `ai-hard-core` Worker must have:
 
 The Cron Trigger is declared in `wrangler.jsonc` as `* * * * *`.
 
+The Cloudflare API token used by the existing `Configure Worker GitHub integration` workflow must be authorized to write Worker secrets. Cloudflare documents `Workers Scripts Write` (or a broader Workers Editor/Admin role) for the Worker secret endpoint. The previous configuration run reached the secret-upload step but Cloudflare returned `No access to the specified resource`; the token scope and selected account must be checked before activation.
+
 ## Safety and retry behavior
 
 - Only Markdown files in the inbox are considered.

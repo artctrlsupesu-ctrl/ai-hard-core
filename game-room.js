@@ -1809,6 +1809,7 @@ export class GameRoom {
         bot.eliminated = false;
         bot.respawn_at = 0;
       }
+      applyMassHunger(bot, botDeltaSeconds);
       if (!["cautious", "balanced", "aggressive"].includes(bot.ai_style)) {
         const botIndex = Math.max(0, Number(String(bot.id).replace(/\D/g, "")) - 1);
         bot.ai_style = ["cautious", "balanced", "aggressive"][botIndex % 3];
@@ -1891,8 +1892,6 @@ export class GameRoom {
           syncPlayerTotals(bot);
         }
       }
-    }
-      applyMassHunger(bot, botDeltaSeconds);
     }
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.

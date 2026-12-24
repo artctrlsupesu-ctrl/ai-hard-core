@@ -1433,6 +1433,12 @@ export class GameRoom {
     }
     const targetSize = getArenaTargetSize(activePlayers);
     const oldSize = Math.max(oldWidth, oldHeight);
+    // Ignore tiny changes to prevent coordinate drift while a small pilot grows.
+    if (Math.abs(oldSize - targetSize) <= 5 &&
+        Math.abs(oldWidth - oldHeight) <= 0.5) {
+      this.lastWorldResizeAt = now;
+      return false;
+    }
     if (Math.abs(oldWidth - targetSize) <= 0.5 && Math.abs(oldHeight - targetSize) <= 0.5) {
       this.lastWorldResizeAt = now;
       return false;

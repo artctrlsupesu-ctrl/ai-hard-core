@@ -158,7 +158,7 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
  assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),7);
- assert.equal(room.pellets.length,280);
+ assert.equal(room.pellets.length,279);
  room.world={width:750,height:750};
  room.pellets.length=270;
  room.lastPelletRefillAt=20_000;

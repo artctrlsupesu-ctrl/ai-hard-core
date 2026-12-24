@@ -31,13 +31,13 @@ async function githubRequest(env, path, method = "GET", body = null) {
   return data;
 }
 
-function decodeContent(encoded) {
+export function decodeContent(encoded) {
   const binary = atob(String(encoded || "").replace(/\\s/g, ""));
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
 
-function encodeContent(value) {
+export function encodeContent(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
   for (let index = 0; index < bytes.length; index++) {
@@ -116,7 +116,7 @@ async function writeOutbox(env, path, content) {
   });
 }
 
-function makeReport(taskPath, sourceSha, result) {
+export function makeReport(taskPath, sourceSha, result) {
   const answer = typeof result?.answer === "string" && result.answer.trim()
     ? result.answer.trim()
     : "Імператор не повернув текстової відповіді.";
@@ -184,8 +184,9 @@ async function processOneTask(env, db, task) {
   }
 
   const source = await getFile(env, task.path);
+  if (source.sha !== task.blob_sha) throw new Error("Inbox file changed while the task was being read.");
   const markdown = decodeContent(source.content);
-  if (!markdown.trim() || markdown.length > 3900) {
+  if (!markdown.trim() || markdown.length > 3800) {
     throw new Error("Task is empty or exceeds the 3900-character bridge limit.");
   }
 
@@ -233,6 +234,7 @@ export async function processImperatorInbox(env) {
   try {
     const files = await listInbox(env);
     if (await initializeBaseline(db, files)) return;
+    await db.prepare("UPDATE ImperatorBridgeInbox SET status = 'failed', last_error = 'Recovered stale processing lease' WHERE status = 'processing' AND updated_at < datetime('now', '-3 minutes')").run();
     await queueNewFiles(db, files);
 
     const task = await db.prepare(`

@@ -1348,11 +1348,12 @@ export class GameRoom {
       const storedPellets = Array.isArray(this.pellets) ? this.pellets : await this.ctx.storage.get("pellets");
       const storedViruses = Array.isArray(this.viruses) ? this.viruses : await this.ctx.storage.get("viruses");
       const storedBoosters = Array.isArray(this.arenaBoosters) ? this.arenaBoosters : await this.ctx.storage.get("arena_boosters");
+      const storedBots = Array.isArray(this.bots) ? this.bots : await this.ctx.storage.get("ai_bots");
       const candidates = [
-        ...players,
         ...(Array.isArray(storedPellets) ? storedPellets : []),
         ...(Array.isArray(storedViruses) ? storedViruses : []),
-        ...(Array.isArray(storedBoosters) ? storedBoosters : [])
+        ...(Array.isArray(storedBoosters) ? storedBoosters : []),
+        ...(Array.isArray(storedBots) ? storedBots : [])
       ];
       if (candidates.some(item => Number(item?.x) > WORLD.width || Number(item?.y) > WORLD.height ||
           (Array.isArray(item?.cells) && item.cells.some(cell => Number(cell?.x) > WORLD.width || Number(cell?.y) > WORLD.height)))) {

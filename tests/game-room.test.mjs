@@ -15,7 +15,7 @@ function createSocket(player) {
   };
 }
 
-function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y: 1700, r: 3, color: "#73dfff" }]) {
+function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 250, y: 250, r: 3, color: "#73dfff" }]) {
   const data = new Map([
     ["round_started_at", now - 1000],
     ["pellets", initialPellets],
@@ -47,9 +47,9 @@ test("pellet synchronization sends a full snapshot once and compact deltas after
   room.stopSimulationLoop();
 });
 
-test("pellet target density scales with arena area without growing linearly", () => {
-  assert.equal(getPelletTargetCount({ width: 2600, height: 1800 }), 200);
-  assert.ok(getPelletTargetCount({ width: 6600, height: 4800 }) > 500);
+test("pellet target density scales with the compact arena without growing linearly", () => {
+  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 200);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 300);
   assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 900);
 });
 

@@ -56,7 +56,9 @@ test("depleted food fields refill back to their target instead of remaining perm
 });
 test("pellet target density scales with the compact arena without growing linearly", () => {
   assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 280);
-  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 420);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 630);
+  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 1120);
+  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 1200);
   assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 1200);
 });
 

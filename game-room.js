@@ -1257,6 +1257,15 @@ export class GameRoom {
     const statePlayers = this.getPlayers();
     // Include AI pilots and all mass gained during this tick; expand before broadcasting.
     const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
+    if (worldExpanded) {
+      let nextPelletId = pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
+      const targetPelletCount = getPelletTargetCount(this.world);
+      while (pellets.length < targetPelletCount) {
+        pellets.push(randomPellet(nextPelletId++, Math.random, this.world));
+        pelletsChanged = true;
+      }
+      if (pelletsChanged) await this.ctx.storage.put("pellets", pellets);
+    }
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({
         type: "state",

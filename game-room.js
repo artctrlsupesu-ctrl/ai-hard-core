@@ -1604,8 +1604,11 @@ export class GameRoom {
           let migrated = false;
           for (const pellet of this.pellets) {
             const mass = Number(pellet?.mass);
-            if (!Number.isFinite(mass) || mass < 1 || mass > 3) {
-              pellet.mass = Number.isFinite(mass) && mass > 0 ? clamp(mass, 1, 3) : 1 + Math.floor(Math.random() * 3);
+            const invalidMass = !Number.isFinite(mass) || mass <= 0;
+            const standardFoodOutOfRange = pellet?.kind !== "ejected" && (mass < 1 || mass > 3);
+            if (invalidMass || standardFoodOutOfRange) {
+              pellet.mass = invalidMass ? (1 + Math.floor(Math.random() * 3)) :
+                pellet.kind === "ejected" ? mass : clamp(mass, 1, 3);
               pellet.r = 2.5 + Math.sqrt(pellet.mass) * 1.1;
               migrated = true;
             }

@@ -1352,6 +1352,13 @@ export class GameRoom {
     }
     for (let index = 0; index < this.arenaBoosters.length; index++) {
       let booster = this.arenaBoosters[index];
+      if (!booster || !ARENA_BOOSTER_DEFINITIONS[booster.type] ||
+          !Number.isFinite(Number(booster.x)) || !Number.isFinite(Number(booster.y))) {
+        const fallbackType = Object.keys(ARENA_BOOSTER_DEFINITIONS)[index % Object.keys(ARENA_BOOSTER_DEFINITIONS).length];
+        booster = createArenaBooster("arena-repaired-" + fallbackType + "-" + now + "-" + index, fallbackType, Math.random, this.world);
+        this.arenaBoosters[index] = booster;
+        changed = true;
+      }
       if (Number(booster.collected_at) > 0) {
         if (now < Number(booster.respawn_at)) continue;
         booster = createArenaBooster("arena-" + booster.type + "-" + now + "-" + index, booster.type, Math.random, this.world);

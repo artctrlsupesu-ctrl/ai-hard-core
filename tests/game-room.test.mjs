@@ -129,6 +129,16 @@ test("arena booster definitions create bounded pickups and apply timed server-si
   assert.equal(applyArenaBooster(pilot, "not-a-booster", 5000), false);
 });
 
+test("legacy or malformed stored arena boosters are repaired before pickup handling", async () => {
+  const { room } = createRoom([]);
+  room.arenaBoosters = [{ id: "legacy-boost", type: "old_speed", x: 500, y: 500, r: 17 }];
+  const visible = await room.getArenaBoosters([], 10_000);
+  assert.equal(visible.length, 1);
+  assert.ok(ARENA_BOOSTER_DEFINITIONS[visible[0].type]);
+  assert.ok(Number.isFinite(visible[0].x) && Number.isFinite(visible[0].y));
+  room.stopSimulationLoop();
+});
+
 test("arena pickup is server-authoritative, removed from the field, and respawns after its cooldown", async () => {
   const pilot = makePlayer("pickup-pilot", 40, 500, 500);
   const { room, data } = createRoom([pilot], 10_000);

@@ -1,6 +1,7 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
+import { processImperatorInbox } from "./imperator-bridge.js";
 import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, GAME_STARS_OFFERS, getStarsOffer, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
 import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
@@ -3372,6 +3373,10 @@ async function ensureVoidDailyTables(db) {
 // --------------------------------------------------
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(processImperatorInbox(env));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;

@@ -649,18 +649,21 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
+ assert.match(html,/Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("v1.2.0 booster shop uses only gold and Telegram Stars, with no crafting resources",()=>{
+test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
  assert.match(html,/id="abilityWarpBtn"/);
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
- assert.doesNotMatch(html,/craftingList|data-craft|resourceBalances|Біомаса|Сплав|ВИРОБНИЦТВО БУСТЕРІВ/);
+ assert.match(html,/data-craft/);
+ assert.match(html,/МАЙСТЕРНЯ · КРАФТ/);
+ assert.match(html,/Плазмовий сплав/);
+ assert.doesNotMatch(html,/resourceBalances|Біомаса|ВИРОБНИЦТВО БУСТЕРІВ/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
 });

@@ -68,6 +68,18 @@ test("only the owner can add the temporary 100-mass test increment", async () =>
   room.stopSimulationLoop(); regularRoom.stopSimulationLoop();
 });
 
+test("AI bots distribute across the compact starting arena instead of clustering at its center",async()=>{
+ const {room}=createRoom([]);
+ const bots=await room.getBots(0);
+ assert.equal(bots.length,24);
+ const xs=bots.map(bot=>bot.x),ys=bots.map(bot=>bot.y);
+ assert.ok(Math.min(...xs)>=90&&Math.max(...xs)<=410);
+ assert.ok(Math.min(...ys)>=90&&Math.max(...ys)<=410);
+ assert.ok(Math.max(...xs)-Math.min(...xs)>=300);
+ assert.ok(Math.max(...ys)-Math.min(...ys)>=250);
+ room.stopSimulationLoop();
+});
+
 test("two pilots with 2000 combined mass receive a 750x750 arena",async()=>{
  const {room,data,sockets}=createRoom([makePlayer("mass-tier-one",1000,500,500),makePlayer("mass-tier-two",1000,1500,900)]);
  room.pellets=[{id:1,x:2600,y:1700,r:3,mass:1}];

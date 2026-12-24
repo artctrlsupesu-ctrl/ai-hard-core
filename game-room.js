@@ -1582,8 +1582,10 @@ export class GameRoom {
       const index = bots.length;
       const columns = 6;
       const rows = Math.ceil(BOT_COUNT / columns);
-      const x = 180 + (index % columns) * (this.world.width - 360) / (columns - 1);
-      const y = 180 + Math.floor(index / columns) * (this.world.height - 360) / Math.max(1, rows - 1);
+      const marginX = Math.min(180, this.world.width * 0.18);
+      const marginY = Math.min(180, this.world.height * 0.18);
+      const x = marginX + (index % columns) * (this.world.width - marginX * 2) / (columns - 1);
+      const y = marginY + Math.floor(index / columns) * (this.world.height - marginY * 2) / Math.max(1, rows - 1);
       bots.push({
         id: "ai-" + (index + 1),
         name: BOT_NAMES[index],

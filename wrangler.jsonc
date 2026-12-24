@@ -46,5 +46,10 @@
     "directory": "./miniapp",
     "binding": "ASSETS",
     "run_worker_first": true
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
   }
 }

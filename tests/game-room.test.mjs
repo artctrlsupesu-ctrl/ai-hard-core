@@ -623,6 +623,7 @@ test("two connected players resolve server-authoritative PvP in the same room ti
   const bigger = makePlayer("live-pvp-bigger", 100, 500, 500);
   const smaller = makePlayer("live-pvp-smaller", 40, 500, 500);
   const { room, sockets } = createRoom([bigger, smaller], 60_000);
+  room.lastSimulationAt = 60_000;
   await room.simulationStep(60_000);
 
   const winner = sockets[0].attachment;
@@ -792,6 +793,7 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
     round_players_eaten: 1
   });
   const { room, sockets } = createRoom([big, small], now);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.mass, 150);
   assert.equal(sockets[1].attachment.eliminated, true);
@@ -835,6 +837,7 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   const { room, sockets } = createRoom([eater, victim], now);
   room.adminBotsOverride = false;
   room.pellets = [];
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);
   assert.equal(sockets[1].attachment.mass, 25);
@@ -872,6 +875,7 @@ test("GameRoom automatically merges eligible same-player cells during the server
     { id: "merger:b", x: 500, y: 500, mass: 50, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([p]);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 1);
   assert.equal(sockets[0].attachment.mass, 100);
@@ -886,6 +890,7 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   ]);
   room.adminBotsOverride = false;
   room.pellets = [];
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 6);
   assert.ok(Math.abs(sockets[0].attachment.mass - 200) < 1e-9);
@@ -955,6 +960,7 @@ test("reabsorbing ejected mass restores its full mass value without a pellet rew
   const { room, sockets } = createRoom([
     makePlayer("reabsorber", 100, 500, 500)
   ], now, [ejected]);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.mass, 105);
   room.stopSimulationLoop();
@@ -1065,6 +1071,7 @@ test("AI bots absorb the full mass value of ejected pellets", async () => {
   const { room, data } = createRoom([makePlayer("human-pilot", 10, 1500, 1500)], now, [pellet]);
   room.bots = [bot];
   data.set("ai_bots", [bot]);
+  room.lastBotUpdateAt = now;
   await room.updateBots(now);
   assert.equal(room.bots[0].mass, 15);
   assert.equal(room.bots[0].cells[0].mass, 15, "bot cell mass must stay synchronized with its total");
@@ -1106,6 +1113,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
     multiplier: 2
   });
   data.set("arena_event_next_at", null);
+  room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.ok(Math.abs(sockets[0].attachment.mass - 17) < 0.000001);
   room.stopSimulationLoop();
@@ -1551,6 +1559,26 @@ test("game tickets reject expired, tampered, oversized, and wrong-secret credent
 });
 
 
+test("server simulation applies mass hunger continuously and respects the minimum mass", async () => {
+  const now = 20_000;
+  const { room, sockets } = createRoom([makePlayer("hunger-live", 1000, 250, 250)], now, []);
+  room.adminBotsOverride = false;
+  room.pellets = [];
+  room.lastSimulationAt = now - 100;
+  await room.simulationStep(now);
+  assert.ok(sockets[0].attachment.mass < 1000);
+  assert.ok(sockets[0].attachment.mass > 999);
+  const tiny = makePlayer("hunger-floor", 10, 300, 300);
+  const floorRoom = createRoom([tiny], now, []);
+  floorRoom.room.adminBotsOverride = false;
+  floorRoom.room.pellets = [];
+  floorRoom.room.lastSimulationAt = now - 100;
+  await floorRoom.room.simulationStep(now);
+  assert.equal(floorRoom.sockets[0].attachment.mass, 10);
+  room.stopSimulationLoop();
+  floorRoom.room.stopSimulationLoop();
+});
+
 test("pellet collection adds its exact mass only to the live match", async () => {
   const now = 10_000;
   const { room, sockets, data } = createRoom([
@@ -1563,6 +1591,7 @@ test("pellet collection adds its exact mass only to the live match", async () =>
     mass: 1,
     color: "#73dfff"
   }]);
+  room.lastSimulationAt = now;
 
   await room.simulationStep(now);
 

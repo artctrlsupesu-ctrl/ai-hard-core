@@ -32,7 +32,7 @@ async function githubRequest(env, path, method = "GET", body = null) {
 }
 
 export function decodeContent(encoded) {
-  const binary = atob(String(encoded || "").replace(/\\s/g, ""));
+  const binary = atob(String(encoded || "").replace(/\s/g, ""));
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
@@ -109,7 +109,7 @@ async function writeOutbox(env, path, content) {
     if (!String(error.message).includes("GitHub HTTP 404")) throw error;
   }
   return githubRequest(env, url, "PUT", {
-    message: "imperator: return " + path.split("/").pop().replace(/\\.md$/i, ""),
+    message: "imperator: return " + path.split("/").pop().replace(/\.md$/i, ""),
     content: encodeContent(content),
     branch: BRANCH,
     ...(existing?.sha ? { sha: existing.sha } : {})
@@ -210,7 +210,7 @@ async function processOneTask(env, db, task) {
       String(result?.error || "No successful response").slice(0, 300));
   }
 
-  const shortName = task.path.split("/").pop().replace(/\\.md$/i, "");
+  const shortName = task.path.split("/").pop().replace(/\.md$/i, "");
   const reportPath = "imperator/outbox/" + shortName + "-" + task.blob_sha.slice(0, 8) + ".md";
   const report = makeReport(task.path, task.blob_sha, result);
   await writeOutbox(env, reportPath, report);

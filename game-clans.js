@@ -281,36 +281,6 @@ export async function upgradeClan(db, userId) {
   return { success: true, previous_level: level, level: level + 1, perks: getClanLevelPerks(level + 1) };
 }
 
-export async function awardClanRoundResources(db, userId, roundId, stats = {}, claimToken = "") {
-  if (!db?.batch || !userId || !roundId || !claimToken) return 0;
-  const pellets = Math.max(0, Math.floor(Number(stats.pellets_collected) || 0));
-  const eaten = Math.max(0, Math.floor(Number(stats.players_eaten) || 0));
-  const events = Math.max(0, Math.floor(Number(stats.events_survived) || 0));
-  const awards = [
-    { id: "core_shard", quantity: Math.min(3, Math.floor(pellets / 20)) },
-    { id: "plasma_alloy", quantity: eaten > 0 ? 1 : 0 },
-    { id: "quantum_dust", quantity: events > 0 ? 1 : 0 }
-  ].filter(item => item.quantity > 0);
-  if (!awards.length) return 0;
-  const statements = [];
-  for (const award of awards) {
-    statements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims
-      (clan_id, user_id, round_id, resource_id, quantity)
-      SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m
-      WHERE m.user_id = ? AND EXISTS (
-        SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?
-      )`).bind(String(userId), String(roundId), award.id, award.quantity, String(userId), String(userId), String(roundId), claimToken));
-    statements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity)
-      SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims
-      WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1
-      ON CONFLICT(clan_id, resource_id) DO UPDATE
-      SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP`)
-      .bind(String(userId), String(roundId), award.id));
-  }
-  const results = await db.batch(statements);
-  return results.filter((item, index) => index % 2 === 0 && Number(item?.meta?.changes) === 1).length;
-}
-
 export async function claimClanBooster(db, userId, messageId) {
   if (!/^[0-9a-f-]{36}$/i.test(String(messageId || ""))) return { success: false, error: "Некоректна пропозиція." };
   const message = await db.prepare(`SELECT item_id, quantity FROM VoidClanMessages

@@ -587,7 +587,7 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
     assert.equal(socket.attachment.cells.length, 16);
     const state = socket.messages.find(message => message.type === "state");
     assert.equal(state.real_player_count, 32);
-    assert.equal(state.players.length, 56, "32 human pilots plus 24 AI opponents");
+    assert.equal(state.players.length, 48, "32 human pilots plus the capped 16 AI opponents");
   }
   room.stopSimulationLoop();
 });

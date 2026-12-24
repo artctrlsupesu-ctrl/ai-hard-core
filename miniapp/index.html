@@ -328,20 +328,23 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 <style>
 /* v1.0.015 — clean, game-first home menu inspired by the supplied Agar.io layout */
 .home-screen{padding:calc(12px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 46%,rgba(37,91,145,.16),transparent 58%)}
-.home-topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;z-index:2}
-.home-shortcuts,.home-utility{display:flex;align-items:center;gap:9px}
-.home-shortcuts button,.home-utility button{display:flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:40px;padding:5px 8px;border:1px solid #5ba6e344;border-radius:10px;background:#061326b8;color:#dff5ff;font-weight:750}
-.home-shortcuts button span,.home-utility button span{font-size:16px;color:#7ceaff}
-.home-shortcuts button small,.home-utility button small{font-size:7px;letter-spacing:.03em}
-.home-center{width:min(100%,560px);margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 0}
+.home-topbar{display:none}
+.home-center{width:min(100%,560px);margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:18px 0}
 .home-brand{font-size:clamp(34px,6.5vw,60px);font-weight:950;letter-spacing:.13em;line-height:1;text-shadow:0 4px 22px #4dafff44}
 .home-subtitle{font-size:10px;letter-spacing:.34em;color:var(--cyan);font-weight:800}
-.home-tagline{font-size:11px;color:var(--muted);margin:3px 0 10px}
-.home-main-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,410px)}
-.home-main-actions button{min-height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;font-weight:850;letter-spacing:.08em}
-.home-play{border:1px solid #69dfff99;background:linear-gradient(110deg,#146b9c,#174a83);box-shadow:0 8px 24px #0005}
-.home-other{border:1px solid #7b9bc777;background:#101d32e8}
-.home-action-icon{font-size:18px;color:#a9edff}
+.home-tagline{font-size:11px;color:var(--muted);margin:3px 0 12px}
+.home-main-actions{display:flex;justify-content:center;width:min(100%,360px)}
+.home-main-actions button{min-height:72px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:16px;font-weight:900;letter-spacing:.12em}
+.home-play{width:100%;border:1px solid #69dfffbb;background:linear-gradient(110deg,#146b9c,#174a83);box-shadow:0 10px 32px #0007,0 0 26px #42baff22}
+.home-action-icon{font-size:20px;color:#a9edff}
+.home-carousel{width:min(100%,390px);margin:12px auto 2px;position:relative}
+.home-carousel-label{font-size:8px;letter-spacing:.24em;color:#7797b8;margin-bottom:9px}
+.home-carousel-track{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 18px 10px;touch-action:pan-x; -webkit-overflow-scrolling:touch}
+.home-carousel-track::-webkit-scrollbar{display:none}
+.home-carousel-card{flex:0 0 78%;min-height:74px;scroll-snap-align:center;border:1px solid #5ba6e366;border-radius:14px;background:linear-gradient(130deg,#102844ed,#071326f2);display:flex;align-items:center;justify-content:center;gap:13px;color:#e5f5ff;font-size:13px;font-weight:850;letter-spacing:.1em;box-shadow:0 8px 24px #0005}
+.home-carousel-card:active{border-color:#8ceaff;transform:scale(.985)}
+.home-carousel-card .menu-icon{font-size:23px;color:#7ceaff}
+.home-carousel-hint{font-size:8px;letter-spacing:.12em;color:#6786a8;margin-top:1px}
 .home-tutorial{border:0;background:transparent;color:#8eb8d7;font-size:8px;font-weight:800;letter-spacing:.09em;padding:8px}
 .home-tutorial span{color:var(--cyan);margin-left:5px}
 .home-footer{display:flex;justify-content:space-between;gap:10px;color:#6683a5;font-size:7px;letter-spacing:.12em}
@@ -353,17 +356,14 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 @media(max-width:600px),(orientation:portrait){
  .home-screen{padding-top:calc(10px + env(safe-area-inset-top))}
  .home-topbar{align-items:center}
- .home-shortcuts,.home-utility{gap:5px}
- .home-shortcuts button{min-width:36px;min-height:36px;padding:4px 6px}
- .home-shortcuts button small{display:none}
- .home-utility button{min-width:36px;min-height:36px;padding:4px 6px}
- .home-utility button small{display:none}
- .home-center{width:min(100%,400px);gap:5px}
+  .home-center{width:min(100%,400px);gap:5px}
  .home-brand{font-size:clamp(32px,10vw,46px)}
  .home-tagline{font-size:11px;margin-bottom:9px}
- .home-main-actions{grid-template-columns:1fr;width:min(100%,290px);gap:7px}
- .home-main-actions button{min-height:52px;font-size:12px;border-radius:10px}
- .home-action-icon{font-size:15px}
+ .home-main-actions{width:min(100%,330px)}
+ .home-main-actions button{min-height:66px;font-size:15px;border-radius:13px}
+ .home-carousel{width:min(100%,360px);margin-top:10px}
+ .home-carousel-card{flex-basis:82%;min-height:68px}
+ .home-action-icon{font-size:19px}
  .home-footer{font-size:7px}
 }
 @media(max-height:460px) and (orientation:landscape){
@@ -381,25 +381,28 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <section id="startupError" hidden role="alert" aria-live="assertive"><div class="glass"><div class="logo">ASTERION</div><h2>НЕ ВДАЛОСЯ ЗАПУСТИТИ ГРУ</h2><p id="startupErrorMessage">Сталася помилка під час ініціалізації.</p><button id="startupRetry" type="button">ПОВТОРИТИ ЗАПУСК</button></div></section>
 <section id="loading" class="screen active"><div><div class="logo">ASTERION</div><div class="sub">COSMIC CELLULAR FRONTIER</div><div class="loadline"><i></i></div><div class="tag">INITIALIZING UNIVERSE</div></div></section>
 <section id="home" class="screen home-screen">
- <div class="home-topbar">
-  <div class="home-shortcuts" aria-label="Швидкий доступ">
-   <button data-go="shop" aria-label="Магазин"><span>▣</span><small>МАГАЗИН</small></button>
-   <button data-go="boosters" aria-label="Бустери"><span>⚡</span><small>БУСТЕРИ</small></button>
-   <button data-go="quests" aria-label="Завдання"><span>☷</span><small>МІСІЇ</small></button>
-   <button data-go="inventory" aria-label="Інвентар"><span>◇</span><small>ІНВЕНТАР</small></button>
-  </div>
-  <div class="home-utility">
-   <button data-go="settings" aria-label="Налаштування"><span>⚙</span></button>
-   <button data-go="profile" aria-label="Профіль"><span>●</span><small>ПРОФІЛЬ</small></button>
-  </div>
- </div>
  <div class="home-center">
   <div class="home-brand">ASTERION</div>
   <div class="home-subtitle">ЖИВА АРЕНА</div>
   <div class="home-tagline">Твій всесвіт. Твоя стратегія. Твоя арена.</div>
   <div class="home-main-actions">
    <button class="home-play" data-go="game"><span class="home-action-icon">▶</span><span>ГРАТИ</span></button>
-   <button class="home-other" data-go="profile"><span class="home-action-icon">✦</span><span>ІНШЕ</span></button>
+  </div>
+  <div class="home-carousel" aria-label="Інші розділи гри">
+   <div class="home-carousel-label">ІНШІ РОЗДІЛИ</div>
+   <div class="home-carousel-track" id="homeCarouselTrack">
+    <button class="home-carousel-card" data-go="shop"><span class="menu-icon">▣</span><span>МАГАЗИН</span></button>
+    <button class="home-carousel-card" data-go="boosters"><span class="menu-icon">⚡</span><span>БУСТЕРИ</span></button>
+    <button class="home-carousel-card" data-go="quests"><span class="menu-icon">☷</span><span>МІСІЇ</span></button>
+    <button class="home-carousel-card" data-go="inventory"><span class="menu-icon">◇</span><span>ІНВЕНТАР</span></button>
+    <button class="home-carousel-card" data-go="rewards"><span class="menu-icon">★</span><span>НАГОРОДИ</span></button>
+    <button class="home-carousel-card" data-go="achievements"><span class="menu-icon">◆</span><span>ДОСЯГНЕННЯ</span></button>
+    <button class="home-carousel-card" data-go="clans"><span class="menu-icon">♜</span><span>КЛАНИ</span></button>
+    <button class="home-carousel-card" data-go="rating"><span class="menu-icon">◈</span><span>РЕЙТИНГ</span></button>
+    <button class="home-carousel-card" data-go="profile"><span class="menu-icon">●</span><span>ПРОФІЛЬ</span></button>
+    <button class="home-carousel-card" data-go="settings"><span class="menu-icon">⚙</span><span>НАЛАШТУВАННЯ</span></button>
+   </div>
+   <div class="home-carousel-hint">← ГОРТАЙ СВАЙПОМ →</div>
   </div>
   <button id="tutorialStart" class="home-tutorial" type="button">ШВИДКЕ НАВЧАННЯ <span>↗</span></button>
   <button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР</button>

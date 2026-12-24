@@ -36,6 +36,17 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   return { room, sockets, data, now };
 }
 
+test("pellet synchronization sends a full snapshot once and compact deltas afterward", () => {
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, {});
+  const initial = [{ id: 1, x: 10, y: 10, r: 3, mass: 1 }, { id: 2, x: 20, y: 20, r: 3, mass: 2 }];
+  const first = room.createPelletSyncPayload(initial);
+  assert.equal(first.pellets.length, 2);
+  const changed = room.createPelletSyncPayload([{ ...initial[0], x: 12 }, { id: 3, x: 30, y: 30, r: 4, mass: 3 }]);
+  assert.deepEqual(changed.pellet_delta.remove, [ "2" ]);
+  assert.deepEqual(changed.pellet_delta.upsert.map(item => item.id), [1, 3]);
+  room.stopSimulationLoop();
+});
+
 test("pellet target density scales with arena area without growing linearly", () => {
   assert.equal(getPelletTargetCount({ width: 2600, height: 1800 }), 200);
   assert.ok(getPelletTargetCount({ width: 6600, height: 4800 }) > 500);

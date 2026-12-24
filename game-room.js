@@ -277,6 +277,7 @@ export class GameRoom {
     this.adminBotsOverride = undefined;
     this.lastBotPersistAt = 0;
     this.pendingPelletRewards = new Map();
+    this.lastBroadcastPellets = null;
     this.lastPelletRewardFlushAt = 0;
     this.pendingPvpDailyStats = new Map();
     this.lastPvpDailyStatsFlushAt = 0;
@@ -1037,6 +1038,7 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    this.lastBroadcastPellets = new Map(pellets.map(pellet => [String(pellet.id), { ...pellet }]));
     const viruses = await this.getViruses();
     let pelletsChanged = false;
     let virusesChanged = false;
@@ -1274,7 +1276,7 @@ export class GameRoom {
         server_time: now,
         players: [...statePlayers, ...bots],
         ...(worldExpanded ? { world: this.world } : {}),
-        ...(pelletsChanged ? { pellets } : {}),
+        ...(pelletsChanged ? this.createPelletSyncPayload(pellets) : {}),
         bot_count: bots.length,
         real_player_count: statePlayers.length,
         pvp_events: pvpEvents,
@@ -2138,6 +2140,25 @@ export class GameRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  createPelletSyncPayload(pellets) {
+    const next = new Map((Array.isArray(pellets) ? pellets : []).map(pellet =>
+      [String(pellet.id), { ...pellet }]));
+    const previous = this.lastBroadcastPellets;
+    this.lastBroadcastPellets = next;
+    if (!previous) return { pellets: [...next.values()] };
+    const remove = [];
+    for (const id of previous.keys()) if (!next.has(id)) remove.push(id);
+    const upsert = [];
+    for (const [id, pellet] of next) {
+      const old = previous.get(id);
+      if (!old || old.x !== pellet.x || old.y !== pellet.y ||
+          old.mass !== pellet.mass || old.r !== pellet.r ||
+          old.vx !== pellet.vx || old.vy !== pellet.vy ||
+          old.kind !== pellet.kind || old.color !== pellet.color) upsert.push(pellet);
+    }
+    return { pellet_delta: { upsert, remove } };
+  }
+
   broadcast(payload, except = null) {
     const data = JSON.stringify(payload);
     for (const socket of this.ctx.getWebSockets()) {
@@ -2355,6 +2376,7 @@ export class GameRoom {
       player.last_input_at = now;
       socket.serializeAttachment(player);
       await this.ctx.storage.put("pellets", pellets);
+      this.lastBroadcastPellets = new Map(pellets.map(pellet => [String(pellet.id), { ...pellet }]));
       this.broadcast({
         type: "state",
         server_time: now,

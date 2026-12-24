@@ -26,6 +26,14 @@ const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 2600, height: 1800 };
 
 const PELLET_COUNT = 200;
+const MAX_PELLET_COUNT = 900;
+
+export function getPelletTargetCount(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const baseArea = WORLD.width * WORLD.height;
+  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
+}
 const ROUND_DURATION_MS = 5 * 60 * 1000;
 const BOT_COUNT = 24;
 const BOT_NAMES = Array.from({ length: BOT_COUNT }, (_, index) => `ASTERION-${String(index + 1).padStart(2, "0")}`);
@@ -269,6 +277,7 @@ export class GameRoom {
     this.adminBotsOverride = undefined;
     this.lastBotPersistAt = 0;
     this.pendingPelletRewards = new Map();
+    this.lastBroadcastPellets = null;
     this.lastPelletRewardFlushAt = 0;
     this.pendingPvpDailyStats = new Map();
     this.lastPvpDailyStatsFlushAt = 0;
@@ -1029,6 +1038,7 @@ export class GameRoom {
     }
 
     const pellets = await this.getPellets();
+    this.lastBroadcastPellets = new Map(pellets.map(pellet => [String(pellet.id), { ...pellet }]));
     const viruses = await this.getViruses();
     let pelletsChanged = false;
     let virusesChanged = false;
@@ -1238,7 +1248,9 @@ export class GameRoom {
     if (botPelletsChanged) pelletsChanged = true;
     if (pelletsChanged) {
       let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-      while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
+      if (pellets.length >= PELLET_COUNT) {
+        while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+      }
       await this.ctx.storage.put("pellets", pellets);
       this.pelletsDirty = false;
     }
@@ -1249,13 +1261,22 @@ export class GameRoom {
     const statePlayers = this.getPlayers();
     // Include AI pilots and all mass gained during this tick; expand before broadcasting.
     const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
+    if (pellets.length >= PELLET_COUNT) {
+      let nextPelletId = pellets.reduce((max, pellet) => Math.max(max, Number(pellet?.id) || 0), 0) + 1;
+      const targetPelletCount = getPelletTargetCount(this.world);
+      while (pellets.length < targetPelletCount) {
+        pellets.push(randomPellet(nextPelletId++, Math.random, this.world));
+        pelletsChanged = true;
+      }
+      if (pelletsChanged) await this.ctx.storage.put("pellets", pellets);
+    }
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({
         type: "state",
         server_time: now,
         players: [...statePlayers, ...bots],
         ...(worldExpanded ? { world: this.world } : {}),
-        ...(pelletsChanged ? { pellets } : {}),
+        ...(pelletsChanged ? this.createPelletSyncPayload(pellets) : {}),
         bot_count: bots.length,
         real_player_count: statePlayers.length,
         pvp_events: pvpEvents,
@@ -1331,6 +1352,13 @@ export class GameRoom {
     }
     for (let index = 0; index < this.arenaBoosters.length; index++) {
       let booster = this.arenaBoosters[index];
+      if (!booster || !ARENA_BOOSTER_DEFINITIONS[booster.type] ||
+          !Number.isFinite(Number(booster.x)) || !Number.isFinite(Number(booster.y))) {
+        const fallbackType = Object.keys(ARENA_BOOSTER_DEFINITIONS)[index % Object.keys(ARENA_BOOSTER_DEFINITIONS).length];
+        booster = createArenaBooster("arena-repaired-" + fallbackType + "-" + now + "-" + index, fallbackType, Math.random, this.world);
+        this.arenaBoosters[index] = booster;
+        changed = true;
+      }
       if (Number(booster.collected_at) > 0) {
         if (now < Number(booster.respawn_at)) continue;
         booster = createArenaBooster("arena-" + booster.type + "-" + now + "-" + index, booster.type, Math.random, this.world);
@@ -1416,7 +1444,7 @@ export class GameRoom {
       this.pelletsPromise = (async () => {
         this.pellets = await this.ctx.storage.get("pellets");
         if (!Array.isArray(this.pellets) || !this.pellets.length) {
-          this.pellets = Array.from({ length: PELLET_COUNT }, (_, i) => randomPellet(i + 1, Math.random, this.world));
+          this.pellets = Array.from({ length: getPelletTargetCount(this.world) }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
         } else {
           let migrated = false;
@@ -1706,7 +1734,9 @@ export class GameRoom {
       }
     }
     let nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
-    while (pellets.length < PELLET_COUNT) pellets.push(randomPellet(nextId++, Math.random, this.world));
+    if (pellets.length >= PELLET_COUNT) {
+      while (pellets.length < getPelletTargetCount(this.world)) pellets.push(randomPellet(nextId++, Math.random, this.world));
+    }
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.
@@ -2117,6 +2147,25 @@ export class GameRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  createPelletSyncPayload(pellets) {
+    const next = new Map((Array.isArray(pellets) ? pellets : []).map(pellet =>
+      [String(pellet.id), { ...pellet }]));
+    const previous = this.lastBroadcastPellets;
+    this.lastBroadcastPellets = next;
+    if (!previous) return { pellets: [...next.values()] };
+    const remove = [];
+    for (const id of previous.keys()) if (!next.has(id)) remove.push(id);
+    const upsert = [];
+    for (const [id, pellet] of next) {
+      const old = previous.get(id);
+      if (!old || old.x !== pellet.x || old.y !== pellet.y ||
+          old.mass !== pellet.mass || old.r !== pellet.r ||
+          old.vx !== pellet.vx || old.vy !== pellet.vy ||
+          old.kind !== pellet.kind || old.color !== pellet.color) upsert.push(pellet);
+    }
+    return { pellet_delta: { upsert, remove } };
+  }
+
   broadcast(payload, except = null) {
     const data = JSON.stringify(payload);
     for (const socket of this.ctx.getWebSockets()) {
@@ -2144,7 +2193,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {
@@ -2171,6 +2220,21 @@ export class GameRoom {
       this.adminBotsOverride = enabled;
       await this.ctx.storage.put("admin_bots_override", this.adminBotsOverride);
       await this.syncBots(this.getAlivePlayers().length);
+      return;
+    }
+    if (data.type === "owner_add_mass") {
+      if (player.is_owner !== true) return;
+      const lastTestAt = Number(player.last_owner_mass_test_at) || 0;
+      if (now - lastTestAt < 250) return;
+      const cells = ensurePlayerCells(player);
+      const primary = cells.reduce((largest, cell) => !largest || cell.mass > largest.mass ? cell : largest, null);
+      if (!primary) return;
+      primary.mass = Math.min(100000, Number(primary.mass) + 100);
+      player.last_owner_mass_test_at = now;
+      syncPlayerTotals(player);
+      socket.serializeAttachment(player);
+      this.broadcast({ type: "state", server_time: now, players: this.getPlayers(), test_mass_added: 100 });
+      this.startSimulationLoop();
       return;
     }
     if (data.type === "respawn") {
@@ -2319,6 +2383,7 @@ export class GameRoom {
       player.last_input_at = now;
       socket.serializeAttachment(player);
       await this.ctx.storage.put("pellets", pellets);
+      this.lastBroadcastPellets = new Map(pellets.map(pellet => [String(pellet.id), { ...pellet }]));
       this.broadcast({
         type: "state",
         server_time: now,

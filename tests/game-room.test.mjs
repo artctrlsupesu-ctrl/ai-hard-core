@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,38 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 2500, y
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("pellet synchronization sends a full snapshot once and compact deltas afterward", () => {
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, {});
+  const initial = [{ id: 1, x: 10, y: 10, r: 3, mass: 1 }, { id: 2, x: 20, y: 20, r: 3, mass: 2 }];
+  const first = room.createPelletSyncPayload(initial);
+  assert.equal(first.pellets.length, 2);
+  const changed = room.createPelletSyncPayload([{ ...initial[0], x: 12 }, { id: 3, x: 30, y: 30, r: 4, mass: 3 }]);
+  assert.deepEqual(changed.pellet_delta.remove, [ "2" ]);
+  assert.deepEqual(changed.pellet_delta.upsert.map(item => item.id), [1, 3]);
+  room.stopSimulationLoop();
+});
+
+test("pellet target density scales with arena area without growing linearly", () => {
+  assert.equal(getPelletTargetCount({ width: 2600, height: 1800 }), 200);
+  assert.ok(getPelletTargetCount({ width: 6600, height: 4800 }) > 500);
+  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 900);
+});
+
+test("only the owner can add the temporary 100-mass test increment", async () => {
+  const owner = makePlayer("owner-pilot", 10, 500, 500);
+  owner.is_owner = true;
+  const ownerSocket = createSocket(owner);
+  const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return [ownerSocket]; } }, {});
+  await room.processWebSocketMessage(ownerSocket, JSON.stringify({ type: "owner_add_mass" }));
+  assert.equal(ownerSocket.attachment.mass, 110);
+  const regular = makePlayer("regular-pilot", 10, 500, 500);
+  const regularSocket = createSocket(regular);
+  const regularRoom = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return [regularSocket]; } }, {});
+  await regularRoom.processWebSocketMessage(regularSocket, JSON.stringify({ type: "owner_add_mass" }));
+  assert.equal(regularSocket.attachment.mass, 10);
+  room.stopSimulationLoop(); regularRoom.stopSimulationLoop();
+});
 
 test("arena world expands by 800x600 at every 500 total player mass and persists its size",async()=>{
  const {room,data}=createRoom([makePlayer("mass-tier-one",500,500,500)]);
@@ -95,6 +127,16 @@ test("arena booster definitions create bounded pickups and apply timed server-si
   assert.equal(pilot.double_mass_until, 5000 + ARENA_BOOSTER_DEFINITIONS.double_mass.durationMs);
   assert.equal(pilot.last_arena_booster, "double_mass");
   assert.equal(applyArenaBooster(pilot, "not-a-booster", 5000), false);
+});
+
+test("legacy or malformed stored arena boosters are repaired before pickup handling", async () => {
+  const { room } = createRoom([]);
+  room.arenaBoosters = [{ id: "legacy-boost", type: "old_speed", x: 500, y: 500, r: 17 }];
+  const visible = await room.getArenaBoosters([], 10_000);
+  assert.equal(visible.length, 1);
+  assert.ok(ARENA_BOOSTER_DEFINITIONS[visible[0].type]);
+  assert.ok(Number.isFinite(visible[0].x) && Number.isFinite(visible[0].y));
+  room.stopSimulationLoop();
 });
 
 test("arena pickup is server-authoritative, removed from the field, and respawns after its cooldown", async () => {

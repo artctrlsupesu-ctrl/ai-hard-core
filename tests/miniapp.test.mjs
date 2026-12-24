@@ -593,7 +593,7 @@ test("Compact and landscape layouts reserve safe areas and keep menus scrollable
 
 test("Asterion local movement matches server speed curve and configured boost multiplier", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 180\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);
+  assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 120\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);
   assert.match(source, /clientCellSpeed\(player\.mass,boost\)/);
   assert.doesNotMatch(source, /\(boost\?3\.5:2\.35\)\*Math\.max\(\.45,25\/player\.r\)/);
 });

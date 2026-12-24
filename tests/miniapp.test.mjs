@@ -25,11 +25,17 @@ test("profile mass is normalized before formatting and arena backdrop uses soft 
  assert.match(source,/home-screen:before/);
 });
 
-test("Asterion dark-fantasy soundtrack engine parses and defines cinematic phases", () => {
+test("Asterion 8/16-bit chiptune engine parses and defines rhythmic arcade phases", () => {
   new Script(audioSource, { filename: "miniapp/asterion-audio.js" });
   assert.match(audioSource, /const MODES=\{/);
-  assert.match(audioSource, /DARK FANTASY \/ CINEMATIC/);
-  assert.match(audioSource, /THE FORGOTTEN KINGDOM/);
+  assert.match(audioSource, /8\/16-BIT ARCADE CHIPTUNE/);
+  assert.match(audioSource, /PIXEL COSMOS/);
+  assert.match(audioSource, /bpm:112/);
+  assert.match(audioSource, /bpm:124/);
+  assert.match(audioSource, /bpm:136/);
+  assert.match(audioSource, /function chipBass/);
+  assert.match(audioSource, /function kick/);
+  assert.match(audioSource, /function snare/);
   assert.match(audioSource, /phase==='countdown'/);
   assert.match(audioSource, /phase==='drop'/);
   assert.match(html, /asterion-audio\.js/);

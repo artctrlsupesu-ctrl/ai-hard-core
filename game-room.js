@@ -1,4 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
 import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
@@ -450,10 +451,18 @@ export class GameRoom {
             PRIMARY KEY(user_id, stat_date)
           )
         `).run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanMembers (clan_id TEXT NOT NULL, user_id TEXT NOT NULL UNIQUE, role TEXT NOT NULL DEFAULT 'member', joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, user_id))").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))").run();
         this.roundRewardTablesReady = true;
       }
       await ensureNewPlayerEconomy(db, userId, participant.name);
-      const results = await db.batch([
+      const clanLevel = await db.prepare("SELECT d.level FROM VoidClanMembers m LEFT JOIN VoidClanDevelopment d ON d.clan_id = m.clan_id WHERE m.user_id = ?").bind(userId).first();
+      const clanPerks = getClanLevelPerks(clanLevel?.level || 1);
+      reward.xp = Math.floor(reward.xp * (1 + clanPerks.xp_percent / 100));
+      reward.coins = Math.floor(reward.coins * (1 + clanPerks.gold_percent / 100));
+      const rewardStatements = [
         db.prepare(`
           INSERT OR IGNORE INTO VoidPlayerRoundClaims (user_id, round_id, claim_token)
           VALUES (?, ?, ?)
@@ -513,7 +522,16 @@ export class GameRoom {
             WHERE user_id = ? AND round_id = ? AND claim_token = ?
           )
         `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
-      ]);
+      ];
+      const pelletsForClan = Math.max(0, Math.floor(Number(participant.pellets_collected) || 0));
+      const clanAwards = [{ id: "core_shard", quantity: Math.min(3, Math.floor(pelletsForClan / 20)) }, { id: "plasma_alloy", quantity: Number(participant.players_eaten) > 0 ? 1 : 0 }, { id: "quantum_dust", quantity: Number(participant.events_survived) > 0 ? 1 : 0 }].filter(item => item.quantity > 0);
+      for (const award of clanAwards) {
+        rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
+          .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
+        rewardStatements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP`)
+          .bind(userId, String(roundId), award.id));
+      }
+      const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1 ||
           Number(results?.[3]?.meta?.changes) !== 1 ||

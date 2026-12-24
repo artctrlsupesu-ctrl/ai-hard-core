@@ -1,4 +1,4 @@
-name: Deploy Asterion Mini App Preview
+name: Deploy Asterion Mini App Production
 
 on:
   push:
@@ -14,12 +14,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: asterion-miniapp-preview
+  group: asterion-miniapp-production
   cancel-in-progress: true
 
 jobs:
   validate-and-deploy:
-    name: Validate and publish Mini App preview
+    name: Validate and publish Mini App production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,10 +39,10 @@ jobs:
       - name: Run Mini App regression tests
         run: node --test tests/miniapp.test.mjs
 
-      - name: Deploy branch preview to Cloudflare Pages
+      - name: Deploy active production branch to Cloudflare Pages
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: pages deploy miniapp --project-name void-agario --branch feat-asterion-live-arena
+          command: pages deploy miniapp --project-name void-agario --branch feat/asterion-live-arena
           wranglerVersion: "4"

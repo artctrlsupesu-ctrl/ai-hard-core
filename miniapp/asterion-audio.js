@@ -7,14 +7,14 @@ const MODES={
  countdown:{root:34,chord:[0,3,7,10],level:.9,pace:.7},
  drop:{root:36,chord:[0,3,7,10,14],level:1,pace:.92}
 };
-let ctx=null,master=null,limiter=null,musicGain=null,enabled=true,volume=.34,phase='menu',unlocked=false,phaseStartedAt=0;
+let ctx=null,master=null,limiter=null,musicGain=null,enabled=true,volume=1,phase='menu',unlocked=false,phaseStartedAt=0;
 let motionTempo=1,targetMotionTempo=1;
 let bedNodes=[],bedGain=null,ambienceTimer=null,beatTimer=null,nextBeat=0,beat=0,noiseBuffer=null,activeChord=-1;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function boot(){
  if(ctx)return true;if(!AudioCtx)return false;
  ctx=new AudioCtx();master=ctx.createGain();limiter=ctx.createDynamicsCompressor();musicGain=ctx.createGain();bedGain=ctx.createGain();
- master.gain.value=.9;musicGain.gain.value=0;bedGain.gain.value=0;
+ master.gain.value=1;musicGain.gain.value=0;bedGain.gain.value=0;
  limiter.threshold.value=-9;limiter.knee.value=18;limiter.ratio.value=10;limiter.attack.value=.004;limiter.release.value=.18;
  musicGain.connect(master);bedGain.connect(master);master.connect(limiter);limiter.connect(ctx.destination);
  const length=ctx.sampleRate;noiseBuffer=ctx.createBuffer(1,length,ctx.sampleRate);
@@ -125,7 +125,7 @@ function setPhase(next){
   makePad();setChord(0,true);
   const mode=MODES[next],now=ctx.currentTime;
   bedGain.gain.cancelScheduledValues(now);bedGain.gain.setTargetAtTime(mode.level*.44,now,next==='countdown'?.25:2.8);
-  crossfade(next==='menu'?volume:Math.min(.8,volume*1.08),next==='countdown'?.35:3.5);
+  crossfade(volume,next==='countdown'?.35:3.5);
   nextBeat=now+.08;if(!beatTimer)beatTimer=setInterval(tick,50);
   if(next==='build'){choir(now+.4,.009,8);bowedAccent(82.41,now+.65,.007,7);whoosh(now+1.5,5,.012);}
   if(next==='countdown'){warDrum(now,.2);whoosh(now,.75,.028);}
@@ -173,7 +173,7 @@ function setEnabled(value){
 function setVolume(value){volume=clamp(Number(value)/100,0,3);if(ctx&&enabled)crossfade(volume,.4);try{localStorage.setItem('asterion_music_volume',String(Math.round(volume*100)));}catch{}}
 function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}
 function status(){return {phase,track:'THE FORGOTTEN KINGDOM',genre:'DARK FANTASY / CINEMATIC',bpm:0,enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
-try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300)volume=saved/100;}catch{}
+try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300){volume=(saved===32?100:saved)/100;if(saved===32)localStorage.setItem('asterion_music_volume','100');}}catch{}
 window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextBeat=(ctx?.currentTime||0)+.08;if(!beatTimer)beatTimer=setInterval(tick,50);}});

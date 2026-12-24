@@ -128,7 +128,7 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  assert.deepEqual(room.world,{width:target,height:target});
  const lowMass=[makePlayer("human-pilot",10,250,250)];
  assert.equal(getArenaTargetSize(lowMass),502.5);
- assert.equal(await room.updateWorldBounds(lowMass,35_250),true);
+ assert.equal(await room.updateWorldBounds(lowMass,40_250),true);
  assert.deepEqual(room.world,{width:target-3,height:target-3});
  assert.equal(data.get("arena_world").version,3);
  room.stopSimulationLoop();

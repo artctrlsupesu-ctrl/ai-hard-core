@@ -663,7 +663,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
  assert.match(html,/data-craft/);
  assert.match(html,/МАЙСТЕРНЯ · КРАФТ/);
- assert.match(html,/Плазмовий сплав/);
+ assert.match(html,/id="clanDevelopment"/);
  assert.doesNotMatch(html,/resourceBalances|Біомаса|ВИРОБНИЦТВО БУСТЕРІВ/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
 });

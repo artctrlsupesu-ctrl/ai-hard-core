@@ -654,7 +654,7 @@ test("owner receives an in-game WebSocket payload-rate meter while regular playe
   assert.ok(html.includes("networkRxWindowBytes"));
   assert.ok(html.includes("new TextEncoder().encode(event.data).byteLength"));
   assert.ok(html.includes("networkHud.hidden=!isGameOwner"));
-  assert.ok(html.includes("RX PAYLOAD · ' +rate.toFixed(1)+' KB/s"));
+  assert.ok(html.includes("RX PAYLOAD · '+rate.toFixed(1)+' KB/s"));
 });
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");

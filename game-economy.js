@@ -185,6 +185,31 @@ export async function claimDailyGoldReward(db, userId, date, rewardGold) {
   );
 }
 
+export const CRAFT_RECIPES = Object.freeze([
+  Object.freeze({ id: "craft_warp_drive", name: "Варп-прискорювач", output_item_id: "warp_drive", ingredients: Object.freeze([Object.freeze({ item_id: "boost_5m", quantity: 1 }), Object.freeze({ item_id: "pellet_magnet", quantity: 1 })]) }),
+  Object.freeze({ id: "craft_singularity_magnet", name: "Магніт сингулярності", output_item_id: "singularity_magnet", ingredients: Object.freeze([Object.freeze({ item_id: "pellet_magnet", quantity: 2 })]) }),
+  Object.freeze({ id: "craft_double_mass", name: "Подвійний метаболізм", output_item_id: "double_mass", ingredients: Object.freeze([Object.freeze({ item_id: "boost_5m", quantity: 1 }), Object.freeze({ item_id: "eject_efficiency", quantity: 1 })]) })
+]);
+
+export async function craftInventoryItem(db, userId, recipeId) {
+  if (!db?.batch || !userId || typeof recipeId !== "string") return { success: false, error: "Некоректний запит на крафт." };
+  const recipe = CRAFT_RECIPES.find(item => item.id === recipeId);
+  if (!recipe) return { success: false, error: "Невідомий рецепт." };
+  const output = GAME_SHOP_ITEMS.find(item => item.id === recipe.output_item_id);
+  if (!output) return { success: false, error: "Результат рецепта недоступний." };
+  const ingredients = recipe.ingredients, ids = ingredients.map(item => item.item_id);
+  const caseSql = "CASE item_id " + ingredients.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END";
+  const caseArgs = ingredients.flatMap(item => [item.item_id, item.quantity]);
+  const placeholders = ids.map(() => "?").join(", "), count = ingredients.length;
+  const statements = [
+    db.prepare("UPDATE VoidInventory SET quantity = quantity - (" + caseSql + ") WHERE user_id = ? AND item_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidInventory WHERE user_id = ? AND item_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ")) = ?").bind(...caseArgs, String(userId), ...ids, ...caseArgs, String(userId), ...ids, ...caseArgs, count),
+    db.prepare("INSERT INTO VoidInventory (user_id, item_id, item_type, quantity) SELECT ?, ?, ?, 1 WHERE changes() = ? ON CONFLICT(user_id, item_id) DO UPDATE SET quantity = MIN(1000000, VoidInventory.quantity + 1)").bind(String(userId), output.id, output.type, count),
+    db.prepare("DELETE FROM VoidInventory WHERE user_id = ? AND item_id IN (" + placeholders + ") AND quantity <= 0").bind(String(userId), ...ids)
+  ];
+  const results = await db.batch(statements);
+  if (Number(results?.[0]?.meta?.changes) !== count || Number(results?.[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо інгредієнтів для цього рецепта." };
+  return { success: true, recipe_id: recipe.id, item_id: output.id, item_name: output.name };
+}
 export async function activateInventoryBooster(db, userId, item, now = Date.now()) {
   if (!db || typeof db.batch !== "function" || !userId ||
       !item || typeof item.id !== "string" || item.type !== "booster") {

@@ -353,7 +353,7 @@ test("crafting uses one guarded inventory update and grants output only when eve
   const result = await craftInventoryItem(db, "pilot-craft", "craft_warp_drive");
   assert.equal(result.success, true);
   assert.equal(statements.length, 3);
-  assert.match(statements[0].sql, /SELECT COUNT\(\*\).*quantity >= CASE/s);
+  assert.match(statements[0].sql, /SELECT COUNT\(\*\).*quantity >= \(?CASE/s);
   assert.match(statements[1].sql, /WHERE changes\(\) = \?/);
   assert.equal(statements[1].args[1], "warp_drive");
 });

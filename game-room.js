@@ -24,7 +24,7 @@ export function isAllowedGameRoom(room) {
 const MAX_PLAYERS = 32;
 const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
-const WORLD = { width: 2600, height: 1800 };
+const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 200;
 const MAX_PELLET_COUNT = 900;
@@ -33,6 +33,7 @@ export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const baseArea = WORLD.width * WORLD.height;
+  // Square-root scaling keeps food density useful without letting the count grow linearly with area.
   return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea))));
 }
 const ROUND_DURATION_MS = 5 * 60 * 1000;
@@ -1316,9 +1317,9 @@ export class GameRoom {
       return this.viruses;
     }
     const points = [
-      [260, 300], [820, 420], [1320, 260], [1880, 360],
-      [2320, 700], [360, 920], [920, 1320], [1460, 1080],
-      [2020, 1320], [2280, 1660], [620, 1660], [1780, 1740]
+      [70, 80], [250, 65], [430, 90], [90, 250],
+      [250, 250], [410, 250], [70, 420], [250, 435],
+      [430, 420], [160, 160], [340, 160], [340, 340]
     ];
     const viruses = points.map(([x, y], index) => ({
       id: index + 1,
@@ -1334,26 +1335,90 @@ export class GameRoom {
   }
 
   async updateWorldBounds(players = []) {
-    if (this.worldMassTier === null) {
-      const stored = await this.ctx.storage.get("arena_world");
-      if (stored && Number.isFinite(Number(stored.width)) && Number.isFinite(Number(stored.height))) {
-        this.world.width = Math.max(WORLD.width, Number(stored.width));
-        this.world.height = Math.max(WORLD.height, Number(stored.height));
-        this.worldMassTier = Math.max(0, Math.floor((this.world.width - WORLD.width) / 800));
+    const storedWorld = await this.ctx.storage.get("arena_world");
+    let oldWidth = Math.max(WORLD.width, Number(this.world.width) || WORLD.width);
+    let oldHeight = Math.max(WORLD.height, Number(this.world.height) || WORLD.height);
+
+    if (storedWorld && Number.isFinite(Number(storedWorld.width)) && Number.isFinite(Number(storedWorld.height))) {
+      oldWidth = Math.max(WORLD.width, Number(storedWorld.width));
+      oldHeight = Math.max(WORLD.height, Number(storedWorld.height));
+    } else {
+      // Older rooms did not persist arena dimensions. Detect their 2600x1800 coordinate space
+      // from already-saved entities before shrinking it, so existing players keep their positions.
+      const storedPellets = Array.isArray(this.pellets) ? this.pellets : await this.ctx.storage.get("pellets");
+      const storedViruses = Array.isArray(this.viruses) ? this.viruses : await this.ctx.storage.get("viruses");
+      const storedBoosters = Array.isArray(this.arenaBoosters) ? this.arenaBoosters : await this.ctx.storage.get("arena_boosters");
+      const candidates = [
+        ...players,
+        ...(Array.isArray(storedPellets) ? storedPellets : []),
+        ...(Array.isArray(storedViruses) ? storedViruses : []),
+        ...(Array.isArray(storedBoosters) ? storedBoosters : [])
+      ];
+      if (candidates.some(item => Number(item?.x) > WORLD.width || Number(item?.y) > WORLD.height ||
+          (Array.isArray(item?.cells) && item.cells.some(cell => Number(cell?.x) > WORLD.width || Number(cell?.y) > WORLD.height)))) {
+        oldWidth = 2600;
+        oldHeight = 1800;
+      }
+      if (!Array.isArray(this.pellets) && Array.isArray(storedPellets)) this.pellets = storedPellets;
+      if (!Array.isArray(this.viruses) && Array.isArray(storedViruses)) this.viruses = storedViruses;
+      if (!Array.isArray(this.arenaBoosters) && Array.isArray(storedBoosters)) this.arenaBoosters = storedBoosters;
+    }
+
+    const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
+    const humanPlayers = activePlayers.filter(player => player.is_bot !== true);
+    const totalMass = activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
+    // Two pilots with about 2,000 combined mass get a 750x750 arena.
+    // Bots contribute their mass, but their fixed population must not inflate the player-count tier.
+    const massTier = Math.floor(totalMass / 2000);
+    const populationTier = Math.floor(Math.max(0, humanPlayers.length - 2) / 4);
+    const nextTier = Math.min(8, Math.max(massTier, populationTier));
+    const targetSize = WORLD.width + nextTier * 250;
+    const dimensionsChanged = Math.abs(oldWidth - targetSize) > 0.5 || Math.abs(oldHeight - targetSize) > 0.5;
+    if (!dimensionsChanged && nextTier === this.worldMassTier) return false;
+
+    const scaleX = targetSize / Math.max(1, oldWidth);
+    const scaleY = targetSize / Math.max(1, oldHeight);
+    const scalePoint = item => {
+      if (!item || typeof item !== "object") return;
+      if (Number.isFinite(Number(item.x))) item.x = Math.max(0, Math.min(targetSize, Number(item.x) * scaleX));
+      if (Number.isFinite(Number(item.y))) item.y = Math.max(0, Math.min(targetSize, Number(item.y) * scaleY));
+      if (Number.isFinite(Number(item.vx))) item.vx = Number(item.vx) * scaleX;
+      if (Number.isFinite(Number(item.vy))) item.vy = Number(item.vy) * scaleY;
+    };
+
+    for (const player of players) {
+      if (Array.isArray(player?.cells) && player.cells.length) {
+        for (const cell of player.cells) scalePoint(cell);
+        syncPlayerTotals(player);
       } else {
-        this.worldMassTier = 0;
+        scalePoint(player);
       }
     }
-    const activePlayers = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
-    const totalMass = activePlayers.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
-    const massTier = Math.floor(totalMass / 500);
-    const populationTier = Math.floor(Math.max(0, activePlayers.length - 4) / 4);
-    const nextTier = Math.min(20, Math.max(massTier, populationTier));
-    if (nextTier === this.worldMassTier) return false;
+    const playerById = new Map(players.filter(player => player && player.is_bot !== true).map(player => [String(player.id), player]));
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        const attached = socket.deserializeAttachment();
+        const updated = playerById.get(String(attached?.id));
+        if (updated) socket.serializeAttachment(updated);
+      } catch {}
+    }
+
+    for (const item of Array.isArray(this.pellets) ? this.pellets : []) scalePoint(item);
+    for (const item of Array.isArray(this.viruses) ? this.viruses : []) scalePoint(item);
+    for (const item of Array.isArray(this.arenaBoosters) ? this.arenaBoosters : []) scalePoint(item);
+    for (const item of Array.isArray(this.arenaCoins?.items) ? this.arenaCoins.items : []) scalePoint(item);
+    this.world = { width: targetSize, height: targetSize };
     this.worldMassTier = nextTier;
-    this.world.width = WORLD.width + nextTier * 800;
-    this.world.height = WORLD.height + nextTier * 600;
-    await this.ctx.storage.put("arena_world", { width: this.world.width, height: this.world.height, mass_tier: nextTier });
+
+    const writes = [
+      this.ctx.storage.put("arena_world", { width: targetSize, height: targetSize, mass_tier: nextTier, version: 2 })
+    ];
+    if (Array.isArray(this.pellets)) writes.push(this.ctx.storage.put("pellets", this.pellets));
+    if (Array.isArray(this.viruses)) writes.push(this.ctx.storage.put("viruses", this.viruses));
+    if (Array.isArray(this.arenaBoosters)) writes.push(this.ctx.storage.put("arena_boosters", this.arenaBoosters));
+    if (Array.isArray(this.bots)) writes.push(this.ctx.storage.put("ai_bots", this.bots));
+    if (this.arenaCoins?.items) writes.push(this.ctx.storage.put("arena_coins", this.arenaCoins));
+    await Promise.all(writes);
     return true;
   }
 

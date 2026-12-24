@@ -68,33 +68,38 @@ test("only the owner can add the temporary 100-mass test increment", async () =>
   room.stopSimulationLoop(); regularRoom.stopSimulationLoop();
 });
 
-test("arena world expands by 800x600 at every 500 total player mass and persists its size",async()=>{
- const {room,data}=createRoom([makePlayer("mass-tier-one",500,500,500)]);
- assert.equal(await room.updateWorldBounds(room.getPlayers()),true);
- assert.deepEqual(room.world,{width:3400,height:2400});
+test("two pilots with 2000 combined mass receive a 750x750 arena",async()=>{
+ const {room,data,sockets}=createRoom([makePlayer("mass-tier-one",1000,500,500),makePlayer("mass-tier-two",1000,1500,900)]);
+ room.pellets=[{id:1,x:2600,y:1700,r:3,mass:1}];
+ const players=room.getPlayers();
+ assert.equal(await room.updateWorldBounds(players),true);
+ assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
- const second=createRoom([makePlayer("mass-tier-two",1000,500,500)]).room;
- assert.equal(await second.updateWorldBounds(second.getPlayers()),true);
- assert.deepEqual(second.world,{width:4200,height:3000});
- room.stopSimulationLoop();second.stopSimulationLoop();
+ assert.equal(data.get("pellets")[0].x,750);
+ assert.equal(data.get("pellets")[0].y,750);
+ assert.ok(sockets.every(socket=>socket.attachment.x<=750&&socket.attachment.y<=750));
+ room.stopSimulationLoop();
 });
 
-test("arena size responds to active pilot population as well as combined mass",async()=>{
-  const {room,data}=createRoom([makePlayer("human-pilot",10,500,500)]);
-  const bots=Array.from({length:24},(_,index)=>makePlayer("ai-"+(index+1),10,600+index*5,600));
-  const changed=await room.updateWorldBounds([...room.getPlayers(),...bots]);
-  assert.equal(changed,true);
-  assert.deepEqual(room.world,{width:6600,height:4800});
-  assert.equal(data.get("arena_world").mass_tier,5);
-  room.stopSimulationLoop();
+test("AI population does not inflate the human population tier",async()=>{
+ const {room,data}=createRoom([makePlayer("human-pilot",10,500,500)]);
+ const bots=Array.from({length:24},(_,index)=>({...makePlayer("ai-"+(index+1),10,600+index*5,600),is_bot:true}));
+ assert.equal(await room.updateWorldBounds([...room.getPlayers(),...bots]),true);
+ assert.deepEqual(room.world,{width:500,height:500});
+ assert.equal(data.get("arena_world").mass_tier,0);
+ room.stopSimulationLoop();
 });
 
-test("arena expansion includes combined human and AI pilot mass",async()=>{
- const {room,data}=createRoom([makePlayer("human-pilot",240,500,500)]);
- const bot={...makePlayer("ai-pilot",260,900,900),is_bot:true};
+test("arena expansion includes combined human and AI mass and contracts after players leave",async()=>{
+ const {room,data}=createRoom([makePlayer("human-pilot",1800,500,500)]);
+ const bot={...makePlayer("ai-pilot",300,900,900),is_bot:true};
  assert.equal(await room.updateWorldBounds([...room.getPlayers(),bot]),true);
- assert.deepEqual(room.world,{width:3400,height:2400});
+ assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
+ const persisted=room.getPlayers();
+ assert.equal(await room.updateWorldBounds(persisted),true);
+ assert.deepEqual(room.world,{width:500,height:500});
+ assert.equal(data.get("arena_world").mass_tier,0);
  room.stopSimulationLoop();
 });
 
@@ -119,8 +124,8 @@ test("world pellets carry visible mass rewards from one to ten",()=>{
 test("arena booster definitions create bounded pickups and apply timed server-side effects", () => {
   const booster = createArenaBooster("test-speed", "speed", () => 0.5);
   assert.equal(booster.type, "speed");
-  assert.equal(booster.x, 1300);
-  assert.equal(booster.y, 900);
+  assert.equal(booster.x, 250);
+  assert.equal(booster.y, 250);
   assert.equal(booster.r, 17);
   const pilot = makePlayer("booster-pilot", 40, 500, 500);
   assert.equal(applyArenaBooster(pilot, "double_mass", 5000), true);

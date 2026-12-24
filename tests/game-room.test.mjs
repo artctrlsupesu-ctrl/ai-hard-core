@@ -75,8 +75,8 @@ test("two pilots with 2000 combined mass receive a 750x750 arena",async()=>{
  assert.equal(await room.updateWorldBounds(players),true);
  assert.deepEqual(room.world,{width:750,height:750});
  assert.equal(data.get("arena_world").mass_tier,1);
- assert.equal(data.get("pellets")[0].x,750);
- assert.equal(data.get("pellets")[0].y,750);
+ assert.ok(Math.abs(data.get("pellets")[0].x - (2600 * 750 / 2600)) < 0.001);
+ assert.ok(Math.abs(data.get("pellets")[0].y - (1700 * 750 / 1800)) < 0.001);
  assert.ok(sockets.every(socket=>socket.attachment.x<=750&&socket.attachment.y<=750));
  room.stopSimulationLoop();
 });

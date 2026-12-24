@@ -593,7 +593,7 @@ test("Compact and landscape layouts reserve safe areas and keep menus scrollable
 
 test("Asterion local movement matches server speed curve and configured boost multiplier", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 180\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);
+  assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 120\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);
   assert.match(source, /clientCellSpeed\(player\.mass,boost\)/);
   assert.doesNotMatch(source, /\(boost\?3\.5:2\.35\)\*Math\.max\(\.45,25\/player\.r\)/);
 });
@@ -648,6 +648,16 @@ test("menu pages navigate with horizontal swipes while vertical scrolling and in
   assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
   assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
+});
+test("client prediction uses the same reduced base speed as the authoritative server",()=>{
+  assert.ok(html.includes("function clientCellSpeed(mass,boost=false){return 120/60"));
+});
+test("owner receives an in-game WebSocket payload-rate meter while regular players do not",()=>{
+  assert.ok(html.includes('id="networkHud" hidden'));
+  assert.ok(html.includes("networkRxWindowBytes"));
+  assert.ok(html.includes("new TextEncoder().encode(event.data).byteLength"));
+  assert.ok(html.includes("networkHud.hidden=!isGameOwner"));
+  assert.ok(html.includes("RX PAYLOAD · '+rate.toFixed(1)+' KB/s"));
 });
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");

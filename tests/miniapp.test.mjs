@@ -246,13 +246,13 @@ test("VOID groups twelve functional sections into five primary tabs with grouped
 
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.2.0: two-currency economy, no crafting, match-only mass records"));
+  assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
 test("v1.2.0 booster shop preserves MOBA controls and five themes", () => {
-  assert.match(html, /Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
+  assert.match(html, /Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);
@@ -626,7 +626,7 @@ test("Telegram expands before gameplay while preserving native close and minimiz
 });
 
 test("v1.2.0 home menu uses a primary play button and swipeable section carousel",()=>{
-  assert.ok(html.includes("Release v1.2.0: two-currency economy, no crafting, match-only mass records"));
+  assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
   assert.ok(html.includes('<section id="home" class="screen home-screen">'));
   for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.ok(html.includes('id="'+id+'"'));
   assert.ok(html.includes('class="home-main-actions"'));
@@ -655,7 +655,7 @@ test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD labe
 });
 
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.2\.0: two-currency economy, no crafting, match-only mass records/);
+ assert.match(html,/Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
  assert.match(html,/id="abilityWarpBtn"/);

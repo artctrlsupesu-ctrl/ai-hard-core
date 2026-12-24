@@ -30,8 +30,8 @@ const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 1200;
-const PELLET_RESPAWN_PER_SECOND = 4;
-const MAX_PELLET_RESPAWN_PER_SECOND = 12;
+const PELLET_RESPAWN_PER_SECOND = 8;
+const MAX_PELLET_RESPAWN_PER_SECOND = 20;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -1578,6 +1578,11 @@ export class GameRoom {
       (Math.max(1, Number(this.world.width) || WORLD.width) * Math.max(1, Number(this.world.height) || WORLD.height)) /
       (WORLD.width * WORLD.height)
     );
+    const target = getPelletTargetCount(this.world);
+    if (pellets.length >= target) {
+      this.pelletRefillCredit = 0;
+      return 0;
+    }
     const rate = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
     this.pelletRefillCredit = Math.min(MAX_PELLET_RESPAWN_PER_SECOND, this.pelletRefillCredit + elapsed * rate);
     const available = Math.floor(this.pelletRefillCredit);

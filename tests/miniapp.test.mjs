@@ -291,8 +291,8 @@ test("each Asterion interface theme has its own typography and navigation treatm
 test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick/);
-  assert.match(source, /e\.clientX>innerWidth\*\.25/);
-  assert.match(source, /e\.clientY<innerHeight\*\.5/);
+  assert.match(source, /e\.clientX>innerWidth\*\.55/);
+  assert.match(source, /e\.clientY>innerHeight/);
   assert.match(source, /joy\.classList\.add\('visible'\)/);
   assert.match(source, /joy\.classList\.remove\('visible'\)/);
   assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
@@ -639,7 +639,7 @@ test("v1.2.0 home menu uses a primary play button and swipeable section carousel
   assert.ok(html.includes("home-carousel-track{display:flex;gap:10px;overflow-x:auto"));
   assert.ok(html.includes("scroll-snap-type:x mandatory"));
   assert.ok(html.includes("@media(max-width:600px)"));
-  assert.ok(html.includes("nav.hidden=!!gameOn||active==='home'"));
+  assert.ok(html.includes("nav.hidden=true"));
 });
 test("HUD editor can reset layout and does not retain stretched button dimensions",()=>{
  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");

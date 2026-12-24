@@ -375,7 +375,67 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  .home-tutorial{padding:5px}
  .home-footer{font-size:7px}
 }
-</style></head>
+</style><style>
+/* ASTERION mobile command UI refresh */
+#loading{display:none!important}
+.screen.menu-overlay{z-index:5!important;background:linear-gradient(180deg,rgba(2,8,20,.62),rgba(2,6,16,.76))!important;backdrop-filter:blur(2px)}
+.screen.menu-overlay .glass{background:linear-gradient(145deg,rgba(5,18,36,.72),rgba(4,10,24,.68));border-color:rgba(110,220,255,.34);backdrop-filter:blur(16px);box-shadow:0 16px 50px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08)}
+.screen:not(#game)>.header>.back{position:fixed;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);z-index:20;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:8px 14px!important;font-size:11px!important;font-weight:600;letter-spacing:.12em;color:#b9eaff!important;opacity:.88}
+.screen:not(#game)>.header>.back:active{opacity:1;transform:translateX(-50%) scale(.96)}
+.screen.menu-overlay>.header{pointer-events:none}
+.screen.menu-overlay>.header>.back{pointer-events:auto}
+.screen.menu-overlay::before,.screen.menu-overlay::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+.screen#shop::before{background:repeating-linear-gradient(0deg,transparent 0 34px,rgba(66,218,255,.055) 35px 36px),repeating-linear-gradient(90deg,transparent 0 34px,rgba(66,218,255,.045) 35px 36px),radial-gradient(ellipse at 75% 18%,rgba(0,224,255,.2),transparent 45%),radial-gradient(ellipse at 15% 80%,rgba(152,58,255,.18),transparent 48%);animation:shopPulse 7s ease-in-out infinite alternate}
+.screen#clans::before{background:linear-gradient(180deg,rgba(4,12,26,.2),rgba(3,8,18,.7)),repeating-linear-gradient(90deg,transparent 0 13%,rgba(94,176,255,.08) 13.2% 13.5%,transparent 13.7% 25%),radial-gradient(ellipse at 50% 18%,rgba(255,174,78,.2),transparent 48%),radial-gradient(ellipse at 50% 90%,rgba(25,104,180,.28),transparent 52%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+.screen#clans::after{inset:8% 4% 18%;border:1px solid rgba(125,193,255,.13);background:linear-gradient(90deg,transparent 48%,rgba(115,190,255,.08) 49%,transparent 50%),linear-gradient(0deg,transparent 48%,rgba(115,190,255,.08) 49%,transparent 50%);box-shadow:inset 0 0 80px rgba(36,129,255,.12);transform:perspective(500px) rotateX(8deg)}
+.screen#settings::before{content:"⚙";inset:auto -8vw 12vh auto;width:70vw;height:70vw;display:flex;align-items:center;justify-content:center;font-size:70vw;line-height:1;color:rgba(111,181,255,.07);text-shadow:0 0 45px rgba(83,167,255,.14);animation:gearTurn 90s linear infinite}
+.screen#settings::after{content:"⚙";inset:8vh auto auto -22vw;width:54vw;height:54vw;display:flex;align-items:center;justify-content:center;font-size:54vw;color:rgba(168,117,255,.055);animation:gearTurn 120s linear infinite reverse}
+.screen#inventory::before{background:radial-gradient(ellipse at 18% 25%,rgba(42,255,210,.18),transparent 40%),repeating-linear-gradient(135deg,transparent 0 28px,rgba(81,239,215,.035) 29px 30px)}
+.screen#rating::before{background:radial-gradient(ellipse at 50% 12%,rgba(255,201,88,.2),transparent 42%),linear-gradient(135deg,transparent 35%,rgba(255,204,105,.06) 50%,transparent 65%)}
+.screen#profile::before{background:radial-gradient(ellipse at 50% 15%,rgba(102,163,255,.22),transparent 45%),radial-gradient(ellipse at 85% 90%,rgba(115,80,255,.14),transparent 48%)}
+.screen#quests::before,.screen#rewards::before,.screen#achievements::before{background:radial-gradient(ellipse at 80% 15%,rgba(74,225,190,.17),transparent 42%),radial-gradient(ellipse at 15% 85%,rgba(83,125,255,.16),transparent 48%)}
+.screen#shop .brand,.screen#shop h2{color:#9cf6ff;text-shadow:0 0 16px rgba(32,224,255,.48)}
+.screen#clans .brand,.screen#clans h2{color:#ffd58b;text-shadow:0 0 16px rgba(255,172,68,.3)}
+.screen#settings .brand,.screen#settings h2{color:#b9d8ff;text-shadow:0 0 14px rgba(97,159,255,.35)}
+@keyframes gearTurn{to{transform:rotate(360deg)}}
+@keyframes shopPulse{from{opacity:.55;filter:hue-rotate(-12deg)}to{opacity:1;filter:hue-rotate(12deg)}}
+@media(orientation:portrait) and (max-width:700px){
+ #game .joystick{opacity:1!important;visibility:visible!important;pointer-events:auto!important;left:14px!important;bottom:calc(22px + env(safe-area-inset-bottom))!important;width:112px!important;height:112px!important}
+ #game .joystick:after{width:76px;height:76px}
+ #game .joystick-knob{width:48px;height:48px}
+ #game .gamebuttons{display:block!important;right:8px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;width:204px!important;height:210px!important;transform:none!important;pointer-events:none}
+ #game .gamebuttons button{width:52px!important;height:52px!important;min-width:52px!important;border-radius:50%!important;font-size:17px!important;letter-spacing:0!important}
+ #game .gamebuttons button small{font-size:7px!important}
+ #game .gamebuttons .mass-action-circle{position:absolute!important;right:0!important;bottom:0!important;width:104px!important;height:104px!important;display:flex!important;border-radius:50%!important;overflow:hidden}
+ #game .gamebuttons .mass-action-circle button{width:50%!important;height:100%!important;min-width:0!important;border-radius:0!important;font-size:19px!important}
+ #game .gamebuttons .ability-arc{position:absolute!important;inset:0!important;display:block!important}
+ #game .gamebuttons .ability-arc button{position:absolute!important;width:52px!important;height:52px!important}
+ #game .gamebuttons #abilityWarpBtn{right:4px!important;top:0!important}
+ #game .gamebuttons #abilityMagnetBtn{right:66px!important;top:34px!important}
+ #game .gamebuttons #abilitySpeedBtn{right:126px!important;top:86px!important}
+ #game .gamebuttons #boostBtn{right:132px!important;top:148px!important}
+ #game .gamebuttons .owner-mass-test{right:0!important;bottom:112px!important;width:58px!important;height:42px!important;border-radius:12px!important}
+ #game .gamebuttons #tutorialBoosterBtn{right:0!important;bottom:112px!important;width:48px!important;height:48px!important}
+ #game .gamebuttons #tutorialBoosterBtn[hidden]{display:none!important}
+ #game .gameback{top:calc(8px + env(safe-area-inset-top));left:10px;padding:7px 9px;font-size:9px}
+ #game .roundclock{top:calc(93px + env(safe-area-inset-top))}
+}
+@media(max-width:380px) and (orientation:portrait){
+ #game .joystick{width:98px!important;height:98px!important;left:9px!important;bottom:calc(18px + env(safe-area-inset-bottom))!important}
+ #game .joystick:after{width:66px;height:66px}
+ #game .joystick-knob{width:42px;height:42px}
+ #game .gamebuttons{width:184px!important;height:194px!important;right:5px!important}
+ #game .gamebuttons button{width:46px!important;height:46px!important;min-width:46px!important}
+ #game .gamebuttons .mass-action-circle{width:94px!important;height:94px!important}
+ #game .gamebuttons .ability-arc button{width:46px!important;height:46px!important}
+ #game .gamebuttons #abilityWarpBtn{right:0!important;top:0!important}
+ #game .gamebuttons #abilityMagnetBtn{right:54px!important;top:32px!important}
+ #game .gamebuttons #abilitySpeedBtn{right:108px!important;top:76px!important}
+ #game .gamebuttons #boostBtn{right:118px!important;top:136px!important}
+}
+@media(orientation:landscape){.screen.menu-overlay>.header>.back{bottom:calc(54px + env(safe-area-inset-bottom))}}
+</style>
+</head>
 <body>
 <canvas id="space"></canvas>
 <section id="startupError" hidden role="alert" aria-live="assertive"><div class="glass"><div class="logo">ASTERION</div><h2>НЕ ВДАЛОСЯ ЗАПУСТИТИ ГРУ</h2><p id="startupErrorMessage">Сталася помилка під час ініціалізації.</p><button id="startupRetry" type="button">ПОВТОРИТИ ЗАПУСК</button></div></section>
@@ -498,7 +558,7 @@ async function completeTutorialReward(){
  finally{tutorialRewardBusy=false;}
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
-const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>s.classList.toggle('active',s.id==='home'));window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}screens.forEach(s=>s.classList.toggle('active',s.id===id));if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
 let menuSwipeStart=null;
 document.addEventListener('pointerdown',event=>{
@@ -514,7 +574,8 @@ document.addEventListener('pointerup',event=>{
  if(Math.abs(dx)<76||Math.abs(dx)<Math.abs(dy)*1.35)return;
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
- const next=menuSwipeOrder[index+(dx<0?1:-1)];
+ if(dx>0){show('home');return;}
+ const next=menuSwipeOrder[index+1];
  if(next)show(next);
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
@@ -542,7 +603,7 @@ document.addEventListener('keyup',e=>{gameKeys.delete(e.code);if(e.code==='Shift
 window.addEventListener('blur',clearGameKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameKeys();});
 $('#imperatorSettingsToggle').onclick=()=>{$('#imperatorPrefs').hidden=!$('#imperatorPrefs').hidden;};
-setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450);
+setTimeout(()=>{show('game');},0);
 let gameAdminAccess=false,gameAdminPermissions=[];
  async function revealImperatorForOwner(){
   const entry=$('#imperatorEntry'),adminEntry=$('#gameAdminEntry');
@@ -945,7 +1006,7 @@ let joystickBaseStyle=null;
 function moveJoystick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let x=e.clientX-cx,y=e.clientY-cy;const d=Math.hypot(x,y)||1;if(d>limit){x=x/d*limit;y=y/d*limit;}joystick.dx=x/limit;joystick.dy=y/limit;knob.style.transform=`translate(${x}px,${y}px)`;}
 function restoreJoystickPosition(){if(!joystickBaseStyle)return;for(const [key,value] of Object.entries(joystickBaseStyle))joy.style[key]=value;joystickBaseStyle=null;}
 function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';joy.classList.remove('visible');restoreJoystickPosition();}
-function spawnDynamicJoystick(e){if(!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55||e.clientY<0||e.clientY>innerHeight)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
+function spawnDynamicJoystick(e){if(matchMedia('(orientation:portrait)').matches)return;if(!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55||e.clientY<0||e.clientY>innerHeight)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
 joy.addEventListener('pointerdown',e=>{if(hudEditing||(joystick.active&&joystick.pointerId!==e.pointerId))return;e.preventDefault();if(!joystickBaseStyle)joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});

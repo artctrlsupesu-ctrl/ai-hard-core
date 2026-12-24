@@ -84,13 +84,15 @@ test("Every literal jQuery-style ID selector resolves to an HTML element", () =>
   assert.deepEqual(missing, []);
 });
 
-test("Splash transition opens the Arena first and starts the tutorial only once", () => {
+test("ASTERION skips the decorative intro and opens the arena entry immediately; tutorial stays optional", () => {
   assert.match(html, /<section id="loading" class="screen active">/);
+  assert.match(html, /#loading\{display:none!important\}/);
   assert.match(html, /<section id="game" class="screen">/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450)"));
+  assert.ok(source.includes("setTimeout(()=>{show('game');},0)"));
+  assert.ok(!source.includes("setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450)"));
   assert.ok(source.includes("function beginTutorial()"));
-  assert.ok(source.includes("writeLocal('void_tutorial_seen','1')"));
+  assert.match(html, /id="tutorialStart"/);
 });
 
 test("New-player academy includes a full menu tour, guided practice, controls and completion reward", () => {
@@ -690,4 +692,37 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/id="clanDevelopment"/);
  assert.doesNotMatch(html,/resourceBalances|Біомаса|ВИРОБНИЦТВО БУСТЕРІВ/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
+});
+
+test("Portrait controls use a fixed left joystick and a compact right-side action arc without changing landscape rules",()=>{
+  assert.match(html, /@media\(orientation:portrait\) and \(max-width:700px\)/);
+  assert.match(html, /#game \.joystick\{opacity:1!important;visibility:visible!important;pointer-events:auto!important;left:14px!important/);
+  assert.match(html, /#game \.gamebuttons\{display:block!important;right:8px!important/);
+  assert.match(html, /#game \.gamebuttons #abilityWarpBtn/);
+  assert.match(html, /#game \.gamebuttons #abilityMagnetBtn/);
+  assert.match(html, /#game \.gamebuttons #abilitySpeedBtn/);
+  assert.match(html, /#game \.gamebuttons #boostBtn/);
+  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+  assert.match(source, /function spawnDynamicJoystick\(e\)\{if\(matchMedia\('\(orientation:portrait\)'\)\.matches\)return;/);
+  assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
+});
+
+test("Menus stay over the live arena during a match and have themed backgrounds plus a bottom back action",()=>{
+  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+  assert.match(source, /const overlayMenu=gameOn&&id!=='game'&&id!=='home'/);
+  assert.match(source, /overlayMenu&&s\.id==='game'/);
+  assert.match(source, /else if\(!overlayMenu&&gameOn\)stopGame\(\)/);
+  assert.match(html, /\.screen\.menu-overlay\{z-index:5!important/);
+  assert.match(html, /\.screen:not\(#game\)>\.header>\.back\{position:fixed/);
+  assert.match(html, /\.screen#shop::before/);
+  assert.match(html, /\.screen#clans::before/);
+  assert.match(html, /\.screen#settings::before/);
+  assert.match(html, /@keyframes gearTurn/);
+});
+
+test("Rightward swipe returns to home while leftward swipe advances through menu sections",()=>{
+  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
+  assert.match(source, /if\(dx>0\)\{show\('home'\);return;\}/);
+  assert.match(source, /const next=menuSwipeOrder\[index\+1\]/);
+  assert.match(source, /Math\.abs\(dx\)<Math\.abs\(dy\)\*1\.35/);
 });

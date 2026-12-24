@@ -15,7 +15,7 @@ function createSocket(player) {
   };
 }
 
-function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 250, y: 250, r: 3, color: "#73dfff" }]) {
+function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 10, r: 3, color: "#73dfff" }]) {
   const data = new Map([
     ["round_started_at", now - 1000],
     ["pellets", initialPellets],
@@ -335,7 +335,7 @@ test("removed and leaving sockets are excluded from players, simulation, and bro
   removed.removed = true;
   const leaving = makePlayer("leaving-session", 90, 700, 700, { dx: 1, updated_at: now });
   leaving.leaving = true;
-  const active = makePlayer("active-session", 40, 900, 900, { dx: 1, updated_at: now });
+  const active = makePlayer("active-session", 40, 400, 400, { dx: 1, updated_at: now });
   const { room, sockets } = createRoom([removed, leaving, active], now);
 
   assert.deepEqual(room.getPlayers().map(player => player.id), ["active-session"]);
@@ -343,7 +343,7 @@ test("removed and leaving sockets are excluded from players, simulation, and bro
 
   assert.equal(sockets[0].attachment.x, 500);
   assert.equal(sockets[1].attachment.x, 700);
-  assert.ok(sockets[2].attachment.x > 900);
+  assert.ok(sockets[2].attachment.x > 400);
   assert.equal(sockets[0].messages.some(message => message.type === "state"), false);
   assert.equal(sockets[1].messages.some(message => message.type === "state"), false);
   assert.equal(sockets[2].messages.some(message => message.type === "state"), true);
@@ -550,6 +550,7 @@ test("32-player room completes a simulation tick with the maximum 16 cells per p
     return player;
   });
   const { room, sockets } = createRoom(players, 50_000);
+  room.world = { width: 2600, height: 1800 };
   await room.simulationStep(50_000);
   assert.equal(sockets.length, 32);
   for (const socket of sockets) {
@@ -772,7 +773,7 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   const victim = makePlayer("fragment-victim", 50, 500, 500);
   victim.cells = [
     { id: "fragment-victim:a", x: 500, y: 500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 },
-    { id: "fragment-victim:b", x: 1500, y: 1500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
+    { id: "fragment-victim:b", x: 400, y: 400, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([eater, victim], now);
   await room.simulationStep(now);
@@ -824,6 +825,7 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   const { room, sockets } = createRoom([
     makePlayer("virus-hit", 200, 260, 300)
   ]);
+  room.adminBotsOverride = false;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 8);
   assert.equal(sockets[0].attachment.mass, 200);
@@ -844,8 +846,9 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
     vy: 0
   }));
   const { room, sockets, data } = createRoom([
-    makePlayer("feeder", 10, 1500, 900)
+    makePlayer("feeder", 10, 100, 100)
   ], now, ejected);
+  room.adminBotsOverride = false;
   await room.simulationStep(now);
   const viruses = data.get("viruses");
   assert.equal(viruses.length, 13);
@@ -1026,6 +1029,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
     { id: 2, x: 100, y: 100, r: 6, mass: 5, color: "#73dfff", kind: "ejected" }
   ];
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
+  room.adminBotsOverride = false;
   data.set("arena_event", {
     id: "double-energy-test",
     type: "double_energy",
@@ -1562,6 +1566,7 @@ test("AI bots hunt weaker bots and evade stronger bots independently", async () 
   const larger = { id: "ai-1", name: "HUNTER", x: 400, y: 400, mass: 100, color: "#8e91ff", is_bot: true, ai_style: "aggressive" };
   const smaller = { id: "ai-2", name: "PREY", x: 520, y: 400, mass: 10, color: "#73dfff", is_bot: true, ai_style: "aggressive" };
   const { room, data } = createRoom([], now, [{ id: 1, x: 2400, y: 1600, r: 3, mass: 1, color: "#73dfff" }]);
+  room.world = { width: 2600, height: 1800 };
   data.set("admin_bots_override", true);
   data.set("ai_bots", [larger, smaller]);
   room.bots = [larger, smaller];

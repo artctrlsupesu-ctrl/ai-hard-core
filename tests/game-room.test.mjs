@@ -170,10 +170,10 @@ test("arena pickup is server-authoritative, removed from the field, and respawns
   const livePlayer = room.getPlayers()[0];
   const visible = await room.getArenaBoosters([livePlayer], 10_000);
   assert.equal(visible.length, 0);
-  assert.equal(livePlayer.shield_until, 16_000);
+  assert.equal(livePlayer.shield_until, 15_000);
   assert.equal(room.arenaBoosters[0].collected_at, 10_000);
-  assert.equal(data.get("arena_boosters")[0].respawn_at, 20_000);
-  const respawned = await room.getArenaBoosters([], 20_001);
+  assert.equal(data.get("arena_boosters")[0].respawn_at, 25_000);
+  const respawned = await room.getArenaBoosters([], 25_001);
   assert.equal(respawned.length, 1);
   assert.equal(respawned[0].type, "shield");
   room.stopSimulationLoop();
@@ -607,7 +607,7 @@ test("two connected players resolve server-authoritative PvP in the same room ti
 
   const state = sockets[0].messages.find(message => message.type === "state");
   assert.equal(state.real_player_count, 2);
-  assert.equal(state.players.length, 8, "solo AI population stays small after one pilot is eliminated");
+  assert.equal(state.players.length, 8, "one living and one eliminated player plus six AI pilots");
   assert.equal(state.bot_count, 6);
   assert.deepEqual(state.pvp_events.map(event => ({
     eater_id: event.eater_id,
@@ -860,9 +860,9 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   room.adminBotsOverride = false;
   room.pellets = [];
   await room.simulationStep(now);
-  assert.equal(sockets[0].attachment.cells.length, 8);
-  assert.equal(sockets[0].attachment.mass, 200);
-  assert.equal(sockets[0].attachment.cells.every(cell => cell.mass === 25), true);
+  assert.equal(sockets[0].attachment.cells.length, 6);
+  assert.ok(Math.abs(sockets[0].attachment.mass - 200) < 1e-9);
+  assert.equal(sockets[0].attachment.cells.every(cell => Math.abs(cell.mass - 200 / 6) < 1e-9), true);
   room.stopSimulationLoop();
 });
 
@@ -990,11 +990,12 @@ test("AI population scales with real players instead of overwhelming a solo pilo
   sockets[1].serializeAttachment(dead);
   const bots = await room.getBots();
   assert.equal(bots.length, 6);
-  assert.equal((await room.getBots(2)).length, 8);
+  const twoPlayerBots = await room.getBots(2);
+  assert.equal(twoPlayerBots.length, 8);
   assert.equal(getBotTargetCount(1), 6);
   assert.equal(getBotTargetCount(4), 12);
   assert.equal(getBotTargetCount(20), 16);
-  assert.equal(new Set(bots.map(bot => bot.id)).size, 6);
+  assert.equal(new Set(twoPlayerBots.map(bot => bot.id)).size, 8);
   room.stopSimulationLoop();
 });
 

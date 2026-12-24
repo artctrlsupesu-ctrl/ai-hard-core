@@ -109,7 +109,7 @@ test("manual and virus splits keep every fragment inside world bounds", async ()
   assert.ok(virusEdge.cells.every(cell => cell.x >= 0 && cell.x <= world.width));
   assert.ok(virusEdge.cells.every(cell => cell.y >= 0 && cell.y <= world.height));
   assert.equal(edge.mass, 100);
-  assert.equal(virusEdge.mass, 200);
+  assert.ok(Math.abs(virusEdge.mass - 200) < 1e-9);
 });
 
 test("movement normalizes diagonal input and stale input stops the cell", () => {
@@ -200,8 +200,8 @@ test("virus collision splits a large cell into fragments without losing mass", a
   const count = splitCellByVirus(p, "virus-target:0", { id: 1, x: 500, y: 500, r: 34 }, 5000);
   assert.equal(count, GAMEPLAY_CONFIG.virusFragments);
   assert.equal(p.cells.length, GAMEPLAY_CONFIG.virusFragments);
-  assert.equal(p.mass, 200);
-  assert.ok(p.cells.every(cell => cell.mass === 25));
+  assert.ok(Math.abs(p.mass - 200) < 1e-9);
+  assert.ok(p.cells.every(cell => Math.abs(cell.mass - 200 / GAMEPLAY_CONFIG.virusFragments) < 1e-9));
   assert.ok(p.cells.every(cell => cell.merge_ready_at === 5000 + GAMEPLAY_CONFIG.mergeDelayMs));
 });
 

@@ -778,6 +778,7 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   ];
   const { room, sockets } = createRoom([eater, victim], now);
   room.adminBotsOverride = false;
+  room.pellets = [];
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);
   assert.equal(sockets[1].attachment.mass, 25);
@@ -828,6 +829,7 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
     makePlayer("virus-hit", 200, 260, 300)
   ]);
   room.adminBotsOverride = false;
+  room.pellets = [];
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 8);
   assert.equal(sockets[0].attachment.mass, 200);
@@ -851,6 +853,7 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
     makePlayer("feeder", 10, 100, 100)
   ], now, ejected);
   room.adminBotsOverride = false;
+  room.pellets = ejected;
   await room.simulationStep(now);
   const viruses = data.get("viruses");
   assert.equal(viruses.length, 13);
@@ -1032,6 +1035,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
   ];
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
   room.adminBotsOverride = false;
+  room.pellets = pellets;
   data.set("arena_event", {
     id: "double-energy-test",
     type: "double_energy",

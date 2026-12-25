@@ -26,6 +26,15 @@ export const CLAN_RESEARCH = Object.freeze([
   Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Підвищує ефективність кланових виробничих споруд.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
   Object.freeze({ id: "expanded_storage", name: "Розширене сховище", description: "Відкриває додатковий рівень кланового сховища.", max_level: 2, costs: Object.freeze([{metal_scrap:6,core_shard:4},{metal_scrap:12,neutron_core:1}]) })
 ]);
+export const CLAN_TASKS = Object.freeze([
+  Object.freeze({ id: "core_gather", name: "Збір ядра", description: "Збери 10 осколків ядра всією командою за день.", resource_id: "core_shard", target: 10, rewards: Object.freeze({ quantum_dust: 2 }) }),
+  Object.freeze({ id: "plasma_mining", name: "Плазмовий видобуток", description: "Здобудь 5 одиниць плазмового сплаву за день.", resource_id: "plasma_alloy", target: 5, rewards: Object.freeze({ energy_crystal: 4 }) }),
+  Object.freeze({ id: "event_watch", name: "Вартові подій", description: "Збери 5 одиниць квантового пилу за день.", resource_id: "quantum_dust", target: 5, rewards: Object.freeze({ neutron_core: 1 }) })
+]);
+export const CLAN_EXPEDITIONS = Object.freeze([
+  Object.freeze({ id: "salvage_run", name: "Рейд за уламками", description: "Коротка експедиція по покинутих секторах.", duration_ms: 60 * 60 * 1000, costs: Object.freeze({ metal_scrap: 8, energy_crystal: 5 }), rewards: Object.freeze({ core_shard: 8, quantum_dust: 3 }) }),
+  Object.freeze({ id: "nebula_survey", name: "Дослідження туманності", description: "Небезпечна експедиція за рідкісними ядрами.", duration_ms: 4 * 60 * 60 * 1000, costs: Object.freeze({ quantum_dust: 10, plasma_alloy: 6 }), rewards: Object.freeze({ energy_crystal: 12, neutron_core: 1 }) })
+]);
 export const CLAN_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "clan_craft_warp", name: "Варп-прискорювач", output_item_id: "warp_drive", required_workshop: 1, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{resource_id:"core_shard",quantity:4},{resource_id:"energy_crystal",quantity:2}]) }),
   Object.freeze({ id: "clan_craft_magnet", name: "Магніт сингулярності", output_item_id: "singularity_magnet", required_workshop: 1, ingredients: Object.freeze([{item_id:"pellet_magnet",quantity:1},{resource_id:"plasma_alloy",quantity:4},{resource_id:"quantum_dust",quantity:3}]) }),
@@ -91,7 +100,9 @@ export async function ensureClanSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanFacilities (clan_id TEXT NOT NULL, facility_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 3), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, facility_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResearch (clan_id TEXT NOT NULL, research_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 2), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, research_id))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, period_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanTaskClaims (clan_id TEXT NOT NULL, task_id TEXT NOT NULL, period_key TEXT NOT NULL, user_id TEXT NOT NULL, claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, task_id, period_key))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanExpeditions (clan_id TEXT PRIMARY KEY, expedition_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running' CHECK(status IN ('running','claimed')), started_at INTEGER NOT NULL, completes_at INTEGER NOT NULL, rewards_json TEXT NOT NULL, started_by TEXT NOT NULL, claimed_at INTEGER)"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanCraftClaims (craft_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, recipe_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   ]);
   try {
@@ -132,7 +143,8 @@ export async function getClanState(db, userId) {
     ...CLAN_FACILITIES.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanFacilities (clan_id, facility_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id)),
     ...CLAN_RESEARCH.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanResearch (clan_id, research_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id))
   ]);
-  const [members, messages, sharedInventory, development, resources, facilities, research] = await Promise.all([
+  const periodKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [members, messages, sharedInventory, development, resources, facilities, research, taskProgress, taskClaims, expedition] = await Promise.all([
     db.prepare(`SELECT m.user_id, COALESCE(m.clan_rank, m.role) AS role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
       WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
@@ -146,10 +158,14 @@ export async function getClanState(db, userId) {
     db.prepare("SELECT level FROM VoidClanDevelopment WHERE clan_id = ?").bind(clan.clan_id).first(),
     db.prepare("SELECT resource_id, quantity FROM VoidClanResources WHERE clan_id = ? ORDER BY resource_id").bind(clan.clan_id).all(),
     db.prepare("SELECT facility_id, level FROM VoidClanFacilities WHERE clan_id = ? ORDER BY facility_id").bind(clan.clan_id).all(),
-    db.prepare("SELECT research_id, level FROM VoidClanResearch WHERE clan_id = ? ORDER BY research_id").bind(clan.clan_id).all()
+    db.prepare("SELECT research_id, level FROM VoidClanResearch WHERE clan_id = ? ORDER BY research_id").bind(clan.clan_id).all(),
+    db.prepare("SELECT resource_id, SUM(delta) AS quantity FROM VoidClanResourceLedger WHERE clan_id = ? AND period_key = ? GROUP BY resource_id").bind(clan.clan_id, periodKey).all(),
+    db.prepare("SELECT task_id FROM VoidClanTaskClaims WHERE clan_id = ? AND period_key = ?").bind(clan.clan_id, periodKey).all(),
+    db.prepare("SELECT expedition_id, status, started_at, completes_at, rewards_json FROM VoidClanExpeditions WHERE clan_id = ?").bind(clan.clan_id).first()
   ]);
   const level = Math.max(1, Number(development?.level) || 1);
   const resourceMap = new Map((resources.results || []).map(item => [item.resource_id, Number(item.quantity) || 0]));
+  const taskClaimsMap = new Map((taskClaims.results || []).map(item => [item.task_id, true]));
   return { clan, members: members.results || [], messages: (messages.results || []).reverse(),
     shared_inventory: sharedInventory.results || [],
     development: { level, perks: getClanLevelPerks(level), next_upgrade_cost: CLAN_UPGRADE_COSTS[level] || null },
@@ -157,6 +173,9 @@ export async function getClanState(db, userId) {
     facilities: CLAN_FACILITIES.map(item => ({ ...item, level: Number((facilities.results || []).find(row => row.facility_id === item.id)?.level) || 0 })),
     research: CLAN_RESEARCH.map(item => ({ ...item, level: Number((research.results || []).find(row => row.research_id === item.id)?.level) || 0 })),
     craft_recipes: CLAN_CRAFT_RECIPES,
+    tasks: CLAN_TASKS.map(task => { const progress = Number((taskProgress.results || []).find(row => row.resource_id === task.resource_id)?.quantity) || 0; return { ...task, progress: Math.min(task.target, progress), completed: progress >= task.target, claimed: !!taskClaimsMap.get(task.id) }; }),
+    expeditions: CLAN_EXPEDITIONS,
+    active_expedition: expedition ? { ...expedition, rewards: JSON.parse(expedition.rewards_json || "{}"), ready: expedition.status === "running" && Number(expedition.completes_at) <= Date.now() } : null,
     public_clans: [] };
 }
 
@@ -496,4 +515,60 @@ export async function transferClanLeadership(db, actorId, targetId) {
     return { success: false, error: "Не вдалося передати лідерство." };
   }
   return { success: true, new_leader_user_id: String(targetId) };
+}
+
+
+export async function claimClanTask(db, userId, taskId, periodKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())) {
+  const task = CLAN_TASKS.find(item => item.id === String(taskId || ""));
+  if (!task) return { success: false, error: "Невідоме кланове завдання." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  const progress = await db.prepare("SELECT SUM(delta) AS quantity FROM VoidClanResourceLedger WHERE clan_id = ? AND resource_id = ? AND period_key = ?").bind(clan.clan_id, task.resource_id, periodKey).first();
+  if (Number(progress?.quantity || 0) < task.target) return { success: false, error: "Клан ще не виконав це завдання." };
+  const rewards = Object.entries(task.rewards);
+  const statements = [
+    db.prepare("INSERT OR IGNORE INTO VoidClanTaskClaims (clan_id, task_id, period_key, user_id) VALUES (?, ?, ?, ?)").bind(clan.clan_id, task.id, periodKey, String(userId)),
+    ...rewards.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity))
+  ];
+  const results = await db.batch(statements);
+  if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "Нагороду за це завдання вже отримано сьогодні." };
+  if (results.slice(1).some(result => Number(result?.meta?.changes) !== 1)) throw new Error("Clan task was claimed without granting every reward.");
+  return { success: true, task_id: task.id, rewards: task.rewards };
+}
+
+export async function startClanExpedition(db, userId, expeditionId, now = Date.now()) {
+  const expedition = CLAN_EXPEDITIONS.find(item => item.id === String(expeditionId || ""));
+  if (!expedition) return { success: false, error: "Невідома експедиція." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  if (!clanCanManage(clan.role)) return { success: false, error: "Запускати експедиції можуть лише керівники та офіцери." };
+  const costs = Object.entries(expedition.costs), ids = costs.map(([id]) => id), caseSql = "CASE resource_id " + costs.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END", args = costs.flatMap(([id, qty]) => [id, qty]);
+  const startedAt = Math.max(0, Math.floor(Number(now) || 0)), completesAt = startedAt + expedition.duration_ms;
+  const statements = [
+    db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + ids.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ") AND NOT EXISTS (SELECT 1 FROM VoidClanExpeditions WHERE clan_id = ? AND status = 'running') AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + ids.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ")) = ?")
+      .bind(...args, clan.clan_id, ...ids, ...args, clan.clan_id, clan.clan_id, ...ids, ...args, costs.length),
+    db.prepare("INSERT INTO VoidClanExpeditions (clan_id, expedition_id, status, started_at, completes_at, rewards_json, started_by, claimed_at) SELECT ?, ?, 'running', ?, ?, ?, ?, NULL WHERE changes() = ? ON CONFLICT(clan_id) DO UPDATE SET expedition_id = excluded.expedition_id, status = 'running', started_at = excluded.started_at, completes_at = excluded.completes_at, rewards_json = excluded.rewards_json, started_by = excluded.started_by, claimed_at = NULL WHERE VoidClanExpeditions.status = 'claimed'")
+      .bind(clan.clan_id, expedition.id, startedAt, completesAt, JSON.stringify(expedition.rewards), String(userId), costs.length)
+  ];
+  const results = await db.batch(statements);
+  if (Number(results?.[0]?.meta?.changes) !== costs.length || Number(results?.[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів або інша експедиція ще не завершена." };
+  return { success: true, expedition_id: expedition.id, completes_at: completesAt };
+}
+
+export async function claimClanExpedition(db, userId, now = Date.now()) {
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  const expedition = await db.prepare("SELECT expedition_id, status, completes_at, rewards_json FROM VoidClanExpeditions WHERE clan_id = ?").bind(clan.clan_id).first();
+  if (!expedition || expedition.status !== "running") return { success: false, error: "Немає активної експедиції." };
+  if (Number(expedition.completes_at) > Number(now)) return { success: false, error: "Експедиція ще триває." };
+  const rewards = JSON.parse(expedition.rewards_json || "{}");
+  const entries = Object.entries(rewards);
+  const statements = [
+    ...entries.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM VoidClanExpeditions WHERE clan_id = ? AND status = 'running' AND completes_at <= ?) ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity, clan.clan_id, Number(now))),
+    db.prepare("UPDATE VoidClanExpeditions SET status = 'claimed', claimed_at = ? WHERE clan_id = ? AND status = 'running' AND completes_at <= ? AND changes() = 1").bind(Number(now), clan.clan_id, Number(now))
+  ];
+  const results = await db.batch(statements);
+  if (Number(results?.[results.length - 1]?.meta?.changes) !== 1) return { success: false, error: "Нагороду вже отримано або експедиція ще триває." };
+  if (results.slice(0, -1).some(result => Number(result?.meta?.changes) !== 1)) throw new Error("Clan expedition was marked claimed without granting every reward.");
+  return { success: true, expedition_id: expedition.expedition_id, rewards };
 }

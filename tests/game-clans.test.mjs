@@ -1,16 +1,46 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_LEVEL_XP_REQUIREMENTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_LEVEL_XP_REQUIREMENTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, createPlayerClan, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
 const room = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
 
-test("clan founding treasury can fund twenty cheapest boosters", () => {
-  assert.equal(CLAN_CONFIG.startingTreasury, 6000);
+test("clan founding has a controlled gold cost and modest starter treasury", () => {
+  assert.equal(CLAN_CONFIG.creationCost, 500);
+  assert.equal(CLAN_CONFIG.startingTreasury, 500);
   assert.equal(CLAN_CONFIG.maxMembers, 50);
   assert.equal(CLAN_CONFIG.maxTransferQuantity, 20);
+});
+
+test("clan founding atomically charges 500 gold before creating the clan", async () => {
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...args) { this.args = args; return this; }, async first() { return null; }, async run() { return { meta: { changes: 1 } }; } };
+    },
+    async batch(items) {
+      statements.push(...items);
+      return items.map(() => ({ meta: { changes: 1 } }));
+    }
+  };
+  const result = await createPlayerClan(db, "pilot-founder", "Pilot", "Nova", "NOVA");
+  assert.equal(result.success, true);
+  assert.deepEqual(statements[0].args, [500, "pilot-founder", 500]);
+  assert.match(statements[1].sql, /SELECT \?, \?, \?, \?, \? WHERE changes\(\) = 1/);
+});
+
+test("clan founding stops when the player cannot afford the fee", async () => {
+  let called = false;
+  const db = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() { return null; } }; },
+    async batch(items) { called = true; return items.map((_, index) => ({ meta: { changes: index === 0 ? 0 : 0 } })); }
+  };
+  const result = await createPlayerClan(db, "poor-pilot", "Pilot", "Nova", "NOVA");
+  assert.equal(called, true);
+  assert.equal(result.success, false);
+  assert.match(result.error, /500 золота/);
 });
 
 test("clan membership is unique per player and tags are short uppercase identifiers", () => {
@@ -38,7 +68,7 @@ test("clan treasury purchase and claim both use guarded D1 batches", () => {
 test("clan development defines six shared resources, balanced perks, facilities and research", () => {
   assert.deepEqual(CLAN_RESOURCES.map(item => item.id), ["core_shard", "plasma_alloy", "quantum_dust", "energy_crystal", "metal_scrap", "neutron_core"]);
   assert.deepEqual(CLAN_UPGRADE_COSTS[1], { core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 });
-  assert.deepEqual(CLAN_LEVEL_XP_REQUIREMENTS, { 1: 100, 2: 250, 3: 500, 4: 900 });
+  assert.deepEqual(CLAN_LEVEL_XP_REQUIREMENTS, { 1: 250, 2: 650, 3: 1300, 4: 2200 });
   assert.deepEqual(CLAN_FACILITIES.map(item => item.id), ["reactor", "refinery", "workshop", "laboratory", "vault"]);
   assert.equal(CLAN_FACILITIES.find(item => item.id === "workshop").max_level, 3);
   assert.ok(CLAN_RESEARCH.length >= 3);

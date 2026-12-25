@@ -28,6 +28,18 @@ Source: https://gameupdatenotifier.com/g/agario
 
 Confidence: high that seasonal content and collectible progression are part of the documented modern update pattern; medium for third-party release chronology.
 
+### Public store chronology (2024–2026)
+
+The official App Store version history exposes a useful product-direction timeline:
+
+- **2024:** Eggstravaganza Adventure, Alien Invasion Adventure, Flashback Seasons, Agar.io Games Adventure, Safari Season, Odyssey Adventure and Cosmic Conquest Adventure. Notes repeatedly describe collecting event tokens in arenas/potions and exchanging them for themed rewards.
+- **2025:** Lunar New Year Season, Once Upon a Cell Adventure, the 10th Anniversary event, Summer Adventure, Odyssey Adventure, Arctic Season and Snow & Sparkles Adventure. The 10th Anniversary notes explicitly add missions, event currency, a limited-time prize shop and Evolution Skins that change as a cell grows.
+- **2026:** Bugs World Adventure, Moo Moo Season and Squish Squad Season. The visible notes continue the same pattern: tokens collected across arenas and potions, plus a premium Golden Pass/Gate and exclusive skins/rewards.
+
+The visible notes emphasize seasons, collection loops, cosmetics and monetization. They do not publish changes to mass decay, collision ratios, virus radii, pellet values or movement equations. Therefore ASTERION should borrow the *shape* of the progression loop (time-limited event currency and cosmetic rewards) without assuming the underlying combat balance changed in the same way.
+
+Source: https://apps.apple.com/us/app/agar-io/id995999703
+
 ## Historical community measurements and reports
 
 The long-running 2015 Reddit mechanics guide reports several player-observed rules from that period: passive mass loss increases with cell size; a roughly 25% mass advantage was needed for absorption in the tested version; the split cap was 16; and ejected mass returned less mass than the amount spent. The author explicitly warned that some information could become outdated. These are historical community measurements, not current official specifications.

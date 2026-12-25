@@ -84,7 +84,7 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
     prepare(sql) {
       return { sql, bind(...args) { this.args = args; return this; }, async first() {
         if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
-        if (sql.includes("SELECT level, xp FROM VoidClanDevelopment")) return { level: 1, xp: 100 };
+        if (sql.includes("SELECT level, xp FROM VoidClanDevelopment")) return { level: 1, xp: 250 };
         return null;
       } };
     },
@@ -117,6 +117,11 @@ test("clan level upgrade requires earned clan XP before spending resources", asy
 
 test("match-earned clan resources are written only to clan storage and guarded by round claims", () => {
   assert.match(room, /VoidClanRoundResourceClaims/);
+  assert.match(room, /Math\.min\(2, Math\.floor\(pelletsForClan \/ 40\)\)/);
+  assert.match(room, /killsForClan >= 2 \? 1 : 0/);
+  assert.match(room, /eventsForClan >= 2 \? 1 : 0/);
+  assert.match(room, /Math\.min\(3, 1 \+ reactorLevel \+ productionLevel\)/);
+  assert.match(room, /Math\.min\(12, 3 \+/);
   assert.match(room, /VoidClanDevelopment SET xp = xp \+ \?/);
   assert.match(room, /INSERT INTO VoidClanResources/);
   assert.match(room, /core_shard/);

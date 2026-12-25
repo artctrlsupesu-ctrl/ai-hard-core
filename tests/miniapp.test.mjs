@@ -945,3 +945,14 @@ test("All visible data-go navigation controls resolve to an existing screen and 
   assert.ok(html.includes("#globalNav.bottomnav{position:fixed"));
   assert.ok(html.includes("z-index:12"));
 });
+
+test("Arena food pellets use low-cost visible 8-bit pixels instead of per-pellet circle paths",()=>{
+  const start=html.indexOf("function drawGame(){");
+  const end=html.indexOf("function drawArenaBoosters(){",start);
+  assert.ok(start>=0&&end>start,"drawGame renderer must exist");
+  const draw=html.slice(start,end);
+  assert.ok(draw.includes("const pixelSize=Math.max(2,Math.round((p.r||2)*2))"));
+  assert.ok(draw.includes("ctx.fillRect(Math.round(p.x-pixelSize/2),Math.round(p.y-pixelSize/2),pixelSize,pixelSize)"));
+  assert.ok(!draw.includes("ctx.arc(p.x,p.y,p.r"),"pellets must not allocate circle paths each frame");
+  assert.ok(html.includes("cap=mobile?64:120"),"background decoration stays bounded on phones");
+});

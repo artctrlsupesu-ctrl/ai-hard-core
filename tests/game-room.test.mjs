@@ -981,6 +981,10 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
   const { room, sockets } = createRoom([eater, victim], now);
   room.adminBotsOverride = false;
   room.pellets = [];
+  // Keep unrelated random arena hazards out of this focused PvP-fragment regression.
+  room.viruses = [{ id: 1, x: 0, y: 0, r: 34, feed_count: 0 }];
+  room.arenaEvent = null;
+  room.nextArenaEventAt = Number.POSITIVE_INFINITY;
   room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[1].attachment.eliminated, undefined);

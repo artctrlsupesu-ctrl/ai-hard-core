@@ -287,6 +287,27 @@ export function randomPellet(id, random = Math.random, world = WORLD) {
   };
 }
 
+export const ARENA_CLAN_RESOURCE_DEFINITIONS = Object.freeze({
+  core_shard: { label: "ОСКОЛОК ЯДРА", color: "#72e5ff", glyph: "✦", quantity: 1, radius: 14, respawnMs: 30000 },
+  plasma_alloy: { label: "ПЛАЗМОВИЙ СПЛАВ", color: "#ff9b65", glyph: "⬡", quantity: 1, radius: 14, respawnMs: 45000 },
+  quantum_dust: { label: "КВАНТОВИЙ ПИЛ", color: "#c59cff", glyph: "✧", quantity: 1, radius: 13, respawnMs: 60000 },
+  energy_crystal: { label: "ЕНЕРГОКРИСТАЛ", color: "#ffe27a", glyph: "◇", quantity: 1, radius: 15, respawnMs: 50000 },
+  metal_scrap: { label: "МЕТАЛЕВІ УЛАМКИ", color: "#aebdcb", glyph: "▧", quantity: 2, radius: 13, respawnMs: 25000 },
+  neutron_core: { label: "НЕЙТРОННЕ ЯДРО", color: "#ff7bbd", glyph: "◉", quantity: 1, radius: 17, respawnMs: 120000 }
+});
+
+export function createArenaClanResource(id, resourceId, random = Math.random, world = WORLD, now = Date.now()) {
+  const definition = ARENA_CLAN_RESOURCE_DEFINITIONS[resourceId];
+  if (!definition) throw new Error("Unknown clan resource: " + resourceId);
+  return {
+    id: String(id), resource_id: resourceId,
+    x: 100 + random() * Math.max(1, world.width - 200),
+    y: 100 + random() * Math.max(1, world.height - 200),
+    r: definition.radius, quantity: definition.quantity,
+    spawn_at: now, collected_at: 0
+  };
+}
+
 export const ARENA_BOOSTER_DEFINITIONS = Object.freeze({
   speed: { label: "ШВИДКІСТЬ", durationMs: 6000, color: "#64d9ff", glyph: "S" },
   double_mass: { label: "ПОДВІЙНА МАСА", durationMs: 5000, color: "#ffc857", glyph: "2×" },
@@ -357,6 +378,8 @@ export class GameRoom {
     this.viruses = null;
     this.arenaBoosters = null;
     this.arenaCoins = null;
+    this.arenaClanResources = null;
+    this.clanArenaResourceTablesReady = false;
     this.bots = undefined;
     this.adminBotsOverride = undefined;
     this.lastBotPersistAt = 0;
@@ -1264,6 +1287,7 @@ export class GameRoom {
 
     const arenaBoosters = await this.getArenaBoosters(activePlayers, now);
     const arenaCoins = await this.getArenaCoins(activePlayers, now);
+    const arenaClanResources = await this.getArenaClanResources([...activePlayers, ...botsForAbsorption], now);
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     for (const player of activePlayers) {
       let gained = 0;
@@ -1427,6 +1451,7 @@ export class GameRoom {
         virus_events: virusEvents,
         arena_boosters: arenaBoosters,
         arena_coins: arenaCoins,
+        arena_clan_resources: arenaClanResources,
         arena_event: arenaEvent || null
       });
       this.lastBroadcastAt = now;
@@ -1548,6 +1573,7 @@ export class GameRoom {
     for (const item of Array.isArray(this.viruses) ? this.viruses : []) scalePoint(item);
     for (const item of Array.isArray(this.arenaBoosters) ? this.arenaBoosters : []) scalePoint(item);
     for (const item of Array.isArray(this.arenaCoins?.items) ? this.arenaCoins.items : []) scalePoint(item);
+    for (const item of Array.isArray(this.arenaClanResources?.items) ? this.arenaClanResources.items : []) scalePoint(item);
 
     const massPressure = Math.max(
       activePlayers.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0),
@@ -1568,6 +1594,7 @@ export class GameRoom {
     if (Array.isArray(this.arenaBoosters)) writes.push(this.ctx.storage.put("arena_boosters", this.arenaBoosters));
     if (Array.isArray(this.bots)) writes.push(this.ctx.storage.put("ai_bots", this.bots));
     if (this.arenaCoins?.items) writes.push(this.ctx.storage.put("arena_coins", this.arenaCoins));
+    if (this.arenaClanResources?.items) writes.push(this.ctx.storage.put("arena_clan_resources", this.arenaClanResources));
     await Promise.all(writes);
     return true;
   }
@@ -1669,6 +1696,110 @@ export class GameRoom {
     if (changed) await this.ctx.storage.put("arena_coins", this.arenaCoins);
     return this.arenaCoins.items.filter(coin =>
       !Number(coin.collected_at) && now >= Number(coin.spawn_at));
+  }
+
+  async getArenaClanResources(activePlayers = [], now = Date.now()) {
+    const roundId = Number.isFinite(this.roundStartedAt)
+      ? this.roundStartedAt
+      : await this.ctx.storage.get("round_started_at");
+    if (!Number.isFinite(roundId)) return [];
+    if (!this.arenaClanResources || Number(this.arenaClanResources.round_id) !== roundId) {
+      const ids = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
+      this.arenaClanResources = {
+        round_id: roundId,
+        items: ids.map((resourceId, index) => createArenaClanResource(
+          "clan-resource-" + roundId + "-" + resourceId + "-" + index,
+          resourceId, Math.random, this.world, now + (resourceId === "neutron_core" ? 90000 : 0)
+        ))
+      };
+      await this.ctx.storage.put("arena_clan_resources", this.arenaClanResources);
+    }
+    const db = this.env?.Allcore_Baza_dannih;
+    if (!db) return this.arenaClanResources.items.filter(item => !Number(item.collected_at) && now >= Number(item.spawn_at));
+    let changed = false;
+    for (const item of this.arenaClanResources.items) {
+      if (!item || Number(item.collected_at) > 0 || now < Number(item.spawn_at)) continue;
+      for (const player of activePlayers) {
+        if (!player || player.is_bot === true || player.eliminated === true || !player.id) continue;
+        const affiliation = this.botClanAssignments.get(String(player.id));
+        const clanId = String(affiliation?.clan_id || player.clan_id || "");
+        if (!clanId) continue;
+        const hit = ensurePlayerCells(player).some(cell =>
+          Math.hypot(cell.x - item.x, cell.y - item.y) <= cellRadius(cell.mass) + item.r);
+        if (!hit) continue;
+        try {
+          if (!this.clanArenaResourceTablesReady) {
+            await db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanArenaResourceClaims (
+              pickup_id TEXT PRIMARY KEY,
+              clan_id TEXT NOT NULL,
+              user_id TEXT NOT NULL,
+              resource_id TEXT NOT NULL,
+              quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity > 0),
+              claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )`).run();
+            this.clanArenaResourceTablesReady = true;
+          }
+          const userId = String(player.id);
+          const quantity = Math.max(1, Math.min(2, Number(item.quantity) || 1));
+          const statements = [
+            db.prepare(`INSERT OR IGNORE INTO VoidClanArenaResourceClaims
+              (pickup_id, clan_id, user_id, resource_id, quantity)
+              SELECT ?, m.clan_id, ?, ?, ? FROM VoidClanMembers m
+              WHERE m.user_id = ? AND m.clan_id = ?`)
+              .bind(String(item.id), userId, item.resource_id, quantity, userId, clanId),
+            db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity)
+              SELECT clan_id, resource_id, quantity FROM VoidClanArenaResourceClaims
+              WHERE pickup_id = ? AND changes() = 1
+              ON CONFLICT(clan_id, resource_id) DO UPDATE SET
+                quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500
+                  + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500,
+                  VoidClanResources.quantity + excluded.quantity),
+                updated_at = CURRENT_TIMESTAMP`)
+              .bind(String(item.id)),
+            db.prepare(`INSERT INTO VoidClanResourceLedger
+              (entry_id, clan_id, user_id, resource_id, delta, reason, period_key)
+              SELECT lower(hex(randomblob(16))), clan_id, user_id, resource_id, quantity, 'arena_pickup', ?
+              FROM VoidClanArenaResourceClaims WHERE pickup_id = ? AND changes() = 1`)
+              .bind(getKyivDateKey(now), String(item.id))
+          ];
+          const results = await db.batch(statements);
+          const claimChanges = Number(results?.[0]?.meta?.changes) || 0;
+          const resourceChanges = Number(results?.[1]?.meta?.changes) || 0;
+          const ledgerChanges = Number(results?.[2]?.meta?.changes) || 0;
+          if (claimChanges !== 1 || resourceChanges !== 1 || ledgerChanges !== 1) continue;
+          item.collected_at = now;
+          item.collected_by = userId;
+          item.collected_clan_id = clanId;
+          item.respawn_at = now + ARENA_CLAN_RESOURCE_DEFINITIONS[item.resource_id].respawnMs;
+          this.broadcast({
+            type: "clan_resource_pickup",
+            player_id: userId,
+            clan_id: clanId,
+            resource_id: item.resource_id,
+            quantity,
+            pickup_id: item.id
+          });
+          changed = true;
+          break;
+        } catch (error) {
+          console.error("Clan arena resource pickup failed:", error);
+        }
+      }
+    }
+    for (let index = 0; index < this.arenaClanResources.items.length; index++) {
+      const item = this.arenaClanResources.items[index];
+      if (!item || !Number(item.collected_at) || now < Number(item.respawn_at)) continue;
+      const definition = ARENA_CLAN_RESOURCE_DEFINITIONS[item.resource_id];
+      if (!definition) continue;
+      this.arenaClanResources.items[index] = createArenaClanResource(
+        "clan-resource-" + roundId + "-" + item.resource_id + "-" + now,
+        item.resource_id, Math.random, this.world, now
+      );
+      changed = true;
+    }
+    if (changed) await this.ctx.storage.put("arena_clan_resources", this.arenaClanResources);
+    return this.arenaClanResources.items.filter(item =>
+      item && !Number(item.collected_at) && now >= Number(item.spawn_at));
   }
 
   replenishPelletsOverTime(pellets, now = Date.now()) {
@@ -2462,6 +2593,7 @@ export class GameRoom {
       viruses,
       arena_boosters: arenaBoosters,
       arena_coins: arenaCoins,
+      arena_clan_resources: await this.getArenaClanResources([player], Date.now()),
       arena_event: arenaEvent || null,
       ...round,
       bot_count: bots.length,

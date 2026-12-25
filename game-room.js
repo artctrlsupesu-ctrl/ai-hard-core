@@ -68,6 +68,17 @@ export function getArenaTargetSize(players = []) {
   return Math.min(2250, Math.max(500, massTarget, populationTarget));
 }
 
+export function getSpawnPoint(world = WORLD, random = Math.random) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const marginX = Math.min(120, width * 0.18);
+  const marginY = Math.min(120, height * 0.18);
+  return {
+    x: marginX + Math.max(0, Math.min(0.999999, Number(random()) || 0)) * Math.max(1, width - marginX * 2),
+    y: marginY + Math.max(0, Math.min(0.999999, Number(random()) || 0)) * Math.max(1, height - marginY * 2)
+  };
+}
+
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
   if (!Array.isArray(pellets)) return 0;
   const target = getPelletTargetCount(world);
@@ -2302,11 +2313,10 @@ export class GameRoom {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    const spawnX = 1300 + (Math.random() - 0.5) * 240;
-    const spawnY = 900 + (Math.random() - 0.5) * 240;
+    const spawnPoint = restored ? null : getSpawnPoint(this.world);
     const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
-    const playerX = restored ? Number(savedState.x) : spawnX;
-    const playerY = restored ? Number(savedState.y) : spawnY;
+    const playerX = restored ? Number(savedState.x) : spawnPoint.x;
+    const playerY = restored ? Number(savedState.y) : spawnPoint.y;
     const savedColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
     const playerColor = getEquippedSkinColor(equippedSkinId, savedColor);
     const playerCells = restored && Array.isArray(savedState.cells)

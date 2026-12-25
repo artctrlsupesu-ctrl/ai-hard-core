@@ -30,8 +30,8 @@ const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 8000;
-const PELLET_RESPAWN_PER_SECOND = 8;
-const MAX_PELLET_RESPAWN_PER_SECOND = 7;
+const PELLET_RESPAWN_PER_SECOND = 4;
+const MAX_PELLET_RESPAWN_PER_SECOND = 6;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -65,7 +65,7 @@ export function getArenaTargetSize(players = []) {
           : 1250;
   const populationTier = Math.floor(Math.max(0, humans.length - 2) / 4);
   const populationTarget = 500 + populationTier * 250;
-  return Math.min(2500, Math.max(500, massTarget, populationTarget));
+  return Math.min(2250, Math.max(500, massTarget, populationTarget));
 }
 
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {

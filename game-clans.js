@@ -525,8 +525,8 @@ export async function transferClanLeadership(db, actorId, targetId) {
   if (!actor || actor.role !== "leader") return { success: false, error: "Передати лідерство може лише чинний лідер." };
   if (!target || target.clan_id !== actor.clan_id || String(actorId) === String(targetId)) return { success: false, error: "Обраний гравець не є учасником твого клану." };
   const results = await db.batch([
-    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'leader', role = 'leader' WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader'").bind(actor.clan_id, String(targetId)),
-    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'officer', role = 'officer' WHERE clan_id = ? AND user_id = ? AND changes() = 1").bind(actor.clan_id, String(actorId)),
+    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'leader', role = 'leader' WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader' AND EXISTS (SELECT 1 FROM VoidClans WHERE clan_id = ? AND leader_user_id = ?)").bind(actor.clan_id, String(targetId), actor.clan_id, String(actorId)),
+    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'officer', role = 'officer' WHERE clan_id = ? AND user_id = ? AND clan_rank = 'leader' AND changes() = 1").bind(actor.clan_id, String(actorId)),
     db.prepare("UPDATE VoidClans SET leader_user_id = ? WHERE clan_id = ? AND leader_user_id = ? AND changes() = 1").bind(String(targetId), actor.clan_id, String(actorId))
   ]);
   if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1 || Number(results?.[2]?.meta?.changes) !== 1) {

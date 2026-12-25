@@ -1003,5 +1003,5 @@ test("ASTERION scene-led art direction ships optimized illustrations for setting
   }
   assert.match(html,/\.forge-scene/);
   assert.match(html,/#game:before/);
-  assert.match(html,/@media\\(prefers-reduced-motion:reduce\\)/);
+  assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
 });

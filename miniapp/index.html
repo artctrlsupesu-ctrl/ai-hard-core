@@ -560,7 +560,7 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
-const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
+const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings'];
 let menuSwipeStart=null,suppressSwipeClickUntil=0;
 document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.addEventListener('pointerdown',event=>{
@@ -578,7 +578,8 @@ document.addEventListener('pointerup',event=>{
  const dx=event.clientX-start.x,dy=event.clientY-start.y;
  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
  suppressSwipeClickUntil=Date.now()+450;
- if(start.list&&start.list.isConnected&&start.listItemIndex>=0&&start.list.children.length>1){
+ if(start.list&&start.list.isConnected&&start.listItemIndex>=0&&
+    start.list.scrollWidth>start.list.clientWidth+12&&start.list.children.length>1){
   const item=start.list.children[start.listItemIndex+(dx<0?1:-1)];
   if(item){item.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}
  }
@@ -1308,4 +1309,59 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .ui-water-ripple.play{width:24px;height:24px;border-width:2px;animation-duration:1.05s}
 .ui-water-ripple.play:before{inset:-13px;animation-duration:1.05s}.ui-water-ripple.play:after{inset:-25px;animation-duration:1.05s}
 @media(prefers-reduced-motion:reduce){.ui-water-ripple,.ui-water-ripple:before,.ui-water-ripple:after{animation-duration:.2s}}
-</style></body></html>
+</style>
+<style id="asterion-swipe-icon-polish">
+/* Horizontal page gestures coexist with native vertical scrolling on every menu. */
+.screen:not(#game){touch-action:pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.screen:not(#game) .header .brand{display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}
+.screen:not(#game) .section-icon{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;border:1px solid rgba(124,234,255,.34);background:linear-gradient(145deg,rgba(35,93,135,.55),rgba(13,25,50,.88));box-shadow:inset 0 1px rgba(255,255,255,.12),0 0 15px rgba(83,196,255,.12);font-size:16px;line-height:1}
+.screen:not(#game) .panel h2{display:flex;align-items:center;gap:9px;min-height:30px}
+.screen:not(#game) .panel h2 .section-icon{width:27px;height:27px;flex-basis:27px;border-radius:9px;font-size:14px}
+.screen:not(#game) .setting>span{display:flex;align-items:center;gap:9px}
+.screen:not(#game) .setting .setting-icon{display:inline-grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:rgba(73,145,195,.16);border:1px solid rgba(124,207,255,.2);font-size:14px}
+.screen:not(#game) .back{touch-action:pan-y}
+@media(prefers-reduced-motion:no-preference){
+ .screen:not(#game) .section-icon{transition:transform .2s ease,box-shadow .2s ease}
+ .screen:not(#game) .header:active .section-icon{transform:scale(.94);box-shadow:0 0 18px rgba(83,196,255,.24)}
+}
+</style>
+<script id="asterion-menu-icon-map">
+(()=>{
+ const icons={shop:'🛒',boosters:'⚡',inventory:'🎒',economy:'💎',quests:'🎯',rewards:'🎁',achievements:'✨',clans:'🛡️',rating:'🏆',profile:'👤',settings:'⚙️'};
+ const headings={
+  shop:{'КАТАЛОГ':'🛍️','ПОПОВНЕННЯ ЗОЛОТА ⭐':'💰'},
+  boosters:{'АКТИВНІ ПІДСИЛЕННЯ':'⚡','МОЇ БУСТЕРИ':'🚀'},
+  inventory:{'МОЇ ПРЕДМЕТИ':'🎒','МАЙСТЕРНЯ · КРАФТ':'🧪'},
+  economy:{'ДВІ ВАЛЮТИ ASTERION':'💎'},
+  quests:{'МІСІЇ ПІЛОТА':'🎯'},
+  rewards:{'ЩОДЕННИЙ БОНУС':'🎁'},
+  achievements:{'ШЛЯХ ПІЛОТА':'🏅'},
+  clans:{'ТВІЙ КЛАН':'🛡️','РОЗВИТОК КЛАНУ':'🏰','КЛАНОВИЙ ЧАТ':'💬','СПІЛЬНИЙ БУСТЕРНИЙ ОБМІН':'🔁','СПІЛЬНА КАЗНА':'💰'},
+  rating:{'ПІЛОТИ СЕКТОРУ':'🏆'},
+  profile:{'ОСОБИСТІ ДАНІ':'👤','ЗАПРОСИ ДРУЗІВ':'🤝'},
+  settings:{'ІНТЕРФЕЙС':'⚙️'}
+ };
+ const settingIcons=[['Зоряний фон','🌌'],['Звукові ефекти','🔊'],['Фонова музика ASTERION','🎵'],['Гучність музики','🎚️'],['Показувати FPS','📊'],['Стиль інтерфейсу','🎨'],['Якість графіки','🖥️'],['Редактор розташування кнопок','🕹️']];
+ document.querySelectorAll('.screen:not(#game)').forEach(screen=>{
+  const id=screen.id,icon=icons[id];if(!icon)return;
+  const brand=screen.querySelector('.header .brand');
+  if(brand&&!brand.querySelector('.section-icon')){
+   const badge=document.createElement('span');badge.className='section-icon';badge.setAttribute('aria-hidden','true');badge.textContent=icon;brand.prepend(badge);
+  }
+  const map=headings[id]||{};
+  screen.querySelectorAll('.glass.panel h2').forEach(h=>{
+   const key=h.textContent.trim().replace(/\s+/g,' ');
+   const glyph=map[key]||icon;
+   if(h.querySelector('.section-icon'))return;
+   const badge=document.createElement('span');badge.className='section-icon';badge.setAttribute('aria-hidden','true');badge.textContent=glyph;h.prepend(badge);
+  });
+ });
+ const settings=document.getElementById('settings');
+ if(settings)settings.querySelectorAll('.setting>span').forEach(label=>{
+  if(label.querySelector('.setting-icon'))return;
+  const entry=settingIcons.find(([name])=>label.textContent.trim().startsWith(name));
+  if(!entry)return;
+  const badge=document.createElement('span');badge.className='setting-icon';badge.setAttribute('aria-hidden','true');badge.textContent=entry[1];label.prepend(badge);
+ });
+})();
+</script></body></html>

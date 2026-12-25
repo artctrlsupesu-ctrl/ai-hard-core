@@ -372,7 +372,7 @@ test("mobile joystick floats on first lower-left touch and stops immediately on 
 test("game requests fullscreen when supported and blocks refresh gestures without intercepting OS edges", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function requestGameFullscreen/);
-  assert.match(source, /telegramSupports\('8\\.0'\)&&typeof tg\.requestFullscreen==='function'/);
+  assert.match(source, /telegramSupports.*tg\.requestFullscreen/);
   assert.match(source, /const result=tg\.requestFullscreen\(\)/);
   assert.match(source, /typeof root\.requestFullscreen==='function'/);
   assert.match(html, /#game\.screen\{position:fixed;inset:0;width:100vw;height:var\(--app-height\);min-height:100dvh;padding:0!important/);

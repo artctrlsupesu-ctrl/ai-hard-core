@@ -750,6 +750,19 @@ test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD labe
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
+test("shop opens category lists before products and uses separate product detail cards",()=>{
+  for(const category of ["boosters","cosmetics","currency"])assert.match(html,new RegExp('data-shop-open="'+category+'"'));
+  for(const panel of ["boosters","cosmetics","currency"])assert.match(html,new RegExp('data-shop-panel="'+panel+'"'));
+  assert.match(html,/id="shopCategoryList"/);
+  assert.match(html,/id="shopList"/);
+  assert.match(html,/id="shopCosmeticsList"/);
+  assert.match(html,/id="shopProductDetail"/);
+  assert.match(html,/id="shopProductBuy"/);
+  assert.ok(html.includes("data-shop-item"));
+  assert.ok(html.includes("openShopCategory"));
+  assert.ok(html.includes("purchaseItem(item.id)"));
+  assert.ok(html.includes("data-shop-product-back"));
+});
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
  assert.match(html,/id="abilitySpeedBtn"/);

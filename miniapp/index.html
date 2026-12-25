@@ -451,6 +451,8 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <style id="asterion-clan-command-center">
 #clans.clan-screen{position:relative;isolation:isolate;overflow-x:hidden}
 #clans.clan-screen:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-size:cover;background-position:center 42%;opacity:.62;transition:opacity .35s ease}
+#clans.clan-screen.clan-scene-change:before{animation:clanSceneFade .52s ease both}
+@keyframes clanSceneFade{0%{opacity:.12;filter:blur(2px) brightness(.7)}100%{opacity:.62;filter:blur(0) brightness(1)}}
 #clans.clan-screen[data-clan-scene="overview"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.88)),url("./clan-art/overview.svg")}
 #clans.clan-screen[data-clan-scene="members"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/members.svg")}
 #clans.clan-screen[data-clan-scene="resources"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/resources.svg")}
@@ -466,6 +468,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 #clans .clan-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0 18px}
 #clans .clan-dashboard button{position:relative;isolation:isolate;display:flex;min-height:100px;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;overflow:hidden;padding:12px;border:1px solid rgba(122,203,255,.28);border-radius:14px;background:linear-gradient(145deg,rgba(14,37,65,.94),rgba(7,14,31,.96));color:#eaf7ff;text-align:left;box-shadow:inset 0 0 22px rgba(77,175,255,.08),0 8px 18px rgba(0,0,0,.2);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
 #clans .clan-dashboard button:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.34;background-size:cover;background-position:center;transition:opacity .2s ease,transform .35s ease}
+#clans .clan-dashboard button[data-clan-open="overview"]:before{background-image:url("./clan-art/overview.svg")}
 #clans .clan-dashboard button[data-clan-open="members"]:before{background-image:url("./clan-art/members.svg")}
 #clans .clan-dashboard button[data-clan-open="resources"]:before{background-image:url("./clan-art/resources.svg")}
 #clans .clan-dashboard button[data-clan-open="tasks"]:before{background-image:url("./clan-art/tasks.svg")}
@@ -1460,7 +1463,7 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
  const root=document.getElementById('clans');if(!root)return;
  const show=id=>{
   if(!root.querySelector('[data-clan-panel="'+id+'"]'))return;
-  root.dataset.clanScene=id;
+  root.classList.remove('clan-scene-change');root.dataset.clanScene=id;void root.offsetWidth;root.classList.add('clan-scene-change');
   root.querySelectorAll('[data-clan-panel]').forEach(panel=>{panel.hidden=panel.dataset.clanPanel!==id;});
   root.querySelectorAll('[data-clan-open]').forEach(button=>{const active=button.dataset.clanOpen===id;button.setAttribute('aria-current',active?'page':'false');});
  };

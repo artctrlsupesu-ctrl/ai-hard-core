@@ -230,7 +230,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
   const navEnd = html.indexOf('</nav>', navStart);
   const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
   const moreStart = html.indexOf('<div id="navMorePanel"');
-  const moreEnd = html.indexOf('</div>\\n<script src="./asterion-audio.js"', moreStart);
+  const moreEnd = html.indexOf('<script src="./asterion-audio.js"', moreStart);
   const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd) : "";
   assert.equal(nav.split("<button").length - 1, 5);
   for (const group of ["play","shop","development","settings","other"]) {

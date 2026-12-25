@@ -607,6 +607,7 @@ export class GameRoom {
         { id: "metal_scrap", quantity: Math.min(2, Math.floor(pelletsForClan / 40)) },
         { id: "neutron_core", quantity: isWinner ? 1 : 0 }
       ].filter(item => item.quantity > 0);
+      const clanAwardStart = rewardStatements.length;
       for (const award of clanAwards) {
         rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
           .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
@@ -617,11 +618,14 @@ export class GameRoom {
       }
       const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
-      if (Number(results?.[1]?.meta?.changes) !== 1) return null;
+      if (Number(results?.[1]?.meta?.changes) !== 1 ||
+          Number(results?.[3]?.meta?.changes) !== 1 ||
+          Number(results?.[5]?.meta?.changes) !== 1) return null;
       for (let index = 0; index < clanAwards.length; index++) {
-        const claimChanges = Number(results?.[2 + index * 3]?.meta?.changes) || 0;
-        const resourceChanges = Number(results?.[3 + index * 3]?.meta?.changes) || 0;
-        const ledgerChanges = Number(results?.[4 + index * 3]?.meta?.changes) || 0;
+        const offset = clanAwardStart + index * 3;
+        const claimChanges = Number(results?.[offset]?.meta?.changes) || 0;
+        const resourceChanges = Number(results?.[offset + 1]?.meta?.changes) || 0;
+        const ledgerChanges = Number(results?.[offset + 2]?.meta?.changes) || 0;
         // Pilots outside a clan receive normal match rewards; clan resources are optional.
         if (claimChanges > 1 || resourceChanges !== claimChanges || ledgerChanges !== claimChanges) return null;
       }

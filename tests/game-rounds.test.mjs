@@ -34,11 +34,21 @@ test("round rewards are bounded by measured activity and winner status", () => {
     id: "pilot", round_pellets_collected: 20,
     round_players_eaten: 1, round_events_survived: 2
   };
-  assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 26 });
-  assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 31 });
-  assert.equal(calculateRoundReward({ ...participant, coins_collected: 1 }, false).coins, 31);
-  assert.equal(calculateRoundReward({ ...participant, coins_collected: 2 }, true).coins, 41);
+  assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 18 });
+  assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 23 });
+  assert.equal(calculateRoundReward({ ...participant, coins_collected: 1 }, false).coins, 23);
+  assert.equal(calculateRoundReward({ ...participant, coins_collected: 2 }, true).coins, 28);
   assert.equal(calculateRoundReward({ ...participant, coins_collected: 9 }, true).coins, 41);
+});
+
+test("round currency and XP rewards have hard per-match caps against stat inflation", () => {
+  const extreme = { id: "farmer", round_pellets_collected: 999999, round_players_eaten: 999, round_events_survived: 999, coins_collected: 99 };
+  assert.deepEqual(calculateRoundReward(extreme, false), { xp: 42, coins: 81 });
+  assert.deepEqual(calculateRoundReward(extreme, true), { xp: 52, coins: 86 });
+  const normalized = normalizeRoundParticipant(extreme);
+  assert.equal(normalized.pellets_collected, 120);
+  assert.equal(normalized.players_eaten, 3);
+  assert.equal(normalized.events_survived, 3);
 });
 
 test("competitive rating is independent of XP and moves provisional players faster", async () => {

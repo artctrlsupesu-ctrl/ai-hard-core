@@ -882,11 +882,12 @@ test("GameRoom shows elimination stats and waits for an explicit respawn choice"
 
 test("absorbing one fragment does not count as eliminating a multi-cell player", async () => {
   const now = Date.now();
-  const eater = makePlayer("fragment-eater", 100, 500, 500);
+  const eater = makePlayer("fragment-eater", 500, 500, 500);
   const victim = makePlayer("fragment-victim", 50, 500, 500);
   victim.cells = [
     { id: "fragment-victim:a", x: 500, y: 500, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 },
-    { id: "fragment-victim:b", x: 400, y: 400, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
+    // Keep the surviving fragment well outside the eater's reach.
+    { id: "fragment-victim:b", x: 100, y: 100, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([eater, victim], now);
   room.adminBotsOverride = false;

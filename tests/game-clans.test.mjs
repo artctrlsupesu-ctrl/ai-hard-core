@@ -123,9 +123,9 @@ test("match-earned clan resources are written only to clan storage and guarded b
   assert.match(room, /eventsForClan >= 2 \? 1 : 0/);
   assert.match(room, /Math\.min\(3, 1 \+ reactorLevel \+ productionLevel\)/);
   assert.match(room, /Math\.min\(12, 3 \+/);
-  assert.match(room, /VoidClanDevelopment SET xp = xp \\+ MIN\\(/);
+  assert.ok(room.includes("VoidClanDevelopment SET xp = xp + MIN("));
   assert.match(room, /resource_id = 'clan_xp' AND reason = 'match_xp'/);
-  assert.match(room, /CLAN_CONFIG\\.dailyMatchXpCap/);
+  assert.ok(room.includes("CLAN_CONFIG.dailyMatchXpCap"));
   assert.match(room, /resource_id = 'neutron_core'.*reason = 'match_reward'/s);
   assert.match(room, /INSERT INTO VoidClanResources/);
   assert.match(room, /core_shard/);

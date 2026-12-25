@@ -269,6 +269,7 @@ test("ASTERION primary navigation supports five swipeable categories with active
   assert.match(html, /globalNav\.addEventListener\('pointerup'/);
   assert.match(html, /suppressNavClickUntil=Date\.now\(\)\+500/);
   assert.match(html, /\.bottomnav button\.active\{transform:scale\(1\.08\)/);
+  assert.ok(html.includes("button.style.gridColumn=String(index-activeIndex+3)"),"active category must occupy the center slot");
   assert.match(html, /\.bottomnav button\{[^}]*transform:scale\(\.92\)/);
   assert.match(html, /panel\.querySelectorAll\('\[data-group\]'\)\.forEach\(item=>item\.hidden=item\.dataset\.group!==group\)/);
   assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button;item\.classList\.toggle\('active',active\)/);

@@ -1480,10 +1480,14 @@ export class GameRoom {
       virusesChanged = true;
       await this.ctx.storage.put("viruses", viruses);
     }
-    if (this.replenishPelletsOverTime(pellets, now) > 0) {
-      pelletsChanged = true;
-      await this.ctx.storage.put("pellets", pellets);
-    }
+    // Fill newly opened territory immediately in bounded batches; ordinary respawns
+    // continue at the area-scaled rate so the arena never stays visibly empty.
+    const expansionFoodAdded = worldExpanded
+      ? replenishPellets(pellets, this.world, Math.random, Math.min(500, Math.max(0, getPelletTargetCount(this.world) - pellets.length)))
+      : 0;
+    if (expansionFoodAdded > 0) pelletsChanged = true;
+    if (this.replenishPelletsOverTime(pellets, now) > 0) pelletsChanged = true;
+    if (pelletsChanged) await this.ctx.storage.put("pellets", pellets);
     if (now - this.lastBroadcastAt >= SIMULATION_TICK_MS) {
       this.broadcast({
         type: "state",

@@ -2136,4 +2136,29 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 }
 </style>
 
+
+<style id="asterion-cosmic-screen-art-v1">
+/* Dedicated illustrated backdrops: artwork stays behind real, interactive game controls. */
+.screen:not(#loading){isolation:isolate}
+.screen:not(#loading)::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-position:center;background-size:cover;background-repeat:no-repeat;opacity:.78;filter:saturate(1.08) contrast(1.04)}
+#home{background:linear-gradient(180deg,rgba(2,6,18,.22),rgba(2,6,18,.76)),url("./assets/menu-main.svg") center/cover no-repeat!important}
+#game{background:#020713 url("./assets/menu-arena.svg") center/cover no-repeat!important}
+#shop,#boosters,#economy{background-image:linear-gradient(180deg,rgba(2,6,18,.48),rgba(2,6,18,.78)),url("./assets/menu-shop.svg")!important;background-position:center!important;background-size:cover!important}
+#dev,#inventory,#quests,#rewards,#achievements,#profile{background-image:linear-gradient(180deg,rgba(2,6,18,.48),rgba(2,6,18,.78)),url("./assets/menu-development.svg")!important;background-position:center!important;background-size:cover!important}
+#clans,#rating{background-image:linear-gradient(180deg,rgba(2,6,18,.48),rgba(2,6,18,.78)),url("./assets/menu-clans.svg")!important;background-position:center!important;background-size:cover!important}
+#settings{background-image:linear-gradient(180deg,rgba(2,6,18,.48),rgba(2,6,18,.78)),url("./assets/menu-settings.svg")!important;background-position:center!important;background-size:cover!important}
+#game::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(2,6,18,.18),rgba(2,6,18,.35)),url("./assets/menu-arena.svg") center/cover no-repeat;opacity:.58}
+#game #gameCanvas{z-index:1}
+#game .gamehud,#game .roundclock,#game .joystick,#game .gamebuttons,#game .gameback,#game .game-settings-toggle,#game #gameMode,#game #arenaCountdown{z-index:3}
+@media(max-width:700px){
+ .screen:not(#game){background-position:center!important}
+ .screen:not(#game)::before{opacity:.62}
+ #home{background-position:54% center!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ .screen.active:not(#game):not(#loading)::before{animation:asterion-art-drift 24s ease-in-out infinite alternate}
+ @keyframes asterion-art-drift{from{transform:scale(1);filter:saturate(1.04) brightness(.94)}to{transform:scale(1.045);filter:saturate(1.16) brightness(1.06)}}
+}
+</style>
+
 </body></html>

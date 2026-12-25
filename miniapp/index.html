@@ -645,7 +645,18 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  </div>
  <div class="home-footer"><span>SECTOR 001</span><span>EXPLORE · GROW · DOMINATE</span></div>
 </section>
-<section id="settings" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">НАЛАШТУВАННЯ</div></div><div class="glass panel"><h2>ІНТЕРФЕЙС</h2><div class="setting"><span>Зоряний фон</span><input id="starsToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Звукові ефекти</span><input id="soundToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Фонова музика ASTERION</span><input id="musicToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Гучність музики</span><input id="musicVolume" type="range" min="0" max="300" step="5" value="100" style="width:145px;accent-color:#7ceaff"><output id="musicVolumeValue" for="musicVolume" style="min-width:42px;text-align:right;font-variant-numeric:tabular-nums">100%</output></div><p class="muted">Темна фентезі-атмосфера. Гучність регулюється до 300%; темп реагує на масу та рух гравця.</p><div class="setting"><span>Показувати FPS</span><input id="fpsToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Стиль інтерфейсу</span><select id="interfaceTheme" class="field" style="width:auto;min-width:150px"><option value="cosmos">Космос</option><option value="imperium">Імперіум</option><option value="neon">Неон</option><option value="ocean">Океан</option><option value="minimal">Мінімалізм</option></select></div><p id="themeDescription" class="muted">Космічна панель керування з прозорими картками й зоряними акцентами.</p><div class="setting"><span>Якість графіки</span><select id="graphicsQuality" class="field" style="width:auto;min-width:130px"><option value="low">Мінімальна</option><option value="medium">Середня</option><option value="high">Висока</option></select></div><div class="setting"><span>Редактор розташування кнопок</span><input id="hudEditToggle" class="toggle" type="checkbox"></div><button id="hudResetLayout" class="back" type="button">СКИНУТИ РОЗТАШУВАННЯ КНОПОК</button><p class="muted">Увімкни редактор, відкрий гру та перетягни джойстик і бойові кнопки. Координати збережуться на цьому пристрої.</p><p class="muted">Налаштування зберігаються на цьому пристрої.</p></div></section>
+<section id="settings" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">НАЛАШТУВАННЯ</div></div>
+<div id="settingsCategoryList" class="glass panel settings-category-list"><h2>КАТЕГОРІЇ НАЛАШТУВАНЬ</h2><p class="muted">Обери потрібний розділ. Параметри відкриваються окремо.</p>
+<button class="setting-category" type="button" data-settings-open="interface"><span>🎨</span><b>Інтерфейс і звук</b><small>Тема, музика, ефекти та FPS</small><i>›</i></button>
+<button class="setting-category" type="button" data-settings-open="graphics"><span>🖥️</span><b>Графіка</b><small>Якість відображення гри</small><i>›</i></button>
+<button class="setting-category" type="button" data-settings-open="controls"><span>🕹️</span><b>Керування</b><small>Розташування ігрових кнопок</small><i>›</i></button>
+<button class="setting-category" type="button" data-settings-open="profile"><span>👤</span><b>Профіль пілота</b><small>Особисті дані та запрошення друзів</small><i>›</i></button>
+</div>
+<div class="glass panel settings-detail" data-settings-panel="interface" hidden><div class="row"><button class="back" type="button" data-settings-back>← КАТЕГОРІЇ</button><h2>ІНТЕРФЕЙС І ЗВУК</h2></div>
+<div class="setting"><span>Зоряний фон</span><input id="starsToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Звукові ефекти</span><input id="soundToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Фонова музика ASTERION</span><input id="musicToggle" class="toggle" type="checkbox" checked></div><div class="setting"><span>Гучність музики</span><input id="musicVolume" type="range" min="0" max="300" step="5" value="100" style="width:145px;accent-color:#7ceaff"><output id="musicVolumeValue" for="musicVolume" style="min-width:42px;text-align:right;font-variant-numeric:tabular-nums">100%</output></div><p class="muted">Темна фентезі-атмосфера. Гучність регулюється до 300%; темп реагує на масу та рух гравця.</p><div class="setting"><span>Показувати FPS</span><input id="fpsToggle" class="toggle" type="checkbox"></div><div class="setting"><span>Стиль інтерфейсу</span><select id="interfaceTheme" class="field" style="width:auto;min-width:150px"><option value="cosmos">Космос</option><option value="imperium">Імперіум</option><option value="neon">Неон</option><option value="ocean">Океан</option><option value="minimal">Мінімалізм</option></select></div><p id="themeDescription" class="muted">Космічна панель керування з прозорими картками й зоряними акцентами.</p></div>
+<div class="glass panel settings-detail" data-settings-panel="graphics" hidden><div class="row"><button class="back" type="button" data-settings-back>← КАТЕГОРІЇ</button><h2>ГРАФІКА</h2></div><div class="setting"><span>Якість графіки</span><select id="graphicsQuality" class="field" style="width:auto;min-width:130px"><option value="low">Мінімальна</option><option value="medium">Середня</option><option value="high">Висока</option></select></div></div>
+<div class="glass panel settings-detail" data-settings-panel="controls" hidden><div class="row"><button class="back" type="button" data-settings-back>← КАТЕГОРІЇ</button><h2>КЕРУВАННЯ</h2></div><div class="setting"><span>Редактор розташування кнопок</span><input id="hudEditToggle" class="toggle" type="checkbox"></div><button id="hudResetLayout" class="back" type="button">СКИНУТИ РОЗТАШУВАННЯ КНОПОК</button><p class="muted">Увімкни редактор, відкрий гру та перетягни джойстик і бойові кнопки. Координати збережуться на цьому пристрої.</p></div>
+<div class="muted" style="text-align:center;margin:12px 0">Налаштування зберігаються на цьому пристрої.</div></section>
 <section id="inventory" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ІНВЕНТАР</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>МОЇ ПРЕДМЕТИ</h2><b id="inventoryCoins">ЗОЛОТО · 0</b></div><p class="muted">Тут зберігаються придбані бустери та косметика. Валюти гри — лише золото й Telegram Stars.</p><button id="restoreStarsPurchases" class="action" type="button">ВІДНОВИТИ ПОКУПКИ ⭐</button><div id="inventoryList" class="itemlist">Завантаження...</div><div class="divider"></div><h2>МАЙСТЕРНЯ · КРАФТ</h2><p class="muted">Поєднуй наявні бустери, щоб створювати інші. Інгредієнти списуються лише після серверної перевірки.</p><div id="craftList" class="itemlist">Завантаження рецептів...</div></div></section>
 <section id="shop" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">МАГАЗИН</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>КАТАЛОГ</h2><b id="shopCoins">ЗОЛОТО · 0</b></div><p class="muted">Покупки списують золото з твого ігрового рахунку.</p><p id="priceAnchor" class="muted">Вісім бустерів із характеристиками, тривалістю дії та збалансованими цінами.</p><div id="shopList" class="itemlist">Завантаження...</div><div class="divider"></div><h2>ПОПОВНЕННЯ ЗОЛОТА ⭐</h2><p class="muted">Зірочки купують золото й спеціальні набори. Усі звичайні предмети та бустери — лише за золото.</p><div id="starsOffers" class="itemlist">Завантаження...</div></div></section>
 <section id="clans" class="screen clan-screen" data-clan-scene="overview">
@@ -838,6 +849,24 @@ if(globalNav){
   if(next)setGlobalNav(next.dataset.menu,true);
  },{passive:true});
  globalNav.addEventListener('pointercancel',()=>{navStart=null;});
+}
+const settingsRoot=$('#settings');
+if(settingsRoot){
+ const list=$('#settingsCategoryList');
+ const openSettingsPanel=id=>{
+  if(id==='profile'){show('profile');return;}
+  if(!settingsRoot.querySelector('[data-settings-panel="'+id+'"]'))return;
+  list.hidden=true;
+  settingsRoot.querySelectorAll('[data-settings-panel]').forEach(panel=>panel.hidden=panel.dataset.settingsPanel!==id);
+ };
+ settingsRoot.addEventListener('click',event=>{
+  const open=event.target.closest('[data-settings-open]');
+  if(open){openSettingsPanel(open.dataset.settingsOpen);return;}
+  if(event.target.closest('[data-settings-back]')){
+   settingsRoot.querySelectorAll('[data-settings-panel]').forEach(panel=>panel.hidden=true);
+   list.hidden=false;
+  }
+ });
 }
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 const gameKeys=new Set();
@@ -1715,4 +1744,14 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
  requestAnimationFrame(()=>paint(active,false));
 })();
 </script>
-</body></html>
+<style id="asterion-settings-category-ui">
+.settings-category-list{display:grid;gap:10px}
+.setting-category{display:grid;grid-template-columns:38px minmax(0,1fr) 20px;grid-template-rows:auto auto;align-items:center;column-gap:10px;width:100%;padding:13px;border:1px solid #45658a88;border-radius:13px;background:linear-gradient(130deg,#10233d,#091529);text-align:left}
+.setting-category>span{grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#183958;color:#b9edff;font-size:19px}
+.setting-category b{font-size:13px;letter-spacing:.04em;color:#e7f6ff}
+.setting-category small{font-size:10px;color:#8faecc;margin-top:3px}
+.setting-category i{grid-column:3;grid-row:1/3;font-size:23px;color:#7ceaff;font-style:normal}
+.settings-detail[hidden],.settings-category-list[hidden]{display:none!important}
+.settings-detail>.row{align-items:center;gap:10px;margin-bottom:14px}
+.settings-detail>.row h2{font-size:15px;margin:0}
+</style></body></html>

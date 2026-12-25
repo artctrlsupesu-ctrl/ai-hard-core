@@ -339,7 +339,7 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 .home-action-icon{font-size:20px;color:#a9edff}
 .home-carousel{width:min(100%,390px);margin:12px auto 2px;position:relative}
 .home-carousel-label{font-size:8px;letter-spacing:.24em;color:#7797b8;margin-bottom:9px}
-.home-carousel-track{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 18px 10px;touch-action:pan-x; -webkit-overflow-scrolling:touch}
+.home-carousel-track{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 18px 10px; -webkit-overflow-scrolling:touch}
 .home-carousel-track::-webkit-scrollbar{display:none}
 .home-carousel-card{flex:0 0 78%;min-height:74px;scroll-snap-align:center;border:1px solid #5ba6e366;border-radius:14px;background:linear-gradient(130deg,#102844ed,#071326f2);display:flex;align-items:center;justify-content:center;gap:13px;color:#e5f5ff;font-size:13px;font-weight:850;letter-spacing:.1em;box-shadow:0 8px 24px #0005}
 .home-carousel-card:active{border-color:#8ceaff;transform:scale(.985)}
@@ -394,7 +394,19 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 .screen#inventory::before{background:radial-gradient(ellipse at 18% 25%,rgba(42,255,210,.18),transparent 40%),repeating-linear-gradient(135deg,transparent 0 28px,rgba(81,239,215,.035) 29px 30px)}
 .screen#rating::before{background:radial-gradient(ellipse at 50% 12%,rgba(255,201,88,.2),transparent 42%),linear-gradient(135deg,transparent 35%,rgba(255,204,105,.06) 50%,transparent 65%)}
 .screen#profile::before{background:radial-gradient(ellipse at 50% 15%,rgba(102,163,255,.22),transparent 45%),radial-gradient(ellipse at 85% 90%,rgba(115,80,255,.14),transparent 48%)}
-.screen#quests::before,.screen#rewards::before,.screen#achievements::before{background:radial-gradient(ellipse at 80% 15%,rgba(74,225,190,.17),transparent 42%),radial-gradient(ellipse at 15% 85%,rgba(83,125,255,.16),transparent 48%)}
+.screen#boosters::before{background:radial-gradient(ellipse at 78% 18%,rgba(64,220,255,.22),transparent 42%),radial-gradient(ellipse at 18% 82%,rgba(70,104,255,.2),transparent 46%),repeating-linear-gradient(115deg,transparent 0 31px,rgba(102,220,255,.045) 32px 33px)}
+.screen#economy::before{background:radial-gradient(ellipse at 18% 20%,rgba(68,255,178,.2),transparent 42%),radial-gradient(ellipse at 85% 78%,rgba(255,193,74,.17),transparent 44%),linear-gradient(135deg,transparent 48%,rgba(115,255,200,.045) 49%,transparent 51%)}
+.screen#quests::before{background:radial-gradient(ellipse at 82% 18%,rgba(67,210,190,.2),transparent 43%),radial-gradient(ellipse at 14% 84%,rgba(68,122,255,.2),transparent 48%),repeating-radial-gradient(ellipse at 50% 50%,transparent 0 32px,rgba(103,203,255,.035) 33px 34px)}
+.screen#rewards::before{background:radial-gradient(ellipse at 50% 18%,rgba(255,197,83,.22),transparent 42%),radial-gradient(ellipse at 15% 85%,rgba(255,112,150,.13),transparent 44%),repeating-linear-gradient(45deg,transparent 0 42px,rgba(255,218,133,.035) 43px 44px)}
+.screen#achievements::before{background:radial-gradient(ellipse at 50% 16%,rgba(255,205,88,.2),transparent 40%),radial-gradient(ellipse at 85% 84%,rgba(139,102,255,.19),transparent 46%),repeating-linear-gradient(0deg,transparent 0 48px,rgba(255,208,116,.035) 49px 50px)}
+.screen#dev::before,.screen#gameAdmin::before{background:radial-gradient(ellipse at 50% 12%,rgba(75,220,255,.2),transparent 42%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(95,192,255,.04) 28px 29px),repeating-linear-gradient(90deg,transparent 0 27px,rgba(95,192,255,.035) 28px 29px)}
+.screen#boosters .brand,.screen#boosters h2{color:#9deaff;text-shadow:0 0 15px rgba(52,211,255,.34)}
+.screen#economy .brand,.screen#economy h2{color:#a9ffd1;text-shadow:0 0 15px rgba(66,255,178,.3)}
+.screen#quests .brand,.screen#quests h2{color:#9dffe4;text-shadow:0 0 15px rgba(65,230,190,.3)}
+.screen#rewards .brand,.screen#rewards h2{color:#ffe2a0;text-shadow:0 0 15px rgba(255,197,83,.3)}
+.screen#achievements .brand,.screen#achievements h2{color:#ffe4a6;text-shadow:0 0 15px rgba(255,205,88,.3)}
+
+/* Individual quest, reward and achievement themes are defined above; keep them distinct. */
 .screen#shop .brand,.screen#shop h2{color:#9cf6ff;text-shadow:0 0 16px rgba(32,224,255,.48)}
 .screen#clans .brand,.screen#clans h2{color:#ffd58b;text-shadow:0 0 16px rgba(255,172,68,.3)}
 .screen#settings .brand,.screen#settings h2{color:#b9d8ff;text-shadow:0 0 14px rgba(97,159,255,.35)}
@@ -566,11 +578,8 @@ document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil)
 document.addEventListener('pointerdown',event=>{
  const screen=event.target.closest?.('.screen');
  if(!screen||screen.id==='game'||screen.id==='dev'||screen.id==='gameAdmin'||event.button>0||
-    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,.home-carousel-track,[data-no-page-swipe]'))return;
- const list=event.target.closest?.('.itemlist');
- const listChildren=list?Array.from(list.children):[];
- const listItemIndex=listChildren.findIndex(item=>item===event.target||item.contains(event.target));
- menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY,list,listItemIndex,originPanel:event.target.closest?.('.glass.panel')||null};
+    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,[data-no-page-swipe]'))return;
+ menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY};
 });
 document.addEventListener('pointerup',event=>{
  if(!menuSwipeStart||menuSwipeStart.pointerId!==event.pointerId)return;
@@ -578,32 +587,22 @@ document.addEventListener('pointerup',event=>{
  const dx=event.clientX-start.x,dy=event.clientY-start.y;
  if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
  suppressSwipeClickUntil=Date.now()+450;
- if(start.list&&start.list.isConnected&&start.listItemIndex>=0&&
-    start.list.scrollWidth>start.list.clientWidth+12&&start.list.children.length>1){
-  const item=start.list.children[start.listItemIndex+(dx<0?1:-1)];
-  if(item){item.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}
- }
- const screen=document.getElementById(start.screenId);
- const panels=screen?Array.from(screen.querySelectorAll('.glass.panel')).filter(panel=>!panel.hidden&&!panel.closest('[hidden]')):[];
- const panelIndex=start.originPanel?panels.indexOf(start.originPanel):-1;
- if(panelIndex>=0&&panels.length>1){const target=panels[panelIndex+(dx<0?1:-1)];if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}}
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
- const nextIndex=index+(dx<0?1:-1);
- const next=menuSwipeOrder[nextIndex];
+ const next=menuSwipeOrder[index+(dx<0?1:-1)];
  if(next)show(next);
  else if(dx>0)show('home');
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
-const rippleTargets='[data-go],.home-carousel-card,.menu button,.gameitem button,.action,.primary,.back,[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
+const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
 document.addEventListener('pointerdown',event=>{
  const target=event.target.closest?.(rippleTargets);
- if(!target||target.disabled||target.closest?.('#game,#gameCanvas,#globalNav,.joystick,.gamebuttons,[data-no-ripple],input,textarea,select,[contenteditable="true"]'))return;
- const rect=target.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
- target.classList.add('ui-ripple-host');
- const ripple=document.createElement('span');ripple.className='ui-water-ripple'+(target.matches('.home-play,[data-go="game"]')?' play':'');
- ripple.style.setProperty('--ripple-x',x+'px');ripple.style.setProperty('--ripple-y',y+'px');target.append(ripple);
- ripple.addEventListener('animationend',()=>ripple.remove(),{once:true});
+ if(!target||target.disabled||target.closest?.('#game,#gameCanvas,.joystick,.gamebuttons,[data-no-ripple],input,textarea,select,[contenteditable="true"]'))return;
+ const wave=document.createElement('span');wave.className='asterion-screen-wave';
+ wave.style.setProperty('--wave-x',event.clientX+'px');wave.style.setProperty('--wave-y',event.clientY+'px');
+ for(let i=0;i<3;i++){const ring=document.createElement('i');ring.className='asterion-screen-wave-ring';ring.style.setProperty('--wave-delay',(i*.13)+'s');wave.append(ring);}
+ document.body.append(wave);
+ wave.addEventListener('animationend',event=>{if(event.target===wave.lastElementChild)wave.remove();});
  const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go],.home-carousel-card')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
  window.AsterionMusic?.playUiSound(kind);
 },{capture:true,passive:true});
@@ -1301,19 +1300,17 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .home-carousel-card{border-color:#5ba6e388;background:linear-gradient(130deg,#122e50f2,#081326f7)}
 #gameMode[hidden]{display:none!important}
 </style><style id="asterion-water-interactions">
-.ui-ripple-host{position:relative!important;isolation:isolate;overflow:hidden!important;touch-action:pan-y}
-.ui-water-ripple{position:absolute;z-index:8;pointer-events:none;border-radius:50%;width:18px;height:18px;left:var(--ripple-x);top:var(--ripple-y);transform:translate(-50%,-50%) scale(.08);border:1.5px solid rgba(177,244,255,.92);background:radial-gradient(circle,rgba(138,231,255,.28) 0%,rgba(93,185,255,.12) 38%,transparent 72%);box-shadow:0 0 14px rgba(98,215,255,.38),inset 0 0 10px rgba(180,246,255,.24);animation:asterion-water-expand .78s cubic-bezier(.12,.62,.2,1) forwards}
-.ui-water-ripple:before,.ui-water-ripple:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(157,233,255,.55);border-radius:50%;animation:asterion-water-ring .78s ease-out forwards}
-.ui-water-ripple:after{inset:-16px;opacity:.55;animation-delay:.08s}
-@keyframes asterion-water-expand{0%{opacity:.95;transform:translate(-50%,-50%) scale(.08)}75%{opacity:.6}100%{opacity:0;transform:translate(-50%,-50%) scale(9)}}
-@keyframes asterion-water-ring{0%{opacity:.8;transform:scale(.25)}100%{opacity:0;transform:scale(1.9)}}
-.ui-water-ripple.play{width:24px;height:24px;border-width:2px;animation-duration:1.05s}
-.ui-water-ripple.play:before{inset:-13px;animation-duration:1.05s}.ui-water-ripple.play:after{inset:-25px;animation-duration:1.05s}
-@media(prefers-reduced-motion:reduce){.ui-water-ripple,.ui-water-ripple:before,.ui-water-ripple:after{animation-duration:.2s}}
+.asterion-screen-wave{position:fixed;inset:0;z-index:320;pointer-events:none;overflow:hidden;contain:strict}
+.asterion-screen-wave-ring{position:absolute;left:var(--wave-x);top:var(--wave-y);width:120vmax;height:120vmax;border:1px solid rgba(145,225,255,.19);border-radius:50%;box-shadow:0 0 22px rgba(93,197,255,.055),inset 0 0 18px rgba(142,225,255,.035);opacity:0;transform:translate(-50%,-50%) scale(.015);animation:asterion-screen-wave 1.08s cubic-bezier(.12,.62,.2,1) var(--wave-delay) forwards}
+.asterion-screen-wave-ring:nth-child(2){border-color:rgba(157,232,255,.14);width:112vmax;height:112vmax}
+.asterion-screen-wave-ring:nth-child(3){border-color:rgba(111,196,255,.10);width:104vmax;height:104vmax}
+@keyframes asterion-screen-wave{0%{opacity:0;transform:translate(-50%,-50%) scale(.015)}12%{opacity:.62}65%{opacity:.26}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring{animation-duration:.32s;animation-delay:0s;box-shadow:none;border-color:rgba(145,225,255,.12)}}
 </style>
 <style id="asterion-swipe-icon-polish">
 /* Horizontal page gestures coexist with native vertical scrolling on every menu. */
 .screen:not(#game){touch-action:pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.home-carousel-track{overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 .screen:not(#game) .header .brand{display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}
 .screen:not(#game) .section-icon{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;border:1px solid rgba(124,234,255,.34);background:linear-gradient(145deg,rgba(35,93,135,.55),rgba(13,25,50,.88));box-shadow:inset 0 1px rgba(255,255,255,.12),0 0 15px rgba(83,196,255,.12);font-size:16px;line-height:1}
 .screen:not(#game) .panel h2{display:flex;align-items:center;gap:9px;min-height:30px}

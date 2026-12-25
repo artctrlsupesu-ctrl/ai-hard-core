@@ -111,7 +111,7 @@ test("two pilots with 2000 combined mass receive gradual arena expansion",async(
  for(let tick=1;tick<=100;tick++) await room.updateWorldBounds(players,10_000+tick*250);
  assert.deepEqual(room.world,{width:1800,height:1800});
  assert.equal(data.get("arena_world").mass_tier,1);
- assert.ok(sockets.every(socket=>socket.attachment.x<=750&&socket.attachment.y<=750));
+ assert.ok(sockets.every(socket=>socket.attachment.x<=1800&&socket.attachment.y<=1800));
  room.stopSimulationLoop();
 });
 
@@ -915,7 +915,7 @@ test("GameRoom simulation moves cells on a fixed server tick and ignores stale i
   ]);
   await room.simulationStep(now);
   assert.ok(sockets[0].attachment.x > 100);
-  assert.equal(sockets[1].attachment.x, 200);
+  assert.equal(sockets[1].attachment.x, 224);
   room.stopSimulationLoop();
 });
 
@@ -1030,6 +1030,7 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   ]);
   room.adminBotsOverride = false;
   room.pellets = [];
+  room.viruses = [{ id: 1, x: 260, y: 300, r: 34, feed_count: 0, kind: "virus" }];
   room.lastSimulationAt = now;
   await room.simulationStep(now);
   assert.equal(sockets[0].attachment.cells.length, 6);

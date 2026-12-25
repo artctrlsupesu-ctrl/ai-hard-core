@@ -743,12 +743,12 @@ test("Menus stay over the live arena during a match and have themed backgrounds 
 
 test("Horizontal swipes across the full menu page navigate between sections",()=>{
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.match(source, /const next=menuSwipeOrder\\[index\\+\\(dx<0\\?1:-1\\)\\]/);
-  assert.match(source, /if\\(next\\)show\\(next\\)/);
-  assert.match(source, /else if\\(dx>0\\)show\\('home'\\)/);
-  assert.match(source, /Math\\.abs\\(dx\\)<Math\\.abs\\(dy\\)\\*1\\.35/);
-  assert.match(html, /\.screen:not\\(#game\\)\\{touch-action:pan-y/);
-  assert.doesNotMatch(html, /\.home-carousel-track[^\\n]*touch-action:pan-x/);
+  assert.ok(source.includes("const next=menuSwipeOrder[index+(dx<0?1:-1)]"));
+  assert.ok(source.includes("if(next)show(next)"));
+  assert.ok(source.includes("else if(dx>0)show('home')"));
+  assert.ok(source.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
+  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
+  assert.ok(!html.includes("touch-action:pan-x"));
 });
 
 test("secondary menu screens have consistent section and setting icon badges",()=>{

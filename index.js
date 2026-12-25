@@ -148,7 +148,7 @@ export function createAsterionReleaseNotice(version, url, inputChanges = []) {
     "",
     "Що нового:",
     ...visibleChanges.map(change => "• " + change)
-  ].join("\\n");
+  ].join("\n");
   return { message, updateUrl: updateUrl.toString(), changes: visibleChanges };
 }
 

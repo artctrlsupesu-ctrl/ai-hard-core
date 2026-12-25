@@ -1,5 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
-import { getClanLevelPerks } from "./game-clans.js";
+import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
 import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
@@ -620,8 +620,8 @@ export class GameRoom {
       ].filter(item => item.quantity > 0);
       const clanAwardStart = rewardStatements.length;
       for (const award of clanAwards) {
-        rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
-          .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
+        rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?) AND (? <> 'neutron_core' OR NOT EXISTS (SELECT 1 FROM VoidClanResourceLedger l WHERE l.user_id = ? AND l.resource_id = 'neutron_core' AND l.reason = 'match_reward' AND l.period_key = ?))`)
+          .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken, award.id, userId, statDate));
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500 + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500, VoidClanResources.quantity + excluded.quantity), updated_at = CURRENT_TIMESTAMP`)
           .bind(userId, String(roundId), award.id));
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key) SELECT lower(hex(randomblob(16))), clan_id, ?, resource_id, quantity, 'match_reward', ? FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1`)
@@ -629,10 +629,20 @@ export class GameRoom {
       }
       const clanXp = Math.min(12, 3 + Math.min(3, Math.floor(pelletsForClan / 100)) +
         Math.min(4, killsForClan * 2) + Math.min(2, eventsForClan) + (isWinner ? 2 : 0));
-      rewardStatements.push(db.prepare(`UPDATE VoidClanDevelopment SET xp = xp + ?, updated_at = CURRENT_TIMESTAMP
+      rewardStatements.push(db.prepare(`UPDATE VoidClanDevelopment SET xp = xp + MIN(?, MAX(0, ? - COALESCE((SELECT SUM(delta) FROM VoidClanResourceLedger WHERE user_id = ? AND resource_id = 'clan_xp' AND reason = 'match_xp' AND period_key = ?), 0))), updated_at = CURRENT_TIMESTAMP
         WHERE clan_id = (SELECT clan_id FROM VoidClanMembers WHERE user_id = ?)
-          AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
-        .bind(clanXp, userId, userId, String(roundId), claimToken));
+          AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)
+          AND COALESCE((SELECT SUM(delta) FROM VoidClanResourceLedger WHERE user_id = ? AND resource_id = 'clan_xp' AND reason = 'match_xp' AND period_key = ?), 0) < ?`)
+        .bind(clanXp, CLAN_CONFIG.dailyMatchXpCap, userId, statDate, userId, userId, String(roundId), claimToken, userId, statDate, CLAN_CONFIG.dailyMatchXpCap));
+      rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key)
+        SELECT lower(hex(randomblob(16))), m.clan_id, ?, 'clan_xp',
+          MIN(?, MAX(0, ? - COALESCE((SELECT SUM(delta) FROM VoidClanResourceLedger WHERE user_id = ? AND resource_id = 'clan_xp' AND reason = 'match_xp' AND period_key = ?), 0))),
+          'match_xp', ?
+        FROM VoidClanMembers m
+        WHERE m.user_id = ?
+          AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)
+          AND changes() = 1`)
+        .bind(userId, clanXp, CLAN_CONFIG.dailyMatchXpCap, userId, statDate, statDate, userId, userId, String(roundId), claimToken));
       const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1 ||

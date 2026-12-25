@@ -168,7 +168,7 @@ test("Startup failures and stalled initialization show a retry screen", () => {
 test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
   assert.match(html, /starCanvas\?\.getContext\?\.\('2d'\)/);
   assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
-  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,1\.5\)/);
+  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,mobile\?1:1\.25\)/);
   assert.match(html, /if\(!ctx\)return/);
 });
 
@@ -264,23 +264,20 @@ test("ASTERION groups existing screens into five requested primary navigation ca
 });
 
 
-test("ASTERION primary navigation supports five swipeable categories with active focus", () => {
+test("ASTERION primary navigation supports five tappable categories with active focus and page-swipe routing",()=>{
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.match(html, /id="globalNav" class="bottomnav"/);
-  assert.match(html, /const setGlobalNav=\(group,openPanel=true\)=>/);
-  assert.match(html, /globalNav\.addEventListener\('pointerdown'/);
-  assert.match(html, /globalNav\.addEventListener\('pointerup'/);
-  assert.match(html, /suppressNavClickUntil=Date\.now\(\)\+500/);
-  assert.match(html, /\.bottomnav button\.active\{transform:scale\(1\.08\)/);
-  assert.ok(html.includes("button.style.gridColumn=String(index-activeIndex+3)"),"active category must occupy the center slot");
-  assert.ok(html.includes("button.hidden=Math.abs(index-activeIndex)>2"),"only two real neighbors on each side may be shown");
+  assert.match(html,/id="globalNav" class="bottomnav"/);
+  assert.match(html,/const setGlobalNav=\(group,openPanel=true\)=>/);
+  assert.ok(html.includes("button.classList.toggle('active',activeButton)"));
+  assert.ok(html.includes("button.style.gridColumn=String(index-activeIndex+3)"));
+  assert.ok(html.includes("button.hidden=Math.abs(index-activeIndex)>2"));
   assert.ok(html.includes(".bottomnav button[hidden]{display:none!important}"));
-  assert.match(html, /\.bottomnav button\{[^}]*transform:scale\(\.92\)/);
-  assert.ok(source.includes("panel.querySelectorAll('[data-group]').forEach(item=>{const allowed="));
-  assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button,index=order\.indexOf\(item\.dataset\.menu\);item\.classList\.toggle\('active',active\)/);
-});
-
-test("Back controls restore the previous screen instead of always forcing home",()=>{
+  assert.ok(source.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
+  assert.ok(source.includes("const pageSwipeOrder=['home','game','shop','boosters'"));
+  assert.ok(source.includes("const screen=event.target.closest?.('.screen.active')"));
+  assert.ok(source.includes("show(next,dx<0?1:-1)"));
+  assert.ok(!source.includes("globalNav.addEventListener('pointerdown'"));
+});test("Back controls restore the previous screen instead of always forcing home",()=>{
   assert.ok(html.includes("const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>"));
   assert.ok(html.includes("screenHistory.push(previousScreen.id)"));
   assert.ok(html.includes("const goBack=()=>"));
@@ -542,13 +539,14 @@ test("game viewport responds to orientation and mobile browser viewport changes"
   assert.match(source, /visualViewport\?\.addEventListener\('resize',fitGame\)/);
 });
 
-test("game and star rendering pause in hidden tabs and resume without a stale frame delta", () => {
-  const source = scriptBlocks.map(([, , block]) => block).join("\n");
-  assert.match(html, /function starFrame\(t\)\{if\(!sc\|\|document\.hidden\|\|gameOn\|\|!starOn\)return;/);
-  assert.match(html, /if\(!document\.hidden&&sc&&!gameOn&&starOn\)\{lastStarFrame=0;requestAnimationFrame\(starFrame\);\}/);
-  assert.match(source, /if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
-});
-test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {
+test("game and pixel starfield pause in hidden tabs and resume without duplicate loops",()=>{
+  const source=scriptBlocks.map(([, , block])=>block).join("\\n");
+  assert.match(html,/function starFrame\(t\)\{if\(!sc\|\|document\.hidden\|\|gameOn\|\|!starOn\)\{starLoopActive=false;starRaf=0;return;/);
+  assert.match(html,/function startStarLoop\(\)\{if\(starLoopActive\|\|!sc\|\|!starOn\|\|document\.hidden\|\|gameOn\)return;/);
+  assert.match(html,/function stopStarLoop\(\)/);
+  assert.match(html,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(!document\.hidden\)startStarLoop\(\);else stopStarLoop\(\);\}\)/);
+  assert.match(source,/if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
+});test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {
   assert.match(html, /class="desktop-controls-hint"/);
   assert.match(html, /РУХ · WASD/);
   assert.match(html, /РОЗДІЛ · SPACE/);
@@ -591,7 +589,7 @@ test("Asterion keeps the layered fantasy arena and removes minimap rendering", (
   assert.ok(source.includes("const sky=ctx.createLinearGradient"));
   assert.ok(source.includes("const haze=ctx.createRadialGradient"));
   assert.ok(source.includes("Distant, deliberately soft silhouettes"));
-  assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn)return;"));
+  assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn){starLoopActive=false;starRaf=0;return;}"));
   assert.ok(!source.includes("minimapCanvas"));
   assert.ok(!source.includes("minimapCtx"));
   assert.ok(!source.includes("drawMinimap();"));
@@ -715,16 +713,18 @@ test("home screen avoids a duplicate legacy section carousel",()=>{
   assert.doesNotMatch(html,/class="home-carousel(?:-track|-card)?"/);
   assert.doesNotMatch(html,/data-go="(?:boosters|quests|inventory|rewards|achievements|clans|rating|profile)"[^>]*class="home-carousel-card"/);
 });
-test("primary category swipe is the only page-level horizontal navigation",()=>{
-  assert.ok(html.includes("globalNav.addEventListener('pointerdown'"));
-  assert.ok(html.includes("globalNav.addEventListener('pointerup'"));
-  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.25"));
-  assert.ok(html.includes("setGlobalNav(next.dataset.menu,true)"));
-  assert.doesNotMatch(html,/menuSwipeOrder|menuSwipeStart|suppressSwipeClickUntil/);
-  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
-  assert.ok(html.includes("globalNav.addEventListener('pointercancel'"));
-});
-test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
+test("page-level horizontal swipe is attached to active screens, never to the menu strip",()=>{
+  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop','boosters'"));
+  assert.ok(html.includes("document.addEventListener('pointerdown'"));
+  assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
+  assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
+  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.3"));
+  assert.ok(html.includes("show(next,dx<0?1:-1)"));
+  assert.doesNotMatch(html,/globalNav\.addEventListener\('pointerdown'/);
+  assert.doesNotMatch(html,/globalNav\.addEventListener\('pointerup'/);
+  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y")||html.includes(".screen:not(#game){touch-action:pan-y"));
+  assert.ok(html.includes("pageSwipeExcluded"));
+});test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
   assert.ok(html.includes("asterion-screen-wave"));
   assert.ok(html.includes("130vmax"));
   assert.ok(html.includes("border:2px solid rgba(160,235,255,.42)"));
@@ -889,7 +889,7 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
   assert.ok(html.includes('data-go="game"'));
   assert.ok(html.includes("function startGame(){if(gameOn)return;fitGame()"));
-  assert.ok(html.includes("const pageSwipeOrder=['home','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
+  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
   assert.ok(html.includes("const screen=event.target.closest?.('.screen.active:not(#game)')"));

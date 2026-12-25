@@ -619,7 +619,7 @@ test("Asterion local split cells move independently using their own mass and ser
 
 test("clan interface exposes creation, tagged identity, chat and shared booster actions", () => {
   for (const id of ["clans", "clanName", "clanTag", "clanCreateButton", "clanMessages",
-    "clanChatForm", "clanOfferItem", "clanRequestItem", "clanSharedInventory", "clanTreasuryShop"]) {
+    "clanChatForm", "clanOfferItem", "clanRequestItem", "clanSharedInventory", "clanTreasuryShop", "clanFacilities", "clanResearch", "clanCrafting", "clanManagement", "clanTasks", "clanExpeditions"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /data-go="clans"/);
@@ -627,6 +627,22 @@ test("clan interface exposes creation, tagged identity, chat and shared booster 
   assert.match(html, /clanApi\('treasury_claim'/);
   assert.match(html, /clanApi\('offer'/);
   assert.match(html, /clanApi\('request'/);
+  assert.match(html, /clanApi\('facility_upgrade'/);
+  assert.match(html, /clanApi\('research'/);
+  assert.match(html, /clanApi\('craft'/);
+  assert.match(html, /Досвід клану/);
+  assert.match(html, /xpNow<xpRequired/);
+  assert.match(html, /leader','deputy','officer/);
+  assert.match(html, /data-clan-craft/);
+  assert.match(html, /clanApi\('set_role'/);
+  assert.match(html, /clanApi\('kick'/);
+  assert.match(html, /clanApi\('leave'/);
+  assert.match(html, /clanApi\('transfer_leadership'/);
+  assert.match(html, /data-clan-transfer/);
+  assert.match(html, /clanApi\('claim_task'/);
+  assert.match(html, /clanApi\('start_expedition'/);
+  assert.match(html, /clanApi\('claim_expedition'/);
+  assert.match(html, /data-clan-expedition/);
 });
 
 test("Telegram expands before gameplay while preserving native close and minimize controls",()=>{

@@ -106,6 +106,11 @@ export async function ensureClanSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanCraftClaims (craft_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, recipe_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   ]);
   try {
+    await db.prepare("ALTER TABLE VoidClanResourceLedger ADD COLUMN period_key TEXT NOT NULL DEFAULT ''").run();
+  } catch (error) {
+    if (!/duplicate column/i.test(String(error?.message || error))) throw error;
+  }
+  try {
     await db.prepare("ALTER TABLE VoidClanMembers ADD COLUMN clan_rank TEXT NOT NULL DEFAULT 'member'").run();
   } catch (error) {
     if (!/duplicate column/i.test(String(error?.message || error))) throw error;

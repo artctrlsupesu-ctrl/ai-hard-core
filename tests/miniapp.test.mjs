@@ -660,6 +660,7 @@ test("horizontal swipes across the full menu page navigate between sections whil
   assert.ok(html.includes("const next=menuSwipeOrder[index+(dx<0?1:-1)]"));
   assert.ok(html.includes("if(next)show(next)"));
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
+  assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
   assert.doesNotMatch(html,/\.home-carousel-track\[data-no-page-swipe\]/);
 });

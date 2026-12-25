@@ -20,6 +20,7 @@ This map records where existing Mini App screens are exposed after the five-cate
 | `settings` | Налаштування | Параметри гри | Opens a category list first; interface/sound, graphics and controls open separately. |
 | `dev` | Інше | Imperator | Owner-only entry; visibility and authorization remain role-gated. |
 | `gameAdmin` | Інше | Адміністрування | Admin-only entry; visibility and authorization remain role-gated. |
+| `tutorialStart` | Інше | Швидке навчання | Existing interactive tutorial action; moved out of the home screen into the Other category. |
 
 ## Shell and non-navigation screens
 
@@ -37,4 +38,4 @@ This map records where existing Mini App screens are exposed after the five-cate
 - Profile is reached from Налаштування and returns to that category.
 - Clan center is reached from Ігровий розвиток.
 - Owner/admin entries remain hidden unless the corresponding authorization state allows them.
-- No placeholder help, support, news or other screens are invented when no such screen exists in the current application.
+- The existing quick tutorial is available under Інше. No placeholder help, support, news or other screens are invented when no such screen exists in the current application.

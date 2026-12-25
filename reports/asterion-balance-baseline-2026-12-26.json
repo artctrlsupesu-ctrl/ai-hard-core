@@ -1,0 +1,88 @@
+{
+  "schema": "asterion-balance-report-v1",
+  "generated_from": "GitHub Actions run 51867215072",
+  "run_url": "https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51867215072",
+  "model": "deterministic-balance-sandbox-v1",
+  "productionReplay": false,
+  "config": {
+    "matches": 1000,
+    "seed": 20261226,
+    "durationSeconds": 30,
+    "tickSeconds": 0.5,
+    "worldSize": 1200,
+    "botCount": 8,
+    "pelletCount": 24
+  },
+  "averageSurvivors": 3.577,
+  "strategies": {
+    "newcomer": {
+      "wins": 47,
+      "winRate": 0.047,
+      "averageSurvivalSeconds": 19.57,
+      "averagePeakMass": 32.84,
+      "averagePelletsEaten": 5.41,
+      "averageKills": 0.178
+    },
+    "collector": {
+      "wins": 66,
+      "winRate": 0.066,
+      "averageSurvivalSeconds": 21.36,
+      "averagePeakMass": 36.61,
+      "averagePelletsEaten": 6.76,
+      "averageKills": 0.272
+    },
+    "aggressive": {
+      "wins": 412,
+      "winRate": 0.412,
+      "averageSurvivalSeconds": 23.8,
+      "averagePeakMass": 66.13,
+      "averagePelletsEaten": 4.75,
+      "averageKills": 1.984
+    },
+    "cautious": {
+      "wins": 1,
+      "winRate": 0.001,
+      "averageSurvivalSeconds": 23.24,
+      "averagePeakMass": 25.25,
+      "averagePelletsEaten": 2.98,
+      "averageKills": 0.007
+    },
+    "tactician": {
+      "wins": 212,
+      "winRate": 0.212,
+      "averageSurvivalSeconds": 21.72,
+      "averagePeakMass": 46.79,
+      "averagePelletsEaten": 5.87,
+      "averageKills": 0.888
+    },
+    "veteran": {
+      "wins": 82,
+      "winRate": 0.082,
+      "averageSurvivalSeconds": 21.49,
+      "averagePeakMass": 38.44,
+      "averagePelletsEaten": 6.77,
+      "averageKills": 0.336
+    },
+    "team": {
+      "wins": 54,
+      "winRate": 0.054,
+      "averageSurvivalSeconds": 21.71,
+      "averagePeakMass": 36.82,
+      "averagePelletsEaten": 7.03,
+      "averageKills": 0.242
+    },
+    "competitive": {
+      "wins": 126,
+      "winRate": 0.126,
+      "averageSurvivalSeconds": 21.42,
+      "averagePeakMass": 42.05,
+      "averagePelletsEaten": 6.47,
+      "averageKills": 0.523
+    }
+  },
+  "analysis": [
+    "Aggressive profile dominates the simplified model (41.2% of wins).",
+    "Cautious profile survives but almost never converts survival into a win (0.1%).",
+    "This is a model-level strategy imbalance, not evidence of the live server balance."
+  ]
+}

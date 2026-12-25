@@ -750,7 +750,7 @@ test("Horizontal swipes across the full menu page navigate between sections",()=
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.ok(source.includes("const next=menuSwipeOrder[index+(dx<0?1:-1)]"));
   assert.ok(source.includes("if(next)show(next,dx<0?1:-1)"));
-  assert.ok(source.includes("else if(dx>0)show('home')"));
+  assert.ok(source.includes("else if(dx>0)show('home',-1)"));
   assert.ok(source.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
   assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);

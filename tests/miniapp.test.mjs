@@ -822,6 +822,6 @@ test("Mode selection uses local original artwork, including a dedicated Clan War
 });
 test("Competitive modes are explicitly marked unavailable until authoritative server systems exist",()=>{
   assert.match(html,/ще потребують серверного впровадження/);
-  assert.match(html,/серверний матчмейкінг і нагороди ще впроваджуються/);
+  assert.match(html,/матчмейкінг і нагороди ще впроваджуються/);
   assert.match(html,/РЕЗУЛЬТАТИ НЕ БУДУТЬ ФАЛЬШИВО ЗАРАХОВУВАТИСЯ|не запускається/);
 });

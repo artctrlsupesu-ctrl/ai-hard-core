@@ -841,13 +841,13 @@ test("secondary menu screens have consistent section and setting icon badges",()
  assert.ok(html.includes("className='setting-icon'"));
 });
 
-test("clan center fills its header space with a responsive Ukrainian embroidered shirt ornament",()=>{
-  assert.match(html,/class="clan-ornament"/);
-  assert.match(html,/id="clanEmbroideredShirt"/);
-  assert.match(html,/id="clanEmbroidery"/);
-  assert.match(html,/Українська вишиванка серед космічного геометричного орнаменту/);
-  assert.match(html,/#clans \.clan-ornament svg\{[^}]*animation:clanShirtBreath/);
+test("clan center uses a fictional cosmic relic instead of national clothing or symbols",()=>{
+  assert.match(html,/class="clan-ornament clan-relic"/);
+  assert.match(html,/id="clanCosmicRelic"/);
+  assert.match(html,/Космічний артефакт клану ASTERION/);
+  assert.match(html,/#clans \.clan-ornament svg\{[^}]*animation:clanRelicPulse/);
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
+  assert.doesNotMatch(html,/clanEmbroideredShirt|clanEmbroidery|Українська вишиванка|clanShirtBreath/);
 });
 test("clan command center exposes nine panels, unique themed backgrounds and separate bottom chat", () => {
   for (const panel of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {

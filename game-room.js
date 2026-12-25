@@ -116,15 +116,29 @@ export function getArenaTargetSize(players = []) {
   return Math.min(3600, Math.max(900, massTarget, populationTarget));
 }
 
-export function getSpawnPoint(world = WORLD, random = Math.random) {
+export function getSpawnPoint(world = WORLD, random = Math.random, obstacles = []) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const marginX = Math.min(120, width * 0.18);
   const marginY = Math.min(120, height * 0.18);
-  return {
+  const candidate = () => ({
     x: marginX + Math.max(0, Math.min(0.999999, Number(random()) || 0)) * Math.max(1, width - marginX * 2),
     y: marginY + Math.max(0, Math.min(0.999999, Number(random()) || 0)) * Math.max(1, height - marginY * 2)
-  };
+  });
+  const hazards = Array.isArray(obstacles) ? obstacles.filter(item =>
+    Number.isFinite(Number(item?.x)) && Number.isFinite(Number(item?.y))) : [];
+  if (!hazards.length) return candidate();
+  let safest = null;
+  let bestClearance = -Infinity;
+  for (let attempt = 0; attempt < 48; attempt++) {
+    const point = candidate();
+    const clearance = hazards.reduce((minimum, item) =>
+      Math.min(minimum, Math.hypot(point.x - Number(item.x), point.y - Number(item.y)) - Math.max(0, Number(item.r) || 0)),
+      Infinity);
+    if (clearance > bestClearance) { safest = point; bestClearance = clearance; }
+    if (clearance >= 46) return point;
+  }
+  return safest || candidate();
 }
 
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
@@ -2578,7 +2592,16 @@ export class GameRoom {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    const spawnPoint = restored ? null : getSpawnPoint(this.world);
+    const spawnHazards = restored ? [] : await this.getViruses();
+    const spawnObstacles = [
+      ...spawnHazards,
+      ...players.filter(player => player && player.eliminated !== true).map(player => ({
+        x: Number(player.x) || 0,
+        y: Number(player.y) || 0,
+        r: cellRadius(Number(player.mass) || 10) + 30
+      }))
+    ];
+    const spawnPoint = restored ? null : getSpawnPoint(this.world, Math.random, spawnObstacles);
     const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
     const playerX = restored ? Number(savedState.x) : spawnPoint.x;
     const playerY = restored ? Number(savedState.y) : spawnPoint.y;

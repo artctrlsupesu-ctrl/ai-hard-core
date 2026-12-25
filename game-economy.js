@@ -8,42 +8,42 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: "boost_5m", name: "Імпульсний розгін", type: "booster",
     description: "Швидкість +10% на 10 секунд.", price: 100,
-    effect: "speed_boost", durationMs: 10000
+    effect: "speed_boost", durationMs: 10000, maxStackDurationMs: 30000
   }),
   Object.freeze({
     id: "pellet_magnet", name: "Магніт частинок", type: "booster",
     description: "Магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 10 секунд.", price: 130,
-    effect: "pellet_magnet", durationMs: 10000
+    effect: "pellet_magnet", durationMs: 10000, maxStackDurationMs: 30000
   }),
   Object.freeze({
     id: "eject_efficiency", name: "Ефективний викид", type: "booster",
     description: "Викидання коштує 4 замість 5 маси протягом 10 секунд.", price: 130,
-    effect: "eject_efficiency", durationMs: 10000
+    effect: "eject_efficiency", durationMs: 10000, maxStackDurationMs: 30000
   }),
   Object.freeze({
     id: "warp_drive", name: "Варп-прискорювач", type: "booster",
     description: "Швидкість +10% на 20 секунд. Подовжує активний імпульс.", price: 180,
-    effect: "speed_boost", durationMs: 20000
+    effect: "speed_boost", durationMs: 20000, maxStackDurationMs: 30000
   }),
   Object.freeze({
     id: "singularity_magnet", name: "Магніт сингулярності", type: "booster",
     description: "Посилений магніт притягує частинки з відстані до 2,1 радіуса клітини протягом 25 секунд.", price: 200,
-    effect: "pellet_magnet", durationMs: 25000
+    effect: "pellet_magnet", durationMs: 25000, maxStackDurationMs: 45000
   }),
   Object.freeze({
     id: "double_mass", name: "Подвійний метаболізм", type: "booster",
     description: "Подвоює масу з кожної підібраної частинки протягом 8 секунд.", price: 180,
-    effect: "double_mass", durationMs: 8000
+    effect: "double_mass", durationMs: 8000, maxStackDurationMs: 16000
   }),
   Object.freeze({
     id: "shield_pulse", name: "Фазовий щит", type: "booster",
     description: "Захищає від поглинання іншими гравцями протягом 6 секунд.", price: 160,
-    effect: "shield", durationMs: 6000
+    effect: "shield", durationMs: 6000, maxStackDurationMs: 12000
   }),
   Object.freeze({
     id: "absorb_lens", name: "Лінза поглинання", type: "booster",
     description: "Збільшує радіус поглинання суперників на 35% протягом 7 секунд.", price: 140,
-    effect: "absorb_radius", durationMs: 7000
+    effect: "absorb_radius", durationMs: 7000, maxStackDurationMs: 14000
   }),
   Object.freeze({
     id: "skin_azure", name: "Azure", type: "skin",
@@ -219,15 +219,16 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
   let effectStatement;
   if (["speed_boost", "pellet_magnet", "eject_efficiency", "double_mass", "shield", "absorb_radius"].includes(item.effect)) {
     if (!Number.isSafeInteger(item.durationMs) || item.durationMs <= 0 ||
+        !Number.isSafeInteger(item.maxStackDurationMs) || item.maxStackDurationMs < item.durationMs ||
         !Number.isFinite(now) || now < 0) {
       return { success: false, error: "Invalid booster duration." };
     }
     if (item.effect === "speed_boost") {
       effectStatement = db.prepare(`
         UPDATE VoidPlayerBoosters
-        SET speed_boost_until = MAX(speed_boost_until, ?) + ?, updated_at = CURRENT_TIMESTAMP
+        SET speed_boost_until = MIN(?, MAX(speed_boost_until, ?) + ?), updated_at = CURRENT_TIMESTAMP
         WHERE user_id = ? AND changes() = 1
-      `).bind(now, item.durationMs, String(userId));
+      `).bind(now + item.maxStackDurationMs, now, item.durationMs, String(userId));
     } else {
       const columns = {
         pellet_magnet: "pellet_magnet_until",
@@ -239,9 +240,9 @@ export async function activateInventoryBooster(db, userId, item, now = Date.now(
       const column = columns[item.effect];
       effectStatement = db.prepare(`
         UPDATE VoidPlayerBoosterEffects
-        SET ${column} = MAX(${column}, ?) + ?, updated_at = CURRENT_TIMESTAMP
+        SET ${column} = MIN(?, MAX(${column}, ?) + ?), updated_at = CURRENT_TIMESTAMP
         WHERE user_id = ? AND changes() = 1
-      `).bind(now, item.durationMs, String(userId));
+      `).bind(now + item.maxStackDurationMs, now, item.durationMs, String(userId));
     }
   } else {
     return { success: false, error: "Unsupported booster effect." };
@@ -285,7 +286,7 @@ export function withGoldAlias(profile) {
 
 
 export const QUEST_CONFIG = Object.freeze({
-  dailyRewardGold: 50,
+  dailyRewardGold: 35,
   dailyQuests: Object.freeze([
     Object.freeze({
       id: "scavenger",
@@ -293,7 +294,7 @@ export const QUEST_CONFIG = Object.freeze({
       description: "Збери 20 частинок за день.",
       stat: "pellets_collected",
       target: 20,
-      rewardGold: 25
+      rewardGold: 15
     }),
     Object.freeze({
       id: "predator",
@@ -301,7 +302,7 @@ export const QUEST_CONFIG = Object.freeze({
       description: "Поглинь одного суперника за день.",
       stat: "players_eaten",
       target: 1,
-      rewardGold: 40
+      rewardGold: 25
     })
   ])
 });

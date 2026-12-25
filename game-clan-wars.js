@@ -115,3 +115,88 @@ export function finishClanWar(state, now = Date.now()) {
     }
   };
 }
+
+
+export async function ensureClanWarSchema(db) {
+  if (!db) throw new Error("Clan War database is unavailable.");
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanWarMatches (
+      match_id TEXT PRIMARY KEY, alpha_clan_id TEXT NOT NULL, beta_clan_id TEXT NOT NULL,
+      started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+      alpha_score INTEGER NOT NULL DEFAULT 0, beta_score INTEGER NOT NULL DEFAULT 0,
+      winner TEXT, finalized_at INTEGER
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanWarPlayers (
+      match_id TEXT NOT NULL, clan_id TEXT NOT NULL, user_id TEXT NOT NULL,
+      team TEXT NOT NULL CHECK(team IN ('alpha','beta')),
+      PRIMARY KEY(match_id,user_id)
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanWarRatings (
+      clan_id TEXT PRIMARY KEY, rating INTEGER NOT NULL DEFAULT 1000,
+      wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanWarResultClaims (
+      match_id TEXT NOT NULL, clan_id TEXT NOT NULL, rating_delta INTEGER NOT NULL,
+      reward_gold INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(match_id,clan_id)
+    )`)
+  ]);
+}
+
+export async function saveClanWarMatch(db, state) {
+  await ensureClanWarSchema(db);
+  if (!state || !state.match_id || !state.clans?.alpha || !state.clans?.beta) {
+    throw new Error("A valid Clan War state is required.");
+  }
+  const statements = [
+    db.prepare(`INSERT OR IGNORE INTO VoidClanWarMatches
+      (match_id,alpha_clan_id,beta_clan_id,started_at,ends_at,status)
+      VALUES (?,?,?,?,?,'active')`).bind(state.match_id,state.clans.alpha,state.clans.beta,state.started_at,state.ends_at)
+  ];
+  for (const team of ["alpha","beta"]) {
+    for (const userId of state.players[team]) {
+      statements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanWarPlayers
+        (match_id,clan_id,user_id,team) VALUES (?,?,?,?)`)
+        .bind(state.match_id,state.clans[team],userId,team));
+    }
+  }
+  await db.batch(statements);
+  return true;
+}
+
+export async function settleClanWarResult(db, result, state, now = Date.now()) {
+  await ensureClanWarSchema(db);
+  if (!result?.ok || state?.status !== "finished" || now < state.ends_at) {
+    return { settled:false, reason:"match_not_finalized" };
+  }
+  const sides = ["alpha","beta"];
+  const statements = [];
+  for (const side of sides) {
+    const clanId = state.clans[side];
+    const delta = Number(result.rating_delta[side]) || 0;
+    const reward = Number(result.rewards[side]) || 0;
+    statements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanWarRatings (clan_id) VALUES (?)`).bind(clanId));
+    statements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanWarResultClaims
+      (match_id,clan_id,rating_delta,reward_gold) VALUES (?,?,?,?)`).bind(state.match_id,clanId,delta,reward));
+    statements.push(db.prepare(`UPDATE VoidClanWarRatings SET
+      rating = MAX(100, rating + ?), wins = wins + ?, losses = losses + ?,
+      updated_at = CURRENT_TIMESTAMP
+      WHERE clan_id = ? AND EXISTS (
+        SELECT 1 FROM VoidClanWarResultClaims c
+        WHERE c.match_id = ? AND c.clan_id = VoidClanWarRatings.clan_id
+          AND c.rating_delta = ? AND c.reward_gold = ?
+      ) AND NOT EXISTS (
+        SELECT 1 FROM VoidClanWarMatches m
+        WHERE m.match_id = ? AND m.status = 'settled'
+      )`).bind(delta,result.winner === side ? 1 : 0,result.winner && result.winner !== side ? 1 : 0,
+        clanId,state.match_id,delta,reward,state.match_id));
+  }
+  statements.push(db.prepare(`UPDATE VoidClanWarMatches SET status='settled',
+    alpha_score=?,beta_score=?,winner=?,finalized_at=?
+    WHERE match_id=? AND status='active' AND ends_at<=?`)
+    .bind(state.score.alpha,state.score.beta,result.winner,now,state.match_id,now));
+  const applied = await db.batch(statements);
+  const final = applied[applied.length-1];
+  return { settled:Number(final?.meta?.changes)===1, match_id:state.match_id, winner:result.winner };
+}

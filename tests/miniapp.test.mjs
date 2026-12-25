@@ -990,3 +990,18 @@ test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()
   assert.ok(html.includes("pulse=isMobileGame?1:.86+Math.sin(now/180)*.12"));
   assert.ok(html.includes("ctx.shadowBlur=isMobileGame?0:18"));
 });
+
+test("ASTERION scene-led art direction ships optimized illustrations for settings, forge, clans and arena", async()=>{
+  const assets=["forge-workshop.svg","clan-keep.svg","arena-bots.svg","settings-interface.svg","settings-graphics.svg","settings-controls.svg","settings-pilot.svg"];
+  for(const asset of assets){
+    const svg=await readFile(new URL("../miniapp/game-art/"+asset,import.meta.url),"utf8");
+    assert.match(svg,/<svg[\\s>]/);
+    assert.ok(svg.length<12000,"scene illustration should remain lightweight: "+asset);
+  }
+  for(const path of ["forge-workshop.svg","clan-keep.svg","arena-bots.svg","settings-interface.svg","settings-graphics.svg","settings-controls.svg","settings-pilot.svg"]){
+    assert.ok(html.includes("./game-art/"+path),"missing scene reference: "+path);
+  }
+  assert.match(html,/\.forge-scene/);
+  assert.match(html,/#game:before/);
+  assert.match(html,/@media\\(prefers-reduced-motion:reduce\\)/);
+});

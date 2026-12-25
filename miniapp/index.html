@@ -566,7 +566,7 @@ document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil)
 document.addEventListener('pointerdown',event=>{
  const screen=event.target.closest?.('.screen');
  if(!screen||screen.id==='game'||screen.id==='dev'||screen.id==='gameAdmin'||event.button>0||
-    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,[data-no-page-swipe]'))return;
+    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,.home-carousel-track,[data-no-page-swipe]'))return;
  const list=event.target.closest?.('.itemlist');
  const listChildren=list?Array.from(list.children):[];
  const listItemIndex=listChildren.findIndex(item=>item===event.target||item.contains(event.target));

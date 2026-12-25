@@ -65,7 +65,24 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
   assert.equal(result.level, 2);
   assert.equal(statements.length, 2);
   assert.match(statements[0].sql, /SELECT COUNT\(\*\)/);
+  assert.ok(statements[1].sql.includes("xp = xp - ?"));
   assert.ok(statements[1].sql.includes("changes() = ?"));
+});
+
+test("clan level upgrade requires earned clan XP before spending resources", async () => {
+  let batchCalled = false;
+  const db = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
+      if (sql.includes("SELECT level, xp FROM VoidClanDevelopment")) return { level: 1, xp: 40 };
+      return null;
+    } }; },
+    async batch() { batchCalled = true; return []; }
+  };
+  const result = await upgradeClan(db, "pilot-1");
+  assert.equal(result.success, false);
+  assert.match(result.error, /досвіду клану/i);
+  assert.equal(batchCalled, false);
 });
 
 test("match-earned clan resources are written only to clan storage and guarded by round claims", () => {

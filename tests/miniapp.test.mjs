@@ -841,6 +841,8 @@ test("clan command center exposes nine panels, unique themed backgrounds and sep
     assert.match(html, new RegExp('clan-art/' + scene + '\.svg'));
   }
   assert.match(html, /id="clanCreate" class="itemlist clan-create" hidden/);
+  assert.match(html, /#clans \.clan-create\[hidden\],#clans \.clan-join-list\[hidden\],#clans #clanTools\[hidden\],#clans #clanChatArea\[hidden\]\{display:none!important\}/);
+  assert.ok(html.includes("create.hidden=true;tools.hidden=false;join.replaceChildren()"),"members must see their clan dashboard, not the create form");
   assert.match(html, /id="clanChatArea"/);
   assert.match(html, /id="clanDashboard"/);
   assert.match(html, /data-clan-open="resources"/);

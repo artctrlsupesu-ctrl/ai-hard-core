@@ -24,7 +24,7 @@ export const CLAN_FACILITIES = Object.freeze([
 ]);
 export const CLAN_RESEARCH = Object.freeze([
   Object.freeze({ id: "efficient_crafting", name: "Ефективний крафт", description: "Зменшує витрати ресурсів на крафт на 5% за рівень.", max_level: 2, costs: Object.freeze([{quantum_dust:5,core_shard:5},{quantum_dust:10,neutron_core:1}]) }),
-  Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Додає +1 енергокристал до нагороди за матч за кожен рівень.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
+  Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Додає +1 енергокристал за рівень, до загального ліміту 3 за матч.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
   Object.freeze({ id: "expanded_storage", name: "Розширене сховище", description: "Додає +500 місткості кожного ресурсу за кожен рівень.", max_level: 2, costs: Object.freeze([{metal_scrap:6,core_shard:4},{metal_scrap:12,neutron_core:1}]) })
 ]);
 export const CLAN_TASKS = Object.freeze([
@@ -33,8 +33,8 @@ export const CLAN_TASKS = Object.freeze([
   Object.freeze({ id: "event_watch", name: "Вартові подій", description: "Збери 5 одиниць квантового пилу за день.", resource_id: "quantum_dust", target: 5, rewards: Object.freeze({ neutron_core: 1 }) })
 ]);
 export const CLAN_EXPEDITIONS = Object.freeze([
-  Object.freeze({ id: "salvage_run", name: "Рейд за уламками", description: "Коротка експедиція по покинутих секторах.", duration_ms: 60 * 60 * 1000, costs: Object.freeze({ metal_scrap: 8, energy_crystal: 5 }), rewards: Object.freeze({ core_shard: 8, quantum_dust: 3 }) }),
-  Object.freeze({ id: "nebula_survey", name: "Дослідження туманності", description: "Небезпечна експедиція за рідкісними ядрами.", duration_ms: 4 * 60 * 60 * 1000, costs: Object.freeze({ quantum_dust: 10, plasma_alloy: 6 }), rewards: Object.freeze({ energy_crystal: 12, neutron_core: 1 }) })
+  Object.freeze({ id: "salvage_run", name: "Рейд за уламками", description: "Коротка експедиція по покинутих секторах.", duration_ms: 60 * 60 * 1000, costs: Object.freeze({ metal_scrap: 8, energy_crystal: 5 }), rewards: Object.freeze({ core_shard: 6, quantum_dust: 2 }) }),
+  Object.freeze({ id: "nebula_survey", name: "Дослідження туманності", description: "Небезпечна експедиція за рідкісними ядрами.", duration_ms: 4 * 60 * 60 * 1000, costs: Object.freeze({ quantum_dust: 10, plasma_alloy: 6 }), rewards: Object.freeze({ energy_crystal: 8, neutron_core: 1 }) })
 ]);
 export const CLAN_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "clan_craft_warp", name: "Варп-прискорювач", output_item_id: "warp_drive", required_workshop: 1, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{resource_id:"core_shard",quantity:4},{resource_id:"energy_crystal",quantity:2}]) }),

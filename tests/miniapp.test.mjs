@@ -216,7 +216,8 @@ test("VOID renders server-provided virus hazards in the game without a minimap",
 test("ASTERION economy UI exposes only gold and Telegram Stars", () => {
   assert.match(html, /ДВІ ВАЛЮТИ ASTERION/);
   assert.match(html, /Telegram Stars/);
-  assert.match(html, /id="priceAnchor"/);
+  assert.match(html, /id="shopCategoryList"/);
+  assert.match(html, /data-shop-open="currency"/);
   assert.doesNotMatch(html, /inventoryResources|craftingList|Біомаса|Сплав|ВИРОБНИЦТВО БУСТЕРІВ/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /d\.profile\?\.gold\?\?d\.profile\?\.coins/);

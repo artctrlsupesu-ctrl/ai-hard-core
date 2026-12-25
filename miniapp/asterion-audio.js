@@ -86,7 +86,8 @@ function setEnabled(value){
  try{localStorage.setItem('asterion_music_enabled',enabled?'1':'0');}catch{}
 }
 function setVolume(value){volume=clamp(Number(value)/100,0,3);if(ctx&&enabled)crossfade(volume,.25);try{localStorage.setItem('asterion_music_volume',String(Math.round(volume*100)));}catch{}}
-function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}\nfunction setTheme(next){if(!Object.prototype.hasOwnProperty.call(THEME_PROFILES,next))return;theme=next;if(ctx&&enabled){crossfade(volume,.25);nextStep=ctx.currentTime+.04;}}
+function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}
+function setTheme(next){if(!Object.prototype.hasOwnProperty.call(THEME_PROFILES,next))return;theme=next;if(ctx&&enabled){crossfade(volume,.25);nextStep=ctx.currentTime+.04;}}
 let sfxEnabled=true;
 function playUiSound(kind='tap'){
  if(!sfxEnabled||!boot())return;

@@ -206,7 +206,7 @@ jobs:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
         run: |
           set -euo pipefail
-          version="$(sed -n 's/.*Release \(v[0-9.]*\):.*/\\1/p' miniapp/index.html | head -n 1)"
+          version="$(sed -n 's/.*Release \(v[0-9.]*\):.*/\1/p' miniapp/index.html | head -n 1)"
           if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::A valid player-facing ASTERION version is missing from miniapp/index.html."
             exit 1

@@ -314,13 +314,13 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.2.1: 12 visual themes, cosmic clan relic and player-friendly update flow"));
+  assert.ok(html.includes("Release v1.3.0: illustrated themed rooms for all 12 worlds"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
 test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
-  assert.match(html, /Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
+  assert.match(html, /Release v1\.2\.1: illustrated themed rooms for all 12 worlds/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);
@@ -339,7 +339,7 @@ test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes",
     assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
   }
   assert.match(html, /function applyInterfaceTheme\(theme\)/);
-  assert.match(html, /12 visual themes, cosmic clan relic and player-friendly update flow/);
+  assert.match(html, /illustrated themed rooms for all 12 worlds/);
   assert.match(html, /setHeaderColor/);
   assert.match(html, /setBackgroundColor/);
   assert.match(html, /writeLocal\('void_interface_theme',selected\)/);
@@ -773,7 +773,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
+ assert.match(html,/Release v1\.2\.1: illustrated themed rooms for all 12 worlds/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
@@ -792,7 +792,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
+ assert.match(html,/Release v1\.2\.1: illustrated themed rooms for all 12 worlds/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
  assert.match(html,/id="abilityWarpBtn"/);

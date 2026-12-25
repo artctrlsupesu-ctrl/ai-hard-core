@@ -9,7 +9,7 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Initial arena | 500 × 500 world units |
 | Dynamic arena | Expands with mass/population pressure, up to 2,250 × 2,250; coordinates are scaled together and resize is rate-limited |
 | New player | 20 mass |
-| Manual respawn | 10 mass (intentional current difference; balance review required) |
+| Manual respawn | 10 mass (current code; consistency review required; no design rationale is confirmed) |
 | Food | 280 initial pellets; each pellet gives 1–3 mass |
 | Food field | Target count scales with arena area, capped at 8,000 pellets |
 | Food replenishment | 4 pellets/s on 500 × 500, up to 6 pellets/s on larger arenas |

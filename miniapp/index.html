@@ -266,7 +266,9 @@ body[data-theme="minimal"] #game .gamebuttons button{border-radius:10px;border:1
 </style>
 <style>
 :root{--app-height:100dvh}
-html,body{height:var(--app-height);min-height:var(--app-height);overscroll-behavior:none}
+html,body{height:var(--app-height);min-height:100dvh;overscroll-behavior:none}
+#game.screen{position:fixed;inset:0;width:100vw;height:var(--app-height);min-height:100dvh;padding:0!important;margin:0;overflow:hidden;max-width:none;background:#02040b;}
+#gameCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
 body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;touch-action:pan-x pan-y}
 .screen{height:var(--app-height);min-height:var(--app-height);overscroll-behavior:contain}
 #globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:250;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:auto;max-width:760px;margin:0 auto;padding:7px;background:rgba(3,10,22,.96);border:1px solid #8ddfff55;border-radius:17px;backdrop-filter:blur(18px);box-shadow:0 8px 30px #0008;overflow:visible}
@@ -767,7 +769,7 @@ function applyInterfaceTheme(theme){const selected=Object.prototype.hasOwnProper
 
 function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==='function'&&tg.isVersionAtLeast(version)===true;}catch{return false;}}
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
-function syncTelegramViewport(){if(!tg)return;const height=Number(tg.viewportStableHeight||tg.viewportHeight||innerHeight);if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--app-height',height+'px');}
+function syncTelegramViewport(){const height=Number(tg?.isFullscreen?tg.viewportHeight:(tg?.viewportStableHeight||tg?.viewportHeight)||innerHeight);if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--app-height',Math.max(height,innerHeight&&(!tg||tg.isFullscreen)?innerHeight:0)+'px');}
 function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTelegramCall('enableVerticalSwipes','7.7');syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');}
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',syncTelegramViewport);tg.onEvent?.('fullscreenFailed',()=>safeTelegramCall('expand'));tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
@@ -1248,7 +1250,7 @@ async function loadDailyReward(){
  catch(e){box.textContent=e.message;if(button)button.disabled=true;}
 }
 async function claimDailyReward(){const button=$('#claimDailyReward');if(button)button.disabled=true;try{const r=await fetch(API_BASE+'/game/rewards',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',action:'claim_daily'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Нагороду не вдалося отримати.');await Promise.all([loadDailyReward(),loadEconomy(),loadPlayerProfile()]);alert('Отримано '+d.reward_gold+' золота!');}catch(e){alert(e.message);if(button)button.disabled=false;}}
-function requestGameFullscreen(){if(tg&&typeof tg.requestFullscreen==='function'){lockTelegramViewport();return;}const root=document.documentElement;if(!document.fullscreenElement&&root.requestFullscreen){try{const result=root.requestFullscreen();if(result?.catch)result.catch(()=>{});}catch{}}}
+function requestGameFullscreen(){if(tg){lockTelegramViewport();if(telegramSupports('8.0')&&typeof tg.requestFullscreen==='function'){try{const result=tg.requestFullscreen();if(result&&typeof result.catch==='function')result.catch(()=>safeTelegramCall('expand'));return;}catch(error){console.warn('Telegram fullscreen request failed:',error);}}safeTelegramCall('expand');return;}const root=document.documentElement;if(!document.fullscreenElement&&typeof root.requestFullscreen==='function'){try{const result=root.requestFullscreen();if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Browser fullscreen request failed:',error);}}}
 function exitGameFullscreen(){if(tg&&typeof tg.exitFullscreen==='function'){safeTelegramCall('exitFullscreen','8.0');return;}if(document.fullscreenElement&&document.exitFullscreen){try{const result=document.exitFullscreen();if(result?.catch)result.catch(()=>{});}catch{}}}
 function scheduleReconnect(){
  if(userExit||roundEnded)return;

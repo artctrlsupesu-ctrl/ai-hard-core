@@ -326,7 +326,7 @@ const CLIENT_PLAYER_FIELDS = [
   "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until",
-  "equipped_trail"
+  "equipped_trail", "clan_id", "clan_tag"
 ];
 
 function toClientPlayerSnapshot(player) {
@@ -373,6 +373,8 @@ export class GameRoom {
     this.lastBroadcastAt = 0;
     this.pelletsDirty = false;
     this.lastBotUpdateAt = 0;
+    this.lastBotClanSyncAt = 0;
+    this.botClanAssignments = new Map();
     this.roundStartedAt = null;
     this.roundEndsAt = null;
     this.simulationTimer = null;
@@ -1781,6 +1783,41 @@ export class GameRoom {
       });
     }
     this.bots = bots;
+    const now = Date.now();
+    if (now - this.lastBotClanSyncAt >= 5000) {
+      this.lastBotClanSyncAt = now;
+      const db = this.env?.Allcore_Baza_dannih;
+      const humans = this.getAlivePlayers().filter(player => player.is_bot !== true);
+      this.botClanAssignments = new Map();
+      if (db && humans.length) {
+        try {
+          const ids = humans.map(player => String(player.id)).filter(id => /^[0-9]{1,24}$/.test(id));
+          if (ids.length) {
+            const placeholders = ids.map(() => "?").join(",");
+            const sql = "SELECT m.user_id, m.clan_id, c.tag FROM VoidClanMembers m JOIN VoidClans c ON c.clan_id = m.clan_id WHERE m.user_id IN (" + placeholders + ")";
+            const rows = await db.prepare(sql).bind(...ids).all();
+            for (const row of rows.results || []) this.botClanAssignments.set(String(row.user_id), { clan_id: String(row.clan_id), clan_tag: String(row.tag || "") });
+          }
+        } catch (error) {
+          console.error("AI clan affiliation refresh failed:", error);
+        }
+      }
+      const clans = [...new Map([...this.botClanAssignments.values()].map(item => [item.clan_id, item])).values()];
+      for (let index = 0; index < bots.length; index++) {
+        const bot = bots[index];
+        if (clans.length) {
+          const clan = clans[index % clans.length];
+          bot.clan_id = clan.clan_id;
+          bot.clan_tag = clan.clan_tag || "";
+          bot.ai_role = index % 3 === 0 ? "guardian" : index % 3 === 1 ? "scout" : "harvester";
+        } else {
+          delete bot.clan_id;
+          delete bot.clan_tag;
+          delete bot.ai_role;
+        }
+      }
+      await this.ctx.storage.put("ai_bots", bots);
+    }
     if (bots.length !== previousBotCount) await this.ctx.storage.put("ai_bots", bots);
     return this.bots;
   }
@@ -1934,15 +1971,21 @@ export class GameRoom {
       let threatDistance = Infinity;
       let nearestPrey = null;
       let preyDistance = Infinity;
-      // Every AI pilot treats every other AI pilot and every human pilot as prey or danger.
+      let nearestAlly = null;
+      let allyDistance = Infinity;
       const opponents = [...realPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells
           : [{ x: player.x, y: player.y, mass: player.mass }];
+        const sameClan = !!bot.clan_id && String(player.clan_id || "") === String(bot.clan_id);
         for (const cell of cells) {
           const cellMass = Number(cell.mass) || 0;
           const distance = Math.hypot(Number(cell.x) - bot.x, Number(cell.y) - bot.y);
+          if (sameClan) {
+            if (distance < allyDistance) { nearestAlly = cell; allyDistance = distance; }
+            continue;
+          }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
             const dangerRange = botRadius + cellRadius(cellMass) + 80;
             if (distance < dangerRange && distance < threatDistance) {
@@ -1964,9 +2007,11 @@ export class GameRoom {
         dx = bot.x - Number(nearestThreat.x);
         dy = bot.y - Number(nearestThreat.y);
       } else if (nearestPrey) {
-        // Hunt a weaker pilot when the bot has a valid mass advantage.
         dx = Number(nearestPrey.x) - bot.x;
         dy = Number(nearestPrey.y) - bot.y;
+      } else if (nearestAlly && allyDistance > 150 && bot.ai_role !== "guardian") {
+        dx = Number(nearestAlly.x) - bot.x;
+        dy = Number(nearestAlly.y) - bot.y;
       } else {
         let nearest = null;
         let nearestDistance = Infinity;

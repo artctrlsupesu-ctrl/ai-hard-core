@@ -37,7 +37,7 @@ test("round rewards are bounded by measured activity and winner status", () => {
   assert.deepEqual(calculateRoundReward(participant, false), { xp: 14, coins: 18 });
   assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 23 });
   assert.equal(calculateRoundReward({ ...participant, coins_collected: 1 }, false).coins, 23);
-  assert.equal(calculateRoundReward({ ...participant, coins_collected: 2 }, true).coins, 28);
+  assert.equal(calculateRoundReward({ ...participant, coins_collected: 2 }, true).coins, 33);
   assert.equal(calculateRoundReward({ ...participant, coins_collected: 9 }, true).coins, 41);
 });
 

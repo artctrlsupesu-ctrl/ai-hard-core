@@ -198,6 +198,7 @@ test("clan daily tasks and expeditions use fixed server-side catalogs and persis
   assert.deepEqual(CLAN_EXPEDITIONS.map(item => item.id), ["salvage_run", "nebula_survey"]);
   assert.match(source, /VoidClanTaskClaims/);
   assert.match(source, /VoidClanExpeditions/);
+  assert.match(source, /MIN\(1000 \+ COALESCE/);
   assert.match(source, /xp = xp \+ 10/);
   assert.match(source, /xp = xp \+ 15/);
   assert.match(source, /xp = xp \+ 25/);

@@ -19,12 +19,12 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   maxViruses: 20,
   ejectedMassSpeed: 280,
   hungerAnchorMass: 500,
-  hungerAnchorRate: 1,
+  hungerAnchorRate: 2,
   hungerMidMass: 1000,
-  hungerMidRate: 4,
+  hungerMidRate: 8,
   hungerHighMass: 10000,
-  hungerHighRate: 50,
-  hungerMaxRate: 150,
+  hungerHighRate: 100,
+  hungerMaxRate: 300,
   minimumMass: 10
 });
 

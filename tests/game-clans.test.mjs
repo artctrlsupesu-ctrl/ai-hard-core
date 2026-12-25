@@ -122,7 +122,7 @@ test("clan crafting refuses to grant an output when ingredients are missing", as
 
 test("clan ranks migrate safely and expose leader deputy officer member and newcomer roles", () => {
   assert.match(source, /ALTER TABLE VoidClanMembers ADD COLUMN clan_rank/);
-  assert.match(source, /COALESCE\\(m\\.clan_rank, m\\.role\\) AS role/);
+  assert.ok(source.includes("COALESCE(m.clan_rank, m.role) AS role"));
   assert.match(source, /clan_rank TEXT NOT NULL DEFAULT 'member'/);
   assert.match(worker, /case "set_role"/);
   assert.match(worker, /case "transfer_leadership"/);
@@ -159,7 +159,7 @@ test("clan leader cannot leave without transferring leadership first", async () 
 test("leadership transfer updates the new leader, old leader and clan owner in one batch", async () => {
   let statements;
   const db = {
-    prepare(sql) { return { sql, bind(...args) { return { sql, args }; }, async first() {
+    prepare(sql) { return { sql, bind(...args) { this.args = args; return this; }, async first() {
       return this.args?.[0] === "leader" ? { clan_id: "clan-1", role: "leader" } : { clan_id: "clan-1", role: "member" };
     } }; },
     async batch(items) { statements = items; return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}]; }

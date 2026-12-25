@@ -2967,13 +2967,13 @@ async function handleTelegramWebhook(request, env) {
     }
     if (/^\/help(?:@\w+)?(?:\s|$)/i.test(text)) {
       await sendTelegramText(env, chatId,
-        "🚀 ГРА: /play або /game — відкрити ASTERION.\n🤖 AI: /imperator — режим Імператора; звичайні повідомлення доступні лише власнику й авторизованим делегатам.");
+        "🚀 ГРА: /play або /game — відкрити ASTERION.\n🤖 AI: /imperator — приватний режим Імператора, доступний лише власнику.");
       return json({ ok: true, command: "help" });
     }
     if (/^\/imperator(?:@\w+)?(?:\s|$)/i.test(text)) {
       if (!hasImperatorAccess({ id: message.from?.id }, env)) {
         await sendTelegramText(env, chatId,
-          "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+          "Доступ до Імператора доступний лише власнику.");
         return json({ ok: true, command: "imperator", processed: false, reason: "unauthorized_user" });
       }
       await sendTelegramText(env, chatId,
@@ -4517,7 +4517,7 @@ export default {
       const telegramAuth = await validateTelegramWebApp(initData, env);
       if (!telegramAuth.ok) return error(telegramAuth.reason, 401);
       if (!hasImperatorAccess(telegramAuth.user, env)) {
-        return error("Imperator access is restricted to the owner and authorized delegates.", 403);
+        return error("Imperator access is restricted to the configured owner only.", 403);
       }
       if (/^(?:play|\/play(?:@\w+)?|плей|грати|почати гру)$/iu.test(body.message.trim())) {
         return json({

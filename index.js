@@ -2849,9 +2849,8 @@ async function getTelegramImageDataUrl(env, message) {
 }
 
 async function analyzeTelegramImage(env, imageDataUrl, prompt) {
-  if (!env?.Imperator || typeof env.Imperator.run !== "function") {
-    throw new Error("Модуль аналізу зображень Workers AI недоступний.");
-  }
+  // runAI owns primary/fallback selection; do not block fallback when the
+  // Cloudflare Workers AI binding is unavailable or its daily quota is spent.
   const result = await runAI(env, "@cf/meta/llama-3.2-11b-vision-instruct", {
     messages: [
       {

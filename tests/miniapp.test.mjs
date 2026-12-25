@@ -706,7 +706,9 @@ test("home screen avoids a duplicate legacy section carousel",()=>{
   assert.ok(html.includes('<section id="home" class="screen home-screen">'));
   assert.ok(html.includes('class="home-main-actions"'));
   assert.ok(html.includes('class="home-play" data-go="game"'));
-  for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.ok(html.includes('id="'+id+'"'));
+  assert.ok(html.includes('id="tutorialStart"'));
+  const home=html.slice(html.indexOf('<section id="home"'),html.indexOf('<section id="settings"'));
+  assert.doesNotMatch(home,/imperatorEntry|gameAdminEntry|data-owner-only|data-admin-only/);
   assert.doesNotMatch(html,/class="home-carousel(?:-track|-card)?"/);
   assert.doesNotMatch(html,/data-go="(?:boosters|quests|inventory|rewards|achievements|clans|rating|profile)"[^>]*class="home-carousel-card"/);
 });

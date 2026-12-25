@@ -314,13 +314,13 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
+  assert.ok(html.includes("Release v1.2.1: 12 visual themes, cosmic clan relic and player-friendly update flow"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));
   for(const id of ["abilitySpeedBtn","abilityMagnetBtn","abilityWarpBtn"])assert.ok(html.includes(id));
 });
 
-test("v1.2.0 booster shop preserves MOBA controls and five themes", () => {
-  assert.match(html, /Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
+test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
+  assert.match(html, /Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);
@@ -335,17 +335,17 @@ test("v1.2.0 booster shop preserves MOBA controls and five themes", () => {
   ]) {
     assert.ok(html.includes(selector), "Theme system is missing coverage for " + selector);
   }
-  for (const theme of ["cosmos","imperium","neon","ocean","minimal"]) {
+  for (const theme of ["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"]) {
     assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
   }
-  assert.match(html, /function applyInterfaceTheme\(theme\)/);
+  assert.match(html, /function applyInterfaceTheme\(theme\)/);\n  assert.match(html, /12 visual themes, cosmic clan relic and player-friendly update flow/);
   assert.match(html, /setHeaderColor/);
   assert.match(html, /setBackgroundColor/);
   assert.match(html, /writeLocal\('void_interface_theme',selected\)/);
 });
 
 test("each Asterion interface theme has its own typography and navigation treatment", () => {
-  for (const theme of ["cosmos","imperium","neon","ocean","minimal"]) {
+  for (const theme of ["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"]) {
     assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
   }
   assert.match(html, /Georgia/);
@@ -772,7 +772,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
+ assert.match(html,/Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
  assert.ok(html.includes("ASTERION · v1.2.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
@@ -791,7 +791,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.2\.0: two-currency economy, booster crafting, match-only mass records/);
+ assert.match(html,/Release v1\.2\.1: 12 visual themes, cosmic clan relic and player-friendly update flow/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
  assert.match(html,/id="abilityWarpBtn"/);

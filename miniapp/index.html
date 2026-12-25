@@ -1631,4 +1631,62 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
  const tools=document.getElementById('clanTools');
  if(tools)new MutationObserver(()=>{if(!tools.hidden&&!root.querySelector('[data-clan-panel]:not([hidden])'))show('overview');}).observe(tools,{attributes:true,attributeFilter:['hidden']});
 })();
-</script></body></html>
+</script>
+<style id="asterion-clan-shirt-navigation">
+/* Clan command deck: compact heraldic header and five-position swipe selector. */
+#clans{padding-top:calc(24px + env(safe-area-inset-top));}
+#clans>.header{position:sticky;top:0;z-index:30;padding:8px 0 12px;margin:0 0 10px;background:linear-gradient(180deg,rgba(5,10,23,.98),rgba(5,10,23,.82));backdrop-filter:blur(12px)}
+#clans .header>.back{border:1px solid #d0aa68;background:linear-gradient(135deg,#302515,#111b2b);color:#ffe3ae;box-shadow:0 0 16px #c69a4a22}
+#clans .clan-command-panel{padding-top:12px}
+#clans #clanCreate[hidden],#clans [data-clan-panel][hidden],#clans #clanTools[hidden],#clans #clanJoinList[hidden]{display:none!important}
+#clans .clan-heraldic-banner{position:relative;display:flex;align-items:center;justify-content:center;gap:14px;min-height:88px;margin:0 0 14px;padding:12px 16px;overflow:hidden;border:1px solid #c39b5d88;border-radius:15px;background:radial-gradient(ellipse at 50% 0%,#60472a66,transparent 68%),linear-gradient(110deg,#111c31,#1b1728 52%,#101b30);box-shadow:inset 0 0 24px #d7ae5514,0 8px 24px #0006}
+#clans .clan-heraldic-banner:before,#clans .clan-heraldic-banner:after{content:"";position:absolute;left:12px;right:12px;height:1px;background:linear-gradient(90deg,transparent,#d9b36d,#7fd9e7,#d9b36d,transparent)}
+#clans .clan-heraldic-banner:before{top:8px}#clans .clan-heraldic-banner:after{bottom:8px}
+#clans .clan-shirt{width:58px;height:64px;flex:0 0 58px;filter:drop-shadow(0 0 10px #d8b56a55)}
+#clans .clan-ornament{color:#e7c98f;font:700 10px/1.6 ui-monospace,monospace;letter-spacing:.18em;text-align:center;text-shadow:0 0 12px #d7b66a55}
+#clans .clan-ornament b{display:block;font-size:13px;letter-spacing:.22em}
+#clans .clan-dashboard{display:block!important;overflow:hidden!important;margin:14px 0 16px!important;padding:12px 0!important;border:1px solid #b38b5666;border-radius:16px;background:linear-gradient(180deg,#0b1729,#111326);touch-action:pan-y;user-select:none}
+#clans .clan-dashboard-track{display:flex;align-items:stretch;gap:7px;will-change:transform;transition:transform .32s cubic-bezier(.2,.75,.2,1);padding:8px 0}
+#clans .clan-dashboard-track>button{flex:0 0 18%;min-width:0;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 3px;border:1px solid #6684a866;border-radius:12px;background:linear-gradient(145deg,#14243a,#0a1426);opacity:.68;transform:scale(.86);transition:transform .28s,opacity .28s,border-color .28s,box-shadow .28s}
+#clans .clan-dashboard-track>button[aria-current="page"]{opacity:1;transform:scale(1.08);border-color:#e5c27c;background:linear-gradient(145deg,#40301d,#14233a);box-shadow:0 0 20px #d6ad5c33,inset 0 0 16px #d6ad5c12;z-index:2}
+#clans .clan-dashboard-track .clan-card-icon{font-size:21px}
+#clans .clan-dashboard-track b{font-size:clamp(8px,2.5vw,11px);line-height:1.2;text-align:center}
+#clans .clan-dashboard-track small{font-size:8px;line-height:1.2;text-align:center;color:#a8bfd5}
+#clans .clan-menu-heading{margin-top:4px;text-align:center;color:#e8c98d;letter-spacing:.16em}
+#clans .clan-menu-heading small{display:block;margin-top:4px;color:#8eabc6;font-size:9px}
+#clans .clan-overview{margin-top:0}
+#clans .clan-section{scroll-margin-top:80px}
+@media(prefers-reduced-motion:reduce){#clans .clan-dashboard-track,#clans .clan-dashboard-track>button{transition:none}}
+</style>
+<script id="asterion-clan-heraldic-tabs">
+(()=>{
+ const root=document.getElementById('clans');if(!root)return;
+ const header=root.querySelector('.header');
+ if(header&&!root.querySelector('.clan-heraldic-banner')){
+  const banner=document.createElement('div');banner.className='clan-heraldic-banner';banner.setAttribute('aria-label','Клановий орнамент ASTERION');
+  banner.innerHTML='<svg class="clan-shirt" viewBox="0 0 80 90" role="img" aria-label="Орнаментована українська сорочка"><path d="M24 8 9 17 2 35l13 8 7-12v49h36V31l7 12 13-8-7-18L56 8 47 17H33z" fill="#e8dfc9" stroke="#bd9b62" stroke-width="2"/><path d="M33 17h14l-3 13h-8z" fill="#9c3148"/><path d="M22 34h36M22 42h36M22 50h36M22 58h36M22 66h36" stroke="#a52f4d" stroke-width="2"/><path d="m25 34 5 4-5 4-5-4zm30 0 5 4-5 4-5-4zM25 50l5 4-5 4-5-4zm30 0 5 4-5 4-5-4zM25 66l5 4-5 4-5-4zm30 0 5 4-5 4-5-4z" fill="#286b78"/><path d="M36 17v13m8-13v13" stroke="#e9c77d" stroke-width="2"/></svg><div class="clan-ornament">✦ ✧ ✦<b>СЛАВА КЛАНУ</b>ASTERION · ЄДНІСТЬ · СИЛА<br>✧ ✦ ✧</div>';
+  header.insertAdjacentElement('afterend',banner);
+ }
+ const nav=root.querySelector('#clanDashboard');if(!nav)return;
+ const buttons=[...nav.querySelectorAll(':scope > button[data-clan-open]')];if(!buttons.length)return;
+ const track=document.createElement('div');track.className='clan-dashboard-track';
+ buttons.forEach(b=>track.appendChild(b));nav.appendChild(track);
+ let active=Math.max(0,buttons.findIndex(b=>b.getAttribute('aria-current')==='page'));
+ const paint=(index,openPanel=true)=>{
+  active=(index+buttons.length)%buttons.length;
+  buttons.forEach((b,i)=>b.setAttribute('aria-current',i===active?'page':'false'));
+  const step=nav.clientWidth*.18+7,offset=nav.clientWidth/2-step/2-active*step;
+  track.style.transform='translateX('+Math.max(Math.min(offset,nav.clientWidth*.41),nav.clientWidth-track.scrollWidth-nav.clientWidth*.41)+'px)';
+  if(openPanel&&window.asterionClanShow)window.asterionClanShow(buttons[active].dataset.clanOpen);
+ };
+ const existing=window.asterionClanShow;
+ if(existing)window.asterionClanShow=(id)=>{existing(id);const i=buttons.findIndex(b=>b.dataset.clanOpen===id);if(i>=0)paint(i,false);};
+ nav.addEventListener('click',e=>{const b=e.target.closest('button[data-clan-open]');if(!b)return;const i=buttons.indexOf(b);if(i>=0)paint(i,true);});
+ let sx=0,sy=0,tracking=false;
+ nav.addEventListener('touchstart',e=>{if(!e.touches.length)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;tracking=true;},{passive:true});
+ nav.addEventListener('touchend',e=>{if(!tracking||!e.changedTouches.length)return;tracking=false;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.25)paint(active+(dx<0?1:-1),true);},{passive:true});
+ window.addEventListener('resize',()=>paint(active,false),{passive:true});
+ requestAnimationFrame(()=>paint(active,false));
+})();
+</script>
+</body></html>

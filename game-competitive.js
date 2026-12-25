@@ -114,7 +114,20 @@ export async function settleRankedMatch(db, matchId, participants, seasonKey = g
       rating = ?, points = ?, rounds_played = rounds_played + 1, wins = wins + ?, updated_at = CURRENT_TIMESTAMP
       WHERE user_id = ? AND season_key = ? AND rounds_played = ?`).bind(change.rating_after, seasonPoints, isWinner ? 1 : 0, change.id, seasonKey, Number(original.rounds_played) || 0));
   }
-  await db.batch(statements);
+  const results = await db.batch(statements);
+  const applied = [];
+  for (let i = 0; i < changes.length; i++) {
+    const profileUpdate = results[i * 3 + 1];
+    const seasonUpdate = results[i * 3 + 2];
+    applied.push(Number(profileUpdate?.meta?.changes) === 1 && Number(seasonUpdate?.meta?.changes) === 1);
+  }
   const claims = await db.prepare("SELECT user_id, rating_before, rating_delta, rating_after FROM VoidRankedMatchClaims WHERE match_id = ? ORDER BY user_id").bind(matchId).all();
-  return { settled: (claims.results || []).length === changes.length, match_id: matchId, season_key: seasonKey, changes: claims.results || [] };
+  const allApplied = applied.every(Boolean);
+  return {
+    settled: allApplied,
+    duplicate: !allApplied && applied.every(value => !value),
+    match_id: matchId,
+    season_key: seasonKey,
+    changes: claims.results || []
+  };
 }

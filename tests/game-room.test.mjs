@@ -157,13 +157,13 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  const {room}=createRoom([]);
  room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
- assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),7);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),4);
  assert.equal(room.pellets.length,279);
  room.world={width:750,height:750};
  room.pellets.length=270;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
- assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),7);
+ assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),6);
 });
 
 
@@ -172,13 +172,13 @@ test("three minutes of maximum food collection, including double-energy booster,
   for (let second = 1; second <= 180; second++) {
     const targetSize = getArenaTargetSize([makePlayer("growth-test", 10000, 250, 250)]);
     const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
-    assert.ok(refillRate <= 7);
+    assert.ok(refillRate <= 6);
     availablePellets += refillRate;
   }
   // Upper bound: assume the pilot saves every available pellet until the end,
   // so hunger has no opportunity to reduce the accumulated food reward.
   const maximumMass = 20 + availablePellets * 3 * 2;
-  assert.ok(maximumMass < 10000, "initial food plus 180 seconds of maximum refill and double-energy remains below 10000 mass");
+  assert.equal(maximumMass, 8180, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {
@@ -190,6 +190,10 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(getArenaTargetSize([pilot(5000)]), 1000);
   assert.equal(getArenaTargetSize([pilot(7500)]), 1125);
   assert.equal(getArenaTargetSize([pilot(10000)]), 1250);
+  assert.equal(getArenaTargetSize(Array.from({ length: 32 }, (_, index) => makePlayer("max-pilot-" + index, 10, 250, 250))), 2250);
+  assert.equal(getPelletRespawnRate({ width: 500, height: 500 }), 4);
+  assert.equal(getPelletRespawnRate({ width: 750, height: 750 }), 6);
+  assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 6);
   const crowded = Array.from({length:10},(_,index)=>makePlayer("crowd-"+index,100,250,250));
   assert.ok(getArenaTargetSize(crowded)>500);
 });

@@ -1578,8 +1578,8 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .home-tutorial{color:#c0b4d2}.home-footer{color:#9689a6}
 
 /* ASTERION navigation cleanup: internal screens use their own return control. */
-#globalNav,#navMorePanel{display:none!important}
-.screen{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+/* Keep the five-category navigation and its swipe target interactive on mobile and desktop. */
+.screen{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 </style><style id="asterion-mobile-menu-fixes">
 .screen:not(#game) .header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
 .screen:not(#game) .header>.back{flex:0 1 auto;max-width:48%;min-width:0;white-space:nowrap;line-height:1.2;padding:9px 10px;font-size:clamp(10px,2.7vw,12px);letter-spacing:.02em}

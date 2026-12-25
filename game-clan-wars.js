@@ -80,6 +80,7 @@ export function deliverClanWarEnergy(state, team) {
 export function setClanWarReactorControl(state, team, contested, now = Date.now()) {
   const side = contested ? null : safeTeam(team);
   if (state.status !== "active" || !Number.isFinite(now)) return false;
+  scoreClanWarReactor(state, now);
   state.reactor.owner = side;
   state.reactor.contested = Boolean(contested);
   return true;

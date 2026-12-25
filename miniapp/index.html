@@ -45,26 +45,29 @@
 #startupError[hidden]{display:none!important}#startupError{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#102b4d,#02040b 72%);text-align:center}#startupError .glass{width:min(100%,420px);padding:26px}#startupError h2{margin:12px 0;color:#eaf5ff;letter-spacing:.08em}#startupError p{color:#9cb4d4;font-size:13px;line-height:1.55;overflow-wrap:anywhere}#startupRetry{width:100%;margin-top:12px;border:0;border-radius:12px;padding:14px;background:linear-gradient(100deg,#2465a6,#327fb1);font-weight:800;letter-spacing:.08em;color:white}
 </style>
 <nav id="globalNav" class="bottomnav" aria-label="Головна навігація">
- <button data-menu="development" aria-expanded="false"><span>⚒️</span><b>РОЗВИТОК</b></button>
- <button data-menu="missions" aria-expanded="false"><span>🎯</span><b>МІСІЇ</b></button>
- <button data-go="game" aria-label="Арена"><span>🪐</span><b>АРЕНА</b></button>
- <button data-menu="community" aria-expanded="false"><span>👥</span><b>СПІЛЬНОТА</b></button>
- <button data-menu="profile" aria-expanded="false"><span>👤</span><b>ПРОФІЛЬ</b></button>
+ <button data-menu="play" aria-expanded="false"><span>🪐</span><b>ГРАТИ</b></button>
+ <button data-menu="shop" aria-expanded="false"><span>🛒</span><b>МАГАЗИН</b></button>
+ <button data-menu="development" aria-expanded="false"><span>⚒️</span><b>ІГРОВИЙ РОЗВИТОК</b></button>
+ <button data-menu="settings" aria-expanded="false"><span>⚙️</span><b>НАЛАШТУВАННЯ</b></button>
+ <button data-menu="other" aria-expanded="false"><span>✦</span><b>ІНШЕ</b></button>
 </nav>
-<div id="navMorePanel" class="nav-more" hidden aria-label="Розділи">
+<div id="navMorePanel" class="nav-more" hidden aria-label="Підрозділи">
  <div class="nav-more-head"><b id="navMoreTitle">РОЗДІЛИ</b><button id="navMoreClose" type="button" aria-label="Закрити">✕</button></div>
  <div class="nav-more-grid">
-  <button data-go="shop" data-group="development"><span>🏪</span>МАГАЗИН</button>
-  <button data-go="boosters" data-group="development"><span>🚀</span>БУСТЕРИ</button>
+  <button data-go="game" data-group="play"><span>🪐</span>ЗАПУСТИТИ ГРУ</button>
+  <button data-go="shop" data-group="shop"><span>🏪</span>КАТАЛОГ МАГАЗИНУ</button>
+  <button data-go="boosters" data-group="shop"><span>🚀</span>БУСТЕРИ</button>
+  <button data-go="economy" data-group="shop"><span>💎</span>ВАЛЮТИ ТА ПРОПОЗИЦІЇ</button>
   <button data-go="inventory" data-group="development"><span>🎒</span>ІНВЕНТАР</button>
-  <button data-go="economy" data-group="development"><span>💎</span>ЕКОНОМІКА</button>
-  <button data-go="quests" data-group="missions"><span>🧭</span>ЗАВДАННЯ</button>
-  <button data-go="rewards" data-group="missions"><span>🎁</span>НАГОРОДИ</button>
-  <button data-go="achievements" data-group="missions"><span>🏆</span>ДОСЯГНЕННЯ</button>
-  <button data-go="clans" data-group="community"><span>🛡️</span>КЛАНИ</button>
-  <button data-go="rating" data-group="community"><span>🏅</span>РЕЙТИНГ</button>
-  <button data-go="profile" data-group="profile"><span>👤</span>МІЙ ПРОФІЛЬ</button>
-  <button data-go="settings" data-group="profile"><span>⚙️</span>НАЛАШТУВАННЯ</button>
+  <button data-go="quests" data-group="development"><span>🧭</span>ЗАВДАННЯ</button>
+  <button data-go="rewards" data-group="development"><span>🎁</span>ЩОДЕННІ НАГОРОДИ</button>
+  <button data-go="achievements" data-group="development"><span>🏆</span>ДОСЯГНЕННЯ</button>
+  <button data-go="clans" data-group="development"><span>🛡️</span>КЛАНИ</button>
+  <button data-go="rating" data-group="development"><span>🏅</span>РЕЙТИНГ І ЛІГИ</button>
+  <button data-go="profile" data-group="settings"><span>👤</span>ПРОФІЛЬ</button>
+  <button data-go="settings" data-group="settings"><span>⚙️</span>ПАРАМЕТРИ ГРИ</button>
+  <button data-go="dev" data-group="other" data-owner-only hidden><span>🧠</span>IMPERATOR</button>
+  <button data-go="gameAdmin" data-group="other" data-admin-only hidden><span>🛠️</span>АДМІНІСТРУВАННЯ</button>
  </div>
 </div>
 <script src="./asterion-audio.js"></script>
@@ -741,7 +744,7 @@ function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTel
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',syncTelegramViewport);tg.onEvent?.('fullscreenFailed',()=>safeTelegramCall('expand'));tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;nav.hidden=true;nav.querySelectorAll('[data-go]').forEach(button=>button.classList.toggle('active',button.dataset.go===active||(active==='home'&&button.dataset.go==='game')));nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',!$('#navMorePanel')?.hidden&&button.dataset.menu===$('#navMorePanel')?.dataset.group));const more=$('#navMorePanel');if(more&&gameOn){more.hidden=true;more.dataset.group='';more.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;const more=$('#navMorePanel');const isMenuScreen=active&&active!=='loading'&&active!=='startupError'&&active!=='game'&&active!=='dev'&&active!=='gameAdmin';nav.hidden=gameOn||!isMenuScreen;const routeGroup={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development',quests:'development',rewards:'development',achievements:'development',clans:'development',rating:'development',profile:'settings',settings:'settings',dev:'other',gameAdmin:'other'}[active]||'';nav.querySelectorAll('[data-menu]').forEach(button=>button.classList.toggle('active',button.dataset.menu===routeGroup));if(more){if(gameOn||!isMenuScreen){more.hidden=true;more.dataset.group='';}more.querySelectorAll('[data-group]').forEach(item=>{item.hidden=item.dataset.group!==more.dataset.group;});nav.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded',String(!more.hidden&&button.dataset.menu===more.dataset.group)));}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
  {screen:'game',title:'АРЕНА',text:'Це головний екран ASTERION. Тут обирається сектор і запускається матч. Натисни «Далі», щоб познайомитися з іншими можливостями.'},
@@ -810,7 +813,7 @@ document.addEventListener('pointerdown',event=>{
  window.AsterionMusic?.playUiSound(kind);
 },{capture:true,passive:true});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
-const navGroupNames={development:'РОЗВИТОК',missions:'МІСІЇ',community:'СПІЛЬНОТА',profile:'ПРОФІЛЬ'};
+const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'};
 document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));
 $('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));});
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));

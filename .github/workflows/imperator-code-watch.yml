@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Audit changed code with Imperator and the specialist team
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
           IMPERATOR_API_URL: https://ai-hard-core.artctrlsupesu.workers.dev

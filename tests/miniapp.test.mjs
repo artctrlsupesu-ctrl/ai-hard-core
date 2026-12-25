@@ -676,6 +676,7 @@ test("secondary menu screens have their own visual atmosphere",()=>{
   for(const id of ["shop","boosters","inventory","economy","quests","rewards","achievements","clans","rating","profile","settings","dev","gameAdmin"]) {
     assert.ok(html.includes(".screen#"+id+"::before")||html.includes(".screen#"+id+"{background:"), "Missing themed background for "+id);
   }
+  assert.ok(!html.includes(".screen#quests::before,.screen#rewards::before,.screen#achievements::before"), "Shared override must not erase individual page themes");
 });
 test("client prediction uses the same reduced base speed as the authoritative server",()=>{
   assert.ok(html.includes("function clientCellSpeed(mass,boost=false){return 120/60"));

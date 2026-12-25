@@ -652,20 +652,28 @@ test("v1.2.0 home menu uses a primary play button and swipeable section carousel
   assert.ok(html.includes("@media(max-width:600px)"));
   assert.ok(html.includes("nav.hidden=true"));
 });
-test("menu pages navigate with horizontal swipes while vertical scrolling and inner controls stay independent",()=>{
-  assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings']"));
-  assert.ok(html.includes("document.addEventListener('pointerdown'"));
-  assert.ok(html.includes("document.addEventListener('pointerup'"));
-  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
-  assert.ok(html.includes("event.target.closest?.('.itemlist')"));
-  assert.ok(html.includes("start.list.children.length>1"));
-  assert.ok(html.includes("start.list.scrollWidth>start.list.clientWidth+12"));
-  assert.ok(html.includes("item.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'})"));
-  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
-  assert.ok(html.includes("screen.querySelectorAll('.glass.panel')"));
-  assert.ok(html.includes("target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'})"));
-  assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
-  assert.ok(html.includes("document.addEventListener('pointercancel'"));
+test("only the dedicated horizontal button strip swipes; pages do not change on full-screen gestures",()=>{
+  assert.doesNotMatch(html,/const menuSwipeOrder=/);
+  assert.doesNotMatch(html,/suppressSwipeClickUntil/);
+  assert.doesNotMatch(html,/start\.originPanel/);
+  assert.ok(html.includes(".home-carousel-track{touch-action:pan-x"));
+  assert.ok(html.includes("overflow-x:auto"));
+  assert.ok(html.includes("scroll-snap-type:x mandatory"));
+  assert.ok(html.includes(".screen:not(#game){touch-action:auto"));
+  assert.ok(html.includes("data-no-page-swipe")===false);
+});
+test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
+  assert.ok(html.includes("asterion-screen-wave"));
+  assert.ok(html.includes("120vmax"));
+  assert.ok(html.includes("for(let i=0;i<3;i++)"));
+  assert.ok(html.includes("@keyframes asterion-screen-wave"));
+  assert.ok(html.includes("@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring"));
+  assert.doesNotMatch(html,/\.ui-water-ripple/);
+});
+test("secondary menu screens have their own visual atmosphere",()=>{
+  for(const id of ["shop","boosters","inventory","economy","quests","rewards","achievements","clans","rating","profile","settings","dev","gameAdmin"]) {
+    assert.ok(html.includes(".screen#"+id+"::before")||html.includes(".screen#"+id+"{background:"), "Missing themed background for "+id);
+  }
 });
 test("client prediction uses the same reduced base speed as the authoritative server",()=>{
   assert.ok(html.includes("function clientCellSpeed(mass,boost=false){return 120/60"));

@@ -557,7 +557,7 @@ export async function claimClanTask(db, userId, taskId, periodKey = getKyivPerio
   const rewards = Object.entries(task.rewards);
   const statements = [
     db.prepare("INSERT OR IGNORE INTO VoidClanTaskClaims (clan_id, task_id, period_key, user_id) VALUES (?, ?, ?, ?)").bind(clan.clan_id, task.id, periodKey, String(userId)),
-    ...rewards.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity))
+    ...rewards.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500 + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500, VoidClanResources.quantity + excluded.quantity), updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity))
   ];
   const results = await db.batch(statements);
   if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "Нагороду за це завдання вже отримано сьогодні." };
@@ -594,7 +594,7 @@ export async function claimClanExpedition(db, userId, now = Date.now()) {
   const rewards = JSON.parse(expedition.rewards_json || "{}");
   const entries = Object.entries(rewards);
   const statements = [
-    ...entries.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM VoidClanExpeditions WHERE clan_id = ? AND status = 'running' AND completes_at <= ?) ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity, clan.clan_id, Number(now))),
+    ...entries.map(([resourceId, quantity]) => db.prepare("INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM VoidClanExpeditions WHERE clan_id = ? AND status = 'running' AND completes_at <= ?) ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500 + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500, VoidClanResources.quantity + excluded.quantity), updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, resourceId, quantity, clan.clan_id, Number(now))),
     db.prepare("UPDATE VoidClanExpeditions SET status = 'claimed', claimed_at = ? WHERE clan_id = ? AND status = 'running' AND completes_at <= ? AND changes() = 1").bind(Number(now), clan.clan_id, Number(now))
   ];
   const results = await db.batch(statements);

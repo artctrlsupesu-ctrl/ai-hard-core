@@ -781,3 +781,16 @@ test("secondary menu screens have consistent section and setting icon badges",()
  assert.ok(html.includes("className='section-icon'"));
  assert.ok(html.includes("className='setting-icon'"));
 });
+
+test("clan command center exposes nine panels, unique themed backgrounds and separate bottom chat", () => {
+  for (const panel of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {
+    assert.match(html, new RegExp('data-clan-panel="' + panel + '"'));
+  }
+  for (const scene of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {
+    assert.match(html, new RegExp('clan-art/' + scene + '\\.svg'));
+  }
+  assert.match(html, /id="clanChatArea"/);
+  assert.match(html, /id="clanDashboard"/);
+  assert.match(html, /data-clan-open="resources"/);
+  assert.match(html, /window\\.asterionClanShow=show/);
+});

@@ -61,6 +61,7 @@ export async function ensureClanSchema(db) {
       clan_id TEXT NOT NULL,
       user_id TEXT NOT NULL UNIQUE,
       role TEXT NOT NULL DEFAULT 'member' CHECK(role IN ('leader','officer','member')),
+      clan_rank TEXT NOT NULL DEFAULT 'member',
       joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY(clan_id, user_id)
     )`),
@@ -93,6 +94,12 @@ export async function ensureClanSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanCraftClaims (craft_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, recipe_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   ]);
+  try {
+    await db.prepare("ALTER TABLE VoidClanMembers ADD COLUMN clan_rank TEXT NOT NULL DEFAULT 'member'").run();
+  } catch (error) {
+    if (!/duplicate column/i.test(String(error?.message || error))) throw error;
+  }
+  await db.prepare("UPDATE VoidClanMembers SET clan_rank = CASE role WHEN 'leader' THEN 'leader' WHEN 'officer' THEN 'officer' ELSE 'member' END WHERE clan_rank = 'member' AND role IN ('leader','officer')").run();
   await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) SELECT clan_id FROM VoidClans").run();
   await db.batch([
     ...CLAN_FACILITIES.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanFacilities (clan_id, facility_id, level) SELECT clan_id, ?, 0 FROM VoidClans").bind(item.id)),
@@ -103,7 +110,7 @@ export async function ensureClanSchema(db) {
 export async function getPlayerClan(db, userId) {
   return db.prepare(`
     SELECT c.clan_id, c.name, c.tag, c.leader_user_id, c.treasury, c.created_at,
-           m.role, m.joined_at,
+           COALESCE(m.clan_rank, m.role) AS role, m.joined_at,
            (SELECT COUNT(*) FROM VoidClanMembers cm WHERE cm.clan_id = c.clan_id) AS member_count
     FROM VoidClanMembers m JOIN VoidClans c ON c.clan_id = m.clan_id
     WHERE m.user_id = ? LIMIT 1
@@ -126,7 +133,7 @@ export async function getClanState(db, userId) {
     ...CLAN_RESEARCH.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanResearch (clan_id, research_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id))
   ]);
   const [members, messages, sharedInventory, development, resources, facilities, research] = await Promise.all([
-    db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
+    db.prepare(`SELECT m.user_id, COALESCE(m.clan_rank, m.role) AS role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
       WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
       .bind(clan.clan_id).all(),
@@ -164,8 +171,8 @@ export async function createPlayerClan(db, userId, displayName, name, tag) {
     const results = await db.batch([
       db.prepare(`INSERT INTO VoidClans (clan_id, name, tag, leader_user_id, treasury)
         VALUES (?, ?, ?, ?, ?)`).bind(clanId, name.trim(), normalizedTag, String(userId), CLAN_CONFIG.startingTreasury),
-      db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role)
-        SELECT ?, ?, 'leader' WHERE changes() = 1`).bind(clanId, String(userId)),
+      db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role, clan_rank)
+        SELECT ?, ?, 'leader', 'leader' WHERE changes() = 1`).bind(clanId, String(userId)),
       db.prepare(`INSERT INTO VoidClanMessages
         (message_id, clan_id, user_id, display_name, message, message_type)
         SELECT ?, ?, ?, ?, 'Клан засновано. Вітаємо!', 'chat'
@@ -190,8 +197,8 @@ export async function joinPlayerClan(db, userId, clanId) {
   if (await getPlayerClan(db, userId)) return { success: false, error: "Ти вже перебуваєш у клані." };
   const clan = await db.prepare("SELECT clan_id FROM VoidClans WHERE clan_id = ?").bind(clanId).first();
   if (!clan) return { success: false, error: "Клан не знайдено." };
-  const result = await db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role)
-    SELECT ?, ?, 'member' WHERE (SELECT COUNT(*) FROM VoidClanMembers WHERE clan_id = ?) < ?`)
+  const result = await db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role, clan_rank)
+    SELECT ?, ?, 'member', 'newcomer' WHERE (SELECT COUNT(*) FROM VoidClanMembers WHERE clan_id = ?) < ?`)
     .bind(clanId, String(userId), clanId, CLAN_CONFIG.maxMembers).run();
   return Number(result?.meta?.changes) === 1
     ? { success: true, clan_id: clanId }
@@ -298,7 +305,7 @@ export async function claimFromClanTreasury(db, userId, itemId) {
 export async function upgradeClan(db, userId) {
   const clan = await getPlayerClan(db, userId);
   if (!clan) return { success: false, error: "Спочатку вступи до клану." };
-  if (!["leader", "officer"].includes(clan.role)) return { success: false, error: "Підвищувати рівень клану можуть лише лідер або офіцер." };
+  if (!["leader", "deputy", "officer"].includes(clan.role)) return { success: false, error: "Підвищувати рівень клану можуть лише лідер або офіцер." };
   const development = await db.prepare("SELECT level FROM VoidClanDevelopment WHERE clan_id = ?").bind(clan.clan_id).first();
   const level = Math.max(1, Number(development?.level) || 1);
   const cost = CLAN_UPGRADE_COSTS[level];
@@ -347,7 +354,7 @@ export async function claimClanBooster(db, userId, messageId) {
 }
 
 
-function clanCanManage(role) { return ["leader", "officer"].includes(String(role)); }
+function clanCanManage(role) { return ["leader", "deputy", "officer"].includes(String(role)); }
 function safeResourceQuantity(value) { return Number.isSafeInteger(Number(value)) && Number(value) > 0 && Number(value) <= 10000; }
 async function spendClanResources(db, clanId, costs) {
   const entries = Object.entries(costs || {}).filter(([, quantity]) => Number(quantity) > 0);
@@ -434,4 +441,58 @@ export async function researchClanTechnology(db, userId, researchId) {
   ]);
   if (Number(results[0]?.meta?.changes) !== entries.length || Number(results[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів для дослідження." };
   return { success: true, research_id: research.id, level: level + 1 };
+}
+
+
+export async function setClanMemberRole(db, actorId, targetId, nextRole) {
+  const allowed = ["deputy", "officer", "member", "newcomer"];
+  if (!allowed.includes(String(nextRole || ""))) return { success: false, error: "Неприпустима роль учасника." };
+  const actor = await getPlayerClan(db, actorId), target = await getPlayerClan(db, targetId);
+  if (!actor || !target || actor.clan_id !== target.clan_id) return { success: false, error: "Гравець не належить до твого клану." };
+  if (!["leader", "deputy"].includes(actor.role) || String(actorId) === String(targetId)) return { success: false, error: "Змінювати ролі можуть лідер або заступник для інших учасників." };
+  if (actor.role === "deputy" && nextRole === "deputy") return { success: false, error: "Заступник не може призначати іншого заступника." };
+  if (target.role === "leader") return { success: false, error: "Роль лідера змінюється лише передачею лідерства." };
+  if (nextRole === "deputy") {
+    const existing = await db.prepare("SELECT user_id FROM VoidClanMembers WHERE clan_id = ? AND clan_rank = 'deputy' AND user_id <> ? LIMIT 1").bind(actor.clan_id, String(targetId)).first();
+    if (existing) return { success: false, error: "У клану вже є заступник." };
+  }
+  const legacyRole = ["deputy", "officer"].includes(nextRole) ? "officer" : "member";
+  const result = await db.prepare("UPDATE VoidClanMembers SET clan_rank = ?, role = ? WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader'")
+    .bind(nextRole, legacyRole, actor.clan_id, String(targetId)).run();
+  return Number(result?.meta?.changes) === 1 ? { success: true, user_id: String(targetId), role: nextRole } : { success: false, error: "Не вдалося змінити роль." };
+}
+
+export async function kickClanMember(db, actorId, targetId) {
+  const actor = await getPlayerClan(db, actorId), target = await getPlayerClan(db, targetId);
+  if (!actor || !target || actor.clan_id !== target.clan_id) return { success: false, error: "Гравець не належить до твого клану." };
+  if (!["leader", "deputy"].includes(actor.role) || target.role === "leader" || target.role === "deputy" && actor.role !== "leader") {
+    return { success: false, error: "Недостатньо прав для виключення цього учасника." };
+  }
+  const result = await db.prepare("DELETE FROM VoidClanMembers WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader'")
+    .bind(actor.clan_id, String(targetId)).run();
+  return Number(result?.meta?.changes) === 1 ? { success: true, user_id: String(targetId) } : { success: false, error: "Не вдалося виключити учасника." };
+}
+
+export async function leavePlayerClan(db, userId) {
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Ти не перебуваєш у клані." };
+  if (clan.role === "leader") return { success: false, error: "Лідер має передати лідерство перед виходом із клану." };
+  const result = await db.prepare("DELETE FROM VoidClanMembers WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader'")
+    .bind(clan.clan_id, String(userId)).run();
+  return Number(result?.meta?.changes) === 1 ? { success: true } : { success: false, error: "Не вдалося залишити клан." };
+}
+
+export async function transferClanLeadership(db, actorId, targetId) {
+  const actor = await getPlayerClan(db, actorId), target = await getPlayerClan(db, targetId);
+  if (!actor || actor.role !== "leader") return { success: false, error: "Передати лідерство може лише чинний лідер." };
+  if (!target || target.clan_id !== actor.clan_id || String(actorId) === String(targetId)) return { success: false, error: "Обраний гравець не є учасником твого клану." };
+  const results = await db.batch([
+    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'leader', role = 'leader' WHERE clan_id = ? AND user_id = ? AND clan_rank <> 'leader'").bind(actor.clan_id, String(targetId)),
+    db.prepare("UPDATE VoidClanMembers SET clan_rank = 'officer', role = 'officer' WHERE clan_id = ? AND user_id = ? AND changes() = 1").bind(actor.clan_id, String(actorId)),
+    db.prepare("UPDATE VoidClans SET leader_user_id = ? WHERE clan_id = ? AND leader_user_id = ? AND changes() = 1").bind(String(targetId), actor.clan_id, String(actorId))
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1 || Number(results?.[2]?.meta?.changes) !== 1) {
+    return { success: false, error: "Не вдалося передати лідерство." };
+  }
+  return { success: true, new_leader_user_id: String(targetId) };
 }

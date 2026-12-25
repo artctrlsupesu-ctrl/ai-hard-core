@@ -323,7 +323,7 @@ test("clan resource pickups are server-authoritative, ledger-backed, and respawn
   assert.match(batches[0][0].sql, /INSERT OR IGNORE INTO VoidClanArenaResourceClaims/);
   assert.match(batches[0][1].sql, /INSERT INTO VoidClanResources/);
   assert.match(batches[0][2].sql, /INSERT INTO VoidClanResourceLedger/);
-  assert.equal(room.arenaClanResources.items[0].collected_by, undefined, "pickup object stores no client-controlled identity");
+  assert.equal(room.arenaClanResources.items[0].collected_by, "clan-pilot", "pickup records the authenticated server-side collector");
   assert.equal(room.arenaClanResources.items[0].collected_clan_id, "clan-alpha");
   assert.equal(data.get("arena_clan_resources").items[0].collected_at, 10_000);
   assert.ok(sockets[0].messages.some(message => message.type === "clan_resource_pickup" &&

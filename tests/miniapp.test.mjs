@@ -253,7 +253,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
   assert.match(html, /id="navMoreClose"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes('const setGlobalNav='));
-  assert.ok(source.includes("const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'}"));
+  assert.ok(source.includes("const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'РОЗВИТОК',settings:'ПАРАМЕТРИ',other:'ІНШЕ'}"));
   assert.ok(source.includes("!item.hasAttribute('data-owner-only')||imperatorOwner") && source.includes("!item.hasAttribute('data-admin-only')||gameAdminAccess"),"Other menu must not reveal privileged entries to unauthorized users");
   assert.ok(source.includes("document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=false)"));
   assert.ok(source.includes("document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=false)"));
@@ -273,11 +273,19 @@ test("ASTERION primary navigation supports five tappable categories with active 
   assert.ok(html.includes("button.hidden=Math.abs(index-activeIndex)>2"));
   assert.ok(html.includes(".bottomnav button[hidden]{display:none!important}"));
   assert.ok(source.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
-  assert.ok(source.includes("const pageSwipeOrder=['home','game','shop','boosters'"));
+  assert.ok(source.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));
   assert.ok(source.includes("const screen=event.target.closest?.('.screen.active')"));
   assert.ok(source.includes("show(next,dx<0?1:-1)"));
   assert.ok(!source.includes("globalNav.addEventListener('pointerdown'"));
-});test("Back controls restore the previous screen instead of always forcing home",()=>{
+});
+test("Primary swipe moves between top-level sections, never between pages inside Play or Shop",()=>{
+  assert.ok(html.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));
+  assert.ok(html.includes("const pageSwipeGroupByScreen={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development'"));
+  assert.ok(html.includes("const current=pageSwipeGroups.findIndex(item=>item.group===gesture.group)"));
+  assert.ok(html.includes("setGlobalNav(destination.group,false);show(destination.screen,dx<0?1:-1)"));
+  assert.ok(!html.includes("const pageSwipeOrder="));
+});
+test("Back controls restore the previous screen instead of always forcing home",()=>{
   assert.ok(html.includes("const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>"));
   assert.ok(html.includes("screenHistory.push(previousScreen.id)"));
   assert.ok(html.includes("const goBack=()=>"));
@@ -714,7 +722,7 @@ test("home screen avoids a duplicate legacy section carousel",()=>{
   assert.doesNotMatch(html,/data-go="(?:boosters|quests|inventory|rewards|achievements|clans|rating|profile)"[^>]*class="home-carousel-card"/);
 });
 test("page-level horizontal swipe is attached to active screens, never to the menu strip",()=>{
-  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop','boosters'"));
+  assert.ok(html.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
   assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
@@ -889,7 +897,7 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
   assert.ok(html.includes('data-go="game"'));
   assert.ok(html.includes("function startGame(){if(gameOn)return;fitGame()"));
-  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
+  assert.ok(html.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
   assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
@@ -902,8 +910,8 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("clans:'КЛАНИ 🛡️'"));
   assert.ok(html.includes('<b>КЛАНОВІ БОЇ ⚔️</b>'));
   assert.ok(html.includes('id="asterion-meteorite-cosmos-ui"'));
-  assert.ok(html.includes("#globalNav.bottomnav button.active b{font-size:clamp(12px,3.35vw,15px)"));
-  assert.ok(html.includes("#globalNav.bottomnav button b{font-size:clamp(10px,2.8vw,12px)"));
+  assert.ok(html.includes("#globalNav.bottomnav button.active b{font-size:clamp(8px,2.45vw,10px)"));
+  assert.ok(html.includes("#globalNav.bottomnav button b{font-size:clamp(7px,2.25vw,9px)"));
   assert.ok(html.includes("@keyframes meteorite-rune-orbit"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
 });

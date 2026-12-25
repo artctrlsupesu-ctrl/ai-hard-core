@@ -1005,3 +1005,21 @@ test("ASTERION scene-led art direction ships optimized illustrations for setting
   assert.match(html,/#game:before/);
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
 });
+
+test("ASTERION settings keep native vertical scrolling and isolate gameplay touch input",()=>{
+  assert.match(html,/\.screen#settings\.active\{display:flex;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto/);
+  assert.match(html,/#settings #settingsCategoryList,#settings \.settings-detail\{overflow:visible!important;touch-action:pan-y!important\}/);
+  assert.match(html,/body\.asterion-menu-active #gameCanvas,body\.asterion-menu-active #joystick,body\.asterion-menu-active \.gamebuttons\{pointer-events:none!important\}/);
+  assert.match(html,/document\.body\.classList\.toggle\('asterion-menu-active',id!=='game'\)/);
+  assert.match(html,/if\(document\.body\.classList\.contains\('asterion-menu-active'\)\)\{if\(joystick\.active\)releaseJoystick/);
+  assert.match(html,/document\.body\.classList\.contains\('asterion-menu-active'\)\|\|!gameOn/);
+});
+test("ASTERION requests fullscreen on the first user touch and offers one explicit open action after failure",()=>{
+  assert.match(html,/document\.addEventListener\('pointerdown',[\s\S]*?fullscreenGestureAttempted=true;[\s\S]*?requestFullscreenFromGesture\(\)/);
+  assert.match(html,/tg\.requestFullscreen\(\)/);
+  assert.match(html,/root\.requestFullscreen\(\)/);
+  assert.match(html,/fullscreenFailed',[\s\S]*?showFullscreenPrompt\(\)/);
+  assert.match(html,/id='asterionFullscreenOpen'>ВІДКРИТИ</);
+  assert.match(html,/querySelector\('#asterionFullscreenOpen'\)\.addEventListener\('click',\(\)=>requestFullscreenFromGesture\(\)\)/);
+  assert.match(html,/fullscreenChanged',[\s\S]*?hideFullscreenPrompt\(\)/);
+});

@@ -919,6 +919,7 @@ test("Meteorite starfield uses a bounded lightweight pixel renderer with one gua
   assert.ok(!html.includes("sc.arc(s.x,s.y,s.r"));
   assert.ok(html.includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden)startStarLoop();else stopStarLoop();})"));
   assert.ok(html.includes("gameOn=false;if(sc&&!document.hidden&&starOn)startStarLoop()"));
+  assert.equal((html.match(/requestAnimationFrame\\(starFrame\\)/g)||[]).length,3,"only the guarded starFrame and startStarLoop may schedule the starfield");
   assert.ok(html.includes("const ring=document.createElement('i');ring.className='asterion-screen-wave-ring';wave.append(ring)"));
   assert.ok(html.includes("animation:asterion-screen-wave .38s ease-out forwards"));
 });

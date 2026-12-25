@@ -1512,14 +1512,14 @@ export class GameRoom {
       return false;
     }
 
-    // Persist at most every 250 ms and move the boundary at 12 world units/second.
-    // This replaces abrupt 250-unit milestone jumps with smooth, bounded resizing.
+    // Persist at most every 250 ms and move the boundary at 60 world units/second.
+    // Faster continuous growth makes mass-driven arena expansion perceptible without jumps.
     const elapsed = this.lastWorldResizeAt
       ? clamp((now - this.lastWorldResizeAt) / 1000, 0, 0.25)
       : 0.25;
     if (this.lastWorldResizeAt && elapsed < 0.25) return false;
     this.lastWorldResizeAt = now;
-    const maxStep = Math.max(0.5, 12 * elapsed);
+    const maxStep = Math.max(0.5, 60 * elapsed);
     const nextSize = oldSize < targetSize
       ? Math.min(targetSize, oldSize + maxStep)
       : Math.max(targetSize, oldSize - maxStep);

@@ -787,7 +787,7 @@ test("clan command center exposes nine panels, unique themed backgrounds and sep
     assert.match(html, new RegExp('data-clan-panel="' + panel + '"'));
   }
   for (const scene of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {
-    assert.match(html, new RegExp('clan-art/' + scene + '\\.svg'));
+    assert.match(html, new RegExp('clan-art/' + scene + '\.svg'));
   }
   assert.match(html, /id="clanChatArea"/);
   assert.match(html, /id="clanDashboard"/);

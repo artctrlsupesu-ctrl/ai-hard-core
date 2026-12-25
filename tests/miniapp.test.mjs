@@ -288,6 +288,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
     assert.match(settings, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /if\(id==='profile'\)\{show\('profile'\);return;\}/);
+  assert.match(html, /data-settings-return/);
   assert.match(html, /settingsRoot\.querySelectorAll\('\[data-settings-panel\]'\)\.forEach\(panel=>panel\.hidden=true\)/);
 });
 

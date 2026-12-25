@@ -87,9 +87,37 @@ function setEnabled(value){
 }
 function setVolume(value){volume=clamp(Number(value)/100,0,3);if(ctx&&enabled)crossfade(volume,.25);try{localStorage.setItem('asterion_music_volume',String(Math.round(volume*100)));}catch{}}
 function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}
+let sfxEnabled=true;
+function playUiSound(kind='tap'){
+ if(!sfxEnabled||!boot())return;
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+ const at=ctx.currentTime+.006;
+ const soundGain=ctx.createGain();soundGain.gain.value=.72;soundGain.connect(master);
+ const osc=(freq,endFreq,duration,wave,peak,offset=0)=>{
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,at+offset);
+  if(endFreq!==freq)o.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),at+offset+duration);
+  g.gain.setValueAtTime(.0001,at+offset);g.gain.linearRampToValueAtTime(peak,at+offset+.012);g.gain.exponentialRampToValueAtTime(.0001,at+offset+duration);
+  o.connect(g);g.connect(soundGain);o.start(at+offset);o.stop(at+offset+duration+.02);
+ };
+ if(kind==='play'){
+  // A soft, rising water-like pluck and airy shimmer.
+  osc(420,980,.42,'sine',.11);osc(630,1240,.34,'sine',.055,.045);osc(180,420,.48,'triangle',.07,.015);
+  noiseHit(at+.015,.19,.018,1800);
+ }else if(kind==='open'){
+  osc(360,720,.24,'sine',.075);osc(540,920,.22,'sine',.035,.055);
+ }else if(kind==='confirm'){
+  osc(520,780,.16,'sine',.07);osc(780,1040,.2,'sine',.055,.09);
+ }else if(kind==='purchase'){
+  osc(430,860,.18,'triangle',.07);osc(650,1300,.3,'sine',.07,.1);osc(980,1480,.24,'sine',.035,.18);
+ }else{
+  osc(560,720,.105,'sine',.045);
+ }
+ setTimeout(()=>{try{soundGain.disconnect();}catch{}},900);
+}
+function setSfxEnabled(value){sfxEnabled=!!value;try{localStorage.setItem('asterion_sfx_enabled',sfxEnabled?'1':'0');}catch{}}
 function status(){return {phase,track:'PIXEL COSMOS',genre:'8/16-BIT ARCADE CHIPTUNE',bpm:Math.round(MODES[phase].bpm*motionTempo),enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300){volume=(saved===32?100:saved)/100;if(saved===32)localStorage.setItem('asterion_music_volume','100');}}catch{}
-window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,status};
+try{sfxEnabled=localStorage.getItem('asterion_sfx_enabled')!=='0';}catch{}\nwindow.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,playUiSound,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextStep=(ctx?.currentTime||0)+.04;if(!beatTimer)beatTimer=setInterval(tick,25);}});
 })();

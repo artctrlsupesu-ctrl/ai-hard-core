@@ -274,7 +274,7 @@ test("ASTERION primary navigation supports five swipeable categories with active
   assert.ok(html.includes(".bottomnav button[hidden]{display:none!important}"));
   assert.match(html, /\.bottomnav button\{[^}]*transform:scale\(\.92\)/);
   assert.match(html, /panel\.querySelectorAll\('\[data-group\]'\)\.forEach\(item=>item\.hidden=item\.dataset\.group!==group\)/);
-  assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button;item\.classList\.toggle\('active',active\)/);
+  assert.match(html, /navButtons\\.forEach\\(item=>\\{const active=item===button,index=order\\.indexOf\\(item\\.dataset\\.menu\\);item\\.classList\\.toggle\\('active',active\\)/);
 });
 
 test("ASTERION settings open as a category list and preserve existing control IDs", () => {

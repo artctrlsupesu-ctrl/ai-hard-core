@@ -261,6 +261,18 @@ test("ASTERION groups existing screens into five requested primary navigation ca
 });
 
 
+test("ASTERION primary navigation supports five swipeable categories with active focus", () => {
+  assert.match(html, /id="globalNav" class="bottomnav"/);
+  assert.match(html, /const setGlobalNav=\(group,openPanel=true\)=>/);
+  assert.match(html, /globalNav\.addEventListener\('pointerdown'/);
+  assert.match(html, /globalNav\.addEventListener\('pointerup'/);
+  assert.match(html, /suppressNavClickUntil=Date\.now\(\)\+500/);
+  assert.match(html, /\.bottomnav button\.active\{transform:scale\(1\.08\)/);
+  assert.match(html, /\.bottomnav button\{[^}]*transform:scale\(\.92\)/);
+  assert.match(html, /panel\.querySelectorAll\('\[data-group\]'\)\.forEach\(item=>item\.hidden=item\.dataset\.group!==group\)/);
+  assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button;item\.classList\.toggle\('active',active\)/);
+});
+
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
   assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));

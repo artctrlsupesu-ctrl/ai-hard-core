@@ -3087,19 +3087,24 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, degraded: true });
     }
 
-    let requestText = text;
-    let imageAnalysis = null;
     if (hasImage) {
       const imageDataUrl = await getTelegramImageDataUrl(env, message);
-      imageAnalysis = await analyzeTelegramImage(env, imageDataUrl, text);
-      requestText = [
-        text || "Проаналізуй надіслане зображення та скажи, що на ньому відбувається.",
+      const imageFacts = await analyzeTelegramImage(env, imageDataUrl, text);
+      const relayText = [
+        "ОПИС ЗОБРАЖЕННЯ ДЛЯ CHATGPT",
         "",
-        "АНАЛІЗ ЗОБРАЖЕННЯ VISION-МОДЕЛЛЮ:",
-        imageAnalysis,
+        imageFacts,
         "",
-        "Використовуй цей опис як допоміжні дані. Не приписуй зображенню деталей, яких у ньому не виявлено."
+        "Скопіюй цей опис і надішли його в чат ChatGPT разом із запитанням. Саме зображення цей чат Telegram не може автоматично передати в уже відкриту сесію ChatGPT."
       ].join("\n");
+      await logEvent(db, "Imperator", "telegram_image_facts", text || "image", {
+        telegram_user_id: message.from?.id || null,
+        telegram_chat_id: chatId,
+        update_id: update.update_id,
+        image_facts: imageFacts
+      });
+      await sendTelegramText(env, chatId, relayText);
+      return json({ ok: true, processed: true, image_analyzed: true, relayed_as_text: true });
     }
 
     const [snapshot, memory, conversationHistory] = await Promise.all([
@@ -3108,14 +3113,12 @@ async function handleTelegramWebhook(request, env) {
       getTelegramConversationHistory(db, chatId, 12)
     ]);
     const result = await runImperatorWithTools(
-      db, env, requestText, snapshot, memory, conversationHistory
+      db, env, text, snapshot, memory, conversationHistory
     );
-    await logEvent(db, "Imperator", "telegram_bot_message", requestText, {
+    await logEvent(db, "Imperator", "telegram_bot_message", text, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
       update_id: update.update_id,
-      has_image: hasImage,
-      image_analysis: imageAnalysis,
       tool_calls_made: result.tool_calls_made,
       tool_execution_status: result.tool_execution_status,
       answer: String(result.answer || "").slice(0, 12000)
@@ -3124,7 +3127,7 @@ async function handleTelegramWebhook(request, env) {
     return json({
       ok: true,
       processed: true,
-      image_analyzed: hasImage,
+      image_analyzed: false,
       tool_calls_made: result.tool_calls_made,
       tool_execution_status: result.tool_execution_status
     });

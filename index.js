@@ -2951,6 +2951,21 @@ async function handleTelegramWebhook(request, env) {
   }
 
   const chatId = message.chat.id;
+  const subscriberDb = env.Allcore_Baza_dannih;
+  if (subscriberDb) {
+    try {
+      await subscriberDb.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseSubscribers (
+        chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`).run();
+      await subscriberDb.prepare(`INSERT INTO TelegramReleaseSubscribers (chat_id, telegram_user_id)
+        VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET
+        telegram_user_id = excluded.telegram_user_id, last_seen_at = CURRENT_TIMESTAMP`)
+        .bind(String(chatId), message.from?.id ? String(message.from.id) : null).run();
+    } catch (subscribeError) {
+      console.warn("Telegram release subscriber registration failed:", subscribeError?.message || "unknown error");
+    }
+  }
   const text = typeof message.text === "string" ? message.text.trim() : "";
   if (!text) return json({ ok: true, ignored: true });
 
@@ -3458,6 +3473,8 @@ export default {
       const existing = await db.prepare("SELECT version FROM TelegramReleaseAnnouncements WHERE version = ?").bind(version).first();
       if (existing) return json({ success: true, duplicate: true, delivered: 0, version });
       const chats = await db.prepare(`
+        SELECT chat_id FROM TelegramReleaseSubscribers
+        UNION
         SELECT DISTINCT CAST(json_extract(details, '$.telegram_chat_id') AS TEXT) AS chat_id
         FROM CoreLogs
         WHERE agent_name = 'Imperator' AND event_type = 'telegram_bot_message'
@@ -3473,7 +3490,7 @@ export default {
         ...(changes.length ? ["", "Що нового:", ...changes.map(item => "• " + item)] : []),
         "",
         "Грати: " + url
-      ].join("\\n");
+      ].join("\n");
       let delivered = 0, failed = 0;
       for (const chatId of chatIds) {
         const sent = await telegramApi(env, "sendMessage", {

@@ -467,7 +467,8 @@ export async function upgradeClanFacility(db, userId, facilityId) {
     db.prepare("UPDATE VoidClanFacilities SET level = level + 1, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND facility_id = ? AND level = ? AND changes() = ?").bind(clan.clan_id, facility.id, level, Object.keys(cost).length)
   ]);
   if (Number(results[0]?.meta?.changes) !== Object.keys(cost).length || Number(results[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів для модернізації." };
-  return { success: true, facility_id: facility.id, level: level + 1 };
+  await db.prepare("UPDATE VoidClanDevelopment SET xp = xp + 10, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ?").bind(clan.clan_id).run();
+  return { success: true, facility_id: facility.id, level: level + 1, clan_xp_awarded: 10 };
 }
 
 export async function researchClanTechnology(db, userId, researchId) {
@@ -487,7 +488,8 @@ export async function researchClanTechnology(db, userId, researchId) {
     db.prepare("UPDATE VoidClanResearch SET level = level + 1, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND research_id = ? AND level = ? AND changes() = ?").bind(clan.clan_id, research.id, level, entries.length)
   ]);
   if (Number(results[0]?.meta?.changes) !== entries.length || Number(results[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів для дослідження." };
-  return { success: true, research_id: research.id, level: level + 1 };
+  await db.prepare("UPDATE VoidClanDevelopment SET xp = xp + 15, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ?").bind(clan.clan_id).run();
+  return { success: true, research_id: research.id, level: level + 1, clan_xp_awarded: 15 };
 }
 
 
@@ -560,7 +562,8 @@ export async function claimClanTask(db, userId, taskId, periodKey = getKyivPerio
   const results = await db.batch(statements);
   if (Number(results?.[0]?.meta?.changes) !== 1) return { success: false, error: "Нагороду за це завдання вже отримано сьогодні." };
   if (results.slice(1).some(result => Number(result?.meta?.changes) !== 1)) throw new Error("Clan task was claimed without granting every reward.");
-  return { success: true, task_id: task.id, rewards: task.rewards };
+  await db.prepare("UPDATE VoidClanDevelopment SET xp = xp + 15, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ?").bind(clan.clan_id).run();
+  return { success: true, task_id: task.id, rewards: task.rewards, clan_xp_awarded: 15 };
 }
 
 export async function startClanExpedition(db, userId, expeditionId, now = Date.now()) {
@@ -597,5 +600,6 @@ export async function claimClanExpedition(db, userId, now = Date.now()) {
   const results = await db.batch(statements);
   if (Number(results?.[results.length - 1]?.meta?.changes) !== 1) return { success: false, error: "Нагороду вже отримано або експедиція ще триває." };
   if (results.slice(0, -1).some(result => Number(result?.meta?.changes) !== 1)) throw new Error("Clan expedition was marked claimed without granting every reward.");
-  return { success: true, expedition_id: expedition.expedition_id, rewards };
+  await db.prepare("UPDATE VoidClanDevelopment SET xp = xp + 25, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ?").bind(clan.clan_id).run();
+  return { success: true, expedition_id: expedition.expedition_id, rewards, clan_xp_awarded: 25 };
 }

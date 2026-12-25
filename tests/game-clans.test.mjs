@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, getClanLevelPerks, upgradeClan } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, getClanLevelPerks, upgradeClan, craftClanBooster } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
@@ -35,9 +35,13 @@ test("clan treasury purchase and claim both use guarded D1 batches", () => {
   assert.match(worker, /case "treasury_claim"/);
 });
 
-test("clan development defines three clan-only resources and balanced progression perks", () => {
-  assert.deepEqual(CLAN_RESOURCES.map(item => item.id), ["core_shard", "plasma_alloy", "quantum_dust"]);
-  assert.deepEqual(CLAN_UPGRADE_COSTS[1], { core_shard: 5, plasma_alloy: 3, quantum_dust: 2 });
+test("clan development defines six shared resources, balanced perks, facilities and research", () => {
+  assert.deepEqual(CLAN_RESOURCES.map(item => item.id), ["core_shard", "plasma_alloy", "quantum_dust", "energy_crystal", "metal_scrap", "neutron_core"]);
+  assert.deepEqual(CLAN_UPGRADE_COSTS[1], { core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 });
+  assert.deepEqual(CLAN_FACILITIES.map(item => item.id), ["reactor", "refinery", "workshop", "laboratory", "vault"]);
+  assert.equal(CLAN_FACILITIES.find(item => item.id === "workshop").max_level, 3);
+  assert.ok(CLAN_RESEARCH.length >= 3);
+  assert.ok(CLAN_CRAFT_RECIPES.some(item => item.output_item_id === "singularity_magnet"));
   assert.deepEqual(getClanLevelPerks(1), { level: 1, xp_percent: 0, gold_percent: 0 });
   assert.deepEqual(getClanLevelPerks(3), { level: 3, xp_percent: 2, gold_percent: 2 });
   assert.deepEqual(getClanLevelPerks(5), { level: 5, xp_percent: 3, gold_percent: 3 });
@@ -77,4 +81,41 @@ test("match-earned clan resources are written only to clan storage and guarded b
 test("authenticated multiplayer tickets prepend the player's clan tag", () => {
   assert.match(worker, /clanPrefix = `\[\$\{clan\.tag\}\] `/);
   assert.match(worker, /name: \(clanPrefix \+ pilotName\)\.slice\(0, 24\)/);
+});
+
+test("clan crafting spends shared resources and donated boosters before recording and granting output", async () => {
+  const statements = [];
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...args) { this.args = args; return this; }, async first() {
+        if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
+        if (sql.includes("SELECT level FROM VoidClanFacilities")) return { level: 1 };
+        return null;
+      } };
+    },
+    async batch(items) { statements.push(...items); return [{meta:{changes:2}},{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}]; }
+  };
+  const result = await craftClanBooster(db, "pilot-1", "clan_craft_warp");
+  assert.equal(result.success, true);
+  assert.equal(result.item_id, "warp_drive");
+  assert.equal(statements.length, 4);
+  assert.match(statements[0].sql, /UPDATE VoidClanResources/);
+  assert.match(statements[1].sql, /UPDATE VoidClanInventory/);
+  assert.match(statements[1].sql, /changes\\(\\) = \\?/);
+  assert.match(statements[2].sql, /INSERT INTO VoidClanCraftClaims/);
+  assert.match(statements[3].sql, /EXISTS \\(SELECT 1 FROM VoidClanCraftClaims/);
+});
+
+test("clan crafting refuses to grant an output when ingredients are missing", async () => {
+  const db = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
+      if (sql.includes("SELECT level FROM VoidClanFacilities")) return { level: 1 };
+      return null;
+    } }; },
+    async batch() { return [{meta:{changes:0}},{meta:{changes:0}},{meta:{changes:0}},{meta:{changes:0}}]; }
+  };
+  const result = await craftClanBooster(db, "pilot-1", "clan_craft_warp");
+  assert.equal(result.success, false);
+  assert.match(result.error, /Недостатньо ресурсів/);
 });

@@ -198,6 +198,9 @@ test("clan daily tasks and expeditions use fixed server-side catalogs and persis
   assert.deepEqual(CLAN_EXPEDITIONS.map(item => item.id), ["salvage_run", "nebula_survey"]);
   assert.match(source, /VoidClanTaskClaims/);
   assert.match(source, /VoidClanExpeditions/);
+  assert.match(source, /xp = xp \+ 10/);
+  assert.match(source, /xp = xp \+ 15/);
+  assert.match(source, /xp = xp \+ 25/);
   assert.match(source, /period_key TEXT NOT NULL/);
   assert.match(worker, /case "claim_task"/);
   assert.match(worker, /case "start_expedition"/);
@@ -211,7 +214,7 @@ test("daily clan task rewards are granted once after ledger progress reaches its
       if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "member" };
       if (sql.includes("SELECT SUM(delta)")) return { quantity: 10 };
       return null;
-    } }; },
+    }, async run() { return { meta: { changes: 1 } }; } }; },
     async batch(items) { submitted = items; return [{meta:{changes:1}},{meta:{changes:1}}]; }
   };
   const result = await claimClanTask(db, "pilot-1", "core_gather", "2026-12-25");

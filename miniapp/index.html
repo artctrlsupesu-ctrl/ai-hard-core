@@ -571,7 +571,7 @@ async function completeTutorialReward(){
  finally{tutorialRewardBusy=false;}
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
-const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const show=(id,swipeDirection=0)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings'];
 let menuSwipeStart=null,suppressSwipeClickUntil=0;
 document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
@@ -590,8 +590,8 @@ document.addEventListener('pointerup',event=>{
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
  const next=menuSwipeOrder[index+(dx<0?1:-1)];
- if(next)show(next);
- else if(dx>0)show('home');
+ if(next)show(next,dx<0?1:-1);
+ else if(dx>0)show('home',-1);
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
 const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
@@ -1301,11 +1301,13 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 #gameMode[hidden]{display:none!important}
 </style><style id="asterion-water-interactions">
 .asterion-screen-wave{position:fixed;inset:0;z-index:320;pointer-events:none;overflow:hidden;contain:strict}
-.asterion-screen-wave-ring{position:absolute;left:var(--wave-x);top:var(--wave-y);width:120vmax;height:120vmax;border:1px solid rgba(145,225,255,.19);border-radius:50%;box-shadow:0 0 22px rgba(93,197,255,.055),inset 0 0 18px rgba(142,225,255,.035);opacity:0;transform:translate(-50%,-50%) scale(.015);animation:asterion-screen-wave 1.08s cubic-bezier(.12,.62,.2,1) var(--wave-delay) forwards}
-.asterion-screen-wave-ring:nth-child(2){border-color:rgba(157,232,255,.14);width:112vmax;height:112vmax}
-.asterion-screen-wave-ring:nth-child(3){border-color:rgba(111,196,255,.10);width:104vmax;height:104vmax}
-@keyframes asterion-screen-wave{0%{opacity:0;transform:translate(-50%,-50%) scale(.015)}12%{opacity:.62}65%{opacity:.26}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
-@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring{animation-duration:.32s;animation-delay:0s;box-shadow:none;border-color:rgba(145,225,255,.12)}}
+.asterion-screen-wave-ring{position:absolute;left:var(--wave-x);top:var(--wave-y);width:130vmax;height:130vmax;border:2px solid rgba(160,235,255,.42);border-radius:50%;background:radial-gradient(circle,rgba(113,218,255,.075) 0%,rgba(94,184,255,.035) 38%,transparent 68%);box-shadow:0 0 34px rgba(93,197,255,.18),inset 0 0 28px rgba(142,225,255,.10);opacity:0;transform:translate(-50%,-50%) scale(.012);animation:asterion-screen-wave 1.42s cubic-bezier(.18,.62,.18,1) var(--wave-delay) forwards;will-change:transform,opacity}
+.asterion-screen-wave-ring:nth-child(2){border-width:1.8px;border-color:rgba(157,232,255,.32);width:120vmax;height:120vmax;box-shadow:0 0 28px rgba(93,197,255,.13)}
+.asterion-screen-wave-ring:nth-child(3){border-width:1.5px;border-color:rgba(111,196,255,.24);width:110vmax;height:110vmax}
+@keyframes asterion-screen-wave{0%{opacity:0;transform:translate(-50%,-50%) scale(.012)}9%{opacity:.9}38%{opacity:.58}72%{opacity:.24}100%{opacity:0;transform:translate(-50%,-50%) scale(1.04)}}
+.screen.page-swipe-in{animation:asterion-page-swipe-in .38s cubic-bezier(.2,.72,.22,1) both;will-change:transform,opacity}
+@keyframes asterion-page-swipe-in{0%{opacity:.48;transform:translate3d(var(--page-swipe-from),0,0) scale(.992);filter:brightness(.82)}62%{opacity:1;filter:brightness(1.08)}100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring{animation-duration:.32s;animation-delay:0s;box-shadow:none;border-color:rgba(145,225,255,.18)}.screen.page-swipe-in{animation-duration:.12s}}
 </style>
 <style id="asterion-swipe-icon-polish">
 /* Horizontal page gestures coexist with native vertical scrolling on every menu. */

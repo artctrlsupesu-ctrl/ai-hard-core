@@ -225,29 +225,35 @@ test("ASTERION economy UI exposes only gold and Telegram Stars", () => {
 });
 
 
-test("VOID groups twelve functional sections into five primary tabs with grouped secondary navigation", () => {
+test("ASTERION groups existing screens into five requested primary navigation categories", () => {
   const navStart = html.indexOf('<nav id="globalNav"');
   const navEnd = html.indexOf('</nav>', navStart);
   const nav = navStart >= 0 && navEnd >= 0 ? html.slice(navStart, navEnd + 6) : "";
   const moreStart = html.indexOf('<div id="navMorePanel"');
-  const moreEnd = html.indexOf('<script>', moreStart);
+  const moreEnd = html.indexOf('</div>\\n<script src="./asterion-audio.js"', moreStart);
   const more = moreStart >= 0 && moreEnd >= 0 ? html.slice(moreStart, moreEnd) : "";
   assert.equal(nav.split("<button").length - 1, 5);
-  assert.equal((nav.match(/data-menu=/g) || []).length, 4);
-  assert.equal((nav.match(/data-go="game"/g) || []).length, 1);
-  assert.equal((more.match(/data-go=/g) || []).length, 11);
-  for (const id of ["game","shop","boosters","inventory","quests","rewards","achievements","rating","clans","profile","economy","settings"]) {
-    assert.match(html, new RegExp('data-go="' + id + '"'));
+  for (const group of ["play","shop","development","settings","other"]) {
+    assert.match(nav, new RegExp('data-menu="' + group + '"'));
+  }
+  for (const [id,group] of [
+    ["game","play"],["shop","shop"],["boosters","shop"],["economy","shop"],
+    ["inventory","development"],["quests","development"],["rewards","development"],
+    ["achievements","development"],["clans","development"],["rating","development"],
+    ["profile","settings"],["settings","settings"]
+  ]) {
+    assert.match(more, new RegExp('data-go="' + id + '"'));
+    assert.match(more, new RegExp('data-group="' + group + '"'));
     assert.match(html, new RegExp('id="' + id + '"'));
   }
-  for (const group of ["development","missions","community","profile"]) {
-    assert.match(nav, new RegExp('data-menu="' + group + '"'));
-    assert.match(more, new RegExp('data-group="' + group + '"'));
-  }
+  assert.match(more, /data-go="dev" data-group="other" data-owner-only hidden/);
+  assert.match(more, /data-go="gameAdmin" data-group="other" data-admin-only hidden/);
   assert.match(html, /id="navMoreClose"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function updateGlobalNav/);
-  assert.match(source, /navMorePanel/);
+  assert.match(source, /navGroupNames=\\{play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'\\}/);
+  assert.match(source, /document\\.querySelectorAll\\('\[data-owner-only\]'\\)\\.forEach\\(item=>item\\.hidden=false\\)/);
+  assert.match(source, /document\\.querySelectorAll\\('\[data-admin-only\]'\\)\\.forEach\\(item=>item\\.hidden=false\\)/);
   assert.match(source, /async function loadQuests/);
   assert.match(source, /async function loadDailyReward/);
   assert.match(source, /async function claimQuest/);

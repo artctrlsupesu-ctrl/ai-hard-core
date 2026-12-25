@@ -899,10 +899,26 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(!html.includes("globalNav.addEventListener('pointerup'"));
   assert.ok(!html.includes("nav.addEventListener('touchstart'"));
   assert.ok(html.includes("routeLabels={home:'ГРАТИ 🗡️'"));
-  assert.ok(html.includes("clans:'КЛАНОВІ БОЇ ⚔️'"));
+  assert.ok(html.includes("clans:'КЛАНИ 🛡️'"));
+  assert.ok(html.includes('<b>КЛАНОВІ БОЇ ⚔️</b>'));
   assert.ok(html.includes('id="asterion-meteorite-cosmos-ui"'));
   assert.ok(html.includes("#globalNav.bottomnav button.active b{font-size:clamp(12px,3.35vw,15px)"));
   assert.ok(html.includes("#globalNav.bottomnav button b{font-size:clamp(10px,2.8vw,12px)"));
   assert.ok(html.includes("@keyframes meteorite-rune-orbit"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
+});
+
+test("Meteorite starfield uses a bounded lightweight pixel renderer with one guarded animation loop",()=>{
+  assert.ok(html.includes("getContext?.('2d',{alpha:true,desynchronized:true})"));
+  assert.ok(html.includes("cap=mobile?64:120"));
+  assert.ok(html.includes("function startStarLoop()"));
+  assert.ok(html.includes("function stopStarLoop()"));
+  assert.ok(html.includes("if(starLoopActive||!sc||!starOn||document.hidden||gameOn)return"));
+  assert.ok(html.includes("sc.fillRect(star.x,Math.floor(star.y),star.size,star.size)"));
+  assert.ok(!html.includes("sc.createRadialGradient(innerWidth*.5"));
+  assert.ok(!html.includes("sc.arc(s.x,s.y,s.r"));
+  assert.ok(html.includes("document.addEventListener('visibilitychange',()=>{if(!document.hidden)startStarLoop();else stopStarLoop();})"));
+  assert.ok(html.includes("gameOn=false;if(sc&&!document.hidden&&starOn)startStarLoop()"));
+  assert.ok(html.includes("const ring=document.createElement('i');ring.className='asterion-screen-wave-ring';wave.append(ring)"));
+  assert.ok(html.includes("animation:asterion-screen-wave .38s ease-out forwards"));
 });

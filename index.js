@@ -3040,12 +3040,12 @@ async function handleTelegramWebhook(request, env) {
   }
 }
 
-// Imperator access is owner-controlled; delegates are explicit Telegram numeric IDs.
+// Imperator is strictly private: only the single configured owner Telegram ID is allowed.
+// Game administrators and Imperator delegates do not inherit access to this control channel.
 function hasImperatorAccess(user, env) {
-  const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "");
-  const delegates = String(env.IMPERATOR_DELEGATE_IDS || "").split(",").map(x => x.trim()).filter(Boolean);
-  const id = String(user?.id || "");
-  return !!id && (id === ownerId || delegates.includes(id));
+  const ownerId = String(env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID || "").trim();
+  const id = String(user?.id || "").trim();
+  return !!ownerId && !!id && id === ownerId;
 }
 
 // TELEGRAM MINI APP AUTH

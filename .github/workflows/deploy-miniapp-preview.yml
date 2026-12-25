@@ -40,7 +40,6 @@ jobs:
         run: node --test tests/miniapp.test.mjs
 
       - name: Deploy active production branch to Cloudflare Pages
-        if: github.event_name == 'workflow_dispatch'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -643,7 +643,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <div class="glass panel settings-detail" data-settings-panel="graphics" hidden><div class="row"><button class="back" type="button" data-settings-back>← КАТЕГОРІЇ</button><h2>ГРАФІКА</h2></div><div class="setting"><span>Якість графіки</span><select id="graphicsQuality" class="field" style="width:auto;min-width:130px"><option value="low">Мінімальна</option><option value="medium">Середня</option><option value="high">Висока</option></select></div></div>
 <div class="glass panel settings-detail" data-settings-panel="controls" hidden><div class="row"><button class="back" type="button" data-settings-back>← КАТЕГОРІЇ</button><h2>КЕРУВАННЯ</h2></div><div class="setting"><span>Редактор розташування кнопок</span><input id="hudEditToggle" class="toggle" type="checkbox"></div><button id="hudResetLayout" class="back" type="button">СКИНУТИ РОЗТАШУВАННЯ КНОПОК</button><p class="muted">Увімкни редактор, відкрий гру та перетягни джойстик і бойові кнопки. Координати збережуться на цьому пристрої.</p></div>
 <div class="muted" style="text-align:center;margin:12px 0">Налаштування зберігаються на цьому пристрої.</div></section>
-<section id="inventory" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ІНВЕНТАР</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>МОЇ ПРЕДМЕТИ</h2><b id="inventoryCoins">ЗОЛОТО · 0</b></div><p class="muted">Тут зберігаються придбані бустери та косметика. Валюти гри — лише золото й Telegram Stars.</p><button id="restoreStarsPurchases" class="action" type="button">ВІДНОВИТИ ПОКУПКИ ⭐</button><div id="inventoryList" class="itemlist">Завантаження...</div><div class="divider"></div><h2>МАЙСТЕРНЯ · КРАФТ</h2><p class="muted">Поєднуй наявні бустери, щоб створювати інші. Інгредієнти списуються лише після серверної перевірки.</p><div id="craftList" class="itemlist">Завантаження рецептів...</div></div></section>
+<section id="inventory" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ІНВЕНТАР</div></div><div class="glass panel"><div class="row" style="justify-content:space-between"><h2>МОЇ ПРЕДМЕТИ</h2><b id="inventoryCoins">ЗОЛОТО · 0</b></div><p class="muted">Тут зберігаються придбані бустери та косметика. Валюти гри — лише золото й Telegram Stars.</p><button id="restoreStarsPurchases" class="action" type="button">ВІДНОВИТИ ПОКУПКИ ⭐</button><div id="inventoryList" class="itemlist">Завантаження...</div><div class="divider"></div><h2>МАЙСТЕРНЯ · КРАФТ</h2><p class="muted">Поєднуй наявні бустери, щоб створювати інші. Інгредієнти списуються лише після серверної перевірки.</p><div class="forge-scene" role="img" aria-label="Кузня ASTERION: горнило, ковадло та іскри"></div><div id="craftList" class="itemlist">Завантаження рецептів...</div></div></section>
 <section id="shop" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">МАГАЗИН</div></div><div class="glass panel">
 <div class="row" style="justify-content:space-between"><h2>КАТАЛОГ</h2><b id="shopCoins">ЗОЛОТО · 0</b></div>
 <p class="muted">Обери категорію, щоб переглянути товари. Покупки списують золото з ігрового рахунку.</p>
@@ -1897,5 +1897,63 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .screen:not(#game) .glass,.screen:not(#game) .panel,.screen:not(#game) .gameitem,.screen:not(#game) .setting-category,.screen:not(#game) .shop-category{background-image:repeating-linear-gradient(135deg,transparent 0 17px,rgba(230,205,164,.025) 18px 19px),linear-gradient(145deg,rgba(58,57,55,.97),rgba(20,24,30,.99))}
 @media(max-width:360px){#globalNav.bottomnav{left:5px;right:5px;gap:2px;padding:4px}#globalNav.bottomnav button b{font-size:7px}#globalNav.bottomnav button.active b{font-size:8px}}
 @media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(900px,calc(100% - 32px));transform:translateX(-50%)}}
+
+
+/* ASTERION ART DIRECTION 2.0 — scene-led menus, bespoke illustrations, restrained motion. */
+#settings{background-image:radial-gradient(ellipse at 18% 10%,rgba(103,149,190,.18),transparent 42%),linear-gradient(145deg,#111821,#090d14 62%,#1b1715)!important}
+#settings .settings-category-list{position:relative;overflow:hidden;padding:18px 16px 20px;background:linear-gradient(145deg,rgba(31,37,45,.97),rgba(13,18,25,.98))}
+#settings .settings-category-list>h2{font-size:clamp(20px,5vw,27px);letter-spacing:.12em;color:#f5dfb7;margin:0 0 8px;text-shadow:0 2px #090b0e,0 0 18px #d89d5730}
+#settings .settings-category-list>p{max-width:78%;margin:0 0 18px;color:#c0b49d}
+#settings .setting-category{position:relative;isolation:isolate;min-height:104px;grid-template-columns:42px minmax(0,1fr) 18px;grid-template-rows:auto auto;column-gap:11px;padding:16px 13px 16px 14px;padding-right:112px;overflow:hidden;border:1px solid rgba(191,157,108,.62);border-radius:13px;background:linear-gradient(100deg,rgba(46,43,39,.98),rgba(23,27,33,.96));box-shadow:inset 0 1px #fff2,0 5px 0 #090b0f,0 10px 20px #0004;text-align:left;transition:transform .18s ease,border-color .18s ease}
+#settings .setting-category:active{transform:translateY(1px) scale(.99)}
+#settings .setting-category>span{grid-row:1/3;width:40px;height:40px;border-radius:10px;background:linear-gradient(145deg,#4c4030,#202833);border:1px solid #c29a60;color:#ffe0a9;font-size:21px;box-shadow:inset 0 1px #fff3}
+#settings .setting-category b{font-size:15px;line-height:1.2;letter-spacing:.035em;color:#f5e7ce;text-shadow:0 2px #090b0e}
+#settings .setting-category small{font-size:11px;line-height:1.35;color:#c5b79e}
+#settings .setting-category i{font-size:26px;color:#f2c47c;align-self:center}
+#settings .setting-category:after{content:"";position:absolute;z-index:-1;right:-5px;top:50%;width:126px;height:92px;transform:translateY(-50%);background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.94;filter:drop-shadow(0 4px 8px #0008);pointer-events:none}
+#settings .setting-category[data-settings-open="interface"]:after{background-image:url('./game-art/settings-interface.svg')}
+#settings .setting-category[data-settings-open="graphics"]:after{background-image:url('./game-art/settings-graphics.svg')}
+#settings .setting-category[data-settings-open="controls"]:after{background-image:url('./game-art/settings-controls.svg')}
+#settings .setting-category[data-settings-open="profile"]:after{background-image:url('./game-art/settings-pilot.svg')}
+#settings .settings-detail{position:relative;isolation:isolate;overflow:hidden;padding:18px 16px 20px;background:linear-gradient(145deg,rgba(36,39,43,.98),rgba(14,19,27,.98));border:1px solid #a98b5f;box-shadow:inset 0 1px #fff2,0 8px 24px #0005}
+#settings .settings-detail:before{content:"";display:block;height:104px;margin:-5px 0 13px;background-repeat:no-repeat;background-position:right center;background-size:contain;border-bottom:1px solid #b28d5a55;opacity:.98}
+#settings .settings-detail[data-settings-panel="interface"]:before{background-image:url('./game-art/settings-interface.svg')}
+#settings .settings-detail[data-settings-panel="graphics"]:before{background-image:url('./game-art/settings-graphics.svg')}
+#settings .settings-detail[data-settings-panel="controls"]:before{background-image:url('./game-art/settings-controls.svg')}
+#settings .settings-detail[data-settings-panel="profile"]:before{background-image:url('./game-art/settings-pilot.svg')}
+#settings .settings-detail>.row{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#settings .settings-detail>.row h2{font-size:clamp(17px,4.6vw,22px);letter-spacing:.09em;color:#f5dfb7;text-shadow:0 2px #090b0e,0 0 16px #e7a45d33}
+#settings .settings-detail .setting{position:relative;min-height:54px;padding:12px 4px;border-bottom:1px solid #b08d5b44;color:#eee1c9;font-size:13px}
+#settings .settings-detail .setting span{display:flex;align-items:center;gap:9px}
+#settings .settings-detail .setting span:before{content:"✦";display:inline-grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border:1px solid #9e8055;border-radius:7px;background:linear-gradient(145deg,#4a4032,#202832);color:#f5c77f;font-size:12px}
+#settings .settings-detail .field{max-width:52%;border:1px solid #a88b61;background:#171e27;color:#f4e4c8;border-radius:9px}
+#settings .settings-detail input[type=range]{accent-color:#eab76d}
+#settings .settings-detail .muted{color:#c0b49d}
+#settings .settings-detail .back{background:linear-gradient(145deg,#514638,#242830);border:1px solid #b99a68;color:#f5e5c8}
+#settings .settings-detail .toggle{accent-color:#e5ad65}
+#settings .settings-detail[data-settings-panel="interface"] .setting:nth-of-type(2) span:before{content:"✧"}
+#settings .settings-detail[data-settings-panel="interface"] .setting:nth-of-type(3) span:before{content:"♫"}
+#settings .settings-detail[data-settings-panel="interface"] .setting:nth-of-type(4) span:before{content:"◖"}
+#settings .settings-detail[data-settings-panel="interface"] .setting:nth-of-type(6) span:before{content:"◉"}
+#settings .settings-detail[data-settings-panel="interface"] .setting:nth-of-type(7) span:before{content:"◈"}
+#settings .settings-detail[data-settings-panel="graphics"] .setting span:before{content:"✺"}
+#settings .settings-detail[data-settings-panel="controls"] .setting span:before{content:"⌖"}
+#settings .settings-detail[data-settings-panel="controls"] #hudResetLayout{margin-top:12px;border-color:#bd9b67;color:#f6e5c6}
+#settings .settings-detail[data-settings-panel="profile"] .setting span:before{content:"♙"}
+#settings .settings-category-list,.settings-detail{animation:asterion-settings-enter .28s ease both}
+@keyframes asterion-settings-enter{from{opacity:.7;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#inventory .forge-scene{height:148px;margin:8px 0 14px;border:1px solid #a66e43;border-radius:12px;background:linear-gradient(90deg,rgba(14,15,19,.12),rgba(14,15,19,.02)),url('./game-art/forge-workshop.svg') center 58%/cover no-repeat;box-shadow:inset 0 0 24px #08090c99,0 7px 18px #0005;position:relative;overflow:hidden}
+#inventory .forge-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,15,20,.62),transparent 48%,rgba(12,15,20,.08));pointer-events:none}
+#inventory .panel h2{color:#f1d5a8;text-shadow:0 2px #090b0e,0 0 15px #e18b4a44}
+#clans{background-image:linear-gradient(180deg,rgba(8,13,21,.12),rgba(8,13,21,.72)),url('./game-art/clan-keep.svg'),linear-gradient(145deg,#111821,#080d14)!important;background-repeat:no-repeat;background-position:center bottom 66px,center bottom 66px,center;background-size:100% auto,min(100%,760px) auto,auto}
+#clans .clan-heraldic-banner{background:linear-gradient(90deg,rgba(13,20,29,.86),rgba(30,29,31,.58)),url('./game-art/clan-keep.svg') center 48%/cover no-repeat!important;border:1px solid #b18a5a!important;box-shadow:inset 0 0 34px #080b10aa,0 8px 22px #0006!important}
+#clans .clan-ornament{background:linear-gradient(90deg,rgba(10,15,23,.8),rgba(24,25,31,.35)),url('./game-art/clan-keep.svg') center 48%/cover no-repeat!important}
+#game{background:radial-gradient(ellipse at 50% 45%,rgba(20,75,108,.24),transparent 62%),#030914!important}
+#game:before{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:url('./game-art/arena-bots.svg') center 45%/min(100vw,900px) auto no-repeat;opacity:.13;animation:arena-nebula-drift 18s ease-in-out infinite alternate;mix-blend-mode:screen}
+#gameCanvas{z-index:0}
+@keyframes arena-nebula-drift{from{transform:translate3d(-.5%,0,0) scale(.99);opacity:.09}to{transform:translate3d(.5%,-.6%,0) scale(1.02);opacity:.16}}
+@media(max-width:420px){#settings .setting-category{min-height:96px;padding-right:94px}#settings .setting-category:after{width:108px;height:78px;right:-7px}#settings .settings-detail:before{height:86px}#inventory .forge-scene{height:126px;background-position:center}#clans{background-position:center bottom 66px,center bottom 66px,center;background-size:100% auto,130% auto,auto}}
+@media(prefers-reduced-motion:reduce){#settings .settings-category-list,#settings .settings-detail{animation:none}#game:before{animation:none;opacity:.11}}
+@media(max-width:640px) and (prefers-reduced-motion:no-preference){#game:before{animation-duration:26s}}
 
 </style></body></html>

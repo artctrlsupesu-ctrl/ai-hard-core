@@ -64,7 +64,7 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
   assert.equal(result.level, 2);
   assert.equal(statements.length, 2);
   assert.match(statements[0].sql, /SELECT COUNT\(\*\)/);
-  assert.match(statements[1].sql, /changes\(\) = \?/);
+  assert.ok(statements[1].sql.includes("changes() = ?"));
 });
 
 test("match-earned clan resources are written only to clan storage and guarded by round claims", () => {
@@ -101,9 +101,9 @@ test("clan crafting spends shared resources and donated boosters before recordin
   assert.equal(statements.length, 4);
   assert.match(statements[0].sql, /UPDATE VoidClanResources/);
   assert.match(statements[1].sql, /UPDATE VoidClanInventory/);
-  assert.match(statements[1].sql, /changes\\(\\) = \\?/);
+  assert.ok(statements[1].sql.includes("changes() = ?"));
   assert.match(statements[2].sql, /INSERT INTO VoidClanCraftClaims/);
-  assert.match(statements[3].sql, /EXISTS \\(SELECT 1 FROM VoidClanCraftClaims/);
+  assert.ok(statements[3].sql.includes("EXISTS (SELECT 1 FROM VoidClanCraftClaims"));
 });
 
 test("clan crafting refuses to grant an output when ingredients are missing", async () => {

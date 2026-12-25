@@ -630,6 +630,7 @@ test("clan interface exposes creation, tagged identity, chat and shared booster 
   assert.match(html, /clanApi\('facility_upgrade'/);
   assert.match(html, /clanApi\('research'/);
   assert.match(html, /clanApi\('craft'/);
+  assert.match(html, /leader','deputy','officer/);
   assert.match(html, /data-clan-craft/);
   assert.match(html, /clanApi\('set_role'/);
   assert.match(html, /clanApi\('kick'/);

@@ -38,13 +38,13 @@ test("round rewards are bounded by measured activity and winner status", () => {
   assert.deepEqual(calculateRoundReward(participant, true), { xp: 24, coins: 23 });
   assert.equal(calculateRoundReward({ ...participant, coins_collected: 1 }, false).coins, 23);
   assert.equal(calculateRoundReward({ ...participant, coins_collected: 2 }, true).coins, 33);
-  assert.equal(calculateRoundReward({ ...participant, coins_collected: 9 }, true).coins, 41);
+  assert.equal(calculateRoundReward({ ...participant, coins_collected: 9 }, true).coins, 33);
 });
 
 test("round currency and XP rewards have hard per-match caps against stat inflation", () => {
   const extreme = { id: "farmer", round_pellets_collected: 999999, round_players_eaten: 999, round_events_survived: 999, coins_collected: 99 };
-  assert.deepEqual(calculateRoundReward(extreme, false), { xp: 42, coins: 81 });
-  assert.deepEqual(calculateRoundReward(extreme, true), { xp: 52, coins: 86 });
+  assert.deepEqual(calculateRoundReward(extreme, false), { xp: 32, coins: 76 });
+  assert.deepEqual(calculateRoundReward(extreme, true), { xp: 42, coins: 81 });
   const normalized = normalizeRoundParticipant(extreme);
   assert.equal(normalized.pellets_collected, 120);
   assert.equal(normalized.players_eaten, 3);

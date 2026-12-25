@@ -654,6 +654,8 @@ test("menu pages navigate with horizontal swipes while vertical scrolling and in
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup'"));
   assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
+  assert.ok(html.includes("screen.querySelectorAll('.glass.panel')"));
+  assert.ok(html.includes("target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'})"));
   assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
 });

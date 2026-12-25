@@ -573,6 +573,14 @@ document.addEventListener('pointerup',event=>{
  const start=menuSwipeStart;menuSwipeStart=null;
  const dx=event.clientX-start.x,dy=event.clientY-start.y;
  if(Math.abs(dx)<76||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ const screen=document.getElementById(start.screenId);
+ const panels=screen?Array.from(screen.querySelectorAll('.glass.panel')).filter(panel=>!panel.hidden&&!panel.closest('[hidden]')):[];
+ const origin=event.target.closest?.('.glass.panel');
+ const panelIndex=origin?panels.indexOf(origin):-1;
+ if(panelIndex>=0&&panels.length>1){
+  const target=panels[panelIndex+(dx<0?1:-1)];
+  if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}
+ }
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
  if(dx>0){show('home');return;}

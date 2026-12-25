@@ -310,3 +310,19 @@ test("clan expedition rewards can only be claimed after server completion", asyn
   assert.equal(result.success, false);
   assert.equal(batchCalled, false);
 });
+
+test("clan founding is rejected before charging or creating when the player is already a member", async () => {
+  let batchCalled = false;
+  const db = {
+    prepare(sql) {
+      return { sql, bind() { return this; }, async first() {
+        return sql.includes("FROM VoidClanMembers") ? { clan_id: "existing-clan", name: "Nova", tag: "NOVA" } : null;
+      } };
+    },
+    async batch() { batchCalled = true; throw new Error("must not create"); }
+  };
+  const result = await createPlayerClan(db, "already-member", "Pilot", "Second", "TWO");
+  assert.equal(result.success, false);
+  assert.match(result.error, /вже перебуваєш у клані/i);
+  assert.equal(batchCalled, false);
+});

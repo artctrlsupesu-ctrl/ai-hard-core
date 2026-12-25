@@ -1,6 +1,7 @@
 export const CLAN_CONFIG = Object.freeze({
   creationCost: 500,
   startingTreasury: 500,
+  dailyMatchXpCap: 100,
   maxMembers: 50,
   maxMessageLength: 240,
   maxTransferQuantity: 20,

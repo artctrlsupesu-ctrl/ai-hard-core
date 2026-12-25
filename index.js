@@ -124,6 +124,34 @@ function validText(value, maxLength = 4000) {
     value.length <= maxLength;
 }
 
+const DEFAULT_ASTERION_RELEASE_CHANGES = [
+  "Додали нові тематичні стилі оформлення.",
+  "Оновили фони, кнопки та звукову атмосферу меню.",
+  "Зробили навігацію та налаштування зручнішими."
+];
+
+export function createAsterionReleaseNotice(version, url, inputChanges = []) {
+  const technical = /^(?:fix|test|tests|chore|ci|build|refactor|docs|perf|style)(?:\\(|:|\\s)|assertion|regression|workflow|worker|deploy|commit|syntax|html|css|svg|тест(?:и|ів)?|помилк[аи] в коді/i;
+  const changes = Array.isArray(inputChanges)
+    ? inputChanges.map(value => String(value || "").trim().slice(0, 180))
+      .filter(value => value && !technical.test(value))
+      .slice(0, 5)
+    : [];
+  const visibleChanges = changes.length ? changes : DEFAULT_ASTERION_RELEASE_CHANGES;
+  const updateUrl = new URL(url || ASTERION_MINI_APP_URL);
+  if (updateUrl.protocol !== "https:") throw new Error("ASTERION release URL must use HTTPS.");
+  updateUrl.searchParams.set("update", version);
+  const message = [
+    "🚀 ASTERION — ОНОВЛЕННЯ",
+    "",
+    "Версія: " + version,
+    "",
+    "Що нового:",
+    ...visibleChanges.map(change => "• " + change)
+  ].join("\\n");
+  return { message, updateUrl: updateUrl.toString(), changes: visibleChanges };
+}
+
 async function logEvent(db, agent, type, message, details = null) {
   try {
     await db.prepare(`
@@ -3465,10 +3493,14 @@ export default {
       const body = await readBody(request);
       if (!body) return error("Invalid release announcement JSON.");
       const version = String(body.version || "").trim().slice(0, 40);
-      const title = String(body.title || "Оновлення ASTERION").trim().slice(0, 180);
-      const changes = Array.isArray(body.changes) ? body.changes.map(x => String(x).trim().slice(0, 180)).filter(Boolean).slice(0, 8) : [];
       const url = String(body.url || ASTERION_MINI_APP_URL).trim().slice(0, 500);
       if (!version) return error("Release version is required.");
+      let notice;
+      try {
+        notice = createAsterionReleaseNotice(version, url, body.changes);
+      } catch {
+        return error("ASTERION release link must be a valid HTTPS URL.");
+      }
       await db.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseAnnouncements (
         version TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         delivered_count INTEGER NOT NULL DEFAULT 0
@@ -3489,25 +3521,21 @@ export default {
         ORDER BY chat_id
       `).all();
       const chatIds = (chats.results || []).map(row => row.chat_id).filter(Boolean);
-      const message = [
-        "🚀 ASTERION — ОНОВЛЕННЯ",
-        "",
-        title,
-        "Версія: " + version,
-        ...(changes.length ? ["", "Що нового:", ...changes.map(item => "• " + item)] : []),
-        "",
-        "Грати: " + url
-      ].join("\n");
       let delivered = 0, failed = 0;
       for (const chatId of chatIds) {
         const sent = await telegramApi(env, "sendMessage", {
-          chat_id: chatId, text: message, disable_web_page_preview: true,
-          reply_markup: { inline_keyboard: [[{ text: "🎮 Відкрити ASTERION", web_app: { url } }]] }
+          chat_id: chatId,
+          text: notice.message,
+          disable_web_page_preview: true,
+          reply_markup: { inline_keyboard: [[{
+            text: "🔄 ОНОВИТИ ГРУ",
+            web_app: { url: notice.updateUrl }
+          }]] }
         });
         if (sent.success) delivered++; else failed++;
       }
       await db.prepare("INSERT INTO TelegramReleaseAnnouncements (version, title, delivered_count) VALUES (?, ?, ?)")
-        .bind(version, title, delivered).run();
+        .bind(version, "Оновлення ASTERION", delivered).run();
       return json({ success: true, version, recipients: chatIds.length, delivered, failed });
     }
 

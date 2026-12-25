@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -292,6 +292,72 @@ test("arena gold coins are limited to two per round, collected once, and saved i
   assert.ok(room.ctx.getWebSockets()[0].messages.some(message =>
     message.type === "coin_pickup" && message.player_id === "coin-pilot" && message.amount === 1));
   room.stopSimulationLoop();
+});
+
+test("clan resource pickups are server-authoritative, ledger-backed, and respawn on cooldown", async () => {
+  const pilot = makePlayer("clan-pilot", 40, 500, 500);
+  pilot.clan_id = "clan-alpha";
+  const { room, sockets, data } = createRoom([pilot], 10_000);
+  room.botClanAssignments = new Map([["clan-pilot", { clan_id: "clan-alpha", clan_tag: "ALFA" }]]);
+  const batches = [];
+  room.env = { Allcore_Baza_dannih: {
+    prepare(sql) {
+      return {
+        bind(...args) { return { sql, args }; },
+        async run() { return { meta: { changes: 0 } }; }
+      };
+    },
+    async batch(statements) {
+      batches.push(statements);
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    }
+  } };
+  room.roundStartedAt = 9_000;
+  room.arenaClanResources = {
+    round_id: 9_000,
+    items: [createArenaClanResource("pickup-core-1", "core_shard", () => 0.5, { width: 1000, height: 1000 }, 9_500)]
+  };
+  const visible = await room.getArenaClanResources([sockets[0].attachment], 10_000);
+  assert.equal(visible.length, 0);
+  assert.equal(batches.length, 1);
+  assert.match(batches[0][0].sql, /INSERT OR IGNORE INTO VoidClanArenaResourceClaims/);
+  assert.match(batches[0][1].sql, /INSERT INTO VoidClanResources/);
+  assert.match(batches[0][2].sql, /INSERT INTO VoidClanResourceLedger/);
+  assert.equal(room.arenaClanResources.items[0].collected_by, undefined, "pickup object stores no client-controlled identity");
+  assert.equal(room.arenaClanResources.items[0].collected_clan_id, "clan-alpha");
+  assert.equal(data.get("arena_clan_resources").items[0].collected_at, 10_000);
+  assert.ok(sockets[0].messages.some(message => message.type === "clan_resource_pickup" &&
+    message.resource_id === "core_shard" && message.quantity === 1));
+  await room.getArenaClanResources([sockets[0].attachment], 10_001);
+  assert.equal(batches.length, 1, "collected pickup cannot be claimed twice");
+  const respawned = await room.getArenaClanResources([], 10_000 + ARENA_CLAN_RESOURCE_DEFINITIONS.core_shard.respawnMs + 1);
+  assert.equal(respawned.length, 1);
+  assert.equal(respawned[0].resource_id, "core_shard");
+  room.stopSimulationLoop();
+});
+
+test("clan resource pickups remain on the map for players without clan membership", async () => {
+  const pilot = makePlayer("solo-pilot", 40, 500, 500);
+  const { room } = createRoom([pilot], 10_000);
+  room.roundStartedAt = 9_000;
+  room.arenaClanResources = {
+    round_id: 9_000,
+    items: [createArenaClanResource("pickup-core-solo", "core_shard", () => 0.5, { width: 1000, height: 1000 }, 9_500)]
+  };
+  const visible = await room.getArenaClanResources([pilot], 10_000);
+  assert.equal(visible.length, 1);
+  assert.equal(room.arenaClanResources.items[0].collected_at, 0);
+  room.stopSimulationLoop();
+});
+
+test("clan resource pickup catalog uses bounded world positions and known resource types", () => {
+  const pickup = createArenaClanResource("test-resource", "neutron_core", () => 0.5, { width: 1000, height: 1000 }, 1234);
+  assert.equal(pickup.resource_id, "neutron_core");
+  assert.equal(pickup.x, 500);
+  assert.equal(pickup.y, 500);
+  assert.equal(pickup.r, ARENA_CLAN_RESOURCE_DEFINITIONS.neutron_core.radius);
+  assert.equal(pickup.spawn_at, 1234);
+  assert.throws(() => createArenaClanResource("invalid", "not-real", () => 0.5), /Unknown clan resource/);
 });
 
 test("pellet spatial index preserves reverse-scan collection order and excludes consumed pellets", () => {

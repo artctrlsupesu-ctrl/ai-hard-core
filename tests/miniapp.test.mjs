@@ -881,3 +881,15 @@ test("Competitive modes are explicitly marked unavailable until authoritative se
   assert.match(html,/матчмейкінг і нагороди ще впроваджуються/);
   assert.match(html,/РЕЗУЛЬТАТИ НЕ БУДУТЬ ФАЛЬШИВО ЗАРАХОВУВАТИСЯ|не запускається/);
 });
+
+test("main navigation remains visible, tappable and swipeable after the menu redesign",()=>{
+  assert.doesNotMatch(html, /#globalNav\\s*,\\s*#navMorePanel\\s*\\{\\s*display\\s*:\\s*none\\s*!important/);
+  assert.match(html, /#globalNav\\.bottomnav\\{[^}]*position:fixed/);
+  assert.match(html, /#globalNav\\.bottomnav\\[hidden\\]\\{display:none!important\\}/);
+  assert.match(html, /document\\.querySelectorAll\\('\\[data-go\\]'\\)\\.forEach\\(b=>b\\.onclick=\\(\\)=>/);
+  assert.match(html, /globalNav\\.addEventListener\\('pointerdown'/);
+  assert.match(html, /globalNav\\.addEventListener\\('pointerup'/);
+  assert.match(html, /const next=navButtons\\[current\\+\\(dx<0\\?1:-1\\)\\]/);
+  assert.match(html, /data-go="game"/);
+  assert.match(html, /function startGame\\(\\)\\{if\\(gameOn\\)return;fitGame\\(\\)/);
+});

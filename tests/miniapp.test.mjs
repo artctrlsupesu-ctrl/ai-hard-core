@@ -254,6 +254,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes('const setGlobalNav='));
   assert.ok(source.includes("const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'}"));
+  assert.ok(source.includes("!item.hasAttribute('data-owner-only')||imperatorOwner") && source.includes("!item.hasAttribute('data-admin-only')||gameAdminAccess"),"Other menu must not reveal privileged entries to unauthorized users");
   assert.ok(source.includes("document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=false)"));
   assert.ok(source.includes("document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=false)"));
   assert.match(source, /async function loadQuests/);

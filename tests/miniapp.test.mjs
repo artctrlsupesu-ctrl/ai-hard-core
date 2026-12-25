@@ -1025,3 +1025,16 @@ test("ASTERION requests fullscreen on the first user touch and offers one explic
   assert.ok(html.includes("querySelector('#asterionFullscreenOpen').addEventListener('click',()=>{if(tg&&"));
   assert.match(html,/fullscreenChanged',[\s\S]*?hideFullscreenPrompt\(\)/);
 });
+
+
+test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION themes",async()=>{
+  const themes=["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"];
+  for(const theme of themes){
+    const art=await readFile(new URL("../miniapp/theme-art/theme-"+theme+".svg",import.meta.url),"utf8");
+    assert.match(art,/<svg[^>]+viewBox="0 0 1024 1536"/,theme+" room atlas must be a six-panel scene sheet");
+    assert.match(art,/MARKET/);
+    assert.match(art,/HALL OF FAME/);
+  }
+  for(const selector of ["#shop","#inventory","#clans","#dev","#rating","#settings"]){assert.ok(html.includes("body[data-theme] "+selector),"Missing themed room mapping for "+selector)}
+  assert.match(html,/background-size:cover,200% 300%/);
+});

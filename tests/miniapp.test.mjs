@@ -792,5 +792,5 @@ test("clan command center exposes nine panels, unique themed backgrounds and sep
   assert.match(html, /id="clanChatArea"/);
   assert.match(html, /id="clanDashboard"/);
   assert.match(html, /data-clan-open="resources"/);
-  assert.match(html, /window\\.asterionClanShow=show/);
+  assert.match(html, /window\.asterionClanShow=show/);
 });

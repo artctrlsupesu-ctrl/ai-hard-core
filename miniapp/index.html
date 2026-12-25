@@ -459,7 +459,6 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 #clans.clan-screen[data-clan-scene="development"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/development.svg")}
 #clans.clan-screen[data-clan-scene="production"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/production.svg")}
 #clans.clan-screen[data-clan-scene="workshop"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/workshop.svg")}
-#clans.clan-screen[data-clan-scene="exchange"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/resources.svg")}
 #clans.clan-screen[data-clan-scene="management"]:before{background-image:linear-gradient(180deg,rgba(4,9,22,.42),rgba(4,9,22,.9)),url("./clan-art/management.svg")}
 #clans .clan-command-panel{position:relative;overflow:hidden;border:1px solid rgba(112,207,255,.3);background:linear-gradient(145deg,rgba(7,17,37,.88),rgba(8,12,29,.94));box-shadow:0 18px 48px rgba(0,0,0,.38),inset 0 0 32px rgba(80,174,255,.06)}
 #clans .clan-menu-heading,#clans .clan-chat-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 12px;color:#d8f1ff;font-weight:900;letter-spacing:.12em}
@@ -474,7 +473,6 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 #clans .clan-dashboard button[data-clan-open="development"]:before{background-image:url("./clan-art/development.svg")}
 #clans .clan-dashboard button[data-clan-open="production"]:before{background-image:url("./clan-art/production.svg")}
 #clans .clan-dashboard button[data-clan-open="workshop"]:before{background-image:url("./clan-art/workshop.svg")}
-#clans .clan-dashboard button[data-clan-open="exchange"]:before{background-image:url("./clan-art/resources.svg")}
 #clans .clan-dashboard button[data-clan-open="management"]:before{background-image:url("./clan-art/management.svg")}
 #clans .clan-dashboard button:active{transform:scale(.975)}
 #clans .clan-dashboard button[aria-current="page"]{border-color:#8fe4ff;box-shadow:inset 0 0 0 1px rgba(143,228,255,.55),0 0 22px rgba(63,185,255,.2)}
@@ -541,6 +539,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
   <div id="clanTools" hidden>
    <div class="clan-menu-heading"><span>КОМАНДНИЙ ЦЕНТР</span><small>ОБЕРИ РОЗДІЛ КЛАНУ</small></div>
    <nav id="clanDashboard" class="clan-dashboard" aria-label="Розділи клану">
+    <button type="button" data-clan-open="overview"><span class="clan-card-icon">🌌</span><b>Огляд клану</b><small>Штаб і статистика</small></button>
     <button type="button" data-clan-open="members"><span class="clan-card-icon">👥</span><b>Учасники</b><small>Склад і ролі</small></button>
     <button type="button" data-clan-open="resources"><span class="clan-card-icon">💎</span><b>Ресурси</b><small>Казна і запаси</small></button>
     <button type="button" data-clan-open="tasks"><span class="clan-card-icon">🎯</span><b>Завдання</b><small>Місії та нагороди</small></button>
@@ -548,18 +547,16 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
     <button type="button" data-clan-open="development"><span class="clan-card-icon">🏰</span><b>Розвиток</b><small>Рівні та технології</small></button>
     <button type="button" data-clan-open="production"><span class="clan-card-icon">⚙️</span><b>Виробництво</b><small>Споруди й потужності</small></button>
     <button type="button" data-clan-open="workshop"><span class="clan-card-icon">🧪</span><b>Майстерня</b><small>Крафт і рецепти</small></button>
-    <button type="button" data-clan-open="exchange"><span class="clan-card-icon">🔁</span><b>Обмін</b><small>Спільні бустери</small></button>
     <button type="button" data-clan-open="management"><span class="clan-card-icon">🛡️</span><b>Керування</b><small>Права та учасники</small></button>
    </nav>
    <div id="clanSections" class="clan-sections">
     <section class="clan-section" data-clan-panel="members" hidden><h2>УЧАСНИКИ КЛАНУ</h2><div id="clanMemberRoster" class="itemlist"></div></section>
-    <section class="clan-section" data-clan-panel="resources" hidden><h2>СПІЛЬНА КАЗНА ТА СХОВИЩЕ</h2><div id="clanSharedInventory" class="itemlist"></div><div id="clanTreasuryShop" class="itemlist"></div></section>
+    <section class="clan-section" data-clan-panel="resources" hidden><h2>СПІЛЬНА КАЗНА ТА СХОВИЩЕ</h2><div id="clanSharedInventory" class="itemlist"></div><div id="clanTreasuryShop" class="itemlist"></div><h2>ОБМІН БУСТЕРАМИ</h2><p class="muted">Передавай бустери союзникам або залишай запит на потрібний предмет.</p><div class="row"><select id="clanOfferItem" class="field grow"></select><input id="clanBoosterQty" class="field" style="width:76px" type="number" min="1" max="20" value="1"><button id="clanOfferButton" class="action" type="button">ВІДДАТИ</button></div><div class="row" style="margin-top:8px"><select id="clanRequestItem" class="field grow"></select><button id="clanRequestButton" class="back" type="button">ПОПРОСИТИ</button></div></section>
     <section class="clan-section" data-clan-panel="tasks" hidden><h2>ЩОДЕННІ КЛАНОВІ ЗАВДАННЯ</h2><div id="clanTasks" class="itemlist"></div></section>
     <section class="clan-section" data-clan-panel="expeditions" hidden><h2>КЛАНОВІ ЕКСПЕДИЦІЇ</h2><div id="clanExpeditions" class="itemlist"></div></section>
     <section class="clan-section" data-clan-panel="development" hidden><h2>РОЗВИТОК КЛАНУ</h2><div id="clanDevelopment" class="itemlist"></div><button id="clanUpgradeButton" class="action" type="button">ПІДВИЩИТИ РІВЕНЬ</button><h2>ДОСЛІДЖЕННЯ ТЕХНОЛОГІЙ</h2><div id="clanResearch" class="itemlist"></div></section>
     <section class="clan-section" data-clan-panel="production" hidden><h2>ВИРОБНИЦТВО ТА СПОРУДИ</h2><div id="clanFacilities" class="itemlist"></div></section>
     <section class="clan-section" data-clan-panel="workshop" hidden><h2>КЛАНОВА МАЙСТЕРНЯ · КРАФТ</h2><p class="muted">Створюй посилені бустери зі спільних запасів клану. Рецепти потребують відповідного рівня майстерні.</p><div id="clanCrafting" class="itemlist"></div></section>
-    <section class="clan-section" data-clan-panel="exchange" hidden><h2>ОБМІН БУСТЕРАМИ</h2><p class="muted">Передавай бустери союзникам або залишай запит на потрібний предмет.</p><div class="row"><select id="clanOfferItem" class="field grow"></select><input id="clanBoosterQty" class="field" style="width:76px" type="number" min="1" max="20" value="1"><button id="clanOfferButton" class="action" type="button">ВІДДАТИ</button></div><div class="row" style="margin-top:8px"><select id="clanRequestItem" class="field grow"></select><button id="clanRequestButton" class="back" type="button">ПОПРОСИТИ</button></div></section>
     <section class="clan-section" data-clan-panel="management" hidden><h2>КЕРУВАННЯ КЛАНОМ</h2><div id="clanManagement" class="itemlist"></div></section>
    </div>
   </div>
@@ -1468,6 +1465,7 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
   root.querySelectorAll('[data-clan-open]').forEach(button=>{const active=button.dataset.clanOpen===id;button.setAttribute('aria-current',active?'page':'false');});
  };
  root.addEventListener('click',event=>{const button=event.target.closest('[data-clan-open]');if(button&&root.contains(button))show(button.dataset.clanOpen);});
+ show('overview');
  window.asterionClanShow=show;
  const tools=document.getElementById('clanTools');
  if(tools)new MutationObserver(()=>{if(!tools.hidden&&!root.querySelector('[data-clan-panel]:not([hidden])'))show('overview');}).observe(tools,{attributes:true,attributeFilter:['hidden']});

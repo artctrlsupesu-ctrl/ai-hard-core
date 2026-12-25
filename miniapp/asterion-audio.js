@@ -117,7 +117,8 @@ function playUiSound(kind='tap'){
 function setSfxEnabled(value){sfxEnabled=!!value;try{localStorage.setItem('asterion_sfx_enabled',sfxEnabled?'1':'0');}catch{}}
 function status(){return {phase,track:'PIXEL COSMOS',genre:'8/16-BIT ARCADE CHIPTUNE',bpm:Math.round(MODES[phase].bpm*motionTempo),enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300){volume=(saved===32?100:saved)/100;if(saved===32)localStorage.setItem('asterion_music_volume','100');}}catch{}
-try{sfxEnabled=localStorage.getItem('asterion_sfx_enabled')!=='0';}catch{}\nwindow.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,playUiSound,status};
+try{sfxEnabled=localStorage.getItem('asterion_sfx_enabled')!=='0';}catch{}
+window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,playUiSound,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextStep=(ctx?.currentTime||0)+.04;if(!beatTimer)beatTimer=setInterval(tick,25);}});
 })();

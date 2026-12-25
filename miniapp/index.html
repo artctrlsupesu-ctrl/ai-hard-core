@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#030610" id="appThemeColor">
 <title>ASTERION — Жива арена</title>
-<!-- Release v1.2.2: cosmic clan hall cleanup and visual polish -->
+<!-- Release v1.3.0: illustrated themed rooms for all 12 worlds -->
 <!-- Release validation: menu -> match preparation -> arena, layered neurofunk build and short final sequence -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
 <style>
@@ -2024,18 +2024,28 @@ body[data-theme] .field,body[data-theme] .gameitem{background:color-mix(in srgb,
 body[data-theme] .setting-category{border-radius:14px}
 body[data-theme] .bottomnav button.active{color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--blue) 38%,var(--panel)),var(--panel));border-color:var(--cyan);box-shadow:0 0 18px color-mix(in srgb,var(--cyan) 30%,transparent)}
 body[data-theme] .bottomnav button.active span{color:var(--cyan);text-shadow:0 0 12px var(--cyan)}
-body[data-theme] .screen:not(#game){background-color:var(--skin-bg);background-image:linear-gradient(180deg,color-mix(in srgb,var(--skin-bg) 58%,transparent),color-mix(in srgb,var(--skin-bg) 88%,transparent)),url('./theme-art/theme-standard.svg');background-position:center, right bottom;background-repeat:no-repeat;background-size:cover,min(68vw,420px) auto}
-body[data-theme="neon"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 20%,#5d168844,transparent 65%),linear-gradient(180deg,#09031366,#090313d9),url('./theme-art/theme-neon.svg')}
-body[data-theme="cosmos"] .screen:not(#game){background-image:radial-gradient(ellipse at 70% 20%,#164d9c55,transparent 58%),linear-gradient(180deg,#02061155,#020611dc),url('./theme-art/theme-cosmos.svg')}
-body[data-theme="warhammer"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 20%,#9d4f1c44,transparent 58%),linear-gradient(180deg,#09060355,#090603e8),url('./theme-art/theme-warhammer.svg')}
-body[data-theme="hearthstone"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 15%,#b46a2444,transparent 58%),linear-gradient(180deg,#21130755,#211307e8),url('./theme-art/theme-hearthstone.svg')}
-body[data-theme="dota"] .screen:not(#game){background-image:radial-gradient(ellipse at 25% 20%,#2e8a5944,transparent 48%),radial-gradient(ellipse at 80% 75%,#9b342f44,transparent 48%),linear-gradient(180deg,#100b1666,#100b16e8),url('./theme-art/theme-dota.svg')}
-body[data-theme="cs"] .screen:not(#game){background-image:repeating-linear-gradient(135deg,#f0ad2010 0 2px,transparent 2px 18px),linear-gradient(180deg,#10151b66,#10151be8),url('./theme-art/theme-cs.svg')}
-body[data-theme="mlbb"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 18%,#a96aff44,transparent 58%),linear-gradient(180deg,#130b2066,#130b20e8),url('./theme-art/theme-mlbb.svg')}
-body[data-theme="void"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 50%,#7925b944,transparent 55%),linear-gradient(180deg,#05020d55,#05020de8),url('./theme-art/theme-void.svg')}
-body[data-theme="ancient"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 20%,#c6a56c33,transparent 58%),linear-gradient(180deg,#10101c55,#10101ce8),url('./theme-art/theme-ancient.svg')}
-body[data-theme="biomech"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 20%,#32bda055,transparent 58%),linear-gradient(180deg,#06111655,#061116e8),url('./theme-art/theme-biomech.svg')}
-body[data-theme="frost"] .screen:not(#game){background-image:radial-gradient(ellipse at 50% 20%,#62cfff44,transparent 58%),linear-gradient(180deg,#06152255,#061522e8),url('./theme-art/theme-frost.svg')}
+/* ASTERION original illustrated room atlas: six distinct rooms per theme */
+body[data-theme="standard"]{--room-art:url("./theme-art/theme-standard.svg")}
+body[data-theme="neon"]{--room-art:url("./theme-art/theme-neon.svg")}
+body[data-theme="cosmos"]{--room-art:url("./theme-art/theme-cosmos.svg")}
+body[data-theme="warhammer"]{--room-art:url("./theme-art/theme-warhammer.svg")}
+body[data-theme="hearthstone"]{--room-art:url("./theme-art/theme-hearthstone.svg")}
+body[data-theme="dota"]{--room-art:url("./theme-art/theme-dota.svg")}
+body[data-theme="cs"]{--room-art:url("./theme-art/theme-cs.svg")}
+body[data-theme="mlbb"]{--room-art:url("./theme-art/theme-mlbb.svg")}
+body[data-theme="void"]{--room-art:url("./theme-art/theme-void.svg")}
+body[data-theme="ancient"]{--room-art:url("./theme-art/theme-ancient.svg")}
+body[data-theme="biomech"]{--room-art:url("./theme-art/theme-biomech.svg")}
+body[data-theme="frost"]{--room-art:url("./theme-art/theme-frost.svg")}
+body[data-theme] .screen:not(#game){background-color:var(--skin-bg);background-image:linear-gradient(180deg,color-mix(in srgb,var(--skin-bg) 26%,transparent),color-mix(in srgb,var(--skin-bg) 72%,transparent)),var(--room-art);background-repeat:no-repeat;background-size:cover,200% 300%;background-position:center,0% 0%}
+body[data-theme] #shop,body[data-theme] #boosters,body[data-theme] #economy{background-position:center,0% 0%}
+body[data-theme] #inventory{background-position:center,100% 0%}
+body[data-theme] #clans,body[data-theme] #profile{background-position:center,0% 50%}
+body[data-theme] #dev,body[data-theme] #quests,body[data-theme] #achievements{background-position:center,100% 50%}
+body[data-theme] #rating,body[data-theme] #rewards{background-position:center,0% 100%}
+body[data-theme] #settings{background-position:center,100% 100%}
+#clans.clan-screen:before{background-image:linear-gradient(180deg,rgba(4,9,22,.22),rgba(4,9,22,.72)),var(--room-art)!important;background-size:cover,200% 300%!important;background-position:center,0% 50%!important;opacity:.82!important}
+#clans .clan-ornament{background:linear-gradient(90deg,rgba(5,12,26,.25),rgba(5,12,26,.05)),var(--room-art) 0% 50%/200% 300% no-repeat!important}
 body[data-theme="warhammer"] .glass,body[data-theme="warhammer"] .menu button,body[data-theme="warhammer"] .primary{border-radius:8px;border-width:2px}
 body[data-theme="warhammer"] .menu button,body[data-theme="warhammer"] .action{background:linear-gradient(145deg,#76502a,#291a10 70%);box-shadow:inset 0 0 0 1px #f0c87b44,0 8px 24px #000a}
 body[data-theme="hearthstone"] .glass,body[data-theme="hearthstone"] .menu button,body[data-theme="hearthstone"] .primary{border-radius:18px;border-width:2px}

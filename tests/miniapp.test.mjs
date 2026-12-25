@@ -662,13 +662,20 @@ test("horizontal swipes across the full menu page navigate between sections whil
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
   assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
+  assert.ok(html.includes("document.addEventListener('pointermove'"));
+  assert.ok(html.includes("asterion-swipe-drag"));
+  assert.ok(html.includes("showSwipePage(next,dx<0?'34px':'-34px')"));
+  assert.ok(html.includes("@keyframes asterion-page-swipe-in"));
+  assert.ok(html.includes("animation:asterion-page-swipe-in .38s"));
   assert.doesNotMatch(html,/\.home-carousel-track\[data-no-page-swipe\]/);
 });
-test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
+test("menu interactions create clearer smoother screen-wide water rings and respect reduced motion",()=>{
   assert.ok(html.includes("asterion-screen-wave"));
-  assert.ok(html.includes("120vmax"));
+  assert.ok(html.includes("126vmax"));
   assert.ok(html.includes("for(let i=0;i<3;i++)"));
   assert.ok(html.includes("@keyframes asterion-screen-wave"));
+  assert.ok(html.includes("1.42s cubic-bezier(.16,.72,.22,1)"));
+  assert.ok(html.includes("rgba(145,225,255,.30)"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring"));
   assert.doesNotMatch(html,/\.ui-water-ripple/);
 });

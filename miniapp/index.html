@@ -589,9 +589,10 @@ document.addEventListener('pointerup',event=>{
  if(panelIndex>=0&&panels.length>1){const target=panels[panelIndex+(dx<0?1:-1)];if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}}
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
- if(dx>0){show('home');return;}
- const next=menuSwipeOrder[index+1];
+ const nextIndex=index+(dx<0?1:-1);
+ const next=menuSwipeOrder[nextIndex];
  if(next)show(next);
+ else if(dx>0)show('home');
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
 const rippleTargets='[data-go],.home-carousel-card,.menu button,.gameitem button,.action,.primary,.back,[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';

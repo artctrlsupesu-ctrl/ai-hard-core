@@ -1960,6 +1960,7 @@ export class GameRoom {
     this.lastBotUpdateAt = now;
     const realPlayers = this.getAlivePlayers();
     const bots = await this.getBots(realPlayers.length);
+    const clanAwareRealPlayers = this.getAlivePlayers();
     if (!bots.length) return;
     const pellets = await this.getPellets();
     let pelletsChanged = false;
@@ -1990,7 +1991,7 @@ export class GameRoom {
       let preyDistance = Infinity;
       let nearestAlly = null;
       let allyDistance = Infinity;
-      const opponents = [...realPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
+      const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells

@@ -372,7 +372,11 @@ test("mobile joystick floats on first lower-left touch and stops immediately on 
 test("game requests fullscreen when supported and blocks refresh gestures without intercepting OS edges", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function requestGameFullscreen/);
-  assert.match(source, /requestFullscreen/);
+  assert.match(source, /telegramSupports\('8\\.0'\)&&typeof tg\.requestFullscreen==='function'/);
+  assert.match(source, /const result=tg\.requestFullscreen\(\)/);
+  assert.match(source, /typeof root\.requestFullscreen==='function'/);
+  assert.match(html, /#game\.screen\{position:fixed;inset:0;width:100vw;height:var\(--app-height\);min-height:100dvh;padding:0!important/);
+  assert.match(html, /#gameCanvas\{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none/);
   assert.match(source, /function exitGameFullscreen/);
   assert.match(source, /requestGameFullscreen\(\);/);
   assert.match(source, /document\.addEventListener\('touchmove'/);
@@ -545,6 +549,7 @@ test("game viewport responds to orientation and mobile browser viewport changes"
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /addEventListener\('orientationchange',\(\)=>requestAnimationFrame\(fitGame\)\)/);
   assert.match(source, /visualViewport\?\.addEventListener\('resize',fitGame\)/);
+  assert.match(source, /tg\?\.isFullscreen\?tg\.viewportHeight/);
 });
 
 test("game and pixel starfield pause in hidden tabs and resume without duplicate loops",()=>{

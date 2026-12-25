@@ -53,6 +53,7 @@ function makeAgent(id, strategy, random, worldSize, startingMass) {
     kills: 0,
     deaths: 0,
     boostUses: 0,
+    boostEnergy: GAMEPLAY_CONFIG.boostEnergyMax,
     target: null
   };
 }
@@ -128,7 +129,18 @@ export function simulateMatch(options = {}) {
       const dx = agent.target.x - agent.x;
       const dy = agent.target.y - agent.y;
       const length = Math.hypot(dx, dy) || 1;
-      const speed = cellSpeed(agent.mass);
+      const playerTarget = agents.some(other => other === agent.target);
+      const wantsBoost = playerTarget &&
+        ["aggressive", "tactician", "veteran", "competitive"].includes(agent.strategy) &&
+        agent.boostEnergy > 0;
+      if (wantsBoost) {
+        agent.boostEnergy = Math.max(0, agent.boostEnergy - GAMEPLAY_CONFIG.boostEnergyDrainPerSecond * dt);
+        agent.boostUses++;
+      } else {
+        agent.boostEnergy = Math.min(GAMEPLAY_CONFIG.boostEnergyMax,
+          agent.boostEnergy + GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * dt);
+      }
+      const speed = cellSpeed(agent.mass, wantsBoost);
       agent.x = clamp(agent.x + dx / length * speed * dt, 0, config.worldSize);
       agent.y = clamp(agent.y + dy / length * speed * dt, 0, config.worldSize);
 
@@ -164,7 +176,7 @@ export function simulateMatch(options = {}) {
   }
 
   const survivors = agents.filter(agent => agent.alive);
-  const winner = [...agents].sort((a, b) => b.mass - a.mass)[0] || null;
+  const winner = [...(survivors.length ? survivors : agents)].sort((a, b) => b.mass - a.mass)[0] || null;
   return {
     durationSeconds: config.durationSeconds,
     botCount: config.botCount,

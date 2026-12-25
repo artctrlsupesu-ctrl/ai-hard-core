@@ -625,8 +625,6 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
    <button class="home-play" data-go="game"><span class="home-action-icon">▶</span><span>ГРАТИ</span></button>
   </div>
 
-  <button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР</button>
-  <button data-go="gameAdmin" id="gameAdminEntry" hidden>АДМІНІСТРУВАННЯ ГРИ</button>
  </div>
  <div class="home-footer"><span>SECTOR 001</span><span>EXPLORE · GROW · DOMINATE</span></div>
 </section>
@@ -917,7 +915,7 @@ let gameAdminAccess=false,gameAdminPermissions=[];
    const response=await fetch(API_BASE+'/telegram/access-check',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData})});
    if(!response.ok)return;
    const result=await response.json();
-   if(result.success&&result.imperator_access===true&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=false);}else{imperatorOwner=false;if(entry)entry.hidden=true;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=true);}
+   if(result.success&&result.imperator_access===true&&result.is_owner===true){imperatorOwner=true;if(entry)entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=false);}else{imperatorOwner=false;if(entry)entry.hidden=true;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=true);}
    if(result.success&&result.game_admin_enabled===true&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=false);}else{gameAdminAccess=false;document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=true);}
   }catch{}
  }

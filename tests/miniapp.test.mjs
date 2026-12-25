@@ -731,10 +731,11 @@ test("Menus stay over the live arena during a match and have themed backgrounds 
   assert.match(html, /@keyframes gearTurn/);
 });
 
-test("Rightward swipe returns to home while leftward swipe advances through menu sections",()=>{
+test("Horizontal swipes move forward and backward through every menu section",()=>{
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.match(source, /if\(dx>0\)\{show\('home'\);return;\}/);
-  assert.match(source, /const next=menuSwipeOrder\[index\+1\]/);
+  assert.match(source, /const nextIndex=index\+\(dx<0\?1:-1\)/);
+  assert.match(source, /const next=menuSwipeOrder\[nextIndex\]/);
+  assert.match(source, /else if\(dx>0\)show\('home'\)/);
   assert.match(source, /Math\.abs\(dx\)<Math\.abs\(dy\)\*1\.35/);
 });
 

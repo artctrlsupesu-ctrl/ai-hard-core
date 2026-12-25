@@ -1786,4 +1786,13 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .shop-detail-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .shop-detail-head h3{margin:0;color:#cceeff;font-size:13px;letter-spacing:.08em}
 .shop-product-stats{padding:12px;border:1px solid #45658a66;border-radius:10px;background:#0b1a30;color:#9ec7e8;font-size:12px;margin:12px 0}
+</style><style id="asterion-clan-ornament-ui">
+#clans .clan-ornament{position:relative;display:flex;align-items:center;justify-content:center;min-height:112px;margin:-5px 0 12px;overflow:hidden;border:1px solid rgba(111,205,255,.2);border-radius:16px;background:radial-gradient(ellipse at 50% 48%,rgba(87,61,151,.3),transparent 54%),linear-gradient(110deg,rgba(7,16,35,.72),rgba(14,22,48,.55),rgba(7,16,35,.72));box-shadow:inset 0 0 24px rgba(87,180,255,.08),0 8px 24px rgba(0,0,0,.18)}
+#clans .clan-ornament:before,#clans .clan-ornament:after{content:"";position:absolute;left:8%;right:8%;height:1px;background:linear-gradient(90deg,transparent,#a85c8d,#6ddcf0,#d5aa60,transparent);opacity:.7}
+#clans .clan-ornament:before{top:12px}
+#clans .clan-ornament:after{bottom:12px}
+#clans .clan-ornament svg{display:block;width:min(100%,420px);height:112px;overflow:visible;filter:drop-shadow(0 0 12px rgba(103,194,255,.2));animation:clanShirtBreath 5s ease-in-out infinite}
+@keyframes clanShirtBreath{0%,100%{transform:translateY(1px);filter:drop-shadow(0 0 8px rgba(103,194,255,.16))}50%{transform:translateY(-2px);filter:drop-shadow(0 0 15px rgba(164,112,255,.3))}}
+@media(max-width:420px){#clans .clan-ornament{min-height:96px;margin:-3px 0 10px}#clans .clan-ornament svg{height:96px;width:100%}}
+@media(prefers-reduced-motion:reduce){#clans .clan-ornament svg{animation:none}}
 </style></body></html>

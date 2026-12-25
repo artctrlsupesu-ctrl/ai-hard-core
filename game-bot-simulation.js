@@ -73,26 +73,35 @@ function chooseTarget(agent, agents, pellets, random, worldSize) {
     return best || { x: worldSize / 2, y: worldSize / 2 };
   };
 
-  if (agent.strategy === "aggressive" && prey.length) {
-    return prey.reduce((best, other) => !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+  const nearest = candidates => candidates.reduce((best, other) =>
+    !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+  const aggressiveTargets = prey.filter(other => agent.mass >= other.mass * 1.45 && distance(agent, other) < 320);
+  const cautiousTargets = prey.filter(other => agent.mass >= other.mass * 1.6 && distance(agent, other) < 260);
+  const tacticalTargets = prey.filter(other => agent.mass >= other.mass * 1.28 && distance(agent, other) < 360);
+  const veteranTargets = prey.filter(other => agent.mass >= other.mass * 1.35 && distance(agent, other) < 420);
+  if (agent.strategy === "aggressive" && aggressiveTargets.length && random() < 0.55) {
+    return nearest(aggressiveTargets);
+  }
+  if (agent.strategy === "cautious" && cautiousTargets.length && random() < 0.28) {
+    return nearest(cautiousTargets);
   }
   if (agent.strategy === "cautious" && threats.length) {
-    const threat = threats.reduce((best, other) => !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+    const threat = nearest(threats);
     return { x: agent.x + (agent.x - threat.x), y: agent.y + (agent.y - threat.y) };
   }
-  if (agent.strategy === "tactician" && prey.length && random() < 0.42) {
-    return prey.reduce((best, other) => !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+  if (agent.strategy === "tactician" && tacticalTargets.length && random() < 0.32) {
+    return nearest(tacticalTargets);
   }
-  if (agent.strategy === "veteran" && prey.length && agent.mass > 65) {
-    return prey.reduce((best, other) => !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+  if (agent.strategy === "veteran" && veteranTargets.length && agent.mass > 65) {
+    return nearest(veteranTargets);
   }
   if (agent.strategy === "team") {
     const ally = alive.filter(other => other.strategy === "team");
     if (ally.length && random() < 0.3) return ally.reduce((best, other) =>
       !best || distance(agent, other) < distance(agent, best) ? other : best, null);
   }
-  if (agent.strategy === "competitive" && agent.mass > 45 && prey.length) {
-    return prey.reduce((best, other) => !best || distance(agent, other) < distance(agent, best) ? other : best, null);
+  if (agent.strategy === "competitive" && agent.mass > 45 && tacticalTargets.length && random() < 0.38) {
+    return nearest(tacticalTargets);
   }
   if (agent.strategy === "newcomer" && random() < 0.16) {
     return { x: random() * worldSize, y: random() * worldSize };

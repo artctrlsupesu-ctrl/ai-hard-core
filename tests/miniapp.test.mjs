@@ -995,7 +995,7 @@ test("ASTERION scene-led art direction ships optimized illustrations for setting
   const assets=["forge-workshop.svg","clan-keep.svg","arena-bots.svg","settings-interface.svg","settings-graphics.svg","settings-controls.svg","settings-pilot.svg"];
   for(const asset of assets){
     const svg=await readFile(new URL("../miniapp/game-art/"+asset,import.meta.url),"utf8");
-    assert.match(svg,/<svg[\\s>]/);
+    assert.ok(svg.startsWith("<svg"));
     assert.ok(svg.length<12000,"scene illustration should remain lightweight: "+asset);
   }
   for(const path of ["forge-workshop.svg","clan-keep.svg","arena-bots.svg","settings-interface.svg","settings-graphics.svg","settings-controls.svg","settings-pilot.svg"]){

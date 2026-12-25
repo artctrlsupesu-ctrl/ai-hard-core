@@ -8,6 +8,30 @@ test("Worker exports the existing GameRoom Durable Object class", () => {
   assert.equal(typeof workerModule.GameRoom, "function");
 });
 
+test("ASTERION release notices hide engineering commit titles and provide a one-tap update button URL", () => {
+  const notice = workerModule.createAsterionReleaseNotice(
+    "v1.2.1",
+    "https://ai-hard-core.artctrlsupesu.workers.dev/play",
+    [
+      "Fix reduced-motion assertion in illustrated UI test",
+      "Додали 12 тематичних стилів оформлення.",
+      "test: update release regression suite",
+      "Оновили фони, кнопки й звуки для кожної теми."
+    ]
+  );
+  assert.deepEqual(notice.changes, [
+    "Додали 12 тематичних стилів оформлення.",
+    "Оновили фони, кнопки й звуки для кожної теми."
+  ]);
+  assert.match(notice.message, /🚀 ASTERION — ОНОВЛЕННЯ/);
+  assert.match(notice.message, /Версія: v1\.2\.1/);
+  assert.doesNotMatch(notice.message, /Fix reduced-motion|assertion|regression suite|workflow|commit/i);
+  assert.match(notice.updateUrl, /[?&]update=v1\.2\.1/);
+  const fallback = workerModule.createAsterionReleaseNotice("v1.2.2", "https://ai-hard-core.artctrlsupesu.workers.dev/play", ["Fix test assertion"]);
+  assert.ok(fallback.changes.length >= 2);
+  assert.match(fallback.updateUrl, /update=v1\.2\.2/);
+});
+
 test("Imperator backend authorization is strictly bound to the configured owner ID", async () => {
   const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
   assert.match(source, /function hasImperatorAccess\(user, env\)\s*\{\s*const ownerId = String\(env\.IMPERATOR_OWNER_TELEGRAM_ID \|\| env\.TELEGRAM_ALLOWED_USER_ID \|\| ""\)\.trim\(\);\s*const id = String\(user\?\.id \|\| ""\)\.trim\(\);\s*return !!ownerId && !!id && id === ownerId;/);

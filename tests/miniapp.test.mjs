@@ -882,14 +882,27 @@ test("Competitive modes are explicitly marked unavailable until authoritative se
   assert.match(html,/РЕЗУЛЬТАТИ НЕ БУДУТЬ ФАЛЬШИВО ЗАРАХОВУВАТИСЯ|не запускається/);
 });
 
-test("main navigation remains visible, tappable and swipeable after the menu redesign",()=>{
+test("Meteorite navigation keeps every menu button tappable and makes the active PAGE the swipe target",()=>{
   assert.ok(!html.includes("#globalNav,#navMorePanel{display:none!important}"));
   assert.ok(html.includes("#globalNav.bottomnav{position:fixed"));
   assert.ok(html.includes("#globalNav.bottomnav[hidden]{display:none!important}"));
   assert.ok(html.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
-  assert.ok(html.includes("globalNav.addEventListener('pointerdown'"));
-  assert.ok(html.includes("globalNav.addEventListener('pointerup'"));
-  assert.ok(html.includes("const next=navButtons[current+(dx<0?1:-1)]"));
   assert.ok(html.includes('data-go="game"'));
   assert.ok(html.includes("function startGame(){if(gameOn)return;fitGame()"));
+  assert.ok(html.includes("const pageSwipeOrder=['home','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
+  assert.ok(html.includes("document.addEventListener('pointerdown'"));
+  assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
+  assert.ok(html.includes("const screen=event.target.closest?.('.screen.active:not(#game)')"));
+  assert.ok(html.includes("show(next,dx<0?1:-1)"));
+  assert.ok(html.includes("const pageSwipeExcluded='button,a,input,textarea,select"));
+  assert.ok(!html.includes("globalNav.addEventListener('pointerdown'"));
+  assert.ok(!html.includes("globalNav.addEventListener('pointerup'"));
+  assert.ok(!html.includes("nav.addEventListener('touchstart'"));
+  assert.ok(html.includes("routeLabels={home:'ГРАТИ 🗡️'"));
+  assert.ok(html.includes("clans:'КЛАНОВІ БОЇ ⚔️'"));
+  assert.ok(html.includes('id="asterion-meteorite-cosmos-ui"'));
+  assert.ok(html.includes("#globalNav.bottomnav button.active b{font-size:clamp(12px,3.35vw,15px)"));
+  assert.ok(html.includes("#globalNav.bottomnav button b{font-size:clamp(10px,2.8vw,12px)"));
+  assert.ok(html.includes("@keyframes meteorite-rune-orbit"));
+  assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
 });

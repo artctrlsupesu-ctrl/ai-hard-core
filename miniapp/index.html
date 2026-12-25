@@ -658,6 +658,27 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 </div></section>
 <section id="clans" class="screen clan-screen" data-clan-scene="overview">
  <div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">КЛАНОВИЙ ЦЕНТР ASTERION</div></div>
+ <div class="clan-ornament" role="img" aria-label="Українська вишиванка серед космічного геометричного орнаменту">
+  <svg id="clanEmbroideredShirt" viewBox="0 0 360 142" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+   <defs>
+    <linearGradient id="clanLinen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffdf3"/><stop offset=".52" stop-color="#dce5ef"/><stop offset="1" stop-color="#9eb5ca"/></linearGradient>
+    <linearGradient id="clanThread" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#a83255"/><stop offset=".5" stop-color="#f1b85b"/><stop offset="1" stop-color="#6d3f9e"/></linearGradient>
+    <pattern id="clanEmbroidery" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M9 1 17 9 9 17 1 9Z" fill="none" stroke="#9e3157" stroke-width="2"/><path d="M9 5 13 9 9 13 5 9Z" fill="none" stroke="#dba34d" stroke-width="1.5"/><circle cx="9" cy="9" r="1.5" fill="#23324e"/></pattern>
+    <filter id="clanShirtGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   </defs>
+   <g fill="none" stroke="url(#clanThread)" stroke-width="1.7" opacity=".9"><path d="M8 30H104M256 30H352M8 112H104M256 112H352"/><path d="M18 22 26 30 18 38 10 30M42 22 50 30 42 38 34 30M66 22 74 30 66 38 58 30M90 22 98 30 90 38 82 30M270 22 278 30 270 38 262 30M294 22 302 30 294 38 286 30M318 22 326 30 318 38 310 30M342 22 350 30 342 38 334 30"/></g>
+   <g filter="url(#clanShirtGlow)">
+    <path d="M139 20 112 29 83 61 99 77 117 58 120 125Q180 138 240 125L243 58 261 77 277 61 248 29 221 20 201 42H159Z" fill="url(#clanLinen)" stroke="#a9c3d9" stroke-width="2"/>
+    <path d="M159 42Q180 62 201 42" fill="none" stroke="#283b59" stroke-width="4"/>
+    <path d="M153 45 207 45 207 113 153 113Z" fill="url(#clanEmbroidery)" opacity=".96"/>
+    <path d="M115 38 94 63 105 72 125 51M245 38 266 63 255 72 235 51" fill="none" stroke="url(#clanThread)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M120 59 125 124M240 59 235 124" stroke="#9e3157" stroke-width="4" stroke-dasharray="5 4"/>
+    <path d="M163 48 180 62 197 48M163 110 180 96 197 110" fill="none" stroke="#253650" stroke-width="2.5"/>
+    <path d="M173 46 180 54 187 46M173 112 180 104 187 112" fill="none" stroke="#dba34d" stroke-width="2"/>
+   </g>
+   <g fill="none" stroke="#79dff3" stroke-width="1" opacity=".5"><path d="M24 71H90M270 71H336M36 78H78M282 78H324"/><path d="M30 65 36 71 30 77 24 71M330 65 336 71 330 77 324 71"/></g>
+  </svg>
+ </div>
  <div class="glass panel clan-command-panel">
   <div id="clanOverview" class="itemlist clan-overview" data-clan-panel="overview">Завантаження клану...</div>
   <div id="clanCreate" class="itemlist clan-create" hidden><h2>СТВОРЕННЯ КЛАНУ</h2><p class="muted">Заснуй власний союз або приєднайся до вже відкритого клану.</p><input id="clanName" class="field" maxlength="32" placeholder="Назва нового клану"><input id="clanTag" class="field" maxlength="5" placeholder="ТЕГ · 2–5 символів"><button id="clanCreateButton" class="action" type="button">СТВОРИТИ КЛАН · 500 ЗОЛОТА</button><p class="muted">Створення коштує 500 золота. Клан одразу отримує 500 золота до спільної казни. Один гравець може бути лише в одному клані.</p></div>

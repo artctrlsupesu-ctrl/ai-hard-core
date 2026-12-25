@@ -269,6 +269,7 @@ export async function purchaseFromClanTreasury(db, userId, item) {
   }
   const id = await getPlayerClan(db, userId);
   if (!id) return { success: false, error: "Спочатку вступи до клану." };
+  if (!clanCanManage(id.role)) return { success: false, error: "Витрачати кланову казну можуть лише лідер, заступник або офіцер." };
   const results = await db.batch([
     db.prepare(`UPDATE VoidClans SET treasury = treasury - ?
       WHERE clan_id = ? AND treasury >= ?`).bind(Number(item.price), id.clan_id, Number(item.price)),

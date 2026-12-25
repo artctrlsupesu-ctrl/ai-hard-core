@@ -10,6 +10,7 @@ const room = await readFile(new URL("../game-room.js", import.meta.url), "utf8")
 test("clan founding has a controlled gold cost and modest starter treasury", () => {
   assert.equal(CLAN_CONFIG.creationCost, 500);
   assert.equal(CLAN_CONFIG.startingTreasury, 500);
+  assert.equal(CLAN_CONFIG.dailyMatchXpCap, 100);
   assert.equal(CLAN_CONFIG.maxMembers, 50);
   assert.equal(CLAN_CONFIG.maxTransferQuantity, 20);
 });

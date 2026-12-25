@@ -697,7 +697,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <section id="quests" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ЩОДЕННІ ЗАВДАННЯ</div></div><div class="glass panel"><div class="tag" id="questDate">СЬОГОДНІ</div><h2>МІСІЇ ПІЛОТА</h2><p class="muted">Прогрес записується сервером. Нагорода доступна лише після виконання завдання.</p><div id="questList" class="itemlist">Завантаження...</div></div></section>
 <section id="rewards" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">НАГОРОДИ</div></div><div class="glass panel"><h2>ЩОДЕННИЙ БОНУС</h2><p class="muted">Одна гарантована нагорода на день за вхід в ASTERION.</p><div id="dailyRewardStatus" class="gameitem">Перевірка нагороди...</div><button id="claimDailyReward" class="action" type="button">ОТРИМАТИ 50 ЗОЛОТА</button></div></section>
 <section id="achievements" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ДОСЯГНЕННЯ</div></div><div class="glass panel"><h2>ШЛЯХ ПІЛОТА</h2><p class="muted">Віхи відкриваються автоматично за підтверджену ігрову статистику.</p><div id="achievementList" class="itemlist">Завантаження...</div></div></section>
-<section id="profile" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ПРОФІЛЬ ПІЛОТА</div></div><div class="glass panel"><h2>ОСОБИСТІ ДАНІ</h2><div id="profileCard" class="itemlist">Завантаження...</div></div><div class="glass panel"><h2>ЗАПРОСИ ДРУЗІВ</h2><p class="muted">Поділися посиланням. Друг отримує 250 золота, ти — 500 золота після першого зарахованого запрошення. Один акаунт — одне запрошення.</p><div id="referralCard" class="itemlist">Завантаження реферального коду...</div></div></section>
+<section id="profile" class="screen"><div class="header"><button class="back" data-settings-return>← НАЛАШТУВАННЯ</button><div class="brand">ПРОФІЛЬ ПІЛОТА</div></div><div class="glass panel"><h2>ОСОБИСТІ ДАНІ</h2><div id="profileCard" class="itemlist">Завантаження...</div></div><div class="glass panel"><h2>ЗАПРОСИ ДРУЗІВ</h2><p class="muted">Поділися посиланням. Друг отримує 250 золота, ти — 500 золота після першого зарахованого запрошення. Один акаунт — одне запрошення.</p><div id="referralCard" class="itemlist">Завантаження реферального коду...</div></div></section>
 <section id="economy" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ЕКОНОМІКА</div></div><div class="glass panel"><h2>ДВІ ВАЛЮТИ ASTERION</h2><div id="economyOverview" class="itemlist">Завантаження...</div><p class="muted">🪙 Золото — ігрова валюта. ⭐ Telegram Stars — преміальні покупки через Telegram.</p><button class="action" data-go="shop">ВІДКРИТИ МАГАЗИН</button></div></section>
 
 <section id="gameAdmin" class="screen">
@@ -850,6 +850,7 @@ if(globalNav){
  },{passive:true});
  globalNav.addEventListener('pointercancel',()=>{navStart=null;});
 }
+document.querySelectorAll('[data-settings-return]').forEach(button=>button.addEventListener('click',()=>show('settings')));
 const settingsRoot=$('#settings');
 if(settingsRoot){
  const list=$('#settingsCategoryList');

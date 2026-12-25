@@ -495,7 +495,119 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 @keyframes clanPanelIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:640px){#clans .clan-dashboard{grid-template-columns:repeat(3,minmax(0,1fr))}#clans .clan-dashboard button{min-height:118px}}
 @media(prefers-reduced-motion:reduce){#clans .clan-section,#clans .clan-dashboard button,#clans.clan-screen:before{animation:none!important;transition:none!important}}
-</style></head>
+</style>
+<style id="clan-mobile-layout-fix">
+/* ASTERION clan center: prevent flex shrink/clipping on mobile Telegram WebView */
+#clans.screen.active{
+ display:block;
+ overflow-x:hidden;
+ overflow-y:auto;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-y:contain;
+ padding-top:calc(18px + env(safe-area-inset-top));
+ padding-bottom:calc(126px + env(safe-area-inset-bottom));
+}
+#clans .header{
+ position:sticky;
+ top:0;
+ z-index:12;
+ display:flex;
+ flex-wrap:nowrap;
+ gap:10px;
+ align-items:center;
+ margin:0 0 14px;
+ padding:8px 0 12px;
+ background:linear-gradient(180deg,rgba(3,8,19,.98),rgba(3,8,19,.82) 78%,transparent);
+}
+#clans .header .brand{
+ min-width:0;
+ flex:1;
+ text-align:right;
+ font-size:clamp(11px,3.2vw,15px);
+ line-height:1.3;
+ letter-spacing:.08em;
+ overflow-wrap:anywhere;
+}
+#clans .header .back{flex:0 0 auto;white-space:nowrap;font-size:11px;padding:10px}
+#clans .clan-command-panel{
+ display:block;
+ width:100%;
+ min-width:0;
+ flex:none;
+ overflow:visible;
+ padding:clamp(12px,3.5vw,20px);
+}
+#clans #clanOverview,#clans #clanCreate,#clans #clanJoinList,
+#clans #clanTools,#clans #clanSections{min-width:0;max-width:100%}
+#clans .clan-overview .gameitem,
+#clans .clan-section .gameitem,
+#clans .clan-create .gameitem{min-width:0;overflow-wrap:anywhere}
+#clans .clan-dashboard{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#clans .clan-dashboard button{min-width:0;min-height:88px;padding:10px}
+#clans .clan-dashboard b{font-size:12px;line-height:1.25}
+#clans .clan-dashboard small{font-size:9px;line-height:1.3}
+#clans .clan-sections{min-width:0}
+#clans .clan-section{min-width:0;overflow:visible;padding:12px}
+#clans .clan-section h2{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+#clans .clan-section .row{flex-wrap:wrap}
+#clans .clan-section .row>*{min-width:0;flex:1 1 120px}
+#clans .clan-chat-panel{
+ display:flex;
+ flex-direction:column;
+ width:100%;
+ min-width:0;
+ flex:none;
+ gap:8px;
+ margin:12px 0 8px;
+ padding:12px;
+ overflow:hidden;
+}
+#clans .clan-chat-title{flex-wrap:wrap;gap:5px;margin:0 0 4px;font-size:14px}
+#clans .clan-chat-title small{font-size:9px}
+#clans .clan-chat-panel .chatlog{
+ display:flex;
+ flex-direction:column;
+ flex:0 1 auto;
+ width:100%;
+ min-width:0;
+ min-height:96px;
+ max-height:clamp(150px,27dvh,280px);
+ margin:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+}
+#clans .clan-chat-panel .msg{
+ width:fit-content;
+ max-width:100%;
+ min-width:0;
+ overflow-wrap:anywhere;
+ word-break:break-word;
+ font-size:13px;
+ line-height:1.4;
+ padding:10px 12px;
+}
+#clans .clan-chat-panel .msg button,
+#clans .clan-chat-panel .msg .action{max-width:100%;white-space:normal}
+#clans #clanChatForm{display:flex;align-items:stretch;gap:8px;width:100%;min-width:0;margin:0}
+#clans #clanChatInput{flex:1 1 0;width:0;min-width:0;font-size:14px;padding:12px}
+#clans #clanChatForm .action{flex:0 0 48px;min-width:48px;padding:10px}
+@media(max-width:380px){
+ #clans.screen.active{padding-left:12px;padding-right:12px}
+ #clans .clan-dashboard button{min-height:80px;padding:8px}
+ #clans .clan-card-icon{font-size:19px}
+ #clans .clan-dashboard b{font-size:11px}
+ #clans .clan-chat-panel{padding:10px}
+ #clans .clan-chat-panel .msg{font-size:12px}
+}
+@media(min-width:640px){
+ #clans.screen.active{display:block}
+ #clans .clan-command-panel,#clans .clan-chat-panel{max-width:760px;margin-left:auto;margin-right:auto}
+ #clans .clan-chat-panel .chatlog{max-height:300px}
+}
+</style>
+</head>
 <body>
 <canvas id="space"></canvas>
 <section id="startupError" hidden role="alert" aria-live="assertive"><div class="glass"><div class="logo">ASTERION</div><h2>НЕ ВДАЛОСЯ ЗАПУСТИТИ ГРУ</h2><p id="startupErrorMessage">Сталася помилка під час ініціалізації.</p><button id="startupRetry" type="button">ПОВТОРИТИ ЗАПУСК</button></div></section>

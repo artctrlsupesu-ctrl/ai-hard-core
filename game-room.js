@@ -1498,7 +1498,7 @@ export class GameRoom {
       : 0.25;
     if (this.lastWorldResizeAt && elapsed < 0.25) return false;
     this.lastWorldResizeAt = now;
-    const maxStep = Math.max(0.5, 12 * elapsed);
+    const maxStep = Math.max(0.5, 60 * elapsed);
     const nextSize = oldSize < targetSize
       ? Math.min(targetSize, oldSize + maxStep)
       : Math.max(targetSize, oldSize - maxStep);

@@ -1390,6 +1390,16 @@ const backdropPalettes={
  hunter:['rgba(255,65,80,.2)','rgba(90,18,48,.08)']
 };
 function drawArenaBackdrop(w,h){
+ if(isMobileGame){
+  ctx.fillStyle='#080d15';ctx.fillRect(0,0,w,h);
+  const step=Math.max(12,Math.floor(w/12)),base=Math.floor(h*.68);
+  ctx.fillStyle='#111a25';
+  for(let i=0;i<12;i++){const blockHeight=Math.floor(h*(.08+((i*7)%5)*.018));ctx.fillRect(i*step,base-blockHeight,step+1,h-base+blockHeight);}
+  ctx.fillStyle='#202b35';
+  for(let i=0;i<8;i++){const x=Math.floor((i*137%1000)/1000*w),y=Math.floor(h*(.56+(i%3)*.035));ctx.fillRect(x,y,Math.max(4,step*.28),Math.max(3,step*.18));}
+  ctx.fillStyle='rgba(226,166,99,.22)';ctx.fillRect(Math.floor(w*.18),Math.floor(h*.72),3,3);ctx.fillRect(Math.floor(w*.76),Math.floor(h*.64),2,2);
+  return;
+ }
  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#090d1a');sky.addColorStop(.52,'#111526');sky.addColorStop(1,'#080b14');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
  const haze=ctx.createRadialGradient(w*.52,h*.54,Math.min(w,h)*.04,w*.52,h*.54,Math.max(w,h)*.72);haze.addColorStop(0,'rgba(91,78,112,.13)');haze.addColorStop(.58,'rgba(49,58,83,.09)');haze.addColorStop(1,'rgba(3,6,14,.2)');ctx.fillStyle=haze;ctx.fillRect(0,0,w,h);
  // Distant, deliberately soft silhouettes: ancient towers and broken battlements.
@@ -1420,8 +1430,8 @@ function drawArenaBoosters(){
  const glyph={speed:'S',double_mass:'2×',magnet:'M',shield:'◆',absorb_radius:'◎'};
  for(const booster of arenaBoosters){
   if(!booster||!isArenaPointVisible(booster.x,booster.y,booster.r||17))continue;
-  const color=palette[booster.type]||'#fff',pulse=.86+Math.sin(now/180)*.12;
-  ctx.save();ctx.globalAlpha=.92;ctx.shadowColor=color;ctx.shadowBlur=18;
+  const color=palette[booster.type]||'#fff',pulse=isMobileGame?1:.86+Math.sin(now/180)*.12;
+  ctx.save();ctx.globalAlpha=.92;ctx.shadowColor=color;ctx.shadowBlur=isMobileGame?0:18;
   ctx.fillStyle=color+'33';ctx.strokeStyle=color;ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(booster.x,booster.y,(booster.r||17)*pulse,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';

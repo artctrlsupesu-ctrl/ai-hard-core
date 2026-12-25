@@ -31,7 +31,7 @@ const WORLD = { width: 500, height: 500 };
 const PELLET_COUNT = 280;
 const MAX_PELLET_COUNT = 18000;
 const PELLET_RESPAWN_PER_SECOND = 4;
-const MAX_PELLET_RESPAWN_PER_SECOND = 32;
+const MAX_PELLET_RESPAWN_PER_SECOND = 7.5;
 const MAX_VIRUS_COUNT = 144;
 const MAX_ARENA_BOOSTERS = 24;
 
@@ -1653,7 +1653,9 @@ export class GameRoom {
     }
     const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
     const targetBoosters = Math.min(MAX_ARENA_BOOSTERS, Math.max(Object.keys(ARENA_BOOSTER_DEFINITIONS).length, Math.ceil(5 * areaScale)));
-    while (this.arenaBoosters.length < targetBoosters) {
+    // The starter field is intentionally left untouched; add extra pickups only
+    // after the arena actually expands beyond its original footprint.
+    while (areaScale > 1.01 && this.arenaBoosters.length < targetBoosters) {
       const type = Object.keys(ARENA_BOOSTER_DEFINITIONS)[this.arenaBoosters.length % Object.keys(ARENA_BOOSTER_DEFINITIONS).length];
       this.arenaBoosters.push(createArenaBooster("arena-" + type + "-" + now + "-" + this.arenaBoosters.length, type, Math.random, this.world));
       changed = true;

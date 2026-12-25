@@ -795,3 +795,33 @@ test("clan command center exposes nine panels, unique themed backgrounds and sep
   assert.match(html, /data-clan-open="resources"/);
   assert.match(html, /window\.asterionClanShow=show/);
 });
+
+test("Play opens the illustrated three-mode selector before connecting to an arena",()=>{
+  assert.match(html,/id="modeSelect" class="mode-select-shell"/);
+  assert.match(html,/id="modeStandard"/);
+  assert.match(html,/id="modeRanked"/);
+  assert.match(html,/id="modeClan"/);
+  assert.match(html,/id="matchSetup"/);
+  assert.match(html,/function startGame\(\)\{if\(gameOn\)return;fitGame\(\);if\(!player\)resetGame\(\);\$\('#gameMode'\)\.hidden=false/);
+  assert.match(html,/\$\('#modeStandard'\)\.onclick=\(\)=>/);
+  assert.match(html,/\$\('#modeRanked'\)\.onclick=\(\)=>/);
+  assert.match(html,/\$\('#modeClan'\)\.onclick=\(\)=>/);
+  assert.match(html,/РЕЙТИНГОВИЙ РЕЖИМ/);
+  assert.match(html,/КЛАНОВІ ВІЙНИ/);
+});
+test("Mode selection uses local original artwork, including a dedicated Clan Wars arena scene",async()=>{
+  for(const asset of ["mode-standard.svg","mode-ranked.svg","mode-clan.svg","clan-wars-arena.svg"]){
+    const svg=await readFile(new URL("../miniapp/game-art/"+asset,import.meta.url),"utf8");
+    assert.match(svg,/<svg[^>]+viewBox=/,asset+" must be a valid SVG illustration");
+    assert.match(svg,/<linearGradient|<radialGradient/,asset+" must contain original artwork gradients");
+  }
+  assert.match(html,/\.\/game-art\/mode-standard\.svg/);
+  assert.match(html,/\.\/game-art\/mode-ranked\.svg/);
+  assert.match(html,/\.\/game-art\/mode-clan\.svg/);
+  assert.match(html,/\.\/game-art\/clan-wars-arena\.svg/);
+});
+test("Competitive modes are explicitly marked unavailable until authoritative server systems exist",()=>{
+  assert.match(html,/ще потребують серверного впровадження/);
+  assert.match(html,/матчмейкінг і нагороди ще впроваджуються/);
+  assert.match(html,/РЕЗУЛЬТАТИ НЕ БУДУТЬ ФАЛЬШИВО ЗАРАХОВУВАТИСЯ|не запускається/);
+});

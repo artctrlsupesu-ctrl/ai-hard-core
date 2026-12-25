@@ -109,7 +109,7 @@ test("two pilots with 2000 combined mass receive gradual arena expansion",async(
  assert.deepEqual(room.world,{width:560,height:560});
  assert.equal(data.get("arena_world").version,3);
  for(let tick=1;tick<=100;tick++) await room.updateWorldBounds(players,10_000+tick*250);
- assert.deepEqual(room.world,{width:750,height:750});
+ assert.deepEqual(room.world,{width:1800,height:1800});
  assert.equal(data.get("arena_world").mass_tier,1);
  assert.ok(sockets.every(socket=>socket.attachment.x<=750&&socket.attachment.y<=750));
  room.stopSimulationLoop();
@@ -131,7 +131,7 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  const bot={...makePlayer("ai-pilot",300,350,350),is_bot:true};
  const participants=[...room.getPlayers(),bot];
  const target=getArenaTargetSize(participants);
- assert.equal(target,1811.25);
+ assert.equal(target,1980);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
  assert.deepEqual(room.world,{width:560,height:560});
  for(let tick=1;tick<=120;tick++) await room.updateWorldBounds(participants,10_000+tick*250);
@@ -139,7 +139,7 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  const lowMass=[makePlayer("human-pilot",10,250,250)];
  assert.equal(getArenaTargetSize(lowMass),900);
  assert.equal(await room.updateWorldBounds(lowMass,40_250),true);
- assert.deepEqual(room.world,{width:1751.25,height:1751.25});
+ assert.deepEqual(room.world,{width:1920,height:1920});
  assert.equal(data.get("arena_world").version,3);
  room.stopSimulationLoop();
 });

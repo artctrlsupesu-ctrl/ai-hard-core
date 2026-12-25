@@ -689,35 +689,22 @@ test("Telegram expands before gameplay while preserving native close and minimiz
  assert.match(source,/safeTelegramCall\('expand'\)/);
 });
 
-test("v1.2.0 home menu uses a primary play button and swipeable section carousel",()=>{
-  assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
+test("home screen avoids a duplicate legacy section carousel",()=>{
   assert.ok(html.includes('<section id="home" class="screen home-screen">'));
-  for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.ok(html.includes('id="'+id+'"'));
   assert.ok(html.includes('class="home-main-actions"'));
   assert.ok(html.includes('class="home-play" data-go="game"'));
-  assert.ok(html.includes('class="home-carousel-track" id="homeCarouselTrack"'));
-  for(const target of ["shop","boosters","quests","inventory","rewards","achievements","clans","rating","profile","settings"]) {
-    assert.ok(html.includes('class="home-carousel-card" data-go="'+target+'"'));
-  }
-  assert.ok(html.includes("ГОРТАЙ СВАЙПОМ"));
-  assert.ok(html.includes("home-carousel-track{display:flex;gap:10px;overflow-x:auto"));
-  assert.ok(html.includes("scroll-snap-type:x mandatory"));
-  assert.ok(html.includes("@media(max-width:600px)"));
-  assert.ok(html.includes("nav.hidden=gameOn||!isMenuScreen"));
-  assert.ok(html.includes("flex:1 1 0;min-width:0"));
-  assert.ok(html.includes("white-space:normal;line-height:1.2;text-align:center"));
+  for(const id of ["tutorialStart","imperatorEntry","gameAdminEntry"])assert.ok(html.includes('id="'+id+'"'));
+  assert.doesNotMatch(html,/class="home-carousel(?:-track|-card)?"/);
+  assert.doesNotMatch(html,/data-go="(?:boosters|quests|inventory|rewards|achievements|clans|rating|profile)"[^>]*class="home-carousel-card"/);
 });
-test("horizontal swipes across the full menu page navigate between sections while vertical scrolling stays native",()=>{
-  assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings']"));
-  assert.ok(html.includes("document.addEventListener('pointerdown'"));
-  assert.ok(html.includes("document.addEventListener('pointerup'"));
-  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
-  assert.ok(html.includes("const next=menuSwipeOrder[index+(dx<0?1:-1)]"));
-  assert.ok(html.includes("if(next)show(next,dx<0?1:-1)"));
+test("primary category swipe is the only page-level horizontal navigation",()=>{
+  assert.ok(html.includes("globalNav.addEventListener('pointerdown'"));
+  assert.ok(html.includes("globalNav.addEventListener('pointerup'"));
+  assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.25"));
+  assert.ok(html.includes("setGlobalNav(next.dataset.menu,true)"));
+  assert.doesNotMatch(html,/menuSwipeOrder|menuSwipeStart|suppressSwipeClickUntil/);
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
-  assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);
   assert.ok(html.includes("document.addEventListener('pointercancel'"));
-  assert.doesNotMatch(html,/\.home-carousel-track\[data-no-page-swipe\]/);
 });
 test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
   assert.ok(html.includes("asterion-screen-wave"));
@@ -799,16 +786,6 @@ test("Menus stay over the live arena during a match and have themed backgrounds 
   assert.match(html, /\.screen#settings::before/);
   assert.match(html, /\.screen::before,\.screen::after\{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1\}/);
   assert.match(html, /@keyframes gearTurn/);
-});
-
-test("Horizontal swipes across the full menu page navigate between sections",()=>{
-  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.ok(source.includes("const next=menuSwipeOrder[index+(dx<0?1:-1)]"));
-  assert.ok(source.includes("if(next)show(next,dx<0?1:-1)"));
-  assert.ok(source.includes("else if(dx>0)show('home',-1)"));
-  assert.ok(source.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
-  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
-  assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);
 });
 
 test("secondary menu screens have consistent section and setting icon badges",()=>{

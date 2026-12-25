@@ -666,7 +666,11 @@ test("horizontal swipes across the full menu page navigate between sections whil
 });
 test("menu interactions create subtle screen-wide water rings and respect reduced motion",()=>{
   assert.ok(html.includes("asterion-screen-wave"));
-  assert.ok(html.includes("120vmax"));
+  assert.ok(html.includes("130vmax"));
+  assert.ok(html.includes("border:2px solid rgba(160,235,255,.42)"));
+  assert.ok(html.includes("animation:asterion-screen-wave 1.42s"));
+  assert.ok(html.includes("asterion-page-swipe-in"));
+  assert.ok(html.includes("show(next,dx<0?1:-1)"));
   assert.ok(html.includes("for(let i=0;i<3;i++)"));
   assert.ok(html.includes("@keyframes asterion-screen-wave"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring"));

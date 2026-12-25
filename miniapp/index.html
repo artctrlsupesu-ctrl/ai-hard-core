@@ -779,7 +779,7 @@ function showFullscreenPrompt(){
  fullscreenPrompt=document.createElement('div');fullscreenPrompt.id='asterionFullscreenPrompt';fullscreenPrompt.setAttribute('role','dialog');fullscreenPrompt.setAttribute('aria-modal','true');
  fullscreenPrompt.innerHTML='<div class="fullscreen-prompt-card"><div class="fullscreen-prompt-mark">⛶</div><h2>ВІДКРИТИ НА ВЕСЬ ЕКРАН?</h2><p>Розгорни ASTERION для повноцінної гри без зайвих панелей.</p><button type="button" id="asterionFullscreenOpen">ВІДКРИТИ</button></div>';
  document.body.append(fullscreenPrompt);
- fullscreenPrompt.querySelector('#asterionFullscreenOpen').addEventListener('click',()=>requestFullscreenFromGesture());
+ fullscreenPrompt.querySelector('#asterionFullscreenOpen').addEventListener('click',()=>{if(tg&&!(telegramSupports('8.0')&&typeof tg.requestFullscreen==='function')){safeTelegramCall('expand');hideFullscreenPrompt();return;}requestFullscreenFromGesture();});
 }
 function requestFullscreenFromGesture(){
  if(tg){
@@ -793,7 +793,7 @@ function requestFullscreenFromGesture(){
     return true;
    }catch(error){console.warn('Telegram fullscreen request failed:',error);showFullscreenPrompt();return false;}
   }
-  safeTelegramCall('expand');hideFullscreenPrompt();return true;
+  safeTelegramCall('expand');showFullscreenPrompt();return false;
  }
  if(document.fullscreenElement){hideFullscreenPrompt();return true;}
  const root=document.documentElement;

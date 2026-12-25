@@ -337,7 +337,7 @@ test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
 });
 
 test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
-  assert.match(html, /Release v1\.4\.0: expanded arena, balanced world population, and spatially distributed hazards/);
+  assert.match(html, /Release v1\.5\.0: expanded arena, balanced world population, and spatially distributed hazards/);
   assert.match(html, /id="abilitySpeedBtn"/);
   assert.match(html, /id="abilityMagnetBtn"/);
   assert.match(html, /id="abilityWarpBtn"/);
@@ -790,7 +790,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.4\.0: expanded arena, balanced world population, and spatially distributed hazards/);
+ assert.match(html,/Release v1\.5\.0: expanded arena, balanced world population, and spatially distributed hazards/);
  assert.ok(html.includes("ASTERION · v1.5.0"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
@@ -809,7 +809,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.4\.0: expanded arena, balanced world population, and spatially distributed hazards/);
+ assert.match(html,/Release v1\.5\.0: expanded arena, balanced world population, and spatially distributed hazards/);
  assert.match(html,/id="abilitySpeedBtn"/);
  assert.match(html,/id="abilityMagnetBtn"/);
  assert.match(html,/id="abilityWarpBtn"/);

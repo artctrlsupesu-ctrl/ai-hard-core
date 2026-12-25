@@ -593,6 +593,18 @@ document.addEventListener('pointerup',event=>{
  if(next)show(next);
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
+const rippleTargets='[data-go],.home-carousel-card,.menu button,.gameitem button,.action,.primary,.back,[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
+document.addEventListener('pointerdown',event=>{
+ const target=event.target.closest?.(rippleTargets);
+ if(!target||target.disabled||target.closest?.('#game,#gameCanvas,#globalNav,.joystick,.gamebuttons,[data-no-ripple],input,textarea,select,[contenteditable="true"]'))return;
+ const rect=target.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+ target.classList.add('ui-ripple-host');
+ const ripple=document.createElement('span');ripple.className='ui-water-ripple'+(target.matches('.home-play,[data-go="game"]')?' play':'');
+ ripple.style.setProperty('--ripple-x',x+'px');ripple.style.setProperty('--ripple-y',y+'px');target.append(ripple);
+ ripple.addEventListener('animationend',()=>ripple.remove(),{once:true});
+ const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go],.home-carousel-card')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
+ window.AsterionMusic?.playUiSound(kind);
+},{capture:true,passive:true});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
 const navGroupNames={development:'РОЗВИТОК',missions:'МІСІЇ',community:'СПІЛЬНОТА',profile:'ПРОФІЛЬ'};
 document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));
@@ -673,7 +685,7 @@ try{applyInterfaceTheme(readLocal('void_interface_theme')||'cosmos');starOn=loca
 if(sc){resizeStars();addEventListener('resize',resizeStars);addEventListener('orientationchange',resizeStars);requestAnimationFrame(starFrame);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sc&&!gameOn&&starOn){lastStarFrame=0;requestAnimationFrame(starFrame);}});
 $('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}if(starOn&&!gameOn&&!document.hidden){lastStarFrame=0;requestAnimationFrame(starFrame);}else sc?.clearRect(0,0,innerWidth,innerHeight);};
-$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
+$('#soundToggle').checked=localStorage.getItem('asterion_sfx_enabled')!=='0';window.AsterionMusic?.setSfxEnabled($('#soundToggle').checked);$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}window.AsterionMusic?.setSfxEnabled(e.target.checked);};
 $('#musicToggle').onchange=e=>window.AsterionMusic?.setEnabled(e.target.checked);
 $('#musicVolume').oninput=e=>{window.AsterionMusic?.setVolume(e.target.value);$('#musicVolumeValue').textContent=e.target.value+'%';};
 $('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
@@ -1286,4 +1298,14 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .home-carousel-card .menu-icon{font-size:25px;line-height:1;filter:drop-shadow(0 0 8px #72dfff55)}
 .home-carousel-card{border-color:#5ba6e388;background:linear-gradient(130deg,#122e50f2,#081326f7)}
 #gameMode[hidden]{display:none!important}
+</style><style id="asterion-water-interactions">
+.ui-ripple-host{position:relative!important;isolation:isolate;overflow:hidden!important;touch-action:pan-y}
+.ui-water-ripple{position:absolute;z-index:8;pointer-events:none;border-radius:50%;width:18px;height:18px;left:var(--ripple-x);top:var(--ripple-y);transform:translate(-50%,-50%) scale(.08);border:1.5px solid rgba(177,244,255,.92);background:radial-gradient(circle,rgba(138,231,255,.28) 0%,rgba(93,185,255,.12) 38%,transparent 72%);box-shadow:0 0 14px rgba(98,215,255,.38),inset 0 0 10px rgba(180,246,255,.24);animation:asterion-water-expand .78s cubic-bezier(.12,.62,.2,1) forwards}
+.ui-water-ripple:before,.ui-water-ripple:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(157,233,255,.55);border-radius:50%;animation:asterion-water-ring .78s ease-out forwards}
+.ui-water-ripple:after{inset:-16px;opacity:.55;animation-delay:.08s}
+@keyframes asterion-water-expand{0%{opacity:.95;transform:translate(-50%,-50%) scale(.08)}75%{opacity:.6}100%{opacity:0;transform:translate(-50%,-50%) scale(9)}}
+@keyframes asterion-water-ring{0%{opacity:.8;transform:scale(.25)}100%{opacity:0;transform:scale(1.9)}}
+.ui-water-ripple.play{width:24px;height:24px;border-width:2px;animation-duration:1.05s}
+.ui-water-ripple.play:before{inset:-13px;animation-duration:1.05s}.ui-water-ripple.play:after{inset:-25px;animation-duration:1.05s}
+@media(prefers-reduced-motion:reduce){.ui-water-ripple,.ui-water-ripple:before,.ui-water-ripple:after{animation-duration:.2s}}
 </style></body></html>

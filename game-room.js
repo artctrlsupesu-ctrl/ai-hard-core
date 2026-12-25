@@ -2,6 +2,7 @@ import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
+import { normalizeMatchMode, ensureCompetitiveSchema, settleRankedMatch } from "./game-competitive.js";
 import { PLAYER_RECOVERY_TTL_MS, consumeGameTicket, createRecoverablePlayerState, isRecoverablePlayerState } from "./game-session.js";
 import {
   GAMEPLAY_CONFIG,
@@ -19,8 +20,12 @@ import {
 } from "./game-simulation.js";
 
 export const GAME_ROOM_IDS = Object.freeze(["orbit-01", "nebula-02"]);
+export function getGameRoomMode(room) {
+  const match = typeof room === "string" ? room.match(/^(orbit-01|nebula-02)(?:-(ranked|clan))?$/) : null;
+  return match ? normalizeMatchMode(match[2] || "standard") : null;
+}
 export function isAllowedGameRoom(room) {
-  return typeof room === "string" && GAME_ROOM_IDS.includes(room);
+  return getGameRoomMode(room) !== null;
 }
 
 const MAX_PLAYERS = 32;
@@ -378,6 +383,7 @@ export class GameRoom {
     this.lastRoundParticipantsPersistAt = 0;
     this.roundRewardTablesReady = false;
     this.roomName = "unknown";
+    this.matchMode = "standard";
   }
 
   runSerial(task) {
@@ -769,6 +775,21 @@ export class GameRoom {
       } catch {}
     }
     const ranked = rankRoundParticipants([...this.roundParticipants.values()]);
+    if (this.matchMode === "ranked" && this.env.Allcore_Baza_dannih) {
+      try {
+        await ensureCompetitiveSchema(this.env.Allcore_Baza_dannih);
+        const settlement = await settleRankedMatch(
+          this.env.Allcore_Baza_dannih,
+          String(this.roomName || "room") + ":" + String(roundStartedAt),
+          ranked.map(player => ({ id: player.id, rank: player.rank, score: player.score }))
+        );
+        if (!settlement.settled && !settlement.duplicate) {
+          console.error("Ranked settlement was not applied:", settlement.reason || "unknown");
+        }
+      } catch (error) {
+        console.error("Ranked settlement failed; standard round rewards remain independent:", error);
+      }
+    }
     const roundId = String(this.roomName || "room") + ":" + String(roundStartedAt);
     const pending = await this.ctx.storage.get("pending_round_rewards");
     const queue = new Map((Array.isArray(pending) ? pending : []).map(entry => [
@@ -2184,6 +2205,8 @@ export class GameRoom {
       return new Response("Game ticket was already used or is invalid", { status: 401 });
     }
     this.roomName = room;
+    this.matchMode = getGameRoomMode(room);
+    await this.ctx.storage.put("match_mode", this.matchMode);
 
     const userId = String(identity.user_id);
     let players = this.getPlayers();

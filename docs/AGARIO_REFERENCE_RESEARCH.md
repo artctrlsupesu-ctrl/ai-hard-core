@@ -50,6 +50,16 @@ Source: https://github.com/MailRuChamps/miniaicups/blob/master/agario/RULES.md
 
 Confidence: high for the competition rules themselves; not evidence of Miniclip's current live rules.
 
+## Academic AgarCL research environment — additional measurable reference
+
+A paper submitted for ICLR 2026 introduces AgarCL, a research environment based on Agar.io. It explicitly describes the reference loop and visual principles: pellets grant mass; cells absorb smaller cells; mass decays over time faster for larger cells; larger cells move more slowly; the camera zooms out as mass increases; viruses either split or shield depending on cell size; splitting/ejection are tactical actions. Its figures include top-down arena renderings of pellets, player cells and viruses, which are useful for visual proportion studies but do not publish a universal world-unit scale.
+
+The paper's AgarCL implementation uses these *research-environment* constants: pellet gain 1 mass, virus mass 100, starting mass 25, a 0.2% per-second passive mass decay, and a virus-feed split after seven feeds. It also describes a 14-cell split ceiling and a virus-related anti-farming decay penalty. These values are specific to the authors' research environment and should not be presented as the current Miniclip production server's hidden constants. The paper itself notes that the research environment uses heuristic bots and is a single-agent setting.
+
+Source: https://openreview.net/pdf/41fcf7e682e377cee9e93fabb1a361d221a90b51.pdf (The Cell Must Go On: Agar.io for Continual Reinforcement Learning, under review at ICLR 2026; see gameplay description and Section 3.1).
+
+Confidence: high for the AgarCL simulator's published parameters; medium for using them as a proxy for the live commercial game.
+
 ## Reference principles to apply in ASTERION
 
 1. **Mass-to-size:** use a square-root relationship for cell radius/diameter so visual area grows approximately with mass. Do not scale radius linearly with mass.

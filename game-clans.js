@@ -7,15 +7,36 @@ export const CLAN_CONFIG = Object.freeze({
 });
 
 export const CLAN_RESOURCES = Object.freeze([
-  Object.freeze({ id: "core_shard", name: "Осколок ядра", icon: "✦", source: "20 зібраних частинок за матч" }),
-  Object.freeze({ id: "plasma_alloy", name: "Плазмовий сплав", icon: "⬡", source: "Поглинання суперника за матч" }),
-  Object.freeze({ id: "quantum_dust", name: "Квантовий пил", icon: "✧", source: "Пережита подія за матч" })
+  Object.freeze({ id: "core_shard", name: "Осколок ядра", icon: "✦", source: "За зібрані частинки" }),
+  Object.freeze({ id: "plasma_alloy", name: "Плазмовий сплав", icon: "⬡", source: "За поглинання суперників" }),
+  Object.freeze({ id: "quantum_dust", name: "Квантовий пил", icon: "✧", source: "За пережиті події" }),
+  Object.freeze({ id: "energy_crystal", name: "Енергокристал", icon: "◇", source: "За завершені матчі" }),
+  Object.freeze({ id: "metal_scrap", name: "Металеві уламки", icon: "▧", source: "За активний збір частинок" }),
+  Object.freeze({ id: "neutron_core", name: "Нейтронне ядро", icon: "◉", source: "За перемоги в матчах" })
+]);
+export const CLAN_FACILITIES = Object.freeze([
+  Object.freeze({ id: "reactor", name: "Енергостанція", description: "Підсилює надходження енергокристалів.", max_level: 3, costs: Object.freeze([{energy_crystal:4,metal_scrap:3},{energy_crystal:8,metal_scrap:6,plasma_alloy:3}]) }),
+  Object.freeze({ id: "refinery", name: "Переробний завод", description: "Відкриває доступ до складніших ресурсних рецептів.", max_level: 3, costs: Object.freeze([{metal_scrap:5,core_shard:3},{metal_scrap:10,core_shard:6,quantum_dust:3}]) }),
+  Object.freeze({ id: "workshop", name: "Майстерня", description: "Відкриває рецепти посилених бустерів.", max_level: 3, costs: Object.freeze([{plasma_alloy:4,core_shard:4},{plasma_alloy:8,neutron_core:1,quantum_dust:5}]) }),
+  Object.freeze({ id: "laboratory", name: "Лабораторія", description: "Відкриває кланові дослідження.", max_level: 3, costs: Object.freeze([{quantum_dust:5,energy_crystal:3},{quantum_dust:10,neutron_core:2}]) }),
+  Object.freeze({ id: "vault", name: "Сховище", description: "Збільшує рівень доступних кланових запасів.", max_level: 3, costs: Object.freeze([{metal_scrap:4,energy_crystal:4},{metal_scrap:9,energy_crystal:8,neutron_core:1}]) })
+]);
+export const CLAN_RESEARCH = Object.freeze([
+  Object.freeze({ id: "efficient_crafting", name: "Ефективний крафт", description: "Зменшує витрати ресурсів на крафт на 5% за рівень.", max_level: 2, costs: Object.freeze([{quantum_dust:5,core_shard:5},{quantum_dust:10,neutron_core:1}]) }),
+  Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Підвищує ефективність кланових виробничих споруд.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
+  Object.freeze({ id: "expanded_storage", name: "Розширене сховище", description: "Відкриває додатковий рівень кланового сховища.", max_level: 2, costs: Object.freeze([{metal_scrap:6,core_shard:4},{metal_scrap:12,neutron_core:1}]) })
+]);
+export const CLAN_CRAFT_RECIPES = Object.freeze([
+  Object.freeze({ id: "clan_craft_warp", name: "Варп-прискорювач", output_item_id: "warp_drive", required_workshop: 1, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{resource_id:"core_shard",quantity:4},{resource_id:"energy_crystal",quantity:2}]) }),
+  Object.freeze({ id: "clan_craft_magnet", name: "Магніт сингулярності", output_item_id: "singularity_magnet", required_workshop: 1, ingredients: Object.freeze([{item_id:"pellet_magnet",quantity:1},{resource_id:"plasma_alloy",quantity:4},{resource_id:"quantum_dust",quantity:3}]) }),
+  Object.freeze({ id: "clan_craft_mass", name: "Подвійний метаболізм", output_item_id: "double_mass", required_workshop: 2, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{item_id:"eject_efficiency",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"energy_crystal",quantity:3}]) }),
+  Object.freeze({ id: "clan_craft_shield", name: "Фазовий щит", output_item_id: "shield_pulse", required_workshop: 2, ingredients: Object.freeze([{item_id:"shield_pulse",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"plasma_alloy",quantity:5}]) })
 ]);
 export const CLAN_UPGRADE_COSTS = Object.freeze({
-  1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2 }),
-  2: Object.freeze({ core_shard: 12, plasma_alloy: 8, quantum_dust: 6 }),
-  3: Object.freeze({ core_shard: 24, plasma_alloy: 18, quantum_dust: 12 }),
-  4: Object.freeze({ core_shard: 40, plasma_alloy: 30, quantum_dust: 25 })
+  1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 }),
+  2: Object.freeze({ core_shard: 12, plasma_alloy: 8, quantum_dust: 6, energy_crystal: 5, metal_scrap: 5 }),
+  3: Object.freeze({ core_shard: 24, plasma_alloy: 18, quantum_dust: 12, energy_crystal: 10, metal_scrap: 10, neutron_core: 1 }),
+  4: Object.freeze({ core_shard: 40, plasma_alloy: 30, quantum_dust: 25, energy_crystal: 20, metal_scrap: 20, neutron_core: 2 })
 });
 export function getClanLevelPerks(level = 1) {
   const safeLevel = Math.max(1, Math.min(5, Math.floor(Number(level) || 1)));
@@ -67,8 +88,15 @@ export async function ensureClanSchema(db) {
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanFacilities (clan_id TEXT NOT NULL, facility_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 3), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, facility_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResearch (clan_id TEXT NOT NULL, research_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 2), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, research_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
   ]);
   await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) SELECT clan_id FROM VoidClans").run();
+  await db.batch([
+    ...CLAN_FACILITIES.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanFacilities (clan_id, facility_id, level) SELECT clan_id, ?, 0 FROM VoidClans").bind(item.id)),
+    ...CLAN_RESEARCH.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanResearch (clan_id, research_id, level) SELECT clan_id, ?, 0 FROM VoidClans").bind(item.id))
+  ]);
 }
 
 export async function getPlayerClan(db, userId) {
@@ -92,7 +120,7 @@ export async function getClanState(db, userId) {
     `).all();
     return { clan: null, members: [], messages: [], public_clans: publicClans.results || [] };
   }
-  const [members, messages, sharedInventory, development, resources] = await Promise.all([
+  const [members, messages, sharedInventory, development, resources, facilities, research] = await Promise.all([
     db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
       WHERE m.clan_id = ? ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined_at ASC`)
@@ -104,7 +132,9 @@ export async function getClanState(db, userId) {
     db.prepare(`SELECT item_id, item_type, quantity FROM VoidClanInventory
       WHERE clan_id = ? AND quantity > 0 ORDER BY item_id`).bind(clan.clan_id).all(),
     db.prepare("SELECT level FROM VoidClanDevelopment WHERE clan_id = ?").bind(clan.clan_id).first(),
-    db.prepare("SELECT resource_id, quantity FROM VoidClanResources WHERE clan_id = ? ORDER BY resource_id").bind(clan.clan_id).all()
+    db.prepare("SELECT resource_id, quantity FROM VoidClanResources WHERE clan_id = ? ORDER BY resource_id").bind(clan.clan_id).all(),
+    db.prepare("SELECT facility_id, level FROM VoidClanFacilities WHERE clan_id = ? ORDER BY facility_id").bind(clan.clan_id).all(),
+    db.prepare("SELECT research_id, level FROM VoidClanResearch WHERE clan_id = ? ORDER BY research_id").bind(clan.clan_id).all()
   ]);
   const level = Math.max(1, Number(development?.level) || 1);
   const resourceMap = new Map((resources.results || []).map(item => [item.resource_id, Number(item.quantity) || 0]));
@@ -112,6 +142,9 @@ export async function getClanState(db, userId) {
     shared_inventory: sharedInventory.results || [],
     development: { level, perks: getClanLevelPerks(level), next_upgrade_cost: CLAN_UPGRADE_COSTS[level] || null },
     resources: CLAN_RESOURCES.map(item => ({ ...item, quantity: resourceMap.get(item.id) || 0 })),
+    facilities: CLAN_FACILITIES.map(item => ({ ...item, level: Number((facilities.results || []).find(row => row.facility_id === item.id)?.level) || 0 })),
+    research: CLAN_RESEARCH.map(item => ({ ...item, level: Number((research.results || []).find(row => row.research_id === item.id)?.level) || 0 })),
+    craft_recipes: CLAN_CRAFT_RECIPES,
     public_clans: [] };
 }
 
@@ -306,4 +339,87 @@ export async function claimClanBooster(db, userId, messageId) {
     throw new Error("Clan booster claim could not be committed atomically.");
   }
   return { success: true, item_id: message.item_id, quantity: message.quantity };
+}
+
+
+function clanCanManage(role) { return ["leader", "officer"].includes(String(role)); }
+function safeResourceQuantity(value) { return Number.isSafeInteger(Number(value)) && Number(value) > 0 && Number(value) <= 10000; }
+async function spendClanResources(db, clanId, costs) {
+  const entries = Object.entries(costs || {}).filter(([, quantity]) => Number(quantity) > 0);
+  if (!entries.length) return false;
+  const ids = entries.map(([id]) => id), placeholders = ids.map(() => "?").join(",");
+  const caseSql = "CASE resource_id " + entries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END";
+  const args = entries.flatMap(([id, quantity]) => [id, quantity]);
+  const result = await db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + placeholders + ") AND quantity >= (" + caseSql + ")) = ?")
+    .bind(...args, clanId, ...ids, ...args, clanId, ...ids, ...args, entries.length).run();
+  return Number(result?.meta?.changes) === entries.length;
+}
+
+export async function craftClanBooster(db, userId, recipeId) {
+  const recipe = CLAN_CRAFT_RECIPES.find(item => item.id === String(recipeId || ""));
+  if (!recipe) return { success: false, error: "Невідомий клановий рецепт." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  const workshop = await db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = 'workshop'").bind(clan.clan_id).first();
+  if (Number(workshop?.level || 0) < recipe.required_workshop) return { success: false, error: "Потрібен вищий рівень кланової майстерні." };
+  const itemParts = recipe.ingredients.filter(item => item.item_id);
+  const resourceParts = recipe.ingredients.filter(item => item.resource_id);
+  const itemCosts = Object.fromEntries(itemParts.map(item => [item.item_id, item.quantity]));
+  const resourceCosts = Object.fromEntries(resourceParts.map(item => [item.resource_id, item.quantity]));
+  const itemEntries = Object.entries(itemCosts);
+  const ids = itemEntries.map(([id]) => id);
+  const itemDebitSql = itemEntries.length ? "UPDATE VoidClanInventory SET quantity = quantity - CASE item_id " + itemEntries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND item_id IN (" + ids.map(() => "?").join(",") + ") AND item_type = 'booster' AND quantity >= CASE item_id " + itemEntries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END AND (SELECT COUNT(*) FROM VoidClanInventory WHERE clan_id = ? AND item_id IN (" + ids.map(() => "?").join(",") + ") AND item_type = 'booster' AND quantity >= CASE item_id " + itemEntries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END) = ?" : null;
+  const itemArgs = itemEntries.flatMap(([id, qty]) => [id, qty]);
+  const statements = [];
+  if (Object.keys(resourceCosts).length) {
+    const entries = Object.entries(resourceCosts), resourceIds = entries.map(([id]) => id), caseSql = "CASE resource_id " + entries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END", args = entries.flatMap(([id, qty]) => [id, qty]);
+    statements.push(db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + resourceIds.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + resourceIds.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ")) = ?").bind(...args, clan.clan_id, ...resourceIds, ...args, clan.clan_id, ...resourceIds, ...args, entries.length));
+  }
+  if (itemDebitSql) statements.push(db.prepare(itemDebitSql).bind(...itemArgs, clan.clan_id, ...ids, ...itemArgs, clan.clan_id, ...ids, ...itemArgs, itemEntries.length));
+  statements.push(db.prepare("INSERT INTO VoidClanInventory (clan_id, item_id, item_type, quantity) SELECT ?, ?, 'booster', 1 WHERE changes() = ? ON CONFLICT(clan_id, item_id) DO UPDATE SET quantity = MIN(1000000, VoidClanInventory.quantity + 1), updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, recipe.output_item_id, itemEntries.length ? 1 : 1));
+  const results = await db.batch(statements);
+  const offset = 0;
+  if (resourceCosts && Object.keys(resourceCosts).length && Number(results[offset]?.meta?.changes) !== Object.keys(resourceCosts).length) return { success: false, error: "Недостатньо ресурсів для крафту." };
+  const itemIndex = Object.keys(resourceCosts).length ? 1 : 0;
+  if (itemEntries.length && Number(results[itemIndex]?.meta?.changes) !== itemEntries.length) return { success: false, error: "У спільному сховищі недостатньо базових бустерів." };
+  if (Number(results[results.length - 1]?.meta?.changes) !== 1) throw new Error("Clan crafting debit completed without producing an item.");
+  return { success: true, recipe_id: recipe.id, item_id: recipe.output_item_id };
+}
+
+export async function upgradeClanFacility(db, userId, facilityId) {
+  const facility = CLAN_FACILITIES.find(item => item.id === String(facilityId || ""));
+  if (!facility) return { success: false, error: "Невідома споруда." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  if (!clanCanManage(clan.role)) return { success: false, error: "Модернізувати споруди можуть лише лідер або офіцер." };
+  const row = await db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = ?").bind(clan.clan_id, facility.id).first();
+  const level = Math.max(0, Number(row?.level) || 0);
+  const cost = facility.costs[level];
+  if (!cost) return { success: false, error: "Споруда вже має максимальний рівень." };
+  const results = await db.batch([
+    db.prepare("UPDATE VoidClanResources SET quantity = quantity - CASE resource_id " + Object.entries(cost).map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + Object.keys(cost).map(() => "?").join(",") + ") AND quantity >= CASE resource_id " + Object.entries(cost).map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + Object.keys(cost).map(() => "?").join(",") + ") AND quantity >= CASE resource_id " + Object.entries(cost).map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END) = ?").bind(...Object.entries(cost).flatMap(([id, qty]) => [id, qty]), clan.clan_id, ...Object.keys(cost), ...Object.entries(cost).flatMap(([id, qty]) => [id, qty]), clan.clan_id, ...Object.keys(cost), ...Object.entries(cost).flatMap(([id, qty]) => [id, qty]), Object.keys(cost).length),
+    db.prepare("UPDATE VoidClanFacilities SET level = level + 1, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND facility_id = ? AND level = ? AND changes() = ?").bind(clan.clan_id, facility.id, level, Object.keys(cost).length)
+  ]);
+  if (Number(results[0]?.meta?.changes) !== Object.keys(cost).length || Number(results[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів для модернізації." };
+  return { success: true, facility_id: facility.id, level: level + 1 };
+}
+
+export async function researchClanTechnology(db, userId, researchId) {
+  const research = CLAN_RESEARCH.find(item => item.id === String(researchId || ""));
+  if (!research) return { success: false, error: "Невідома технологія." };
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  if (!clanCanManage(clan.role)) return { success: false, error: "Дослідження запускає лише керівництво клану." };
+  const lab = await db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = 'laboratory'").bind(clan.clan_id).first();
+  if (Number(lab?.level || 0) < 1) return { success: false, error: "Спочатку побудуйте лабораторію." };
+  const row = await db.prepare("SELECT level FROM VoidClanResearch WHERE clan_id = ? AND research_id = ?").bind(clan.clan_id, research.id).first();
+  const level = Math.max(0, Number(row?.level) || 0), cost = research.costs[level];
+  if (!cost) return { success: false, error: "Технологію вже досліджено до максимуму." };
+  const entries = Object.entries(cost), ids = entries.map(([id]) => id), caseSql = "CASE resource_id " + entries.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END", args = entries.flatMap(([id, qty]) => [id, qty]);
+  const results = await db.batch([
+    db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + ids.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + ids.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ")) = ?").bind(...args, clan.clan_id, ...ids, ...args, clan.clan_id, ...ids, ...args, entries.length),
+    db.prepare("UPDATE VoidClanResearch SET level = level + 1, updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND research_id = ? AND level = ? AND changes() = ?").bind(clan.clan_id, research.id, level, entries.length)
+  ]);
+  if (Number(results[0]?.meta?.changes) !== entries.length || Number(results[1]?.meta?.changes) !== 1) return { success: false, error: "Недостатньо ресурсів для дослідження." };
+  return { success: true, research_id: research.id, level: level + 1 };
 }

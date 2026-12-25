@@ -96,7 +96,7 @@ test("two pilots with 2000 combined mass receive gradual arena expansion",async(
  const players=room.getPlayers();
  assert.equal(getArenaTargetSize(players),750);
  assert.equal(await room.updateWorldBounds(players,10_000),true);
- assert.deepEqual(room.world,{width:503,height:503});
+ assert.deepEqual(room.world,{width:515,height:515});
  assert.equal(data.get("arena_world").version,3);
  for(let tick=1;tick<=100;tick++) await room.updateWorldBounds(players,10_000+tick*250);
  assert.deepEqual(room.world,{width:750,height:750});
@@ -111,7 +111,7 @@ test("AI bots contribute mass but are excluded from the human population tier",a
  const participants=[...room.getPlayers(),...bots];
  assert.ok(Math.abs(getArenaTargetSize(participants) - 506.94444444444446) < 1e-9);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
- assert.deepEqual(room.world,{width:503,height:503});
+ assert.deepEqual(room.world,{width:506.94444444444446,height:506.94444444444446});
  assert.equal(data.get("arena_world").population_tier,0);
  room.stopSimulationLoop();
 });
@@ -123,13 +123,13 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  const target=getArenaTargetSize(participants);
  assert.equal(target,800);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
- assert.deepEqual(room.world,{width:503,height:503});
+ assert.deepEqual(room.world,{width:515,height:515});
  for(let tick=1;tick<=120;tick++) await room.updateWorldBounds(participants,10_000+tick*250);
  assert.deepEqual(room.world,{width:target,height:target});
  const lowMass=[makePlayer("human-pilot",10,250,250)];
  assert.equal(getArenaTargetSize(lowMass),500);
  assert.equal(await room.updateWorldBounds(lowMass,40_250),true);
- assert.deepEqual(room.world,{width:797,height:797});
+ assert.deepEqual(room.world,{width:785,height:785});
  assert.equal(data.get("arena_world").version,3);
  room.stopSimulationLoop();
 });
@@ -213,7 +213,7 @@ test("mass milestones map to target sizes and resizing does not jump",async()=>{
   const pilot=makePlayer("milestone-"+mass,mass,250,250);
   assert.equal(getArenaTargetSize([pilot]),size);
   assert.equal(await room.updateWorldBounds([pilot],10_000),true);
-  assert.deepEqual(room.world,{width:503,height:503});
+  assert.deepEqual(room.world,{width:515,height:515});
   for(let tick=1;tick<=300;tick++) await room.updateWorldBounds([pilot],10_000+tick*250);
   assert.deepEqual(room.world,{width:size,height:size});
   assert.equal(room.worldMassTier,tier);

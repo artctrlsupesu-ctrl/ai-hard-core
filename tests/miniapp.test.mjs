@@ -964,3 +964,16 @@ test("The play-mode selector participates in page swipes without blocking vertic
   assert.ok(html.includes("#gameMode{background:linear-gradient(145deg,rgba(15,18,25,.94),rgba(5,9,15,.96));backdrop-filter:none;touch-action:pan-y}"));
   assert.ok(html.includes("const pageSwipeOrder=['home','game','shop'"));
 });
+
+test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()=>{
+  const start=html.indexOf("function drawArenaBackdrop(w,h){");
+  const end=html.indexOf("let arenaViewBounds=null;",start);
+  assert.ok(start>=0&&end>start);
+  const backdrop=html.slice(start,end);
+  assert.ok(backdrop.includes("if(isMobileGame){"));
+  assert.ok(backdrop.includes("ctx.fillRect(i*step,base-blockHeight,step+1,h-base+blockHeight)"));
+  assert.ok(backdrop.includes("return;"));
+  assert.ok(backdrop.indexOf("return;")<backdrop.indexOf("const sky=ctx.createLinearGradient"));
+  assert.ok(html.includes("pulse=isMobileGame?1:.86+Math.sin(now/180)*.12"));
+  assert.ok(html.includes("ctx.shadowBlur=isMobileGame?0:18"));
+});

@@ -623,22 +623,6 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
   <div class="home-main-actions">
    <button class="home-play" data-go="game"><span class="home-action-icon">▶</span><span>ГРАТИ</span></button>
   </div>
-  <div class="home-carousel" aria-label="Інші розділи гри">
-   <div class="home-carousel-label">ІНШІ РОЗДІЛИ</div>
-   <div class="home-carousel-track" id="homeCarouselTrack">
-    <button class="home-carousel-card" data-go="shop"><span class="menu-icon">🏪</span><span>МАГАЗИН</span></button>
-    <button class="home-carousel-card" data-go="boosters"><span class="menu-icon">🚀</span><span>БУСТЕРИ</span></button>
-    <button class="home-carousel-card" data-go="quests"><span class="menu-icon">🧭</span><span>МІСІЇ</span></button>
-    <button class="home-carousel-card" data-go="inventory"><span class="menu-icon">🎒</span><span>ІНВЕНТАР</span></button>
-    <button class="home-carousel-card" data-go="rewards"><span class="menu-icon">🎁</span><span>НАГОРОДИ</span></button>
-    <button class="home-carousel-card" data-go="achievements"><span class="menu-icon">🏆</span><span>ДОСЯГНЕННЯ</span></button>
-    <button class="home-carousel-card" data-go="clans"><span class="menu-icon">🛡️</span><span>КЛАНИ</span></button>
-    <button class="home-carousel-card" data-go="rating"><span class="menu-icon">🥇</span><span>РЕЙТИНГ</span></button>
-    <button class="home-carousel-card" data-go="profile"><span class="menu-icon">🪪</span><span>ПРОФІЛЬ</span></button>
-    <button class="home-carousel-card" data-go="settings"><span class="menu-icon">⚙️</span><span>НАЛАШТУВАННЯ</span></button>
-   </div>
-   <div class="home-carousel-hint">← ГОРТАЙ СВАЙПОМ →</div>
-  </div>
   <button id="tutorialStart" class="home-tutorial" type="button">ШВИДКЕ НАВЧАННЯ <span>↗</span></button>
   <button data-go="dev" id="imperatorEntry" hidden>ІМПЕРАТОР</button>
   <button data-go="gameAdmin" id="gameAdminEntry" hidden>АДМІНІСТРУВАННЯ ГРИ</button>
@@ -789,28 +773,6 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=(id,swipeDirection=0)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
-const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings'];
-let menuSwipeStart=null,suppressSwipeClickUntil=0;
-document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
-document.addEventListener('pointerdown',event=>{
- const screen=event.target.closest?.('.screen');
- if(!screen||screen.id==='game'||screen.id==='dev'||screen.id==='gameAdmin'||event.button>0||
-    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,[data-no-page-swipe]'))return;
- menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY};
-});
-document.addEventListener('pointerup',event=>{
- if(!menuSwipeStart||menuSwipeStart.pointerId!==event.pointerId)return;
- const start=menuSwipeStart;menuSwipeStart=null;
- const dx=event.clientX-start.x,dy=event.clientY-start.y;
- if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
- suppressSwipeClickUntil=Date.now()+450;
- const index=menuSwipeOrder.indexOf(start.screenId);
- if(index<0)return;
- const next=menuSwipeOrder[index+(dx<0?1:-1)];
- if(next)show(next,dx<0?1:-1);
- else if(dx>0)show('home',-1);
-});
-document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
 const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
 document.addEventListener('pointerdown',event=>{
  const target=event.target.closest?.(rippleTargets);
@@ -820,7 +782,7 @@ document.addEventListener('pointerdown',event=>{
  for(let i=0;i<3;i++){const ring=document.createElement('i');ring.className='asterion-screen-wave-ring';ring.style.setProperty('--wave-delay',(i*.13)+'s');wave.append(ring);}
  document.body.append(wave);
  wave.addEventListener('animationend',event=>{if(event.target===wave.lastElementChild)wave.remove();});
- const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go],.home-carousel-card')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
+ const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go]')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
  window.AsterionMusic?.playUiSound(kind);
 },{capture:true,passive:true});
 const globalNav=$('#globalNav'),navButtons=[...document.querySelectorAll('#globalNav [data-menu]')];

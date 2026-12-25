@@ -1760,18 +1760,34 @@ export class GameRoom {
     if (!Number.isFinite(roundId)) return [];
     if (!this.arenaClanResources || Number(this.arenaClanResources.round_id) !== roundId) {
       const ids = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
-      this.arenaClanResources = {
-        round_id: roundId,
-        items: ids.map((resourceId, index) => createArenaClanResource(
+      this.arenaClanResources = { round_id: roundId, items: [] };
+      const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
+      const targetCount = Math.min(40, Math.max(ids.length, Math.ceil(ids.length * areaScale)));
+      for (let index = 0; index < targetCount; index++) {
+        const resourceId = ids[index % ids.length];
+        this.arenaClanResources.items.push(createArenaClanResource(
           "clan-resource-" + roundId + "-" + resourceId + "-" + index,
           resourceId, Math.random, this.world, now + (resourceId === "neutron_core" ? 90000 : 0)
-        ))
-      };
+        ));
+      }
       await this.ctx.storage.put("arena_clan_resources", this.arenaClanResources);
     }
+    let changed = false;
+    const resourceIds = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
+    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
+    const targetResourceCount = Math.min(40, Math.max(resourceIds.length, Math.ceil(resourceIds.length * areaScale)));
+    while (areaScale > 1.01 && this.arenaClanResources.items.length < targetResourceCount) {
+      const index = this.arenaClanResources.items.length;
+      const resourceId = resourceIds[index % resourceIds.length];
+      this.arenaClanResources.items.push(createArenaClanResource(
+        "clan-resource-" + roundId + "-" + resourceId + "-" + index,
+        resourceId, Math.random, this.world, now + (resourceId === "neutron_core" ? 90000 : 0)
+      ));
+      changed = true;
+    }
+    if (changed) await this.ctx.storage.put("arena_clan_resources", this.arenaClanResources);
     const db = this.env?.Allcore_Baza_dannih;
     if (!db) return this.arenaClanResources.items.filter(item => !Number(item.collected_at) && now >= Number(item.spawn_at));
-    let changed = false;
     for (const item of this.arenaClanResources.items) {
       if (!item || Number(item.collected_at) > 0 || now < Number(item.spawn_at)) continue;
       for (const player of activePlayers) {

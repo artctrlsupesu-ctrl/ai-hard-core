@@ -12,7 +12,7 @@ test("Imperator backend authorization is strictly bound to the configured owner 
   const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
   assert.match(source, /function hasImperatorAccess\(user, env\)\s*\{\s*const ownerId = String\(env\.IMPERATOR_OWNER_TELEGRAM_ID \|\| env\.TELEGRAM_ALLOWED_USER_ID \|\| ""\)\.trim\(\);\s*const id = String\(user\?\.id \|\| ""\)\.trim\(\);\s*return !!ownerId && !!id && id === ownerId;/);
   assert.doesNotMatch(source.match(/function hasImperatorAccess\(user, env\)[\s\S]*?\n\}/)?.[0] || "", /IMPERATOR_DELEGATE_IDS/);
-  assert.match(source, /if \(!hasImperatorAccess\(telegramAuth\.user, env\)\)\s*\{\s*return error\("Imperator access is restricted to the owner and authorized delegates\.", 403\);/);
+  assert.match(source, /if \(!hasImperatorAccess\(telegramAuth\.user, env\)\)\s*\{\s*return error\("Imperator access is restricted to the configured owner only\.", 403\);/);
 });
 
 test("guest and Telegram room-ticket routes reject arbitrary room allocation", async () => {

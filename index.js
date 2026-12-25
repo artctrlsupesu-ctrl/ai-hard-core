@@ -2810,6 +2810,70 @@ async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   }
 }
 
+async function getTelegramImageDataUrl(env, message) {
+  const photo = Array.isArray(message?.photo) ? message.photo[message.photo.length - 1] : null;
+  const document = message?.document &&
+    typeof message.document.mime_type === "string" &&
+    message.document.mime_type.startsWith("image/")
+      ? message.document
+      : null;
+  const image = photo || document;
+  if (!image?.file_id) return null;
+  if (Number(image.file_size || 0) > 4 * 1024 * 1024) {
+    throw new Error("Зображення завелике. Надішли скриншот до 4 МБ.");
+  }
+
+  const fileInfo = await telegramApi(env, "getFile", { file_id: image.file_id });
+  if (!fileInfo.success || typeof fileInfo.result?.file_path !== "string") {
+    throw new Error("Telegram не зміг підготувати зображення для аналізу.");
+  }
+  const token = getTelegramBotToken(env);
+  const downloadUrl = "https://api.telegram.org/file/bot" + token + "/" +
+    fileInfo.result.file_path;
+  const response = await fetch(downloadUrl);
+  if (!response.ok) throw new Error("Не вдалося завантажити зображення з Telegram.");
+  const contentType = response.headers.get("Content-Type") || "image/jpeg";
+  const mime = contentType.split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    throw new Error("Підтримуються зображення JPG, PNG або WEBP.");
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 4 * 1024 * 1024) {
+    throw new Error("Зображення порожнє або перевищує ліміт 4 МБ.");
+  }
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return "data:" + mime + ";base64," + btoa(binary);
+}
+
+async function analyzeTelegramImage(env, imageDataUrl, prompt) {
+  if (!env?.Imperator || typeof env.Imperator.run !== "function") {
+    throw new Error("Модуль аналізу зображень Workers AI недоступний.");
+  }
+  const result = await env.Imperator.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+    messages: [
+      {
+        role: "system",
+        content: "Ти аналізуєш скриншоти й фотографії для власника ASTERION. Опиши лише те, що справді видно. Для скриншотів інтерфейсу назви елементи, помилки, текст і можливі причини. Не вигадуй невидимих деталей. Відповідай українською."
+      },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: prompt || "Докладно проаналізуй це зображення. Якщо це скриншот гри або помилки, визнач проблему та запропонуй конкретний напрям перевірки." },
+          { type: "image_url", image_url: { url: imageDataUrl } }
+        ]
+      }
+    ],
+    max_tokens: 1200
+  });
+  const answer = extractAnswer(result) ||
+    (typeof result?.result === "string" ? result.result.trim() : "");
+  if (!answer) throw new Error("Модель аналізу зображень повернула порожню відповідь.");
+  return answer;
+}
+
 async function getTelegramConversationHistory(db, chatId, limit = 12) {
   if (!db || chatId === undefined || chatId === null) return [];
   try {
@@ -2967,7 +3031,10 @@ async function handleTelegramWebhook(request, env) {
     }
   }
   const text = typeof message.text === "string" ? message.text.trim() : "";
-  if (!text) return json({ ok: true, ignored: true });
+  const hasImage = (Array.isArray(message.photo) && message.photo.length > 0) ||
+    (message.document && typeof message.document.mime_type === "string" &&
+      message.document.mime_type.startsWith("image/"));
+  if (!text && !hasImage) return json({ ok: true, ignored: true });
 
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
@@ -3009,7 +3076,7 @@ async function handleTelegramWebhook(request, env) {
     const senderId = message.from?.id;
     if (!hasImperatorAccess({ id: senderId }, env)) {
       await sendTelegramText(env, chatId,
-        "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+        "Доступ до Імператора доступний лише власнику.");
       return json({ ok: true, processed: false, reason: "unauthorized_user" });
     }
 
@@ -3019,18 +3086,35 @@ async function handleTelegramWebhook(request, env) {
       return json({ ok: true, degraded: true });
     }
 
+    let requestText = text;
+    let imageAnalysis = null;
+    if (hasImage) {
+      const imageDataUrl = await getTelegramImageDataUrl(env, message);
+      imageAnalysis = await analyzeTelegramImage(env, imageDataUrl, text);
+      requestText = [
+        text || "Проаналізуй надіслане зображення та скажи, що на ньому відбувається.",
+        "",
+        "АНАЛІЗ ЗОБРАЖЕННЯ VISION-МОДЕЛЛЮ:",
+        imageAnalysis,
+        "",
+        "Використовуй цей опис як допоміжні дані. Не приписуй зображенню деталей, яких у ньому не виявлено."
+      ].join("\n");
+    }
+
     const [snapshot, memory, conversationHistory] = await Promise.all([
       getSnapshot(db),
       getMemory(db, "Imperator"),
       getTelegramConversationHistory(db, chatId, 12)
     ]);
     const result = await runImperatorWithTools(
-      db, env, text, snapshot, memory, conversationHistory
+      db, env, requestText, snapshot, memory, conversationHistory
     );
-    await logEvent(db, "Imperator", "telegram_bot_message", text, {
+    await logEvent(db, "Imperator", "telegram_bot_message", requestText, {
       telegram_user_id: message.from?.id || null,
       telegram_chat_id: chatId,
       update_id: update.update_id,
+      has_image: hasImage,
+      image_analysis: imageAnalysis,
       tool_calls_made: result.tool_calls_made,
       tool_execution_status: result.tool_execution_status,
       answer: String(result.answer || "").slice(0, 12000)
@@ -3039,6 +3123,7 @@ async function handleTelegramWebhook(request, env) {
     return json({
       ok: true,
       processed: true,
+      image_analyzed: hasImage,
       tool_calls_made: result.tool_calls_made,
       tool_execution_status: result.tool_execution_status
     });

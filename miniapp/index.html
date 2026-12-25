@@ -54,10 +54,10 @@
 <div id="navMorePanel" class="nav-more" hidden aria-label="Розділи">
  <div class="nav-more-head"><b id="navMoreTitle">РОЗДІЛИ</b><button id="navMoreClose" type="button" aria-label="Закрити">✕</button></div>
  <div class="nav-more-grid">
-  <button data-go="shop" data-group="development"><span>🛒</span>МАГАЗИН</button>
-  <button data-go="boosters" data-group="development"><span>⚡</span>БУСТЕРИ</button>
+  <button data-go="shop" data-group="development"><span>🏪</span>МАГАЗИН</button>
+  <button data-go="boosters" data-group="development"><span>🚀</span>БУСТЕРИ</button>
   <button data-go="inventory" data-group="development"><span>🎒</span>ІНВЕНТАР</button>
-  <button data-go="economy" data-group="development"><span>💠</span>ЕКОНОМІКА</button>
+  <button data-go="economy" data-group="development"><span>💎</span>ЕКОНОМІКА</button>
   <button data-go="quests" data-group="missions"><span>🧭</span>ЗАВДАННЯ</button>
   <button data-go="rewards" data-group="missions"><span>🎁</span>НАГОРОДИ</button>
   <button data-go="achievements" data-group="missions"><span>🏆</span>ДОСЯГНЕННЯ</button>
@@ -452,16 +452,16 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
   <div class="home-carousel" aria-label="Інші розділи гри">
    <div class="home-carousel-label">ІНШІ РОЗДІЛИ</div>
    <div class="home-carousel-track" id="homeCarouselTrack">
-    <button class="home-carousel-card" data-go="shop"><span class="menu-icon">▣</span><span>МАГАЗИН</span></button>
-    <button class="home-carousel-card" data-go="boosters"><span class="menu-icon">⚡</span><span>БУСТЕРИ</span></button>
-    <button class="home-carousel-card" data-go="quests"><span class="menu-icon">☷</span><span>МІСІЇ</span></button>
-    <button class="home-carousel-card" data-go="inventory"><span class="menu-icon">◇</span><span>ІНВЕНТАР</span></button>
-    <button class="home-carousel-card" data-go="rewards"><span class="menu-icon">★</span><span>НАГОРОДИ</span></button>
-    <button class="home-carousel-card" data-go="achievements"><span class="menu-icon">◆</span><span>ДОСЯГНЕННЯ</span></button>
-    <button class="home-carousel-card" data-go="clans"><span class="menu-icon">♜</span><span>КЛАНИ</span></button>
-    <button class="home-carousel-card" data-go="rating"><span class="menu-icon">◈</span><span>РЕЙТИНГ</span></button>
-    <button class="home-carousel-card" data-go="profile"><span class="menu-icon">●</span><span>ПРОФІЛЬ</span></button>
-    <button class="home-carousel-card" data-go="settings"><span class="menu-icon">⚙</span><span>НАЛАШТУВАННЯ</span></button>
+    <button class="home-carousel-card" data-go="shop"><span class="menu-icon">🏪</span><span>МАГАЗИН</span></button>
+    <button class="home-carousel-card" data-go="boosters"><span class="menu-icon">🚀</span><span>БУСТЕРИ</span></button>
+    <button class="home-carousel-card" data-go="quests"><span class="menu-icon">🧭</span><span>МІСІЇ</span></button>
+    <button class="home-carousel-card" data-go="inventory"><span class="menu-icon">🎒</span><span>ІНВЕНТАР</span></button>
+    <button class="home-carousel-card" data-go="rewards"><span class="menu-icon">🎁</span><span>НАГОРОДИ</span></button>
+    <button class="home-carousel-card" data-go="achievements"><span class="menu-icon">🏆</span><span>ДОСЯГНЕННЯ</span></button>
+    <button class="home-carousel-card" data-go="clans"><span class="menu-icon">🛡️</span><span>КЛАНИ</span></button>
+    <button class="home-carousel-card" data-go="rating"><span class="menu-icon">🥇</span><span>РЕЙТИНГ</span></button>
+    <button class="home-carousel-card" data-go="profile"><span class="menu-icon">🪪</span><span>ПРОФІЛЬ</span></button>
+    <button class="home-carousel-card" data-go="settings"><span class="menu-icon">⚙️</span><span>НАЛАШТУВАННЯ</span></button>
    </div>
    <div class="home-carousel-hint">← ГОРТАЙ СВАЙПОМ →</div>
   </div>
@@ -498,7 +498,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  <button id="adminGrantRole" class="action" type="button">НАДАТИ ДОСТУП</button><div id="adminRoster" class="itemlist">Завантаження...</div></div>
  </section>
  <section id="dev" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ІМПЕРАТОР · COMMAND</div><button class="back" id="imperatorSettingsToggle" type="button">⚙ НАЛАШТ.</button></div><div class="glass panel"><div class="tag">AI HARD CORE / COMMAND CHANNEL</div><h2>IMPERATOR</h2><p class="muted">Центральний координатор. Спочатку готує фантомну версію змін; реалізація — лише після твого затвердження.</p><div class="workers" id="agentChoices"><label class="worker agent-pick"><input type="checkbox" data-agent="Architect AI" checked><span><b>Architect AI</b>Архітектура</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Programmer AI" checked><span><b>Programmer AI</b>Програмування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Backend Developer AI" checked><span><b>Backend Developer AI</b>Серверна розробка</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Frontend Developer AI" checked><span><b>Frontend Developer AI</b>Інтерфейси</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="QA Engineer AI" checked><span><b>QA Engineer AI</b>Тестування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Security Engineer AI" checked><span><b>Security Engineer AI</b>Безпека</span></label></div></div><div id="imperatorPrefs" class="glass pref-panel" hidden><h2>ПОВЕДІНКА ІМПЕРАТОРА</h2><div class="pref-row"><label for="toneRange"><span>Манера спілкування</span><span class="pref-value" id="toneValue">70% · культурно</span></label><input id="toneRange" type="range" min="0" max="100" value="70"><div class="muted">0% — грубіше · 100% — максимально культурно</div></div><div class="pref-row"><label for="lengthRange"><span>Довжина відповіді</span><span class="pref-value" id="lengthValue">55% · збалансовано</span></label><input id="lengthRange" type="range" min="0" max="100" value="55"><div class="muted">0% — коротко · 100% — докладно</div></div><div class="pref-row"><label><span>Власні ідеї ІІ щодо проєкту</span><input id="projectIdeas" type="checkbox" checked></label><div class="muted">Дозволити Імператору самостійно пропонувати покращення.</div></div><div class="pref-row"><label><span>Додавати власні задуми до моїх запитів</span><input id="addIdeas" type="checkbox" checked></label></div><div class="pref-row"><label><span>Використовувати знайдені в інтернеті ідеї</span><input id="webIdeas" type="checkbox" checked></label><div class="muted">Перевага зберігається; реальний вебпошук Імператора ще потребує підключення пошукового інструмента.</div></div><div class="pref-row"><label><span>Показувати варіанти агентів до рішення Імператора</span><input id="showAgentWork" type="checkbox" checked></label></div><div class="pref-row"><label><span>Показувати ризики та план перевірки</span><input id="showRiskAssessment" type="checkbox" checked></label></div><div class="muted">Налаштування зберігаються на цьому пристрої та передаються Імператору разом із дорученням.</div></div><div id="chatlog" class="glass chatlog"><div class="msg ai"><div class="agent">IMPERATOR</div>Система очікує на доручення. Спочатку підготую пропозицію, а зміни внесу лише після твого затвердження.</div></div><form id="chatform" class="row"><input id="chatinput" class="field grow" maxlength="4000" placeholder="Доручення Імператору..." autocomplete="off"><button class="action" type="submit">➤</button></form><div id="proposalActions"></div><div id="chatstatus" class="tag" style="padding:10px 2px">CHANNEL READY</div></section>
-<section id="game" class="screen"><div id="gameMode"><div class="glass modecard"><div class="tag">ASTERION / MATCH PREPARATION</div><h2>ПІДГОТОВКА ГРИ</h2><p class="muted">Обери сектор і спосіб входу. Поки система встановлює з’єднання, арена готується до запуску.</p><select id="roomName" class="field"><option value="orbit-01">ОРБІТА · 01</option><option value="nebula-02">ТУМАННІСТЬ · 02</option></select><button class="action" id="multiStart">УВІЙТИ В МУЛЬТИПЛЕЄР</button><button class="back" id="guestStart" type="button">УВІЙТИ ЯК ГІСТЬ · ЦЕЙ ПРИСТРІЙ</button><p class="muted">Гостьовий профіль зберігається локально в цьому браузері.</p><div id="gameStatus" class="tag" style="padding-top:12px">ОБЕРИ КІМНАТУ</div><button class="back" id="modeBack">← ПОВЕРНУТИСЯ</button></div></div><canvas id="gameCanvas"></canvas><div id="arenaCountdown" hidden aria-live="assertive">5<small>NEUROFUNK SEQUENCE · READY</small></div><div class="gamehud"><div class="hudbox">MASS <b id="mass">10</b></div><div class="hudbox" id="rewardHud">XP 0 · ◈ 0</div><div class="hudbox" id="roomHud">ROOM · --</div><div class="hudbox" id="fps">FPS --</div><div class="hudbox" id="networkHud" hidden>RX PAYLOAD · -- KB/s</div><div id="boostEnergyHud" class="boostmeter" aria-label="Енергія ривка"><div class="boostmeter-head"><span>ЕНЕРГІЯ РИВКА</span><b id="boostEnergyValue">100%</b></div><div class="boostmeter-track"><div id="boostEnergyFill" class="boostmeter-fill"></div></div></div></div><div id="roundClock" class="roundclock">РАУНД 05:00</div><div id="tutorialBattleTip" class="tutorial-battle-tip" hidden>РУХ · WASD / СТРІЛКИ / ДЖОЙСТИК<br>РОЗДІЛ · SPACE &nbsp; ВИКИД · E<br>РИВОК · SHIFT &nbsp; БУСТЕР · Q / ⚡</div><div class="desktop-controls-hint" aria-hidden="true">РУХ · WASD / ↑ ↓ ← → &nbsp; РОЗДІЛ · SPACE &nbsp; ВИКИД · E &nbsp; РИВОК · SHIFT</div><div id="arenaEventBanner" class="arena-event-banner" role="status" aria-live="polite" hidden></div><button class="gameback" id="exitGame">← ПОВЕРНУТИСЯ</button><button id="gameSettingsToggle" class="game-settings-toggle" hidden>⚙ НАЛАШТ.</button><div id="gameSettingsPanel" class="round-end"><div class="glass game-settings-card"><div class="tag">ASTERION / ADMIN CONTROLS</div><h2>НАЛАШТУВАННЯ РАУНДУ</h2><p class="muted">Керування доступне адміністратору під час активного матчу.</p><button id="adminBotsToggle" class="action" hidden>ДОДАТИ AI-БОТІВ</button><button id="gameSettingsClose" class="back">ЗАКРИТИ</button></div></div><div id="roundEnd" class="round-end"><div class="glass modecard"><div class="tag">ROUND COMPLETE</div><h2>РАУНД ЗАВЕРШЕНО</h2><p class="muted">П'ять хвилин минули. Результат і нагороди цього раунду.</p><div id="roundResult" class="itemlist" aria-live="polite"></div><button class="action" id="roundAgain">ДО КІМНАТ</button></div></div><div id="playerEliminated" class="round-end"><div class="glass modecard"><div class="tag">PILOT ELIMINATED</div><h2>ТЕБЕ ПОГЛИНУЛИ</h2><p class="muted">Матч не завершено. Переглянь статистику та виріши, що робити далі.</p><div id="eliminationStats" class="itemlist" aria-live="polite"></div><button class="action" id="eliminatedAgain">ГРАТИ ДАЛІ</button><button class="back" id="eliminatedExit" type="button">ВИЙТИ ДО МЕНЮ</button></div></div><div id="joystick" class="joystick" aria-label="Віртуальний джойстик"><div id="joystickKnob" class="joystick-knob"></div><span class="joystick-label">MOVE</span></div><div class="gamebuttons" aria-label="Бойові дії"><button id="ownerMassTestBtn" class="owner-mass-test" type="button" hidden>+100<br><small>МАСИ</small></button><div class="ability-arc" aria-label="Бустери"><button id="abilityWarpBtn" class="ability-btn" data-ability="warp_drive" aria-label="Варп-прискорювач" disabled><span>🌀</span><small>ВАРП</small></button><button id="abilityMagnetBtn" class="ability-btn" data-ability="pellet_magnet" aria-label="Магніт частинок" disabled><span>🧲</span><small>МАГНІТ</small></button><button id="abilitySpeedBtn" class="ability-btn" data-ability="boost_5m" aria-label="Імпульсний бустер" disabled><span>🚀</span><small>ІМПУЛЬС</small></button><button id="boostBtn" aria-label="Ривок"><span>💨</span><small>РИВОК</small></button></div><div class="mass-action-circle" aria-label="Дії з масою"><button id="splitBtn" aria-label="Розділити клітину"><span>⫶</span><small>РОЗДІЛ</small></button><button id="ejectBtn" aria-label="Викинути масу"><span>📤</span><small>ВИКИД</small></button></div><button id="tutorialBoosterBtn" aria-label="Використати навчальний бустер" hidden>⚡</button></div></section>
+<section id="game" class="screen"><div id="gameMode" hidden><div class="glass modecard"><div class="tag">ASTERION / MATCH PREPARATION</div><h2>ПІДГОТОВКА ГРИ</h2><p class="muted">Обери сектор і спосіб входу. Поки система встановлює з’єднання, арена готується до запуску.</p><select id="roomName" class="field"><option value="orbit-01">ОРБІТА · 01</option><option value="nebula-02">ТУМАННІСТЬ · 02</option></select><button class="action" id="multiStart">УВІЙТИ В МУЛЬТИПЛЕЄР</button><button class="back" id="guestStart" type="button">УВІЙТИ ЯК ГІСТЬ · ЦЕЙ ПРИСТРІЙ</button><p class="muted">Гостьовий профіль зберігається локально в цьому браузері.</p><div id="gameStatus" class="tag" style="padding-top:12px">ОБЕРИ КІМНАТУ</div><button class="back" id="modeBack">← ПОВЕРНУТИСЯ</button></div></div><canvas id="gameCanvas"></canvas><div id="arenaCountdown" hidden aria-live="assertive">5<small>NEUROFUNK SEQUENCE · READY</small></div><div class="gamehud"><div class="hudbox">MASS <b id="mass">10</b></div><div class="hudbox" id="rewardHud">XP 0 · ◈ 0</div><div class="hudbox" id="roomHud">ROOM · --</div><div class="hudbox" id="fps">FPS --</div><div class="hudbox" id="networkHud" hidden>RX PAYLOAD · -- KB/s</div><div id="boostEnergyHud" class="boostmeter" aria-label="Енергія ривка"><div class="boostmeter-head"><span>ЕНЕРГІЯ РИВКА</span><b id="boostEnergyValue">100%</b></div><div class="boostmeter-track"><div id="boostEnergyFill" class="boostmeter-fill"></div></div></div></div><div id="roundClock" class="roundclock">РАУНД 05:00</div><div id="tutorialBattleTip" class="tutorial-battle-tip" hidden>РУХ · WASD / СТРІЛКИ / ДЖОЙСТИК<br>РОЗДІЛ · SPACE &nbsp; ВИКИД · E<br>РИВОК · SHIFT &nbsp; БУСТЕР · Q / ⚡</div><div class="desktop-controls-hint" aria-hidden="true">РУХ · WASD / ↑ ↓ ← → &nbsp; РОЗДІЛ · SPACE &nbsp; ВИКИД · E &nbsp; РИВОК · SHIFT</div><div id="arenaEventBanner" class="arena-event-banner" role="status" aria-live="polite" hidden></div><button class="gameback" id="exitGame">← ПОВЕРНУТИСЯ</button><button id="gameSettingsToggle" class="game-settings-toggle" hidden>⚙ НАЛАШТ.</button><div id="gameSettingsPanel" class="round-end"><div class="glass game-settings-card"><div class="tag">ASTERION / ADMIN CONTROLS</div><h2>НАЛАШТУВАННЯ РАУНДУ</h2><p class="muted">Керування доступне адміністратору під час активного матчу.</p><button id="adminBotsToggle" class="action" hidden>ДОДАТИ AI-БОТІВ</button><button id="gameSettingsClose" class="back">ЗАКРИТИ</button></div></div><div id="roundEnd" class="round-end"><div class="glass modecard"><div class="tag">ROUND COMPLETE</div><h2>РАУНД ЗАВЕРШЕНО</h2><p class="muted">П'ять хвилин минули. Результат і нагороди цього раунду.</p><div id="roundResult" class="itemlist" aria-live="polite"></div><button class="action" id="roundAgain">ДО КІМНАТ</button></div></div><div id="playerEliminated" class="round-end"><div class="glass modecard"><div class="tag">PILOT ELIMINATED</div><h2>ТЕБЕ ПОГЛИНУЛИ</h2><p class="muted">Матч не завершено. Переглянь статистику та виріши, що робити далі.</p><div id="eliminationStats" class="itemlist" aria-live="polite"></div><button class="action" id="eliminatedAgain">ГРАТИ ДАЛІ</button><button class="back" id="eliminatedExit" type="button">ВИЙТИ ДО МЕНЮ</button></div></div><div id="joystick" class="joystick" aria-label="Віртуальний джойстик"><div id="joystickKnob" class="joystick-knob"></div><span class="joystick-label">MOVE</span></div><div class="gamebuttons" aria-label="Бойові дії"><button id="ownerMassTestBtn" class="owner-mass-test" type="button" hidden>+100<br><small>МАСИ</small></button><div class="ability-arc" aria-label="Бустери"><button id="abilityWarpBtn" class="ability-btn" data-ability="warp_drive" aria-label="Варп-прискорювач" disabled><span>🌀</span><small>ВАРП</small></button><button id="abilityMagnetBtn" class="ability-btn" data-ability="pellet_magnet" aria-label="Магніт частинок" disabled><span>🧲</span><small>МАГНІТ</small></button><button id="abilitySpeedBtn" class="ability-btn" data-ability="boost_5m" aria-label="Імпульсний бустер" disabled><span>🚀</span><small>ІМПУЛЬС</small></button><button id="boostBtn" aria-label="Ривок"><span>💨</span><small>РИВОК</small></button></div><div class="mass-action-circle" aria-label="Дії з масою"><button id="splitBtn" aria-label="Розділити клітину"><span>⫶</span><small>РОЗДІЛ</small></button><button id="ejectBtn" aria-label="Викинути масу"><span>📤</span><small>ВИКИД</small></button></div><button id="tutorialBoosterBtn" aria-label="Використати навчальний бустер" hidden>⚡</button></div></section>
 <div id="tutorialGuide" class="tutorial-guide" hidden role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
  <div class="glass tutorial-card">
   <div class="tag" id="tutorialProgress">ЕКСКУРСІЯ · 1 / 12</div>
@@ -561,33 +561,31 @@ async function completeTutorialReward(){
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
-let menuSwipeStart=null;
+let menuSwipeStart=null,suppressSwipeClickUntil=0;
+document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.addEventListener('pointerdown',event=>{
  const screen=event.target.closest?.('.screen');
- if(!screen||screen.id==='game'||screen.id==='dev'||event.button>0||
-    event.target.closest?.('button,a,input,select,textarea,[contenteditable="true"],.home-carousel-track,[data-no-page-swipe]'))return;
+ if(!screen||screen.id==='game'||screen.id==='dev'||screen.id==='gameAdmin'||event.button>0||
+    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,.home-carousel-track,[data-no-page-swipe]'))return;
  const list=event.target.closest?.('.itemlist');
  const listChildren=list?Array.from(list.children):[];
  const listItemIndex=listChildren.findIndex(item=>item===event.target||item.contains(event.target));
- menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY,list,listItemIndex};
+ menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY,list,listItemIndex,originPanel:event.target.closest?.('.glass.panel')||null};
 });
 document.addEventListener('pointerup',event=>{
  if(!menuSwipeStart||menuSwipeStart.pointerId!==event.pointerId)return;
  const start=menuSwipeStart;menuSwipeStart=null;
  const dx=event.clientX-start.x,dy=event.clientY-start.y;
- if(Math.abs(dx)<76||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ suppressSwipeClickUntil=Date.now()+450;
  if(start.list&&start.list.isConnected&&start.listItemIndex>=0&&start.list.children.length>1){
   const item=start.list.children[start.listItemIndex+(dx<0?1:-1)];
   if(item){item.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}
  }
  const screen=document.getElementById(start.screenId);
  const panels=screen?Array.from(screen.querySelectorAll('.glass.panel')).filter(panel=>!panel.hidden&&!panel.closest('[hidden]')):[];
- const origin=event.target.closest?.('.glass.panel');
- const panelIndex=origin?panels.indexOf(origin):-1;
- if(panelIndex>=0&&panels.length>1){
-  const target=panels[panelIndex+(dx<0?1:-1)];
-  if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}
- }
+ const panelIndex=start.originPanel?panels.indexOf(start.originPanel):-1;
+ if(panelIndex>=0&&panels.length>1){const target=panels[panelIndex+(dx<0?1:-1)];if(target){target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});return;}}
  const index=menuSwipeOrder.indexOf(start.screenId);
  if(index<0)return;
  if(dx>0){show('home');return;}
@@ -595,6 +593,18 @@ document.addEventListener('pointerup',event=>{
  if(next)show(next);
 });
 document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
+const rippleTargets='[data-go],.home-carousel-card,.menu button,.gameitem button,.action,.primary,.back,[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
+document.addEventListener('pointerdown',event=>{
+ const target=event.target.closest?.(rippleTargets);
+ if(!target||target.disabled||target.closest?.('#game,#gameCanvas,#globalNav,.joystick,.gamebuttons,[data-no-ripple],input,textarea,select,[contenteditable="true"]'))return;
+ const rect=target.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+ target.classList.add('ui-ripple-host');
+ const ripple=document.createElement('span');ripple.className='ui-water-ripple'+(target.matches('.home-play,[data-go="game"]')?' play':'');
+ ripple.style.setProperty('--ripple-x',x+'px');ripple.style.setProperty('--ripple-y',y+'px');target.append(ripple);
+ ripple.addEventListener('animationend',()=>ripple.remove(),{once:true});
+ const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go],.home-carousel-card')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
+ window.AsterionMusic?.playUiSound(kind);
+},{capture:true,passive:true});
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
 const navGroupNames={development:'РОЗВИТОК',missions:'МІСІЇ',community:'СПІЛЬНОТА',profile:'ПРОФІЛЬ'};
 document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));
@@ -619,7 +629,7 @@ document.addEventListener('keyup',e=>{gameKeys.delete(e.code);if(e.code==='Shift
 window.addEventListener('blur',clearGameKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameKeys();});
 $('#imperatorSettingsToggle').onclick=()=>{$('#imperatorPrefs').hidden=!$('#imperatorPrefs').hidden;};
-setTimeout(()=>{show('game');},0);
+setTimeout(()=>{show('home');},0);
 let gameAdminAccess=false,gameAdminPermissions=[];
  async function revealImperatorForOwner(){
   const entry=$('#imperatorEntry'),adminEntry=$('#gameAdminEntry');
@@ -675,7 +685,7 @@ try{applyInterfaceTheme(readLocal('void_interface_theme')||'cosmos');starOn=loca
 if(sc){resizeStars();addEventListener('resize',resizeStars);addEventListener('orientationchange',resizeStars);requestAnimationFrame(starFrame);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sc&&!gameOn&&starOn){lastStarFrame=0;requestAnimationFrame(starFrame);}});
 $('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}if(starOn&&!gameOn&&!document.hidden){lastStarFrame=0;requestAnimationFrame(starFrame);}else sc?.clearRect(0,0,innerWidth,innerHeight);};
-$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
+$('#soundToggle').checked=localStorage.getItem('asterion_sfx_enabled')!=='0';window.AsterionMusic?.setSfxEnabled($('#soundToggle').checked);$('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}window.AsterionMusic?.setSfxEnabled(e.target.checked);};
 $('#musicToggle').onchange=e=>window.AsterionMusic?.setEnabled(e.target.checked);
 $('#musicVolume').oninput=e=>{window.AsterionMusic?.setVolume(e.target.value);$('#musicVolumeValue').textContent=e.target.value+'%';};
 $('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
@@ -781,14 +791,14 @@ const backdropCanvas=document.createElement('canvas'),backdropCtx=backdropCanvas
 function getRenderDpr(){const quality=graphicsQuality||'medium',mobile=matchMedia('(max-width: 700px)').matches,cap=quality==='low'?1:quality==='medium'?(mobile?1:1.25):(mobile?1.15:1.5);return Math.min(window.devicePixelRatio||1,cap);}
 function fitGame(){if(!gc||!ctx)return;const dpr=getRenderDpr();gc.width=Math.max(1,Math.floor(innerWidth*dpr));gc.height=Math.max(1,Math.floor(innerHeight*dpr));gc.style.width=innerWidth+'px';gc.style.height=innerHeight+'px';backdropCacheKey='';}
 function resetGame(){player={x:1300,y:900,r:clientCellRadius(10),color:'#6be7ff',mass:10};pellets=[];bots=[];viruses=[];remotePlayers=[];roundEndsAt=0;roundEnded=false;$('#roundEnd').classList.remove('active');$('#roundClock').textContent='РАУНД 05:00';cam={x:player.x,y:player.y};setArenaEvent(null);}
-function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';}
+function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=true;$('#gameStatus').textContent='ПІДКЛЮЧЕННЯ ДО АРЕНИ...';const guestButton=$('#guestStart');if(guestButton)guestButton.hidden=!!tg?.initData;connectMultiplayer(!tg?.initData);}
 function launchGame(withCountdown=true){if(gameOn)return;if(!ctx){$('#gameStatus').textContent='ГРАФІЧНИЙ РУШІЙ НЕДОСТУПНИЙ НА ЦЬОМУ ПРИСТРОЇ';window.__voidShowStartupError?.('Браузер не зміг створити 2D Canvas-контекст. Закрий зайві вкладки та повтори запуск.');return;}if(withCountdown&&window.AsterionMusic?.status().phase==='build'){const elapsed=window.AsterionMusic.status().phaseElapsed||0,wait=Math.max(0,5500-elapsed);if(wait>0){if(!preparationTimer)preparationTimer=setTimeout(()=>{preparationTimer=null;launchGame(withCountdown);},wait);return;}}window.AsterionMusic?.unlock();$('#gameMode').hidden=true;$('#gameSettingsToggle').hidden=false;$('#tutorialBattleTip').hidden=!tutorialMode;$('#tutorialBoosterBtn').hidden=!tutorialMode||!tg?.initData;gameOn=true;gameReady=!withCountdown;updateGlobalNav();last=0;lastRenderAt=0;lastMinimapAt=0;lastArenaBannerAt=0;fpsAt=0;frames=0;fitGame();if(countdownTimer){clearInterval(countdownTimer);clearTimeout(countdownTimer);countdownTimer=null;}const overlay=$('#arenaCountdown');if(withCountdown){window.AsterionMusic?.setPhase('countdown');overlay.hidden=false;overlay.innerHTML='5<small>NEUROFUNK SEQUENCE · READY</small>';const endAt=Date.now()+1250;countdownTimer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((endAt-Date.now())/420));if(remaining>0){overlay.innerHTML=remaining+'<small>FINAL SEQUENCE</small>';return;}clearInterval(countdownTimer);gameReady=true;window.AsterionMusic?.setPhase('drop');overlay.innerHTML='GO!<small>ENTER THE ARENA</small>';countdownTimer=setTimeout(()=>{overlay.hidden=true;countdownTimer=null;},550);},70);}else{overlay.hidden=true;window.AsterionMusic?.setPhase('drop');}raf=requestAnimationFrame(loop);}
 function stopGame(){if(preparationTimer){clearTimeout(preparationTimer);preparationTimer=null;}if(countdownTimer){clearInterval(countdownTimer);clearTimeout(countdownTimer);countdownTimer=null;}gameReady=false;$('#arenaCountdown').hidden=true;if(sc&&!document.hidden&&starOn){lastStarFrame=0;requestAnimationFrame(starFrame);}$('#playerEliminated').classList.remove('active');userExit=true;reconnectInProgress=false;connectionPending=false;if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}if(connectionTimeout){clearTimeout(connectionTimeout);connectionTimeout=null;}if(joystick.active)releaseJoystick({pointerId:joystick.pointerId});boost=false;exitGameFullscreen();gameOn=false;window.AsterionMusic?.setMode('menu');cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#tutorialBattleTip').hidden=true;$('#tutorialBoosterBtn').hidden=true;$('#gameSettingsPanel').classList.remove('active');if(roomSocket){try{if(roomSocket.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:'leave'}));roomSocket.close(1000,'Leaving room');}catch{}roomSocket=null;}multiplayer=false;viruses=[];remotePlayers=[];setArenaEvent(null);updateGlobalNav();}
 $('#modeBack').onclick=()=>show('home');
 $('#roundAgain').onclick=()=>{stopGame();$('#roundEnd').classList.remove('active');$('#playerEliminated').classList.remove('active');$('#roundResult').textContent='';$('#gameSettingsPanel').classList.remove('active');$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';};
 $('#eliminatedAgain').onclick=()=>{if(roomSocket&&roomSocket.readyState===WebSocket.OPEN){roomSocket.send(JSON.stringify({type:'respawn'}));$('#eliminatedAgain').disabled=true;$('#eliminatedAgain').textContent='ПОВЕРНЕННЯ...';}else{$('#eliminationStats').insertAdjacentHTML('beforeend','<p class="muted">З’єднання втрачено. Увійди до кімнати знову.</p>');}};
 $('#eliminatedExit').onclick=()=>{stopGame();$('#playerEliminated').classList.remove('active');show('home');};
-$('#multiStart').onclick=()=>connectMultiplayer(false);$('#guestStart').onclick=()=>connectMultiplayer(true);
+$('#multiStart').onclick=()=>connectMultiplayer(false);$('#guestStart').onclick=()=>{if(!tg?.initData)connectMultiplayer(true);};
 $('#ownerMassTestBtn')?.addEventListener('click',()=>{if(!isGameOwner||!roomSocket||roomSocket.readyState!==WebSocket.OPEN)return;try{roomSocket.send(JSON.stringify({type:'owner_add_mass'}));}catch{}});
 async function loadEconomy(){
  const inventory=$('#inventoryList'),shop=$('#shopList'),starsOffers=$('#starsOffers'),restoreButton=$('#restoreStarsPurchases');
@@ -1271,4 +1281,31 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 /* ASTERION navigation cleanup: internal screens use their own return control. */
 #globalNav,#navMorePanel{display:none!important}
 .screen{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+</style><style id="asterion-mobile-menu-fixes">
+.screen:not(#game) .header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+.screen:not(#game) .header>.back{flex:0 1 auto;max-width:48%;min-width:0;white-space:nowrap;line-height:1.2;padding:9px 10px;font-size:clamp(10px,2.7vw,12px);letter-spacing:.02em}
+.screen:not(#game) .header>.brand{flex:1 1 42%;min-width:0;text-align:right;overflow-wrap:anywhere;line-height:1.2;font-size:clamp(11px,3.4vw,15px);letter-spacing:.08em}
+#shop .header .brand:before{content:"🏪 ";}#boosters .header .brand:before{content:"🚀 ";}#inventory .header .brand:before{content:"🎒 ";}#economy .header .brand:before{content:"💎 ";}#quests .header .brand:before{content:"🧭 ";}#rewards .header .brand:before{content:"🎁 ";}#achievements .header .brand:before{content:"🏆 ";}#clans .header .brand:before{content:"🛡️ ";}#rating .header .brand:before{content:"🥇 ";}#profile .header .brand:before{content:"🪪 ";}#settings .header .brand:before{content:"⚙️ ";}
+#shop .glass.panel{border:1px solid #f05cff99;background:linear-gradient(155deg,rgba(42,12,66,.96),rgba(7,14,35,.96));box-shadow:0 0 0 1px #5a2a8a55 inset,0 0 26px #d44cff28,0 18px 48px #0009}
+#shop .header .brand{color:#ffd8ff;text-shadow:0 0 12px #e65cff99}
+#shop .panel h2:first-child{color:#ffd7ff;text-shadow:0 0 12px #df4cff77}
+#shop .gameitem{border-color:#d95cff88;background:linear-gradient(135deg,#24123b,#101a36);box-shadow:inset 0 0 18px #d44cff12}
+#shop .gameitem button{background:linear-gradient(100deg,#8b35c5,#d34de7);box-shadow:0 0 14px #d34cff55}
+#shop .itemlist{gap:12px}
+#clans .glass.panel{border-color:#b58b55;background:linear-gradient(145deg,rgba(28,25,34,.96),rgba(8,18,35,.96));box-shadow:inset 0 0 30px #c08b3514,0 14px 42px #0009}
+#clans .panel h2{color:#f0d39d}
+#settings .glass.panel{border-color:#6fa7e9;background:linear-gradient(145deg,rgba(12,27,52,.97),rgba(8,13,30,.97))}
+.home-carousel-card .menu-icon{font-size:25px;line-height:1;filter:drop-shadow(0 0 8px #72dfff55)}
+.home-carousel-card{border-color:#5ba6e388;background:linear-gradient(130deg,#122e50f2,#081326f7)}
+#gameMode[hidden]{display:none!important}
+</style><style id="asterion-water-interactions">
+.ui-ripple-host{position:relative!important;isolation:isolate;overflow:hidden!important;touch-action:pan-y}
+.ui-water-ripple{position:absolute;z-index:8;pointer-events:none;border-radius:50%;width:18px;height:18px;left:var(--ripple-x);top:var(--ripple-y);transform:translate(-50%,-50%) scale(.08);border:1.5px solid rgba(177,244,255,.92);background:radial-gradient(circle,rgba(138,231,255,.28) 0%,rgba(93,185,255,.12) 38%,transparent 72%);box-shadow:0 0 14px rgba(98,215,255,.38),inset 0 0 10px rgba(180,246,255,.24);animation:asterion-water-expand .78s cubic-bezier(.12,.62,.2,1) forwards}
+.ui-water-ripple:before,.ui-water-ripple:after{content:"";position:absolute;inset:-7px;border:1px solid rgba(157,233,255,.55);border-radius:50%;animation:asterion-water-ring .78s ease-out forwards}
+.ui-water-ripple:after{inset:-16px;opacity:.55;animation-delay:.08s}
+@keyframes asterion-water-expand{0%{opacity:.95;transform:translate(-50%,-50%) scale(.08)}75%{opacity:.6}100%{opacity:0;transform:translate(-50%,-50%) scale(9)}}
+@keyframes asterion-water-ring{0%{opacity:.8;transform:scale(.25)}100%{opacity:0;transform:scale(1.9)}}
+.ui-water-ripple.play{width:24px;height:24px;border-width:2px;animation-duration:1.05s}
+.ui-water-ripple.play:before{inset:-13px;animation-duration:1.05s}.ui-water-ripple.play:after{inset:-25px;animation-duration:1.05s}
+@media(prefers-reduced-motion:reduce){.ui-water-ripple,.ui-water-ripple:before,.ui-water-ripple:after{animation-duration:.2s}}
 </style></body></html>

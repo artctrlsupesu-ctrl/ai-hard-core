@@ -40,7 +40,7 @@
 .round-end.active{display:flex}
 .game-settings-toggle{position:absolute;z-index:8;top:calc(12px + env(safe-area-inset-top));right:12px;border:1px solid #79caff88;background:#061326ee;padding:10px 13px;border-radius:12px;font-size:11px;font-weight:800;box-shadow:0 6px 24px #0009}
 .game-settings-card{width:min(100%,360px);padding:22px}
-.game-settings-card button{width:100%;margin-top:10px;text-align:center}.bottomnav{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px;border:1px solid #5ba6e344;border-radius:18px;background:#061326e8;backdrop-filter:blur(16px);z-index:4}.bottomnav button{border:0;background:transparent;color:#a9c8e8;font-size:9px;font-weight:800;letter-spacing:.04em;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:5px}.bottomnav button span{font-size:19px;color:#7ceaff}.itemlist{display:grid;gap:10px;margin-top:14px}.gameitem{padding:13px;border:1px solid #345274;border-radius:13px;background:#071326}.gameitem b{display:block;color:#dff5ff;margin-bottom:5px}.gameitem p{margin:0 0 10px;color:#91abc9;font-size:12px}.gameitem button{border:0;border-radius:9px;padding:9px 12px;background:#2465a6;color:white;font-weight:800}.gameitem button:disabled{opacity:.45}.foot{padding-bottom:84px}.leader{display:flex;justify-content:space-between;padding:13px 4px;border-bottom:1px solid #27415d;color:#cde5ff}.leader small{color:#79b5e8}
+.game-settings-card button{width:100%;margin-top:10px;text-align:center}.bottomnav{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px;border:1px solid #5ba6e344;border-radius:18px;background:#061326e8;backdrop-filter:blur(16px);z-index:4}.bottomnav button{border:0;background:transparent;color:#a9c8e8;font-size:9px;font-weight:800;letter-spacing:.04em;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:5px}.bottomnav button span{font-size:19px;color:#7ceaff}.bottomnav button{transition:transform .22s ease,opacity .22s ease,background .22s ease,border-color .22s ease;transform:scale(.92);opacity:.78;border:1px solid transparent;border-radius:12px}.bottomnav button.active{transform:scale(1.08);opacity:1;color:#effbff;background:linear-gradient(145deg,#173858aa,#10213acc);border-color:#75dfff88;box-shadow:0 0 16px #45cfff22,inset 0 0 12px #8ceaff12;z-index:2}.bottomnav button.active span{color:#baf5ff;text-shadow:0 0 12px #62dfff99}.bottomnav{touch-action:pan-y}.itemlist{display:grid;gap:10px;margin-top:14px}.gameitem{padding:13px;border:1px solid #345274;border-radius:13px;background:#071326}.gameitem b{display:block;color:#dff5ff;margin-bottom:5px}.gameitem p{margin:0 0 10px;color:#91abc9;font-size:12px}.gameitem button{border:0;border-radius:9px;padding:9px 12px;background:#2465a6;color:white;font-weight:800}.gameitem button:disabled{opacity:.45}.foot{padding-bottom:84px}.leader{display:flex;justify-content:space-between;padding:13px 4px;border-bottom:1px solid #27415d;color:#cde5ff}.leader small{color:#79b5e8}
 @media(min-width:700px){.screen{padding-left:max(28px,calc((100vw - 520px)/2));padding-right:max(28px,calc((100vw - 520px)/2))}.welcome{margin:auto}}
 #startupError[hidden]{display:none!important}#startupError{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#102b4d,#02040b 72%);text-align:center}#startupError .glass{width:min(100%,420px);padding:26px}#startupError h2{margin:12px 0;color:#eaf5ff;letter-spacing:.08em}#startupError p{color:#9cb4d4;font-size:13px;line-height:1.55;overflow-wrap:anywhere}#startupRetry{width:100%;margin-top:12px;border:0;border-radius:12px;padding:14px;background:linear-gradient(100deg,#2465a6,#327fb1);font-weight:800;letter-spacing:.08em;color:white}
 </style>
@@ -812,10 +812,31 @@ document.addEventListener('pointerdown',event=>{
  const kind=target.matches('.home-play,[data-go="game"]')?'play':target.matches('[data-buy],[data-stars-offer],[data-clan-buy]')?'purchase':target.matches('[data-go],.home-carousel-card')?'open':target.matches('[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest]')?'confirm':'tap';
  window.AsterionMusic?.playUiSound(kind);
 },{capture:true,passive:true});
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';panel.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));}show(b.dataset.go);});
+const globalNav=$('#globalNav'),navButtons=[...document.querySelectorAll('#globalNav [data-menu]')];
 const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'};
-document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');if(!panel)return;const group=button.dataset.menu,alreadyOpen=!panel.hidden&&panel.dataset.group===group;panel.hidden=alreadyOpen;panel.dataset.group=alreadyOpen?'':group;$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);document.querySelectorAll('#globalNav [data-menu]').forEach(item=>item.setAttribute('aria-expanded',String(!alreadyOpen&&item===button)));}));
-$('#navMoreClose')?.addEventListener('click',()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}document.querySelectorAll('#globalNav [data-menu]').forEach(button=>button.setAttribute('aria-expanded','false'));});
+const setGlobalNav=(group,openPanel=true)=>{
+ const button=navButtons.find(item=>item.dataset.menu===group);if(!button)return;
+ navButtons.forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-expanded',String(active&&openPanel));});
+ const panel=$('#navMorePanel');if(!panel)return;
+ panel.hidden=!openPanel;panel.dataset.group=openPanel?group:'';
+ if(openPanel){$('#navMoreTitle').textContent=navGroupNames[group]||'РОЗДІЛИ';panel.querySelectorAll('[data-group]').forEach(item=>item.hidden=item.dataset.group!==group);}
+};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}navButtons.forEach(button=>button.setAttribute('aria-expanded','false'));show(b.dataset.go);});
+navButtons.forEach(button=>button.addEventListener('click',()=>{const panel=$('#navMorePanel');const alreadyOpen=panel&&!panel.hidden&&panel.dataset.group===button.dataset.menu;setGlobalNav(button.dataset.menu,!alreadyOpen);}));
+$('#navMoreClose')?.addEventListener('click',()=>setGlobalNav($('#navMorePanel')?.dataset.group||'play',false));
+if(globalNav){
+ let navStart=null;
+ globalNav.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')return;navStart={x:event.clientX,y:event.clientY};},{passive:true});
+ globalNav.addEventListener('pointerup',event=>{
+  if(!navStart||event.pointerType==='mouse')return;
+  const dx=event.clientX-navStart.x,dy=event.clientY-navStart.y;navStart=null;
+  if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.25)return;
+  const current=Math.max(0,navButtons.findIndex(button=>button.classList.contains('active')));
+  const next=navButtons[current+(dx<0?1:-1)];
+  if(next)setGlobalNav(next.dataset.menu,true);
+ },{passive:true});
+ globalNav.addEventListener('pointercancel',()=>{navStart=null;});
+}
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>show('home'));
 const gameKeys=new Set();
 function isTypingTarget(target){return !!target?.closest?.('input,textarea,select,[contenteditable="true"]');}

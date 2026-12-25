@@ -283,6 +283,7 @@ test("Back controls restore the previous screen instead of always forcing home",
   assert.ok(html.includes("const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>"));
   assert.ok(html.includes("screenHistory.push(previousScreen.id)"));
   assert.ok(html.includes("const goBack=()=>"));
+  assert.ok(html.includes("const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}navButtons.forEach(button=>button.setAttribute('aria-expanded','false'))"),"returning must close the open category panel");
   assert.ok(html.includes("show(target||'home',0,true)"));
   assert.ok(html.includes("document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goBack)"));
   assert.ok(html.includes("[data-settings-return]').forEach(button=>button.addEventListener('click',()=>goBack()))"));

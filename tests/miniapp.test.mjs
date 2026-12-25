@@ -789,6 +789,7 @@ test("clan command center exposes nine panels, unique themed backgrounds and sep
   for (const scene of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {
     assert.match(html, new RegExp('clan-art/' + scene + '\.svg'));
   }
+  assert.match(html, /id="clanCreate" class="itemlist clan-create" hidden/);
   assert.match(html, /id="clanChatArea"/);
   assert.match(html, /id="clanDashboard"/);
   assert.match(html, /data-clan-open="resources"/);

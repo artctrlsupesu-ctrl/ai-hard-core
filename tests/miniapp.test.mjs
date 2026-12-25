@@ -275,7 +275,7 @@ test("ASTERION primary navigation supports five tappable categories with active 
   assert.ok(source.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
   assert.ok(source.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));
   assert.ok(source.includes("const screen=event.target.closest?.('.screen.active')"));
-  assert.ok(source.includes("show(next,dx<0?1:-1)"));
+  assert.ok(source.includes("show(destination.screen,dx<0?1:-1)"));
   assert.ok(!source.includes("globalNav.addEventListener('pointerdown'"));
 });
 test("Primary swipe moves between top-level sections, never between pages inside Play or Shop",()=>{
@@ -727,7 +727,7 @@ test("page-level horizontal swipe is attached to active screens, never to the me
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
   assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
   assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.3"));
-  assert.ok(html.includes("show(next,dx<0?1:-1)"));
+  assert.ok(html.includes("show(destination.screen,dx<0?1:-1)"));
   assert.doesNotMatch(html,/globalNav\.addEventListener\('pointerdown'/);
   assert.doesNotMatch(html,/globalNav\.addEventListener\('pointerup'/);
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y")||html.includes(".screen:not(#game){touch-action:pan-y"));
@@ -901,7 +901,7 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
   assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
-  assert.ok(html.includes("show(next,dx<0?1:-1)"));
+  assert.ok(html.includes("show(destination.screen,dx<0?1:-1)"));
   assert.ok(html.includes("const pageSwipeExcluded='button,a,input,textarea,select"));
   assert.ok(!html.includes("globalNav.addEventListener('pointerdown'"));
   assert.ok(!html.includes("globalNav.addEventListener('pointerup'"));
@@ -970,7 +970,7 @@ test("The play-mode selector participates in page swipes without blocking vertic
   assert.ok(html.includes("active!=='game'||(!gameOn&&!$('#gameMode')?.hidden)"));
   assert.ok(html.includes("(screen.id==='game'&&(gameOn||$('#gameMode')?.hidden))"));
   assert.ok(html.includes("#gameMode{background:linear-gradient(145deg,rgba(15,18,25,.94),rgba(5,9,15,.96));backdrop-filter:none;touch-action:pan-y}"));
-  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop'"));
+  assert.ok(html.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'}"));
 });
 
 test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()=>{

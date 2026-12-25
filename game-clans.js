@@ -54,6 +54,11 @@ export function getClanLevelPerks(level = 1) {
 
 const cleanText = (value, max) => typeof value === "string" &&
   value.trim().length > 0 && value.trim().length <= max;
+function getKyivPeriodKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
 
 export async function ensureClanSchema(db) {
   if (!db) throw new Error("Clan database is unavailable.");
@@ -148,7 +153,7 @@ export async function getClanState(db, userId) {
     ...CLAN_FACILITIES.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanFacilities (clan_id, facility_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id)),
     ...CLAN_RESEARCH.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanResearch (clan_id, research_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id))
   ]);
-  const periodKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const periodKey = getKyivPeriodKey();
   const [members, messages, sharedInventory, development, resources, facilities, research, taskProgress, taskClaims, expedition] = await Promise.all([
     db.prepare(`SELECT m.user_id, COALESCE(m.clan_rank, m.role) AS role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
@@ -523,7 +528,7 @@ export async function transferClanLeadership(db, actorId, targetId) {
 }
 
 
-export async function claimClanTask(db, userId, taskId, periodKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Kyiv", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())) {
+export async function claimClanTask(db, userId, taskId, periodKey = getKyivPeriodKey()) {
   const task = CLAN_TASKS.find(item => item.id === String(taskId || ""));
   if (!task) return { success: false, error: "Невідоме кланове завдання." };
   const clan = await getPlayerClan(db, userId);

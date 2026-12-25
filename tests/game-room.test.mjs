@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaTargetSize, getBotTargetCount, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -35,6 +35,16 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("new pilot spawn points always stay inside the current compact or expanded arena", () => {
+  const compact = getSpawnPoint({ width: 500, height: 500 }, () => 0.5);
+  assert.deepEqual(compact, { x: 250, y: 250 });
+  const edge = getSpawnPoint({ width: 500, height: 500 }, () => 0.999999);
+  assert.ok(edge.x < 500 && edge.y < 500);
+  assert.ok(edge.x >= 0 && edge.y >= 0);
+  const expanded = getSpawnPoint({ width: 2250, height: 2250 }, () => 0.5);
+  assert.deepEqual(expanded, { x: 1125, y: 1125 });
+});
 
 test("pellet synchronization sends a full snapshot once and compact deltas afterward", () => {
   const room = new GameRoom({ storage: { async get() {}, async put() {} }, getWebSockets() { return []; } }, {});

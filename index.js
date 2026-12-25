@@ -3030,7 +3030,8 @@ async function handleTelegramWebhook(request, env) {
       console.warn("Telegram release subscriber registration failed:", subscribeError?.message || "unknown error");
     }
   }
-  const text = typeof message.text === "string" ? message.text.trim() : "";
+  const text = typeof message.text === "string" ? message.text.trim() :
+    (typeof message.caption === "string" ? message.caption.trim() : "");
   const hasImage = (Array.isArray(message.photo) && message.photo.length > 0) ||
     (message.document && typeof message.document.mime_type === "string" &&
       message.document.mime_type.startsWith("image/"));

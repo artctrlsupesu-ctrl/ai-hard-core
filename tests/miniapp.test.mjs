@@ -686,17 +686,17 @@ test("Compact and landscape layouts reserve safe areas and keep menus scrollable
 
 test("Asterion local movement matches server speed curve and configured boost multiplier", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function clientCellSpeed\(mass,boost=false\)\{return 120\/60\*\(boost\?1\.4:1\)\/Math\.sqrt\(Math\.max\(1,\(Number\(mass\)\|\|1\)\/10\)\);\}/);
-  assert.match(source, /clientCellSpeed\(player\.mass,boost\)/);
+  assert.match(source, /function clientCellSpeed\(mass,boost=false,speedBoost=false\)\{const safeMass=Math\.max\(1,Number\(mass\)\|\|1\);return 110\*\(boost\?1\.25:1\)\*\(speedBoost\?1\.08:1\)\*Math\.pow\(10\/safeMass,\.18\)\/60;\}/);
+  assert.match(source, /clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
   assert.doesNotMatch(source, /\(boost\?3\.5:2\.35\)\*Math\.max\(\.45,25\/player\.r\)/);
 });
 
 
 test("Asterion local split cells move independently using their own mass and server speed curve", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /for\(const c of player\.cells\)\{const speed=clientCellSpeed\(c\.mass,boost\);c\.x=/);
+  assert.match(source, /for\(const c of player\.cells\)\{const speed=clientCellSpeed\(c\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\);c\.x=/);
   assert.match(source, /player\.x=primary\.x;player\.y=primary\.y;player\.r=clientCellRadius\(primary\.mass\)/);
-  assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost\)/);
+  assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
 });
 
 test("clan interface exposes creation, tagged identity, chat and shared booster actions", () => {
@@ -773,7 +773,7 @@ test("secondary menu screens have their own visual atmosphere",()=>{
   assert.ok(!html.includes(".screen#quests::before,.screen#rewards::before,.screen#achievements::before"), "Shared override must not erase individual page themes");
 });
 test("client prediction uses the same reduced base speed as the authoritative server",()=>{
-  assert.ok(html.includes("function clientCellSpeed(mass,boost=false){return 120/60"));
+  assert.ok(html.includes("function clientCellSpeed(mass,boost=false,speedBoost=false){const safeMass=Math.max(1,Number(mass)||1);return 110*(boost?1.25:1)*(speedBoost?1.08:1)*Math.pow(10/safeMass,.18)/60;"));
 });
 test("owner receives an in-game WebSocket payload-rate meter while regular players do not",()=>{
   assert.ok(html.includes('id="networkHud" hidden'));

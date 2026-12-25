@@ -37,9 +37,9 @@ export const CLAN_EXPEDITIONS = Object.freeze([
 ]);
 export const CLAN_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "clan_craft_warp", name: "Варп-прискорювач", output_item_id: "warp_drive", required_workshop: 1, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{resource_id:"core_shard",quantity:4},{resource_id:"energy_crystal",quantity:2}]) }),
-  Object.freeze({ id: "clan_craft_magnet", name: "Магніт сингулярності", output_item_id: "singularity_magnet", required_workshop: 1, ingredients: Object.freeze([{item_id:"pellet_magnet",quantity:1},{resource_id:"plasma_alloy",quantity:4},{resource_id:"quantum_dust",quantity:3}]) }),
-  Object.freeze({ id: "clan_craft_mass", name: "Подвійний метаболізм", output_item_id: "double_mass", required_workshop: 2, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{item_id:"eject_efficiency",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"energy_crystal",quantity:3}]) }),
-  Object.freeze({ id: "clan_craft_lens", name: "Лінза поглинання", output_item_id: "absorb_lens", required_workshop: 2, ingredients: Object.freeze([{item_id:"shield_pulse",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"plasma_alloy",quantity:5}]) })
+  Object.freeze({ id: "clan_craft_magnet", name: "Магніт сингулярності", output_item_id: "singularity_magnet", required_workshop: 1, required_refinery: 1, ingredients: Object.freeze([{item_id:"pellet_magnet",quantity:1},{resource_id:"plasma_alloy",quantity:4},{resource_id:"quantum_dust",quantity:3}]) }),
+  Object.freeze({ id: "clan_craft_mass", name: "Подвійний метаболізм", output_item_id: "double_mass", required_workshop: 2, required_refinery: 2, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{item_id:"eject_efficiency",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"energy_crystal",quantity:3}]) }),
+  Object.freeze({ id: "clan_craft_lens", name: "Лінза поглинання", output_item_id: "absorb_lens", required_workshop: 2, required_refinery: 2, ingredients: Object.freeze([{item_id:"shield_pulse",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"plasma_alloy",quantity:5}]) })
 ]);
 export const CLAN_UPGRADE_COSTS = Object.freeze({
   1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 }),
@@ -176,13 +176,15 @@ export async function getClanState(db, userId) {
   const level = Math.max(1, Number(development?.level) || 1);
   const resourceMap = new Map((resources.results || []).map(item => [item.resource_id, Number(item.quantity) || 0]));
   const taskClaimsMap = new Map((taskClaims.results || []).map(item => [item.task_id, true]));
+  const researchMap = new Map((research.results || []).map(item => [item.research_id, Number(item.level) || 0]));
+  const craftingDiscount = Math.min(0.1, Math.max(0, researchMap.get("efficient_crafting") || 0) * 0.05);
   return { clan, members: members.results || [], messages: (messages.results || []).reverse(),
     shared_inventory: sharedInventory.results || [],
     development: { level, perks: getClanLevelPerks(level), next_upgrade_cost: CLAN_UPGRADE_COSTS[level] || null },
     resources: CLAN_RESOURCES.map(item => ({ ...item, quantity: resourceMap.get(item.id) || 0 })),
     facilities: CLAN_FACILITIES.map(item => ({ ...item, level: Number((facilities.results || []).find(row => row.facility_id === item.id)?.level) || 0 })),
     research: CLAN_RESEARCH.map(item => ({ ...item, level: Number((research.results || []).find(row => row.research_id === item.id)?.level) || 0 })),
-    craft_recipes: CLAN_CRAFT_RECIPES,
+    craft_recipes: CLAN_CRAFT_RECIPES.map(recipe => ({ ...recipe, ingredients: recipe.ingredients.map(part => part.resource_id ? { ...part, quantity: Math.max(1, Math.ceil(part.quantity * (1 - craftingDiscount))) } : part) })),
     tasks: CLAN_TASKS.map(task => { const progress = Number((taskProgress.results || []).find(row => row.resource_id === task.resource_id)?.quantity) || 0; return { ...task, progress: Math.min(task.target, progress), completed: progress >= task.target, claimed: !!taskClaimsMap.get(task.id) }; }),
     expeditions: CLAN_EXPEDITIONS,
     active_expedition: expedition ? { ...expedition, rewards: JSON.parse(expedition.rewards_json || "{}"), ready: expedition.status === "running" && Number(expedition.completes_at) <= Date.now() } : null,
@@ -402,10 +404,16 @@ export async function craftClanBooster(db, userId, recipeId) {
   if (!recipe) return { success: false, error: "Невідомий клановий рецепт." };
   const clan = await getPlayerClan(db, userId);
   if (!clan) return { success: false, error: "Спочатку вступи до клану." };
-  const workshop = await db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = 'workshop'").bind(clan.clan_id).first();
+  const [workshop, refinery, efficiency] = await Promise.all([
+    db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = 'workshop'").bind(clan.clan_id).first(),
+    db.prepare("SELECT level FROM VoidClanFacilities WHERE clan_id = ? AND facility_id = 'refinery'").bind(clan.clan_id).first(),
+    db.prepare("SELECT level FROM VoidClanResearch WHERE clan_id = ? AND research_id = 'efficient_crafting'").bind(clan.clan_id).first()
+  ]);
   if (Number(workshop?.level || 0) < recipe.required_workshop) return { success: false, error: "Потрібен вищий рівень кланової майстерні." };
+  if (Number(refinery?.level || 0) < Number(recipe.required_refinery || 0)) return { success: false, error: "Для цього рецепта потрібен вищий рівень переробного заводу." };
+  const discount = Math.min(0.1, Math.max(0, Number(efficiency?.level) || 0) * 0.05);
   const itemParts = recipe.ingredients.filter(item => item.item_id);
-  const resourceParts = recipe.ingredients.filter(item => item.resource_id);
+  const resourceParts = recipe.ingredients.filter(item => item.resource_id).map(item => ({ ...item, quantity: Math.max(1, Math.ceil(item.quantity * (1 - discount))) }));
   const resourceEntries = resourceParts.map(item => [item.resource_id, item.quantity]);
   const itemEntries = itemParts.map(item => [item.item_id, item.quantity]);
   const resourceIds = resourceEntries.map(([id]) => id), itemIds = itemEntries.map(([id]) => id);

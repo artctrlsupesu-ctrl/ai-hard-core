@@ -1019,7 +1019,7 @@ test("ASTERION requests fullscreen on the first user touch and offers one explic
   assert.match(html,/tg\.requestFullscreen\(\)/);
   assert.match(html,/root\.requestFullscreen\(\)/);
   assert.match(html,/fullscreenFailed',[\s\S]*?showFullscreenPrompt\(\)/);
-  assert.match(html,/id='asterionFullscreenOpen'>ВІДКРИТИ</);
+  assert.match(html,/id=\\?'asterionFullscreenOpen\\?'/);\n  assert.match(html,/ВІДКРИТИ<\\/button>/);
   assert.match(html,/querySelector\('#asterionFullscreenOpen'\)\.addEventListener\('click',\(\)=>requestFullscreenFromGesture\(\)\)/);
   assert.match(html,/fullscreenChanged',[\s\S]*?hideFullscreenPrompt\(\)/);
 });

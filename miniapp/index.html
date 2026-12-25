@@ -771,7 +771,45 @@ function telegramSupports(version){try{return !!tg&&typeof tg.isVersionAtLeast==
 function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=='function')return;if(minVersion&&!telegramSupports(minVersion))return;try{const result=tg[method](...args);if(result&&typeof result.catch==='function')result.catch(()=>{});}catch(error){console.warn('Telegram WebApp method skipped:',method,error);}}
 function syncTelegramViewport(){const height=Number(tg?.isFullscreen?tg.viewportHeight:(tg?.viewportStableHeight||tg?.viewportHeight)||innerHeight);if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--app-height',Math.max(height,innerHeight&&(!tg||tg.isFullscreen)?innerHeight:0)+'px');}
 function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTelegramCall('enableVerticalSwipes','7.7');syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');}
-function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',syncTelegramViewport);tg.onEvent?.('fullscreenFailed',()=>safeTelegramCall('expand'));tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
+
+let fullscreenPrompt=null,fullscreenGestureAttempted=false;
+function hideFullscreenPrompt(){fullscreenPrompt?.remove();fullscreenPrompt=null;}
+function showFullscreenPrompt(){
+ if(fullscreenPrompt||document.fullscreenElement||tg?.isFullscreen)return;
+ fullscreenPrompt=document.createElement('div');fullscreenPrompt.id='asterionFullscreenPrompt';fullscreenPrompt.setAttribute('role','dialog');fullscreenPrompt.setAttribute('aria-modal','true');
+ fullscreenPrompt.innerHTML='<div class="fullscreen-prompt-card"><div class="fullscreen-prompt-mark">⛶</div><h2>ВІДКРИТИ НА ВЕСЬ ЕКРАН?</h2><p>Розгорни ASTERION для повноцінної гри без зайвих панелей.</p><button type="button" id="asterionFullscreenOpen">ВІДКРИТИ</button></div>';
+ document.body.append(fullscreenPrompt);
+ fullscreenPrompt.querySelector('#asterionFullscreenOpen').addEventListener('click',()=>requestFullscreenFromGesture());
+}
+function requestFullscreenFromGesture(){
+ if(tg){
+  lockTelegramViewport();
+  if(tg.isFullscreen){hideFullscreenPrompt();return true;}
+  if(telegramSupports('8.0')&&typeof tg.requestFullscreen==='function'){
+   try{
+    const result=tg.requestFullscreen();
+    if(result&&typeof result.then==='function')result.then(()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();else showFullscreenPrompt();},()=>showFullscreenPrompt());
+    else if(tg.isFullscreen)hideFullscreenPrompt();else showFullscreenPrompt();
+    return true;
+   }catch(error){console.warn('Telegram fullscreen request failed:',error);showFullscreenPrompt();return false;}
+  }
+  safeTelegramCall('expand');hideFullscreenPrompt();return true;
+ }
+ if(document.fullscreenElement){hideFullscreenPrompt();return true;}
+ const root=document.documentElement;
+ if(typeof root.requestFullscreen==='function'){
+  try{const result=root.requestFullscreen();if(result&&typeof result.then==='function')result.then(()=>hideFullscreenPrompt(),()=>showFullscreenPrompt());else if(document.fullscreenElement)hideFullscreenPrompt();else showFullscreenPrompt();return true;}
+  catch(error){console.warn('Browser fullscreen request failed:',error);}
+ }
+ showFullscreenPrompt();return false;
+}
+document.addEventListener('pointerdown',event=>{
+ if(fullscreenGestureAttempted||event.isPrimary===false)return;
+ fullscreenGestureAttempted=true;
+ requestFullscreenFromGesture();
+},{capture:true,passive:true});
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)hideFullscreenPrompt();});
+function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();});tg.onEvent?.('fullscreenFailed',()=>{safeTelegramCall('expand');showFullscreenPrompt();});tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
 let gameOn=false;
@@ -808,7 +846,7 @@ async function completeTutorialReward(){
  finally{tutorialRewardBusy=false;}
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
-const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(!fromHistory&&previousScreen&&previousScreen.id!==id){screenHistory.push(previousScreen.id);if(screenHistory.length>20)screenHistory.shift();}if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(!fromHistory&&previousScreen&&previousScreen.id!==id){screenHistory.push(previousScreen.id);if(screenHistory.length>20)screenHistory.shift();}if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';document.body.classList.toggle('asterion-menu-active',id!=='game');screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
 const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
 document.addEventListener('pointerdown',event=>{
  const target=event.target.closest?.(rippleTargets);
@@ -1353,12 +1391,12 @@ let joystickBaseStyle=null;
 function moveJoystick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let x=e.clientX-cx,y=e.clientY-cy;const d=Math.hypot(x,y)||1;if(d>limit){x=x/d*limit;y=y/d*limit;}joystick.dx=x/limit;joystick.dy=y/limit;knob.style.transform=`translate(${x}px,${y}px)`;}
 function restoreJoystickPosition(){if(!joystickBaseStyle)return;for(const [key,value] of Object.entries(joystickBaseStyle))joy.style[key]=value;joystickBaseStyle=null;}
 function releaseJoystick(e){if(joystick.pointerId!==e.pointerId)return;joystick.active=false;joystick.pointerId=null;joystick.dx=0;joystick.dy=0;knob.style.transform='translate(0,0)';joy.classList.remove('visible');restoreJoystickPosition();}
-function spawnDynamicJoystick(e){if(matchMedia('(orientation:portrait)').matches)return;if(!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55||e.clientY<0||e.clientY>innerHeight)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
+function spawnDynamicJoystick(e){if(matchMedia('(orientation:portrait)').matches)return;if(document.body.classList.contains('asterion-menu-active')||!gameOn||!gameReady||hudEditing||joystick.active||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55||e.clientY<0||e.clientY>innerHeight)return;e.preventDefault();joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};const size=joy.offsetWidth||132;const left=Math.max(8,Math.min(innerWidth-size-8,e.clientX-size/2));const top=Math.max(8,Math.min(innerHeight-size-8,e.clientY-size/2));joy.style.position='fixed';joy.style.left=left+'px';joy.style.top=top+'px';joy.style.right='auto';joy.style.bottom='auto';joy.style.transform='none';joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);}
 joy.addEventListener('pointerdown',e=>{if(hudEditing||(joystick.active&&joystick.pointerId!==e.pointerId))return;e.preventDefault();if(!joystickBaseStyle)joystickBaseStyle={position:joy.style.position,left:joy.style.left,top:joy.style.top,right:joy.style.right,bottom:joy.style.bottom,transform:joy.style.transform};joy.classList.add('visible');joystick.active=true;joystick.pointerId=e.pointerId;try{joy.setPointerCapture(e.pointerId);}catch{}moveJoystick(e);});
 joy.addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId){e.preventDefault();moveJoystick(e);}});
 joy.addEventListener('pointerup',releaseJoystick);joy.addEventListener('pointercancel',releaseJoystick);joy.addEventListener('lostpointercapture',e=>{if(joystick.active)releaseJoystick(e);});
 gc.addEventListener('pointerdown',spawnDynamicJoystick,{passive:false});
-addEventListener('pointermove',e=>{if(joystick.active&&joystick.pointerId===e.pointerId)moveJoystick(e);},{passive:false,capture:true});
+addEventListener('pointermove',e=>{if(document.body.classList.contains('asterion-menu-active')){if(joystick.active)releaseJoystick({pointerId:joystick.pointerId});return;}if(joystick.active&&joystick.pointerId===e.pointerId)moveJoystick(e);},{passive:false,capture:true});
 addEventListener('pointerup',releaseJoystick,true);addEventListener('pointercancel',releaseJoystick,true);
 function currentAim(){const keyboard=keyboardVector(),dx=joystick.active?joystick.dx:(keyboard?.x??(mouseAimEnabled?mouse.x:0)),dy=joystick.active?joystick.dy:(keyboard?.y??(mouseAimEnabled?mouse.y:0)),len=Math.hypot(dx,dy);if(len<.001)return {...lastAim};lastAim={dx:dx/len,dy:dy/len};return {...lastAim};}
 function ejectMass(){if(!gameReady||hudEditing||!player)return;if(player.mass<15){showArenaEventNotice('ПОТРІБНО 15 МАСИ ДЛЯ ВИКИДУ');return;}const {dx,dy}=currentAim();if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){roomSocket.send(JSON.stringify({type:'eject',dx,dy}));return;}if(!Array.isArray(player.cells)||!player.cells.length)player.cells=[{id:'local:0',x:player.x,y:player.y,mass:player.mass,color:player.color,vx:0,vy:0}];const primary=player.cells.reduce((largest,cell)=>!largest||cell.mass>largest.mass?cell:largest,null);if(!primary||primary.mass<15)return;const cost=5,radius=10+Math.sqrt(Math.max(1,primary.mass))*1.7;const pellet={x:primary.x+dx*(radius+12),y:primary.y+dy*(radius+12),r:6,mass:cost,color:player.color,kind:'ejected',vx:dx*280,vy:dy*280};primary.mass-=cost;player.mass=player.cells.reduce((sum,cell)=>sum+Math.max(0,Number(cell.mass)||0),0);player.x=primary.x;player.y=primary.y;player.r=clientCellRadius(largestCellMass(player.cells,player.mass));pellets.push(pellet);}
@@ -1955,5 +1993,23 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 @media(max-width:420px){#settings .setting-category{min-height:96px;padding-right:94px}#settings .setting-category:after{width:108px;height:78px;right:-7px}#settings .settings-detail:before{height:86px}#inventory .forge-scene{height:126px;background-position:center}#clans{background-position:center bottom 66px,center bottom 66px,center;background-size:100% auto,130% auto,auto}}
 @media(prefers-reduced-motion:reduce){#settings .settings-category-list,#settings .settings-detail{animation:none}#game:before{animation:none;opacity:.11}}
 @media(max-width:640px) and (prefers-reduced-motion:no-preference){#game:before{animation-duration:26s}}
+
+
+/* Touch ownership: menus scroll; the hidden arena never receives menu gestures. */
+body.asterion-menu-active #gameCanvas,body.asterion-menu-active #joystick,body.asterion-menu-active .gamebuttons{pointer-events:none!important}
+#settings.screen{display:flex;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y!important}
+#settings.screen>.header,#settings #settingsCategoryList,#settings .settings-detail,#settings>.muted{flex:0 0 auto;min-height:max-content}
+#settings #settingsCategoryList,#settings .settings-detail{overflow:visible!important;touch-action:pan-y!important}
+#settings .settings-detail{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+#settings .settings-detail .setting{flex-wrap:wrap;gap:10px}
+#settings .settings-detail .setting>span{min-width:0;flex:1 1 58%}
+#settings .settings-detail .setting>input,#settings .settings-detail .setting>select,#settings .settings-detail .setting>output{flex:0 1 auto}
+#asterionFullscreenPrompt{position:fixed;z-index:10000;inset:0;display:grid;place-items:center;padding:24px;background:rgba(2,6,14,.88);backdrop-filter:blur(8px);touch-action:manipulation}
+.fullscreen-prompt-card{width:min(100%,360px);padding:26px 22px;text-align:center;border:1px solid #d3ad75;border-radius:18px;background:linear-gradient(145deg,#34343a,#121923);box-shadow:inset 0 1px #fff3,0 18px 55px #000c}
+.fullscreen-prompt-mark{font-size:44px;color:#ffd38b;text-shadow:0 0 20px #e6ad5a66}
+.fullscreen-prompt-card h2{margin:10px 0;color:#f7e5c3;font-size:21px;letter-spacing:.07em}
+.fullscreen-prompt-card p{color:#c5b79e;font-size:13px;line-height:1.5}
+.fullscreen-prompt-card button{width:100%;min-height:54px;margin-top:12px;border:1px solid #e4bd80;border-radius:11px;background:linear-gradient(180deg,#a87943,#63462d);color:#fff0d2;font-weight:900;letter-spacing:.12em;touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){#asterionFullscreenPrompt{backdrop-filter:none}}
 
 </style></body></html>

@@ -1056,6 +1056,7 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
   ], now, ejected);
   room.adminBotsOverride = false;
   room.pellets = ejected;
+  room.viruses = [{ id: 1, x: 260, y: 300, r: 34, feed_count: 0, kind: "virus" }];
   await room.simulationStep(now);
   const viruses = data.get("viruses");
   assert.equal(viruses.length, 16);

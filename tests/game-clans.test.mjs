@@ -57,7 +57,7 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
         return null;
       } };
     },
-    async batch(items) { statements = items; return [{ meta: { changes: 3 } }, { meta: { changes: 1 } }]; }
+    async batch(items) { statements = items; return [{ meta: { changes: 5 } }, { meta: { changes: 1 } }]; }
   };
   const result = await upgradeClan(db, "pilot-1");
   assert.equal(result.success, true);

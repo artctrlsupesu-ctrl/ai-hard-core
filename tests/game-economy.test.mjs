@@ -16,10 +16,11 @@ test("new player testing balance is gold only; there are no crafting resources",
   assert.equal("commonResources" in ECONOMY_CONFIG, false);
 });
 
-test("the eight booster prices total exactly 2000 gold", () => {
+test("the eight booster prices fit the 1000-gold starter budget for five premium boosters", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
   assert.equal(boosters.length, 8);
-  assert.equal(BOOSTER_PRICE_TOTAL, 2000);
+  assert.equal(BOOSTER_PRICE_TOTAL, 1220);
+  assert.equal(Math.max(...boosters.map(item => item.price)) * 5, 1000);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 

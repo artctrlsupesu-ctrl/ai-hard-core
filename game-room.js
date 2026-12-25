@@ -1287,7 +1287,7 @@ export class GameRoom {
 
     const arenaBoosters = await this.getArenaBoosters(activePlayers, now);
     const arenaCoins = await this.getArenaCoins(activePlayers, now);
-    const arenaClanResources = await this.getArenaClanResources([...activePlayers, ...botsForAbsorption], now);
+    const arenaClanResources = await this.getArenaClanResources(activePlayers, now);
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     for (const player of activePlayers) {
       let gained = 0;

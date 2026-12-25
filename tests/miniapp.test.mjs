@@ -251,7 +251,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
   assert.match(html, /id="navMoreClose"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function updateGlobalNav/);
-  assert.match(source, /navGroupNames=\\{play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'\\}/);
+  assert.match(source, /const navGroupNames=\\{play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'\\}/);
   assert.match(source, /document\\.querySelectorAll\\('\[data-owner-only\]'\\)\\.forEach\\(item=>item\\.hidden=false\\)/);
   assert.match(source, /document\\.querySelectorAll\\('\[data-admin-only\]'\\)\\.forEach\\(item=>item\\.hidden=false\\)/);
   assert.match(source, /async function loadQuests/);

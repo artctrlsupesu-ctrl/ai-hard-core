@@ -108,7 +108,7 @@
 .screen{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 #globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:250;display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding:7px;background:rgba(3,10,22,.94);border:1px solid #8ddfff3b;border-radius:16px;backdrop-filter:blur(14px);scrollbar-width:none;overscroll-behavior-x:contain}
 #globalNav.bottomnav[hidden]{display:none!important}#globalNav.bottomnav::-webkit-scrollbar{display:none}
-#globalNav.bottomnav button{flex:0 0 64px;min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 3px;border:1px solid transparent;border-radius:10px;background:transparent;color:#b9d9ee;font-size:9px;font-weight:800;white-space:nowrap}
+#globalNav.bottomnav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px;border:1px solid transparent;border-radius:10px;background:transparent;color:#b9d9ee;font-size:clamp(7px,2.1vw,9px);font-weight:800;white-space:normal;line-height:1.2;text-align:center}
 #globalNav.bottomnav button span{font-size:16px;line-height:1}
 #globalNav.bottomnav button.active{border-color:#72d9ff77;background:#12304a;color:#fff}
 @media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(1100px,calc(100% - 32px));transform:translateX(-50%);justify-content:space-between;overflow-x:visible}#globalNav.bottomnav button{flex:1 1 0;min-width:0;font-size:10px}}
@@ -845,8 +845,8 @@ let gameAdminAccess=false,gameAdminPermissions=[];
    const response=await fetch(API_BASE+'/telegram/access-check',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData})});
    if(!response.ok)return;
    const result=await response.json();
-   if(result.success&&result.imperator_access===true&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;}else{imperatorOwner=false;if(entry)entry.hidden=true;}
-   if(result.success&&result.game_admin_enabled===true&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;}
+   if(result.success&&result.imperator_access===true&&result.is_owner===true){imperatorOwner=true;entry.hidden=false;isGameOwner=true;$('#adminBotsToggle').hidden=false;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=false);}else{imperatorOwner=false;if(entry)entry.hidden=true;document.querySelectorAll('[data-owner-only]').forEach(item=>item.hidden=true);}
+   if(result.success&&result.game_admin_enabled===true&&(result.is_owner===true||result.is_admin===true)){gameAdminAccess=true;gameAdminPermissions=result.permissions||[];if(adminEntry)adminEntry.hidden=false;document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=false);}else{gameAdminAccess=false;document.querySelectorAll('[data-admin-only]').forEach(item=>item.hidden=true);}
   }catch{}
  }
  async function gameAdminApi(payload){

@@ -1,17 +1,47 @@
-# ASTERION gameplay balance
+# ASTERION gameplay balance — verified implementation snapshot
 
-## Balance pass — mass, hunger, food and arena scale
+Updated: 2026-12-26. This document describes the current source code on `feat/asterion-live-arena`; it is not a claim that these are Agar.io's proprietary values.
 
-- Fresh pilots start at 20 mass; recoverable sessions retain their saved mass.
-- Food pellets award 1–3 mass instead of 1–10. Existing stored pellets are migrated into that range.
-- The initial field remains dense (280 pellets on a 500×500 arena), but consumed pellets no longer respawn instantly.
-- Food density scales with arena area up to 8,000 pellets; respawn scales with square-root arena area from 4 to 6 pellets/second to avoid starvation on expanded maps.
-- Hunger is authoritative on the server and drains mass using a nonlinear curve: 0.0035 × mass^0.8 per second, with a 10-mass floor. Hunger is applied proportionally across split cells, so splitting cannot avoid upkeep.
-- AI pilots also pay hunger upkeep and consume the same replenished food pool.
-- Arena target size interpolates continuously through 1,000 → 750×750, 5,000 → 1,000×1,000 and 10,000 → 1,250×1,250 mass milestones. Combined room mass and human population also contribute; the hard cap is 2,250×2,250.
-- Live arena resizing is rate-limited to 12 world units/second with a 250 ms persistence cadence instead of jumping by 250 units at a threshold. Player, bot, food, virus, booster and coin coordinates are scaled together; WebSocket attachments are refreshed.
-- A three-minute worst-case food simulation includes all 280 initial pellets and continuous double-energy collection; the stricter 6-pellet/second refill ceiling keeps the three-minute worst-case food reward at 8,180 mass, including double-energy.
+## Current server-authoritative rules
 
-## Protected systems
+| System | Current ASTERION implementation |
+|---|---|
+| Initial arena | 500 × 500 world units |
+| Dynamic arena | Expands with mass/population pressure, up to 2,250 × 2,250; coordinates are scaled together and resize is rate-limited |
+| New player | 20 mass |
+| Manual respawn | 10 mass (intentional current difference; balance review required) |
+| Food | 280 initial pellets; each pellet gives 1–3 mass |
+| Food field | Target count scales with arena area, capped at 8,000 pellets |
+| Food replenishment | 4 pellets/s on 500 × 500, up to 6 pellets/s on larger arenas |
+| Cell radius | `8 + 3.2 × sqrt(mass)` world units |
+| Movement | `110 × (10 / mass)^0.18` world units/s before temporary boosts |
+| PvP | A cell must have at least 1.12× the opponent's mass and satisfy the radius-based overlap test |
+| Manual split | Minimum cell mass 30; at most 16 cells; total mass is conserved |
+| Merge | 12-second delay; proximity-based merge |
+| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap |
+| Virus feeding | 7 ejected pellets create another virus; room cap 20 |
+| Ejection | Costs 5 mass (4 with the efficiency effect); ejected pellet carries that mass |
+| Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |
+| Hunger anchors | 500 mass → 1 mass/s; 1,000 → 4 mass/s; 10,000 → 50 mass/s; capped at 150 mass/s |
+| Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms |
+| AI | 6–16 AI pilots based on human population; AI pays the same hunger and uses the same PvP resolver |
 
-Shop prices, Stars offers, inventory, player profiles, saved progression, clan data and paid-currency balances are unchanged. Movement, PvP, boosts, food absorption and hunger remain server-authoritative.
+## Important known gaps
+
+1. New-player spawn coordinates were previously hard-coded around (1,300, 900), outside the 500 × 500 starting arena. This release changes spawn generation to use the current world bounds and adds a regression test.
+2. New players start at 20 mass while manual respawns start at 10. This is a real rules difference and remains a balance decision; it must not be hidden by documentation.
+3. Arena coins and boosters are server-side contact pickups. Clan resources are currently awarded from match results through idempotent round claims and a clan ledger; they are not yet physical clan-resource pickups on the map.
+4. AI pilots are functional arena bots, but they do not yet have clan membership/roles or clan-aware cooperation. They should not be represented as clan members until that is implemented.
+5. The published game rooms currently share the same simulation module/config. Mode-specific win conditions and rewards may differ, but no separate independently tuned physics configuration should be introduced.
+
+## Balance and performance guardrails
+
+- Keep mass, collision, pickup and reward authority on the server.
+- Keep one shared `GAMEPLAY_CONFIG` for all room types.
+- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency.
+- Do not tune hunger, pellet rewards or respawn rates from intuition alone. Record match telemetry (time-to-100/500/1,000 mass, survival time, peak mass, pellet intake, ejection and virus events) before changing the established anchors.
+- Separate normal passive hunger from anti-team/anti-feed penalties; do not silently add an Agar.io-style penalty without evidence and tests.
+
+## Change discipline
+
+Any balance change must update the configuration, focused unit tests, this document and the reference-research notes together. Production deployment and real-device checks are separate acceptance gates; a passing unit suite alone does not prove mobile performance.

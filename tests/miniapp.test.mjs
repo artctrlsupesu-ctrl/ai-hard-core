@@ -823,6 +823,14 @@ test("secondary menu screens have consistent section and setting icon badges",()
  assert.ok(html.includes("className='setting-icon'"));
 });
 
+test("clan center fills its header space with a responsive Ukrainian embroidered shirt ornament",()=>{
+  assert.match(html,/class="clan-ornament"/);
+  assert.match(html,/id="clanEmbroideredShirt"/);
+  assert.match(html,/id="clanEmbroidery"/);
+  assert.match(html,/Українська вишиванка серед космічного геометричного орнаменту/);
+  assert.match(html,/#clans \.clan-ornament svg\{[^}]*animation:clanShirtBreath/);
+  assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{#clans \.clan-ornament svg\{animation:none\}\}/);
+});
 test("clan command center exposes nine panels, unique themed backgrounds and separate bottom chat", () => {
   for (const panel of ["overview","members","resources","tasks","expeditions","development","production","workshop","management"]) {
     assert.match(html, new RegExp('data-clan-panel="' + panel + '"'));

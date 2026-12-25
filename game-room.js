@@ -1802,14 +1802,21 @@ export class GameRoom {
           console.error("AI clan affiliation refresh failed:", error);
         }
       }
-      for (const player of humans) {
-        const affiliation = this.botClanAssignments.get(String(player.id));
-        if (affiliation) {
-          player.clan_id = affiliation.clan_id;
-          player.clan_tag = affiliation.clan_tag;
-        } else {
-          delete player.clan_id;
-          delete player.clan_tag;
+      for (const socket of this.ctx.getWebSockets()) {
+        try {
+          const player = socket.deserializeAttachment();
+          if (!player?.id || player.is_bot === true) continue;
+          const affiliation = this.botClanAssignments.get(String(player.id));
+          if (affiliation) {
+            player.clan_id = affiliation.clan_id;
+            player.clan_tag = affiliation.clan_tag;
+          } else {
+            delete player.clan_id;
+            delete player.clan_tag;
+          }
+          socket.serializeAttachment(player);
+        } catch (error) {
+          console.error("AI clan identity attachment sync failed:", error);
         }
       }
       const clans = [...new Map([...this.botClanAssignments.values()].map(item => [item.clan_id, item])).values()];

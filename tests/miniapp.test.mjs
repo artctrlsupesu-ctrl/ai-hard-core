@@ -956,3 +956,10 @@ test("Arena food pellets use low-cost visible 8-bit pixels instead of per-pellet
   assert.ok(!draw.includes("ctx.arc(p.x,p.y,p.r"),"pellets must not allocate circle paths each frame");
   assert.ok(html.includes("cap=mobile?64:120"),"background decoration stays bounded on phones");
 });
+
+test("The play-mode selector participates in page swipes without blocking vertical mode scrolling",()=>{
+  assert.ok(html.includes("active!=='game'||(!gameOn&&!$('#gameMode')?.hidden)"));
+  assert.ok(html.includes("(screen.id==='game'&&(gameOn||$('#gameMode')?.hidden))"));
+  assert.ok(html.includes("#gameMode{background:linear-gradient(145deg,rgba(15,18,25,.94),rgba(5,9,15,.96));backdrop-filter:none;touch-action:pan-y}"));
+  assert.ok(html.includes("const pageSwipeOrder=['home','game','shop'"));
+});

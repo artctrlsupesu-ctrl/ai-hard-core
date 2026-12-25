@@ -1,0 +1,90 @@
+{
+  "schema": "asterion-balance-report-v1",
+  "generated_from": "GitHub Actions run 51867335603",
+  "run_url": "https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51867335603",
+  "iteration": 2,
+  "model": "deterministic-balance-sandbox-v1",
+  "productionReplay": false,
+  "config": {
+    "matches": 1000,
+    "seed": 20261226,
+    "durationSeconds": 30,
+    "tickSeconds": 0.5,
+    "worldSize": 1200,
+    "botCount": 8,
+    "pelletCount": 24
+  },
+  "averageSurvivors": 5.211,
+  "strategies": {
+    "newcomer": {
+      "wins": 83,
+      "winRate": 0.083,
+      "averageSurvivalSeconds": 23.3,
+      "averagePeakMass": 35.01,
+      "averagePelletsEaten": 6.38,
+      "averageKills": 0.206
+    },
+    "collector": {
+      "wins": 140,
+      "winRate": 0.14,
+      "averageSurvivalSeconds": 24.6,
+      "averagePeakMass": 39.86,
+      "averagePelletsEaten": 7.68,
+      "averageKills": 0.356
+    },
+    "aggressive": {
+      "wins": 161,
+      "winRate": 0.161,
+      "averageSurvivalSeconds": 24.54,
+      "averagePeakMass": 42.59,
+      "averagePelletsEaten": 7.46,
+      "averageKills": 0.499
+    },
+    "cautious": {
+      "wins": 7,
+      "winRate": 0.007,
+      "averageSurvivalSeconds": 28,
+      "averagePeakMass": 26.18,
+      "averagePelletsEaten": 3.48,
+      "averageKills": 0.015
+    },
+    "tactician": {
+      "wins": 201,
+      "winRate": 0.201,
+      "averageSurvivalSeconds": 24.88,
+      "averagePeakMass": 44.17,
+      "averagePelletsEaten": 7.56,
+      "averageKills": 0.578
+    },
+    "veteran": {
+      "wins": 133,
+      "winRate": 0.133,
+      "averageSurvivalSeconds": 23.99,
+      "averagePeakMass": 40.7,
+      "averagePelletsEaten": 7.54,
+      "averageKills": 0.391
+    },
+    "team": {
+      "wins": 126,
+      "winRate": 0.126,
+      "averageSurvivalSeconds": 24.71,
+      "averagePeakMass": 39.89,
+      "averagePelletsEaten": 7.78,
+      "averageKills": 0.324
+    },
+    "competitive": {
+      "wins": 149,
+      "winRate": 0.149,
+      "averageSurvivalSeconds": 24.87,
+      "averagePeakMass": 41.62,
+      "averagePelletsEaten": 7.72,
+      "averageKills": 0.422
+    }
+  },
+  "analysis": [
+    "Aggressive win share fell from 41.2% to 16.1% after reducing its chase threshold, range, and frequency.",
+    "Tactician now has the highest win share at 20.1%; no profile exceeds 21%.",
+    "Cautious survival is highest (28.0 seconds), but its win share is only 0.7% and kill rate is near zero; improve safe opportunistic hunting.",
+    "Results are from the deterministic sandbox, not live Durable Object match telemetry."
+  ]
+}

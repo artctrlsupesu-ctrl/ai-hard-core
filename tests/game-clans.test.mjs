@@ -197,7 +197,7 @@ test("daily clan task rewards are granted once after ledger progress reaches its
   assert.equal(result.success, true);
   assert.equal(submitted.length, 2);
   assert.match(submitted[0].sql, /INSERT OR IGNORE INTO VoidClanTaskClaims/);
-  assert.match(submitted[1].sql, /WHERE changes\\(\\) = 1/);
+  assert.match(submitted[1].sql, /WHERE changes\(\) = 1/);
 });
 
 test("daily clan task cannot be claimed before its shared resource target is met", async () => {
@@ -228,8 +228,8 @@ test("clan expedition start debits resources and stores a server-timed run", asy
   assert.equal(result.success, true);
   assert.equal(result.completes_at, 3601000);
   assert.equal(statements.length, 2);
-  assert.match(statements[0].sql, /NOT EXISTS \\(SELECT 1 FROM VoidClanExpeditions/);
-  assert.match(statements[1].sql, /ON CONFLICT\\(clan_id\\) DO UPDATE/);
+  assert.match(statements[0].sql, /NOT EXISTS \(SELECT 1 FROM VoidClanExpeditions/);
+  assert.match(statements[1].sql, /ON CONFLICT\(clan_id\) DO UPDATE/);
 });
 
 test("clan expedition rewards can only be claimed after server completion", async () => {

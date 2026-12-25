@@ -1821,7 +1821,7 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .screen:not(#game) .action,.screen:not(#game) .gameitem button{background:linear-gradient(180deg,#87613c,#503a2b);border:1px solid #c5a16b;color:#fff1d5;box-shadow:inset 0 1px rgba(255,239,200,.2),2px 3px 0 #090a0d}
 .screen:not(#game) .back{background:linear-gradient(180deg,#30343b,#171c25);border-color:#8d7a5d;color:#e8d8b9}
 .screen:not(#game) .muted,.screen:not(#game) .tag{color:#b6aa93}
-#globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));gap:3px;padding:6px;border:1px solid #77664d;border-radius:11px;background:linear-gradient(180deg,rgba(42,43,46,.98),rgba(13,17,24,.99));box-shadow:inset 0 1px rgba(255,239,200,.13),0 5px 0 rgba(0,0,0,.45);backdrop-filter:none;touch-action:pan-y}
+#globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));gap:3px;padding:6px;border:1px solid #77664d;border-radius:11px;background:linear-gradient(180deg,rgba(42,43,46,.98),rgba(13,17,24,.99));box-shadow:inset 0 1px rgba(255,239,200,.13),0 5px 0 rgba(0,0,0,.45);backdrop-filter:none;touch-action:pan-y;z-index:12}
 #globalNav.bottomnav button{position:relative;isolation:isolate;min-width:0;min-height:48px;padding:5px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:#a99d87;opacity:.82;transform:none;transition:color .18s ease,background .18s ease,border-color .18s ease;gap:3px}
 #globalNav.bottomnav button span{font-size:17px;line-height:1.1}
 #globalNav.bottomnav button b{font-size:clamp(10px,2.8vw,12px);line-height:1.15;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
@@ -1830,7 +1830,7 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 #globalNav.bottomnav button.active span{color:#ffd38b;text-shadow:1px 1px #4d291b}
 #globalNav.bottomnav button.active::before{content:"";position:absolute;inset:2px;border:2px solid transparent;border-radius:5px;background:conic-gradient(from 0deg,transparent 0 72%,#f3b66b 82%,#a4edf1 91%,transparent 100%) border-box;mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none;animation:meteorite-rune-orbit 4.8s linear infinite}
 @keyframes meteorite-rune-orbit{to{transform:rotate(360deg)}}
-#navMorePanel{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8;max-height:min(58vh,480px);overflow:auto;padding:12px;background:linear-gradient(145deg,#35343a,#111720);border:1px solid #a48a61;border-radius:12px;box-shadow:0 12px 32px #000b,inset 0 1px #fff2}
+#navMorePanel{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:13;max-height:min(58vh,480px);overflow:auto;padding:12px;background:linear-gradient(145deg,#35343a,#111720);border:1px solid #a48a61;border-radius:12px;box-shadow:0 12px 32px #000b,inset 0 1px #fff2}
 #navMorePanel[hidden]{display:none!important}
 #navMorePanel .nav-more-head{color:#f1d9ad;letter-spacing:.1em}
 #navMorePanel .nav-more-grid button{min-height:48px;padding:10px;border:1px solid #78684f;border-radius:8px;background:linear-gradient(145deg,#282c34,#151a22);color:#e7dcc7;text-align:left;font-size:11px;line-height:1.35}

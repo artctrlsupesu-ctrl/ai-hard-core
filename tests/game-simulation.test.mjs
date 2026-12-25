@@ -22,9 +22,9 @@ function player(id, mass, x = 500, y = 500) {
 test("mass hunger follows the requested 500/1000/10000 progression anchors", () => {
   const rates = [100, 500, 1000, 5000, 10000].map(mass => calculateMassHungerPerSecond(mass));
   assert.ok(rates.every((rate, index) => index === 0 || rate > rates[index - 1]));
-  assert.equal(calculateMassHungerPerSecond(500), 1);
-  assert.equal(calculateMassHungerPerSecond(1000), 4);
-  assert.ok(Math.abs(calculateMassHungerPerSecond(10000) - 50) < 1e-9);
+  assert.equal(calculateMassHungerPerSecond(500), 2);
+  assert.equal(calculateMassHungerPerSecond(1000), 8);
+  assert.ok(Math.abs(calculateMassHungerPerSecond(10000) - 100) < 1e-9);
   assert.ok(calculateMassHungerPerSecond(100000) <= GAMEPLAY_CONFIG.hungerMaxRate);
   const small = player("hungry-small", 100);
   const large = player("hungry-large", 10000);

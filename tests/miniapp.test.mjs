@@ -166,7 +166,7 @@ test("Startup failures and stalled initialization show a retry screen", () => {
 });
 
 test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
-  assert.match(html, /starCanvas\?\.getContext\?\.\('2d'\)/);
+  assert.ok(html.includes("starCanvas?.getContext?.('2d',{alpha:true,desynchronized:true})"));
   assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
   assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,mobile\?1:1\.25\)/);
   assert.match(html, /if\(!ctx\)return/);
@@ -892,7 +892,7 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("const pageSwipeOrder=['home','game','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup',finishPageGesture"));
-  assert.ok(html.includes("const screen=event.target.closest?.('.screen.active:not(#game)')"));
+  assert.ok(html.includes("const screen=event.target.closest?.('.screen.active')"));
   assert.ok(html.includes("show(next,dx<0?1:-1)"));
   assert.ok(html.includes("const pageSwipeExcluded='button,a,input,textarea,select"));
   assert.ok(!html.includes("globalNav.addEventListener('pointerdown'"));

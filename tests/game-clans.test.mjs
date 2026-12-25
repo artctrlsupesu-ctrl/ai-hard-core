@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, getClanLevelPerks, upgradeClan, craftClanBooster } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
@@ -118,4 +118,56 @@ test("clan crafting refuses to grant an output when ingredients are missing", as
   const result = await craftClanBooster(db, "pilot-1", "clan_craft_warp");
   assert.equal(result.success, false);
   assert.match(result.error, /Недостатньо ресурсів/);
+});
+
+test("clan ranks migrate safely and expose leader deputy officer member and newcomer roles", () => {
+  assert.match(source, /ALTER TABLE VoidClanMembers ADD COLUMN clan_rank/);
+  assert.match(source, /COALESCE\\(m\\.clan_rank, m\\.role\\) AS role/);
+  assert.match(source, /clan_rank TEXT NOT NULL DEFAULT 'member'/);
+  assert.match(worker, /case "set_role"/);
+  assert.match(worker, /case "transfer_leadership"/);
+  assert.match(worker, /case "leave"/);
+});
+
+test("clan leader can assign a deputy while rank updates preserve the legacy role constraint", async () => {
+  let update;
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...args) { this.args = args; return this; }, async first() {
+        if (sql.includes("SELECT c.clan_id")) return this.args?.[0] === "leader"
+          ? { clan_id: "clan-1", role: "leader" } : { clan_id: "clan-1", role: "member" };
+        if (sql.includes("SELECT user_id FROM VoidClanMembers")) return null;
+        return null;
+      }, async run() { update = { sql, args: this.args }; return { meta: { changes: 1 } }; } };
+    }
+  };
+  const result = await setClanMemberRole(db, "leader", "member", "deputy");
+  assert.deepEqual(result, { success: true, user_id: "member", role: "deputy" });
+  assert.match(update.sql, /SET clan_rank = \?, role = \?/);
+  assert.deepEqual(update.args, ["deputy", "officer", "clan-1", "member"]);
+});
+
+test("clan leader cannot leave without transferring leadership first", async () => {
+  let deleteCalled = false;
+  const db = { prepare(sql) { return { bind() { return { async first() { return { clan_id: "clan-1", role: "leader" }; }, async run() { deleteCalled = true; return { meta: { changes: 1 } }; } }; } } } };
+  const result = await leavePlayerClan(db, "leader");
+  assert.equal(result.success, false);
+  assert.equal(deleteCalled, false);
+  assert.match(result.error, /передати лідерство/);
+});
+
+test("leadership transfer updates the new leader, old leader and clan owner in one batch", async () => {
+  let statements;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { return { sql, args }; }, async first() {
+      return this.args?.[0] === "leader" ? { clan_id: "clan-1", role: "leader" } : { clan_id: "clan-1", role: "member" };
+    } }; },
+    async batch(items) { statements = items; return [{meta:{changes:1}},{meta:{changes:1}},{meta:{changes:1}}]; }
+  };
+  const result = await transferClanLeadership(db, "leader", "member");
+  assert.equal(result.success, true);
+  assert.equal(statements.length, 3);
+  assert.match(statements[0].sql, /clan_rank = 'leader'/);
+  assert.match(statements[1].sql, /clan_rank = 'officer'.*changes\(\) = 1/);
+  assert.match(statements[2].sql, /UPDATE VoidClans SET leader_user_id/);
 });

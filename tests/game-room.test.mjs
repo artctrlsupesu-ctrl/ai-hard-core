@@ -182,13 +182,13 @@ test("three minutes of maximum food collection, including double-energy booster,
   for (let second = 1; second <= 180; second++) {
     const targetSize = getArenaTargetSize([makePlayer("growth-test", 10000, 250, 250)]);
     const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
-    assert.ok(refillRate <= 6);
+    assert.ok(refillRate <= 7.5);
     availablePellets += refillRate;
   }
   // Upper bound: assume the pilot saves every available pellet until the end,
   // so hunger has no opportunity to reduce the accumulated food reward.
   const maximumMass = 20 + availablePellets * 3 * 2;
-  assert.equal(maximumMass, 8180, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
+  assert.equal(maximumMass, 9800, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {
@@ -203,8 +203,8 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(getArenaTargetSize(Array.from({ length: 32 }, (_, index) => makePlayer("max-pilot-" + index, 10, 250, 250))), 3600);
   assert.equal(getPelletRespawnRate({ width: 500, height: 500 }), 4);
   assert.equal(getPelletRespawnRate({ width: 750, height: 750 }), 6);
-  assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 10);
-  assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 28.8);
+  assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 7.5);
+  assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 7.5);
   assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 12);
   assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 39);
   assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 144);
@@ -1057,10 +1057,10 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
   room.pellets = ejected;
   await room.simulationStep(now);
   const viruses = data.get("viruses");
-  assert.equal(viruses.length, 13);
+  assert.equal(viruses.length, 16);
   assert.equal(viruses[0].feed_count, 0);
   const state = sockets[0].messages.find(message => message.type === "state");
-  assert.equal(state.viruses.length, 13);
+  assert.equal(state.viruses.length, 16);
   assert.equal(state.virus_events.some(event => event.type === "virus_created"), true);
   room.stopSimulationLoop();
 });

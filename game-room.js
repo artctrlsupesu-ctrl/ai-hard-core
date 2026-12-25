@@ -605,13 +605,18 @@ export class GameRoom {
         `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
       ];
       const pelletsForClan = Math.max(0, Math.floor(Number(participant.pellets_collected) || 0));
+      const killsForClan = Math.max(0, Math.floor(Number(participant.players_eaten) || 0));
+      const eventsForClan = Math.max(0, Math.floor(Number(participant.events_survived) || 0));
+      const reactorLevel = Math.max(0, Number(clanLevel?.reactor_level) || 0);
+      const productionLevel = Math.max(0, Number(clanLevel?.production_level) || 0);
+      const qualifiedMatch = pelletsForClan >= 20 || killsForClan > 0 || eventsForClan > 0;
       const clanAwards = [
-        { id: "core_shard", quantity: Math.min(3, Math.floor(pelletsForClan / 20)) },
-        { id: "plasma_alloy", quantity: Number(participant.players_eaten) > 0 ? 1 : 0 },
-        { id: "quantum_dust", quantity: Number(participant.events_survived) > 0 ? 1 : 0 },
-        { id: "energy_crystal", quantity: Number(participant.events_survived) > 0 || isWinner ? Math.min(5, 1 + Number(clanLevel?.reactor_level || 0) + Number(clanLevel?.production_level || 0)) : 0 },
-        { id: "metal_scrap", quantity: Math.min(2, Math.floor(pelletsForClan / 40)) },
-        { id: "neutron_core", quantity: isWinner ? 1 : 0 }
+        { id: "core_shard", quantity: Math.min(2, Math.floor(pelletsForClan / 40)) },
+        { id: "plasma_alloy", quantity: killsForClan >= 2 ? 1 : 0 },
+        { id: "quantum_dust", quantity: eventsForClan >= 2 ? 1 : 0 },
+        { id: "energy_crystal", quantity: qualifiedMatch ? Math.min(3, 1 + reactorLevel + productionLevel) : 0 },
+        { id: "metal_scrap", quantity: Math.min(2, Math.floor(pelletsForClan / 50)) },
+        { id: "neutron_core", quantity: isWinner && killsForClan > 0 ? 1 : 0 }
       ].filter(item => item.quantity > 0);
       const clanAwardStart = rewardStatements.length;
       for (const award of clanAwards) {
@@ -622,9 +627,8 @@ export class GameRoom {
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key) SELECT lower(hex(randomblob(16))), clan_id, ?, resource_id, quantity, 'match_reward', ? FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1`)
           .bind(userId, statDate, userId, String(roundId), award.id));
       }
-      const clanXp = Math.min(25, 8 + Math.min(6, Math.floor(pelletsForClan / 50)) +
-        (isWinner ? 5 : 0) + Math.min(6, Math.max(0, Math.floor(Number(participant.players_eaten) || 0)) * 2) +
-        Math.min(4, Math.max(0, Math.floor(Number(participant.events_survived) || 0))));
+      const clanXp = Math.min(12, 3 + Math.min(3, Math.floor(pelletsForClan / 100)) +
+        Math.min(4, killsForClan * 2) + Math.min(2, eventsForClan) + (isWinner ? 2 : 0));
       rewardStatements.push(db.prepare(`UPDATE VoidClanDevelopment SET xp = xp + ?, updated_at = CURRENT_TIMESTAMP
         WHERE clan_id = (SELECT clan_id FROM VoidClanMembers WHERE user_id = ?)
           AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)

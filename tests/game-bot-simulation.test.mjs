@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BOT_STRATEGIES, simulateMatch, runSimulationBatch } from "../game-bot-simulation.js";
+
+test("balance sandbox is deterministic for a fixed seed and exposes match telemetry", () => {
+  const options = { seed: 741, durationSeconds: 20, tickSeconds: 0.5, pelletCount: 24, botCount: 8 };
+  const first = simulateMatch(options);
+  const second = simulateMatch(options);
+  assert.deepEqual(first, second);
+  assert.equal(first.agents.length, 8);
+  assert.ok(first.agents.every(agent => agent.survivalSeconds >= 0));
+  assert.ok(first.agents.every(agent => agent.peakMass >= 20));
+  assert.ok(first.agents.every(agent => Number.isFinite(agent.finalMass)));
+});
+
+test("balance sandbox includes all eight distinct behavioral profiles", () => {
+  const result = simulateMatch({ seed: 9, durationSeconds: 10, tickSeconds: 0.5, pelletCount: 12, botCount: 8 });
+  assert.deepEqual(result.agents.map(agent => agent.strategy), BOT_STRATEGIES);
+  assert.equal(result.productionReplay, undefined);
+});
+
+test("1000 repeatable bot matches produce per-strategy balance statistics", () => {
+  const report = runSimulationBatch({
+    matches: 1000,
+    seed: 20261226,
+    durationSeconds: 30,
+    tickSeconds: 0.5,
+    worldSize: 1200,
+    botCount: 8,
+    pelletCount: 24
+  });
+  assert.equal(report.matches, 1000);
+  assert.equal(report.model, "deterministic-balance-sandbox-v1");
+  assert.equal(report.productionReplay, false);
+  assert.ok(report.averageSurvivors >= 0 && report.averageSurvivors <= 8);
+  for (const strategy of BOT_STRATEGIES) {
+    const stats = report.strategies[strategy];
+    assert.equal(stats.matches, 1000);
+    assert.ok(stats.winRate >= 0 && stats.winRate <= 1);
+    assert.ok(stats.averageSurvivalSeconds >= 0);
+    assert.ok(stats.averagePeakMass >= 20);
+    assert.ok(stats.averagePelletsEaten >= 0);
+  }
+});

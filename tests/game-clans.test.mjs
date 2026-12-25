@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_LEVEL_XP_REQUIREMENTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
@@ -38,6 +38,7 @@ test("clan treasury purchase and claim both use guarded D1 batches", () => {
 test("clan development defines six shared resources, balanced perks, facilities and research", () => {
   assert.deepEqual(CLAN_RESOURCES.map(item => item.id), ["core_shard", "plasma_alloy", "quantum_dust", "energy_crystal", "metal_scrap", "neutron_core"]);
   assert.deepEqual(CLAN_UPGRADE_COSTS[1], { core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 });
+  assert.deepEqual(CLAN_LEVEL_XP_REQUIREMENTS, { 1: 100, 2: 250, 3: 500, 4: 900 });
   assert.deepEqual(CLAN_FACILITIES.map(item => item.id), ["reactor", "refinery", "workshop", "laboratory", "vault"]);
   assert.equal(CLAN_FACILITIES.find(item => item.id === "workshop").max_level, 3);
   assert.ok(CLAN_RESEARCH.length >= 3);
@@ -53,7 +54,7 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
     prepare(sql) {
       return { sql, bind(...args) { this.args = args; return this; }, async first() {
         if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
-        if (sql.includes("SELECT level FROM VoidClanDevelopment")) return { level: 1 };
+        if (sql.includes("SELECT level, xp FROM VoidClanDevelopment")) return { level: 1, xp: 100 };
         return null;
       } };
     },
@@ -69,6 +70,7 @@ test("clan upgrade requires a leader or officer and atomically spends all resour
 
 test("match-earned clan resources are written only to clan storage and guarded by round claims", () => {
   assert.match(room, /VoidClanRoundResourceClaims/);
+  assert.match(room, /VoidClanDevelopment SET xp = xp \+ \?/);
   assert.match(room, /INSERT INTO VoidClanResources/);
   assert.match(room, /core_shard/);
   assert.match(room, /plasma_alloy/);

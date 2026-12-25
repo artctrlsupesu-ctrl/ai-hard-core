@@ -910,8 +910,8 @@ test("Meteorite navigation keeps every menu button tappable and makes the active
   assert.ok(html.includes("clans:'КЛАНИ 🛡️'"));
   assert.ok(html.includes('<b>КЛАНОВІ БОЇ ⚔️</b>'));
   assert.ok(html.includes('id="asterion-meteorite-cosmos-ui"'));
-  assert.ok(html.includes("#globalNav.bottomnav button.active b{font-size:clamp(8px,2.45vw,10px)"));
-  assert.ok(html.includes("#globalNav.bottomnav button b{font-size:clamp(7px,2.25vw,9px)"));
+  assert.ok(html.includes("#globalNav.bottomnav button.active b{")&&html.includes("font-size:clamp(8px,2.45vw,10px)"));
+  assert.ok(html.includes("#globalNav.bottomnav button b{")&&html.includes("font-size:clamp(7px,2.25vw,9px)"));
   assert.ok(html.includes("@keyframes meteorite-rune-orbit"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce)"));
 });

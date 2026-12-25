@@ -1257,7 +1257,8 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
   data.set("arena_event_next_at", null);
   room.lastSimulationAt = now;
   await room.simulationStep(now);
-  assert.ok(Math.abs(sockets[0].attachment.mass - 17) < 0.000001);
+  assert.ok(sockets[0].attachment.mass < 17 && sockets[0].attachment.mass > 16.9,
+    "double energy doubles normal food while the same-tick mass hunger remains applied");
   room.stopSimulationLoop();
 });
 

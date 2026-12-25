@@ -616,8 +616,10 @@ export class GameRoom {
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1) return null;
       for (let index = 0; index < clanAwards.length; index++) {
-        if (Number(results?.[2 + index * 2]?.meta?.changes) !== 1 ||
-            Number(results?.[3 + index * 2]?.meta?.changes) !== 1) return null;
+        const claimChanges = Number(results?.[2 + index * 2]?.meta?.changes) || 0;
+        const resourceChanges = Number(results?.[3 + index * 2]?.meta?.changes) || 0;
+        // Players outside a clan receive normal match rewards; clan resources are optional.
+        if (claimChanges > 1 || resourceChanges !== claimChanges) return null;
       }
       const [profile, stats] = await Promise.all([
         db.prepare(`

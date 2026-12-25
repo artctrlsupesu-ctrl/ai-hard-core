@@ -3472,6 +3472,10 @@ export default {
       )`).run();
       const existing = await db.prepare("SELECT version FROM TelegramReleaseAnnouncements WHERE version = ?").bind(version).first();
       if (existing) return json({ success: true, duplicate: true, delivered: 0, version });
+      await db.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseSubscribers (
+        chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`).run();
       const chats = await db.prepare(`
         SELECT chat_id FROM TelegramReleaseSubscribers
         UNION

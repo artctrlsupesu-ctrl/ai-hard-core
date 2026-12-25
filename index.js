@@ -2810,6 +2810,69 @@ async function sendTelegramText(env, chatId, text, replyMarkup = null) {
   }
 }
 
+async function getTelegramImageDataUrl(env, message) {
+  const photo = Array.isArray(message?.photo) ? message.photo[message.photo.length - 1] : null;
+  const document = message?.document &&
+    typeof message.document.mime_type === "string" &&
+    message.document.mime_type.startsWith("image/")
+      ? message.document
+      : null;
+  const image = photo || document;
+  if (!image?.file_id) return null;
+  if (Number(image.file_size || 0) > 4 * 1024 * 1024) {
+    throw new Error("Зображення завелике. Надішли скриншот до 4 МБ.");
+  }
+
+  const fileInfo = await telegramApi(env, "getFile", { file_id: image.file_id });
+  if (!fileInfo.success || typeof fileInfo.result?.file_path !== "string") {
+    throw new Error("Telegram не зміг підготувати зображення для аналізу.");
+  }
+  const token = getTelegramBotToken(env);
+  const downloadUrl = "https://api.telegram.org/file/bot" + token + "/" +
+    fileInfo.result.file_path;
+  const response = await fetch(downloadUrl);
+  if (!response.ok) throw new Error("Не вдалося завантажити зображення з Telegram.");
+  const contentType = response.headers.get("Content-Type") || "image/jpeg";
+  const mime = contentType.split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    throw new Error("Підтримуються зображення JPG, PNG або WEBP.");
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 4 * 1024 * 1024) {
+    throw new Error("Зображення порожнє або перевищує ліміт 4 МБ.");
+  }
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return "data:" + mime + ";base64," + btoa(binary);
+}
+
+async function analyzeTelegramImage(env, imageDataUrl, prompt) {
+  // runAI owns primary/fallback selection; do not block fallback when the
+  // Cloudflare Workers AI binding is unavailable or its daily quota is spent.
+  const result = await runAI(env, "@cf/meta/llama-3.2-11b-vision-instruct", {
+    messages: [
+      {
+        role: "system",
+        content: "Ти аналізуєш скриншоти й фотографії для власника ASTERION. Опиши лише те, що справді видно. Для скриншотів інтерфейсу назви елементи, помилки, текст і можливі причини. Не вигадуй невидимих деталей. Відповідай українською."
+      },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: prompt || "Докладно проаналізуй це зображення. Якщо це скриншот гри або помилки, визнач проблему та запропонуй конкретний напрям перевірки." },
+          { type: "image_url", image_url: { url: imageDataUrl } }
+        ]
+      }
+    ],
+    max_tokens: 1200
+  });
+  const answer = extractAnswer(result) ||
+    (typeof result?.result === "string" ? result.result.trim() : "");
+  if (!answer) throw new Error("Модель аналізу зображень повернула порожню відповідь.");
+  return answer;
+}
+
 async function getTelegramConversationHistory(db, chatId, limit = 12) {
   if (!db || chatId === undefined || chatId === null) return [];
   try {
@@ -2966,8 +3029,12 @@ async function handleTelegramWebhook(request, env) {
       console.warn("Telegram release subscriber registration failed:", subscribeError?.message || "unknown error");
     }
   }
-  const text = typeof message.text === "string" ? message.text.trim() : "";
-  if (!text) return json({ ok: true, ignored: true });
+  const text = typeof message.text === "string" ? message.text.trim() :
+    (typeof message.caption === "string" ? message.caption.trim() : "");
+  const hasImage = (Array.isArray(message.photo) && message.photo.length > 0) ||
+    (message.document && typeof message.document.mime_type === "string" &&
+      message.document.mime_type.startsWith("image/"));
+  if (!text && !hasImage) return json({ ok: true, ignored: true });
 
   try {
     if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
@@ -3009,7 +3076,7 @@ async function handleTelegramWebhook(request, env) {
     const senderId = message.from?.id;
     if (!hasImperatorAccess({ id: senderId }, env)) {
       await sendTelegramText(env, chatId,
-        "Доступ до Імператора обмежений власником і явно авторизованими делегатами.");
+        "Доступ до Імператора доступний лише власнику.");
       return json({ ok: true, processed: false, reason: "unauthorized_user" });
     }
 
@@ -3017,6 +3084,26 @@ async function handleTelegramWebhook(request, env) {
     if (!db) {
       await sendTelegramText(env, chatId, "Я тимчасово недоступний: не підключена база даних.");
       return json({ ok: true, degraded: true });
+    }
+
+    if (hasImage) {
+      const imageDataUrl = await getTelegramImageDataUrl(env, message);
+      const imageFacts = await analyzeTelegramImage(env, imageDataUrl, text);
+      const relayText = [
+        "ОПИС ЗОБРАЖЕННЯ ДЛЯ CHATGPT",
+        "",
+        imageFacts,
+        "",
+        "Скопіюй цей опис і надішли його в чат ChatGPT разом із запитанням. Саме зображення цей чат Telegram не може автоматично передати в уже відкриту сесію ChatGPT."
+      ].join("\n");
+      await logEvent(db, "Imperator", "telegram_image_facts", text || "image", {
+        telegram_user_id: message.from?.id || null,
+        telegram_chat_id: chatId,
+        update_id: update.update_id,
+        image_facts: imageFacts
+      });
+      await sendTelegramText(env, chatId, relayText);
+      return json({ ok: true, processed: true, image_analyzed: true, relayed_as_text: true });
     }
 
     const [snapshot, memory, conversationHistory] = await Promise.all([
@@ -3039,14 +3126,20 @@ async function handleTelegramWebhook(request, env) {
     return json({
       ok: true,
       processed: true,
+      image_analyzed: false,
       tool_calls_made: result.tool_calls_made,
       tool_execution_status: result.tool_execution_status
     });
   } catch (e) {
     console.error("Telegram webhook error:", e?.message || "unknown error");
     try {
-      await sendTelegramText(env, chatId,
-        "Не вдалося завершити завдання через внутрішню помилку. Спробуй повторити повідомлення трохи пізніше.");
+      const failure = String(e?.message || "");
+      const ownerMessage = /4006|daily free allocation|neurons/i.test(failure)
+        ? "Ліміт Workers AI на сьогодні вичерпано. Скриншот отримано, але AI не зміг його обробити. Потрібен резервний AI-провайдер або поновлення ліміту."
+        : /license|acceptable use|meta.*agree/i.test(failure)
+          ? "Для аналізу скриншотів потрібно одноразово прийняти ліцензію Meta для моделі Llama 3.2 Vision у Cloudflare Workers AI. Після цього надішли зображення ще раз."
+          : "Не вдалося завершити аналіз. Перевір доступність AI та повтори повідомлення трохи пізніше.";
+      await sendTelegramText(env, chatId, ownerMessage);
     } catch (sendError) {
       console.error("Telegram error reply failed:", sendError?.message || "unknown error");
       return error("Telegram message delivery failed.", 502);

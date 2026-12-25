@@ -356,7 +356,7 @@ test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes",
     assert.match(html, new RegExp('body\\[data-theme="' + theme + '"\\]'));
   }
   assert.match(html, /function applyInterfaceTheme\(theme\)/);
-  assert.match(html, /illustrated themed rooms for all 12 worlds/);
+  assert.match(html, /Room atlas layout: shop, inventory, clan hall, research lab, leaderboard and control room/);
   assert.match(html, /setHeaderColor/);
   assert.match(html, /setBackgroundColor/);
   assert.match(html, /writeLocal\('void_interface_theme',selected\)/);

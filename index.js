@@ -2852,7 +2852,7 @@ async function analyzeTelegramImage(env, imageDataUrl, prompt) {
   if (!env?.Imperator || typeof env.Imperator.run !== "function") {
     throw new Error("Модуль аналізу зображень Workers AI недоступний.");
   }
-  const result = await env.Imperator.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+  const result = await runAI(env, "@cf/meta/llama-3.2-11b-vision-instruct", {
     messages: [
       {
         role: "system",
@@ -3131,8 +3131,13 @@ async function handleTelegramWebhook(request, env) {
   } catch (e) {
     console.error("Telegram webhook error:", e?.message || "unknown error");
     try {
-      await sendTelegramText(env, chatId,
-        "Не вдалося завершити завдання через внутрішню помилку. Спробуй повторити повідомлення трохи пізніше.");
+      const failure = String(e?.message || "");
+      const ownerMessage = /4006|daily free allocation|neurons/i.test(failure)
+        ? "Ліміт Workers AI на сьогодні вичерпано. Скриншот отримано, але AI не зміг його обробити. Потрібен резервний AI-провайдер або поновлення ліміту."
+        : /license|acceptable use|meta.*agree/i.test(failure)
+          ? "Для аналізу скриншотів потрібно одноразово прийняти ліцензію Meta для моделі Llama 3.2 Vision у Cloudflare Workers AI. Після цього надішли зображення ще раз."
+          : "Не вдалося завершити аналіз. Перевір доступність AI та повтори повідомлення трохи пізніше.";
+      await sendTelegramText(env, chatId, ownerMessage);
     } catch (sendError) {
       console.error("Telegram error reply failed:", sendError?.message || "unknown error");
       return error("Telegram message delivery failed.", 502);

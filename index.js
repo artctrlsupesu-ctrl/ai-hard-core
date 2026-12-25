@@ -3455,12 +3455,15 @@ export default {
     }
 
     if (path === "/telegram/release-announcement" && method === "POST") {
+      const db = env.Allcore_Baza_dannih;
+      if (!db) return error("D1 database binding is missing.", 503);
       const authorization = request.headers.get("Authorization") || "";
       const suppliedKey = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       if (!env.CORE_ACCESS_KEY || !constantTimeTextEqual(suppliedKey, env.CORE_ACCESS_KEY)) {
         return error("Unauthorized release announcement.", 401);
       }
       const body = await readBody(request);
+      if (!body) return error("Invalid release announcement JSON.");
       const version = String(body.version || "").trim().slice(0, 40);
       const title = String(body.title || "Оновлення ASTERION").trim().slice(0, 180);
       const changes = Array.isArray(body.changes) ? body.changes.map(x => String(x).trim().slice(0, 180)).filter(Boolean).slice(0, 8) : [];

@@ -100,6 +100,7 @@ test("clan crafting spends shared resources and donated boosters before recordin
   assert.equal(result.item_id, "warp_drive");
   assert.equal(statements.length, 4);
   assert.match(statements[0].sql, /UPDATE VoidClanResources/);
+  assert.match(statements[0].sql, /SELECT COUNT\\(\\*\\) FROM VoidClanInventory/);
   assert.match(statements[1].sql, /UPDATE VoidClanInventory/);
   assert.ok(statements[1].sql.includes("changes() = ?"));
   assert.match(statements[2].sql, /INSERT INTO VoidClanCraftClaims/);

@@ -526,7 +526,9 @@ export class GameRoom {
           )
         `).run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanMembers (clan_id TEXT NOT NULL, user_id TEXT NOT NULL UNIQUE, role TEXT NOT NULL DEFAULT 'member', joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, user_id))").run();
-        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        try { await db.prepare("ALTER TABLE VoidClanDevelopment ADD COLUMN xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0)").run(); }
+        catch (error) { if (!/duplicate column/i.test(String(error?.message || error))) throw error; }
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanFacilities (clan_id TEXT NOT NULL, facility_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 3), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, facility_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResearch (clan_id TEXT NOT NULL, research_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 2), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, research_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))").run();
@@ -620,6 +622,13 @@ export class GameRoom {
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key) SELECT lower(hex(randomblob(16))), clan_id, ?, resource_id, quantity, 'match_reward', ? FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1`)
           .bind(userId, statDate, userId, String(roundId), award.id));
       }
+      const clanXp = Math.min(25, 8 + Math.min(6, Math.floor(pelletsForClan / 50)) +
+        (isWinner ? 5 : 0) + Math.min(6, Math.max(0, Math.floor(Number(participant.players_eaten) || 0)) * 2) +
+        Math.min(4, Math.max(0, Math.floor(Number(participant.events_survived) || 0))));
+      rewardStatements.push(db.prepare(`UPDATE VoidClanDevelopment SET xp = xp + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE clan_id = (SELECT clan_id FROM VoidClanMembers WHERE user_id = ?)
+          AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
+        .bind(clanXp, userId, userId, String(roundId), claimToken));
       const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1 ||

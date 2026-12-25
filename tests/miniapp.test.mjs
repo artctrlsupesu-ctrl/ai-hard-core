@@ -265,6 +265,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
 
 
 test("ASTERION primary navigation supports five swipeable categories with active focus", () => {
+  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.match(html, /id="globalNav" class="bottomnav"/);
   assert.match(html, /const setGlobalNav=\(group,openPanel=true\)=>/);
   assert.match(html, /globalNav\.addEventListener\('pointerdown'/);

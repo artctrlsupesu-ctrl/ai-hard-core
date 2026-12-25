@@ -273,6 +273,24 @@ test("ASTERION primary navigation supports five swipeable categories with active
   assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button;item\.classList\.toggle\('active',active\)/);
 });
 
+test("ASTERION settings open as a category list and preserve existing control IDs", () => {
+  const start = html.indexOf('<section id="settings"');
+  const end = html.indexOf('</section>', start);
+  const settings = html.slice(start, end);
+  assert.match(settings, /id="settingsCategoryList"/);
+  for (const category of ["interface","graphics","controls","profile"]) {
+    assert.match(settings, new RegExp('data-settings-open="' + category + '"'));
+  }
+  for (const panel of ["interface","graphics","controls"]) {
+    assert.match(settings, new RegExp('data-settings-panel="' + panel + '" hidden'));
+  }
+  for (const id of ["starsToggle","soundToggle","musicToggle","musicVolume","musicVolumeValue","fpsToggle","interfaceTheme","themeDescription","graphicsQuality","hudEditToggle","hudResetLayout"]) {
+    assert.match(settings, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /if\(id==='profile'\)\{show\('profile'\);return;\}/);
+  assert.match(html, /settingsRoot\.querySelectorAll\('\[data-settings-panel\]'\)\.forEach\(panel=>panel\.hidden=true\)/);
+});
+
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
   assert.ok(html.includes("Release v1.2.0: two-currency economy, booster crafting, match-only mass records"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,#abilitySpeedBtn,#abilityMagnetBtn,#abilityWarpBtn')"));

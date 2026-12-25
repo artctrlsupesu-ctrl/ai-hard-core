@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
@@ -170,4 +170,79 @@ test("leadership transfer updates the new leader, old leader and clan owner in o
   assert.match(statements[0].sql, /clan_rank = 'leader'/);
   assert.match(statements[1].sql, /clan_rank = 'officer'.*changes\(\) = 1/);
   assert.match(statements[2].sql, /UPDATE VoidClans SET leader_user_id/);
+});
+
+test("clan daily tasks and expeditions use fixed server-side catalogs and persistent claim tables", () => {
+  assert.deepEqual(CLAN_TASKS.map(item => item.id), ["core_gather", "plasma_mining", "event_watch"]);
+  assert.deepEqual(CLAN_EXPEDITIONS.map(item => item.id), ["salvage_run", "nebula_survey"]);
+  assert.match(source, /VoidClanTaskClaims/);
+  assert.match(source, /VoidClanExpeditions/);
+  assert.match(source, /period_key TEXT NOT NULL/);
+  assert.match(worker, /case "claim_task"/);
+  assert.match(worker, /case "start_expedition"/);
+  assert.match(worker, /case "claim_expedition"/);
+});
+
+test("daily clan task rewards are granted once after ledger progress reaches its target", async () => {
+  let submitted;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { this.args = args; return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "member" };
+      if (sql.includes("SELECT SUM(delta)")) return { quantity: 10 };
+      return null;
+    } }; },
+    async batch(items) { submitted = items; return [{meta:{changes:1}},{meta:{changes:1}}]; }
+  };
+  const result = await claimClanTask(db, "pilot-1", "core_gather", "2026-12-25");
+  assert.equal(result.success, true);
+  assert.equal(submitted.length, 2);
+  assert.match(submitted[0].sql, /INSERT OR IGNORE INTO VoidClanTaskClaims/);
+  assert.match(submitted[1].sql, /WHERE changes\\(\\) = 1/);
+});
+
+test("daily clan task cannot be claimed before its shared resource target is met", async () => {
+  let batchCalled = false;
+  const db = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "member" };
+      if (sql.includes("SELECT SUM(delta)")) return { quantity: 2 };
+      return null;
+    } }; },
+    async batch() { batchCalled = true; return []; }
+  };
+  const result = await claimClanTask(db, "pilot-1", "core_gather", "2026-12-25");
+  assert.equal(result.success, false);
+  assert.equal(batchCalled, false);
+});
+
+test("clan expedition start debits resources and stores a server-timed run", async () => {
+  let statements;
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { this.args = args; return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "leader" };
+      return null;
+    } }; },
+    async batch(items) { statements = items; return [{meta:{changes:2}},{meta:{changes:1}}]; }
+  };
+  const result = await startClanExpedition(db, "pilot-1", "salvage_run", 1000);
+  assert.equal(result.success, true);
+  assert.equal(result.completes_at, 3601000);
+  assert.equal(statements.length, 2);
+  assert.match(statements[0].sql, /NOT EXISTS \\(SELECT 1 FROM VoidClanExpeditions/);
+  assert.match(statements[1].sql, /ON CONFLICT\\(clan_id\\) DO UPDATE/);
+});
+
+test("clan expedition rewards can only be claimed after server completion", async () => {
+  let batchCalled = false;
+  const db = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() {
+      if (sql.includes("SELECT c.clan_id")) return { clan_id: "clan-1", role: "member" };
+      if (sql.includes("SELECT expedition_id")) return { expedition_id: "salvage_run", status: "running", completes_at: 5000, rewards_json: JSON.stringify({core_shard:8}) };
+      return null;
+    } }; },
+    async batch() { batchCalled = true; return []; }
+  };
+  const result = await claimClanExpedition(db, "pilot-1", 4999);
+  assert.equal(result.success, false);
+  assert.equal(batchCalled, false);
 });

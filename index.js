@@ -131,7 +131,7 @@ const DEFAULT_ASTERION_RELEASE_CHANGES = [
 ];
 
 export function createAsterionReleaseNotice(version, url, inputChanges = []) {
-  const technical = /^(?:fix|test|tests|chore|ci|build|refactor|docs|perf|style)(?:\\(|:|\\s)|assertion|regression|workflow|worker|deploy|commit|syntax|html|css|svg|тест(?:и|ів)?|помилк[аи] в коді/i;
+  const technical = /^(?:fix|test|tests|chore|ci|build|refactor|docs|perf|style)(?:\(|:|\s)|assertion|regression|workflow|worker|deploy|commit|syntax|html|css|svg|тест(?:и|ів)?|помилк[аи] в коді/i;
   const changes = Array.isArray(inputChanges)
     ? inputChanges.map(value => String(value || "").trim().slice(0, 180))
       .filter(value => value && !technical.test(value))

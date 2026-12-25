@@ -23,8 +23,8 @@ export const CLAN_FACILITIES = Object.freeze([
 ]);
 export const CLAN_RESEARCH = Object.freeze([
   Object.freeze({ id: "efficient_crafting", name: "Ефективний крафт", description: "Зменшує витрати ресурсів на крафт на 5% за рівень.", max_level: 2, costs: Object.freeze([{quantum_dust:5,core_shard:5},{quantum_dust:10,neutron_core:1}]) }),
-  Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Підвищує ефективність кланових виробничих споруд.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
-  Object.freeze({ id: "expanded_storage", name: "Розширене сховище", description: "Відкриває додатковий рівень кланового сховища.", max_level: 2, costs: Object.freeze([{metal_scrap:6,core_shard:4},{metal_scrap:12,neutron_core:1}]) })
+  Object.freeze({ id: "rapid_production", name: "Швидке виробництво", description: "Додає +1 енергокристал до нагороди за матч за кожен рівень.", max_level: 2, costs: Object.freeze([{energy_crystal:6,metal_scrap:5},{energy_crystal:12,plasma_alloy:6}]) }),
+  Object.freeze({ id: "expanded_storage", name: "Розширене сховище", description: "Додає +500 місткості кожного ресурсу за кожен рівень.", max_level: 2, costs: Object.freeze([{metal_scrap:6,core_shard:4},{metal_scrap:12,neutron_core:1}]) })
 ]);
 export const CLAN_TASKS = Object.freeze([
   Object.freeze({ id: "core_gather", name: "Збір ядра", description: "Збери 10 осколків ядра всією командою за день.", resource_id: "core_shard", target: 10, rewards: Object.freeze({ quantum_dust: 2 }) }),

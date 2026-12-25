@@ -848,7 +848,7 @@ if(shopRoot){
   shopRoot.querySelectorAll('[data-shop-panel]').forEach(panel=>panel.hidden=true);productDetail.hidden=false;
  });
 }
-document.querySelectorAll('[data-settings-return]').forEach(button=>button.addEventListener('click',goBack));
+document.querySelectorAll('[data-settings-return]').forEach(button=>button.addEventListener('click',()=>goBack()));
 const settingsRoot=$('#settings');
 if(settingsRoot){
  const list=$('#settingsCategoryList');

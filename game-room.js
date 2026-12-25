@@ -1877,7 +1877,7 @@ export class GameRoom {
       const definition = ARENA_CLAN_RESOURCE_DEFINITIONS[item.resource_id];
       if (!definition) continue;
       this.arenaClanResources.items[index] = createArenaClanResource(
-        "clan-resource-" + roundId + "-" + item.resource_id + "-" + now,
+        "clan-resource-" + roundId + "-" + item.resource_id + "-" + now + "-" + index,
         item.resource_id, Math.random, this.world, now
       );
       changed = true;

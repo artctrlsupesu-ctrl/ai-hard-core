@@ -277,6 +277,13 @@ test("ASTERION primary navigation supports five swipeable categories with active
   assert.match(html, /navButtons\.forEach\(item=>\{const active=item===button,index=order\.indexOf\(item\.dataset\.menu\);item\.classList\.toggle\('active',active\)/);
 });
 
+test("Back controls restore the previous screen instead of always forcing home",()=>{
+  assert.ok(html.includes("const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>"));
+  assert.ok(html.includes("screenHistory.push(previousScreen.id)"));
+  assert.ok(html.includes("const goBack=()=>"));
+  assert.ok(html.includes("show(target||'home',0,true)"));
+  assert.ok(html.includes("document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goBack)"));
+});
 test("ASTERION settings open as a category list and preserve existing control IDs", () => {
   const start = html.indexOf('<section id="settings"');
   const end = html.indexOf('</section>', start);

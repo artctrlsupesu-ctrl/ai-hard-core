@@ -922,3 +922,16 @@ test("Meteorite starfield uses a bounded lightweight pixel renderer with one gua
   assert.ok(html.includes("const ring=document.createElement('i');ring.className='asterion-screen-wave-ring';wave.append(ring)"));
   assert.ok(html.includes("animation:asterion-screen-wave .38s ease-out forwards"));
 });
+
+test("Every menu destination has its own compact original meteorite illustration",async()=>{
+  const assets=["meteorite-play.svg","meteorite-shop.svg","meteorite-boosters.svg","meteorite-economy.svg","meteorite-inventory.svg","meteorite-quests.svg","meteorite-rewards.svg","meteorite-achievements.svg","meteorite-clans.svg","meteorite-rating.svg","meteorite-profile.svg","meteorite-settings.svg"];
+  for(const asset of assets){
+    const svg=await readFile(new URL("../miniapp/game-art/"+asset,import.meta.url),"utf8");
+    assert.match(svg,/<svg[^>]+viewBox=/,asset+" must be a valid SVG");
+    assert.match(svg,/<path|<circle|<rect/,asset+" must contain artwork");
+    assert.ok(svg.length<5000,asset+" must remain lightweight");
+    assert.ok(html.includes("./game-art/"+asset),"missing menu background reference: "+asset);
+  }
+  assert.ok(html.includes("METEORITE COSMOS"));
+  assert.ok(html.includes("#globalNav.bottomnav button.active::before"));
+});

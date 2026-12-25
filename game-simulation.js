@@ -18,8 +18,13 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   virusFeedCount: 7,
   maxViruses: 20,
   ejectedMassSpeed: 280,
-  hungerBaseCoefficient: 0.0035,
-  hungerMassExponent: 0.8,
+  hungerAnchorMass: 500,
+  hungerAnchorRate: 1,
+  hungerMidMass: 1000,
+  hungerMidRate: 4,
+  hungerHighMass: 10000,
+  hungerHighRate: 50,
+  hungerMaxRate: 150,
   minimumMass: 10
 });
 
@@ -66,7 +71,17 @@ export function syncPlayerTotals(player) {
 
 export function calculateMassHungerPerSecond(mass, config = GAMEPLAY_CONFIG) {
   const safeMass = Math.max(config.minimumMass, Number(mass) || config.minimumMass);
-  return config.hungerBaseCoefficient * Math.pow(safeMass, config.hungerMassExponent);
+  const anchorMass = config.hungerAnchorMass;
+  const anchorRate = config.hungerAnchorRate;
+  const midMass = config.hungerMidMass;
+  const midRate = config.hungerMidRate;
+  const highMass = config.hungerHighMass;
+  const highRate = config.hungerHighRate;
+  if (safeMass <= anchorMass) return anchorRate * Math.pow(safeMass / anchorMass, 1.15);
+  const midExponent = Math.log(midRate / anchorRate) / Math.log(midMass / anchorMass);
+  if (safeMass <= midMass) return anchorRate * Math.pow(safeMass / anchorMass, midExponent);
+  const highExponent = Math.log(highRate / midRate) / Math.log(highMass / midMass);
+  return Math.min(config.hungerMaxRate, midRate * Math.pow(safeMass / midMass, highExponent));
 }
 
 export function applyMassHunger(player, deltaSeconds, config = GAMEPLAY_CONFIG) {

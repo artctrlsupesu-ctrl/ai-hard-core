@@ -16,10 +16,11 @@ test("new player testing balance is gold only; there are no crafting resources",
   assert.equal("commonResources" in ECONOMY_CONFIG, false);
 });
 
-test("the eight booster prices total exactly 2000 gold", () => {
+test("the eight booster prices fit the 1000-gold starter budget for five premium boosters", () => {
   const boosters = GAME_SHOP_ITEMS.filter(item => item.type === "booster");
   assert.equal(boosters.length, 8);
-  assert.equal(BOOSTER_PRICE_TOTAL, 2000);
+  assert.equal(BOOSTER_PRICE_TOTAL, 1220);
+  assert.equal(Math.max(...boosters.map(item => item.price)) * 5, 1000);
   assert.equal(BOOSTER_PRICE_TOTAL, ECONOMY_CONFIG.boosterPriceAnchor);
 });
 
@@ -99,8 +100,8 @@ test("daily quest progress is capped, claimable once, and uses configured reward
   assert.equal(progress.length, 2);
   assert.equal(progress.find(item => item.id === "scavenger").claimable, true);
   assert.equal(progress.find(item => item.id === "scavenger").progress, 20);
-  assert.equal(progress.find(item => item.id === "predator").rewardGold, 40);
-  assert.equal(QUEST_CONFIG.dailyRewardGold, 50);
+  assert.equal(progress.find(item => item.id === "predator").rewardGold, 25);
+  assert.equal(QUEST_CONFIG.dailyRewardGold, 35);
 });
 
 test("daily quest date key follows Kyiv local calendar", () => {
@@ -216,10 +217,10 @@ test("booster activation consumes one inventory unit and gates the effect in the
   assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
   assert.equal(submitted.length, 3);
   assert.ok(submitted[0].sql.includes("UPDATE VoidInventory") && submitted[0].sql.includes("quantity >= 1"));
-  assert.ok(submitted[1].sql.includes("UPDATE VoidPlayerBoosterEffects") && submitted[1].sql.includes("changes() = 1"));
+  assert.ok(submitted[1].sql.includes("UPDATE VoidPlayerBoosterEffects") && submitted[1].sql.includes("MIN(") && submitted[1].sql.includes("changes() = 1"));
   assert.ok(submitted[2].sql.includes("DELETE FROM VoidInventory") && submitted[2].sql.includes("quantity <= 0"));
   assert.deepEqual(submitted[0].args, ["pilot-boost", item.id]);
-  assert.deepEqual(submitted[1].args, [5000, item.durationMs, "pilot-boost"]);
+  assert.deepEqual(submitted[1].args, [5000 + item.maxStackDurationMs, 5000, item.durationMs, "pilot-boost"]);
 });
 
 test("purchased double-mass, shield and absorb-radius boosters map to server effect columns", async () => {
@@ -240,8 +241,8 @@ test("purchased double-mass, shield and absorb-radius boosters map to server eff
     const item = GAME_SHOP_ITEMS.find(entry => entry.id === itemId);
     const result = await activateInventoryBooster(db, "pilot-effects", item, 9000);
     assert.equal(result.success, true);
-    assert.ok(submitted[1].sql.includes(column));
-    assert.deepEqual(submitted[1].args, [9000, item.durationMs, "pilot-effects"]);
+    assert.ok(submitted[1].sql.includes(column) && submitted[1].sql.includes("MIN("));
+    assert.deepEqual(submitted[1].args, [9000 + item.maxStackDurationMs, 9000, item.durationMs, "pilot-effects"]);
   }
 });
 
@@ -259,14 +260,14 @@ test("booster activation does not apply an effect when inventory consumption aff
   const result = await activateInventoryBooster(db, "pilot-empty", item, 5000);
   assert.deepEqual(result, { success: false, error: "Booster is not in your inventory." });
   assert.equal(submitted.length, 3);
-  assert.ok(submitted[1].sql.includes("changes() = 1"));
+  assert.ok(submitted[1].sql.includes("changes() = 1") && submitted[1].sql.includes("MIN("));
 });
 
 test("booster activation validates effect values before touching inventory", async () => {
   let called = false;
   const { activateInventoryBooster } = await import("../game-economy.js");
   const result = await activateInventoryBooster({ async batch() { called = true; } }, "pilot-invalid", {
-    id: "bad-booster", type: "booster", effect: "speed_boost", durationMs: -1
+    id: "bad-booster", type: "booster", effect: "speed_boost", durationMs: -1, maxStackDurationMs: 10000
   }, 5000);
   assert.deepEqual(result, { success: false, error: "Invalid booster duration." });
   assert.equal(called, false);
@@ -390,4 +391,14 @@ test("account level milestones grant cosmetics only, never combat advantages", a
   assert.ok(rewards.every(item => item.type === "cosmetic"));
   assert.equal(getPlayerLevelRewards(10000).length, 7);
   assert.equal(getPlayerLevelRewards(-20).length, 0);
+});
+
+
+test("booster duration stacking is capped by each item's server-side maximum", () => {
+  for (const item of GAME_SHOP_ITEMS.filter(entry => entry.type === "booster")) {
+    assert.ok(item.maxStackDurationMs >= item.durationMs);
+    assert.ok(item.maxStackDurationMs <= 45000);
+  }
+  assert.equal(GAME_SHOP_ITEMS.find(item => item.id === "double_mass").maxStackDurationMs, 16000);
+  assert.equal(GAME_SHOP_ITEMS.find(item => item.id === "shield_pulse").maxStackDurationMs, 12000);
 });

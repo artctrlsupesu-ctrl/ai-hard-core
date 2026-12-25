@@ -209,7 +209,7 @@ export function simulateMatch(options = {}) {
 export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}) {
   const count = Math.max(0, Math.floor(Number(matches) || 0));
   const strategyStats = Object.fromEntries(BOT_STRATEGIES.map(strategy => [strategy, {
-    matches: 0, wins: 0, survivalSeconds: 0, peakMass: 0, pelletsEaten: 0, kills: 0
+    matches: 0, wins: 0, survivalSeconds: 0, peakMass: 0, pelletsEaten: 0, kills: 0, deaths: 0, boostUses: 0
   }]));
   let totalSurvivors = 0;
   for (let index = 0; index < count; index++) {
@@ -222,7 +222,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
       stats.survivalSeconds += agent.survivalSeconds;
       stats.peakMass += agent.peakMass;
       stats.pelletsEaten += agent.pelletsEaten;
-      stats.kills += agent.kills;
+      stats.kills += agent.kills;\n      stats.deaths += agent.deaths;\n      stats.boostUses += agent.boostUses;
     }
   }
   for (const stats of Object.values(strategyStats)) {
@@ -231,7 +231,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     stats.averageSurvivalSeconds = Number((stats.survivalSeconds / stats.matches).toFixed(2));
     stats.averagePeakMass = Number((stats.peakMass / stats.matches).toFixed(2));
     stats.averagePelletsEaten = Number((stats.pelletsEaten / stats.matches).toFixed(2));
-    stats.averageKills = Number((stats.kills / stats.matches).toFixed(3));
+    stats.averageKills = Number((stats.kills / stats.matches).toFixed(3));\n    stats.deathRate = Number((stats.deaths / stats.matches).toFixed(4));\n    stats.averageBoostUses = Number((stats.boostUses / stats.matches).toFixed(2));
   }
   return {
     matches: count,

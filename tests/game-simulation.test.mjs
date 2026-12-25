@@ -19,10 +19,13 @@ function player(id, mass, x = 500, y = 500) {
   return { id, name: id, x, y, mass, color: "#73dfff" };
 }
 
-test("mass hunger grows nonlinearly with size and preserves a 10-mass floor", () => {
+test("mass hunger follows the requested 500/1000/10000 progression anchors", () => {
   const rates = [100, 500, 1000, 5000, 10000].map(mass => calculateMassHungerPerSecond(mass));
   assert.ok(rates.every((rate, index) => index === 0 || rate > rates[index - 1]));
-  assert.ok(rates[4] < rates[0] * 100, "large pilots lose more mass without an unbounded penalty");
+  assert.equal(calculateMassHungerPerSecond(500), 1);
+  assert.equal(calculateMassHungerPerSecond(1000), 4);
+  assert.ok(Math.abs(calculateMassHungerPerSecond(10000) - 50) < 1e-9);
+  assert.ok(calculateMassHungerPerSecond(100000) <= GAMEPLAY_CONFIG.hungerMaxRate);
   const small = player("hungry-small", 100);
   const large = player("hungry-large", 10000);
   const smallLoss = applyMassHunger(small, 1);

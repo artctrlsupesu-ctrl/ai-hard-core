@@ -120,6 +120,10 @@ export async function getClanState(db, userId) {
     `).all();
     return { clan: null, members: [], messages: [], public_clans: publicClans.results || [] };
   }
+  await db.batch([
+    ...CLAN_FACILITIES.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanFacilities (clan_id, facility_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id)),
+    ...CLAN_RESEARCH.map(item => db.prepare("INSERT OR IGNORE INTO VoidClanResearch (clan_id, research_id, level) VALUES (?, ?, 0)").bind(clan.clan_id, item.id))
+  ]);
   const [members, messages, sharedInventory, development, resources, facilities, research] = await Promise.all([
     db.prepare(`SELECT m.user_id, m.role, m.joined_at, p.display_name
       FROM VoidClanMembers m LEFT JOIN VoidPlayerProfiles p ON p.user_id = m.user_id
@@ -376,7 +380,7 @@ export async function craftClanBooster(db, userId, recipeId) {
     statements.push(db.prepare("UPDATE VoidClanResources SET quantity = quantity - (" + caseSql + "), updated_at = CURRENT_TIMESTAMP WHERE clan_id = ? AND resource_id IN (" + resourceIds.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ") AND (SELECT COUNT(*) FROM VoidClanResources WHERE clan_id = ? AND resource_id IN (" + resourceIds.map(() => "?").join(",") + ") AND quantity >= (" + caseSql + ")) = ?").bind(...args, clan.clan_id, ...resourceIds, ...args, clan.clan_id, ...resourceIds, ...args, entries.length));
   }
   if (itemDebitSql) statements.push(db.prepare(itemDebitSql).bind(...itemArgs, clan.clan_id, ...ids, ...itemArgs, clan.clan_id, ...ids, ...itemArgs, itemEntries.length));
-  statements.push(db.prepare("INSERT INTO VoidClanInventory (clan_id, item_id, item_type, quantity) SELECT ?, ?, 'booster', 1 WHERE changes() = ? ON CONFLICT(clan_id, item_id) DO UPDATE SET quantity = MIN(1000000, VoidClanInventory.quantity + 1), updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, recipe.output_item_id, itemEntries.length ? 1 : 1));
+  statements.push(db.prepare("INSERT INTO VoidClanInventory (clan_id, item_id, item_type, quantity) SELECT ?, ?, 'booster', 1 WHERE changes() = ? ON CONFLICT(clan_id, item_id) DO UPDATE SET quantity = MIN(1000000, VoidClanInventory.quantity + 1), updated_at = CURRENT_TIMESTAMP").bind(clan.clan_id, recipe.output_item_id, itemEntries.length || Object.keys(resourceCosts).length));
   const results = await db.batch(statements);
   const offset = 0;
   if (resourceCosts && Object.keys(resourceCosts).length && Number(results[offset]?.meta?.changes) !== Object.keys(resourceCosts).length) return { success: false, error: "Недостатньо ресурсів для крафту." };

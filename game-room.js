@@ -63,26 +63,31 @@ export function replenishViruses(viruses, world = WORLD, random = Math.random, m
   const limit = Number.isFinite(Number(maxToAdd)) ? Math.max(0, Math.floor(Number(maxToAdd))) : Infinity;
   const before = viruses.length;
   let nextId = viruses.reduce((max, virus) => Math.max(max, Number(virus?.id) || 0), 0) + 1;
-  while (viruses.length < target && viruses.length - before < limit) {
-    const slot = viruses.length;
-    const columns = Math.max(1, Math.ceil(Math.sqrt(target)));
-    const rows = Math.max(1, Math.ceil(target / columns));
-    const column = slot % columns;
-    const row = Math.floor(slot / columns) % rows;
-    const jitterX = Math.max(0, Math.min(0.999999, Number(random()) || 0));
-    const jitterY = Math.max(0, Math.min(0.999999, Number(random()) || 0));
-    const x = (column + 0.15 + jitterX * 0.7) * world.width / columns;
-    const y = (row + 0.15 + jitterY * 0.7) * world.height / rows;
-    const minDistance = Math.min(world.width / columns, world.height / rows) * 0.28;
-    const tooClose = viruses.some(virus => Math.hypot(Number(virus.x) - x, Number(virus.y) - y) < minDistance);
-    if (tooClose && viruses.length < target - 1) {
-      // Try a different cell on the next iteration; bounded retries prevent a bad RNG loop.
-      const fallbackX = (column + 0.05 + jitterY * 0.9) * world.width / columns;
-      const fallbackY = (row + 0.05 + jitterX * 0.9) * world.height / rows;
-      viruses.push({ id: nextId++, x: fallbackX, y: fallbackY, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
-    } else {
-      viruses.push({ id: nextId++, x, y, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
+  const halton = (value, base) => {
+    let index = Math.max(1, Math.floor(value));
+    let fraction = 1;
+    let result = 0;
+    while (index > 0) {
+      fraction /= base;
+      result += fraction * (index % base);
+      index = Math.floor(index / base);
     }
+    return result;
+  };
+  while (viruses.length < target && viruses.length - before < limit) {
+    const id = nextId++;
+    // Low-discrepancy coordinates spread hazards over the entire arena, including
+    // newly opened territory, instead of relying on clustered independent rolls.
+    let x = (0.04 + halton(id, 2) * 0.92) * world.width;
+    let y = (0.04 + halton(id, 3) * 0.92) * world.height;
+    const minimumSpacing = Math.sqrt((world.width * world.height) / target) * 0.24;
+    for (let attempt = 1; attempt <= 8 && viruses.some(virus =>
+      Math.hypot(Number(virus.x) - x, Number(virus.y) - y) < minimumSpacing); attempt++) {
+      const candidate = id + attempt * target;
+      x = (0.04 + halton(candidate, 2) * 0.92) * world.width;
+      y = (0.04 + halton(candidate, 3) * 0.92) * world.height;
+    }
+    viruses.push({ id, x, y, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
   }
   return viruses.length - before;
 }

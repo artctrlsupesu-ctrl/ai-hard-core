@@ -672,7 +672,9 @@ test("v1.2.0 home menu uses a primary play button and swipeable section carousel
   assert.ok(html.includes("home-carousel-track{display:flex;gap:10px;overflow-x:auto"));
   assert.ok(html.includes("scroll-snap-type:x mandatory"));
   assert.ok(html.includes("@media(max-width:600px)"));
-  assert.ok(html.includes("nav.hidden=gameOn||!isMenuScreen"));\n  assert.ok(html.includes("flex:1 1 0;min-width:0"));\n  assert.ok(html.includes("white-space:normal;line-height:1.2;text-align:center"));
+  assert.ok(html.includes("nav.hidden=gameOn||!isMenuScreen"));
+  assert.ok(html.includes("flex:1 1 0;min-width:0"));
+  assert.ok(html.includes("white-space:normal;line-height:1.2;text-align:center"));
 });
 test("horizontal swipes across the full menu page navigate between sections while vertical scrolling stays native",()=>{
   assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings']"));

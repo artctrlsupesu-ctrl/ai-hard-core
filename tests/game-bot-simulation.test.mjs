@@ -29,6 +29,7 @@ test("1000 repeatable bot matches produce per-strategy balance statistics", () =
     botCount: 8,
     pelletCount: 24
   });
+  console.log("ASTERION_BALANCE_SIMULATION_REPORT=" + JSON.stringify(report));
   assert.equal(report.matches, 1000);
   assert.equal(report.model, "deterministic-balance-sandbox-v1");
   assert.equal(report.productionReplay, false);

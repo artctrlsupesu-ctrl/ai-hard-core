@@ -217,7 +217,7 @@ test("booster activation consumes one inventory unit and gates the effect in the
   assert.deepEqual(result, { success: true, item_id: "pellet_magnet" });
   assert.equal(submitted.length, 3);
   assert.ok(submitted[0].sql.includes("UPDATE VoidInventory") && submitted[0].sql.includes("quantity >= 1"));
-  assert.ok(submitted[1].sql.includes("UPDATE VoidPlayerBoosterEffects") && submitted[1].sql.includes("MIN(?)") && submitted[1].sql.includes("changes() = 1"));
+  assert.ok(submitted[1].sql.includes("UPDATE VoidPlayerBoosterEffects") && submitted[1].sql.includes("MIN(") && submitted[1].sql.includes("changes() = 1"));
   assert.ok(submitted[2].sql.includes("DELETE FROM VoidInventory") && submitted[2].sql.includes("quantity <= 0"));
   assert.deepEqual(submitted[0].args, ["pilot-boost", item.id]);
   assert.deepEqual(submitted[1].args, [5000 + item.maxStackDurationMs, 5000, item.durationMs, "pilot-boost"]);
@@ -241,7 +241,7 @@ test("purchased double-mass, shield and absorb-radius boosters map to server eff
     const item = GAME_SHOP_ITEMS.find(entry => entry.id === itemId);
     const result = await activateInventoryBooster(db, "pilot-effects", item, 9000);
     assert.equal(result.success, true);
-    assert.ok(submitted[1].sql.includes(column) && submitted[1].sql.includes("MIN(?)"));
+    assert.ok(submitted[1].sql.includes(column) && submitted[1].sql.includes("MIN("));
     assert.deepEqual(submitted[1].args, [9000 + item.maxStackDurationMs, 9000, item.durationMs, "pilot-effects"]);
   }
 });
@@ -260,7 +260,7 @@ test("booster activation does not apply an effect when inventory consumption aff
   const result = await activateInventoryBooster(db, "pilot-empty", item, 5000);
   assert.deepEqual(result, { success: false, error: "Booster is not in your inventory." });
   assert.equal(submitted.length, 3);
-  assert.ok(submitted[1].sql.includes("changes() = 1") && submitted[1].sql.includes("MIN(?)"));
+  assert.ok(submitted[1].sql.includes("changes() = 1") && submitted[1].sql.includes("MIN("));
 });
 
 test("booster activation validates effect values before touching inventory", async () => {

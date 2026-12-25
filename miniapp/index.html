@@ -1406,7 +1406,7 @@ function drawGame(){
  arenaViewBounds={left:cam.x-w/(2*scale)-80,right:cam.x+w/(2*scale)+80,top:cam.y-h/(2*scale)-80,bottom:cam.y+h/(2*scale)+80};
  ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
  ctx.shadowBlur=0;
- for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
+ for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;const pixelSize=Math.max(2,Math.round((p.r||2)*2));ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x-pixelSize/2),Math.round(p.y-pixelSize/2),pixelSize,pixelSize);}
  ctx.shadowBlur=0;
  if(!multiplayer)for(const b of bots){if(isArenaPointVisible(b.x,b.y,b.r))cell(b.x,b.y,b.r,b.color,b.name);}
  for(const v of viruses){if(isArenaPointVisible(v.x,v.y,v.r))drawVirus(v.x,v.y,v.r);}

@@ -42,6 +42,9 @@ test("new pilot spawn points always stay inside the current compact or expanded 
   const edge = getSpawnPoint({ width: 500, height: 500 }, () => 0.999999);
   assert.ok(edge.x < 500 && edge.y < 500);
   assert.ok(edge.x >= 0 && edge.y >= 0);
+  const safe = getSpawnPoint({ width: 500, height: 500 }, () => 0.999999, [{ x: 410, y: 410, r: 34 }, { x: 250, y: 250, r: 34 }]);
+  assert.ok(Math.hypot(safe.x - 410, safe.y - 410) > 46);
+  assert.ok(Math.hypot(safe.x - 250, safe.y - 250) > 46);
   const expanded = getSpawnPoint({ width: 2250, height: 2250 }, () => 0.5);
   assert.deepEqual(expanded, { x: 1125, y: 1125 });
 });
@@ -1245,6 +1248,7 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
   room.adminBotsOverride = false;
   room.pellets = pellets;
+  room.viruses = [{ id: 99, x: 400, y: 400, r: 34, feed_count: 0, kind: "virus" }];
   data.set("arena_event", {
     id: "double-energy-test",
     type: "double_energy",

@@ -109,16 +109,10 @@ export async function settleRankedMatch(db, matchId, participants, seasonKey = g
       VALUES (?, ?, ?, ?, ?, ?)`).bind(matchId, change.id, change.rating_before, change.rating_delta, change.rating_after, seasonKey));
     statements.push(db.prepare(`UPDATE VoidRankedProfiles SET
       rating = ?, rated_rounds = ?, wins = wins + ?, updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND EXISTS (
-        SELECT 1 FROM VoidRankedMatchClaims WHERE match_id = ? AND user_id = ?
-      ) AND NOT EXISTS (
-        SELECT 1 FROM VoidRankedMatchClaims WHERE match_id = ? AND user_id = ? AND rating_after != ?
-      )`).bind(change.rating_after, change.rated_rounds_after, isWinner ? 1 : 0, change.id, matchId, change.id, matchId, change.id, change.rating_after));
+      WHERE user_id = ? AND rated_rounds = ?`).bind(change.rating_after, change.rated_rounds_after, isWinner ? 1 : 0, change.id, Number(original.rated_rounds) || 0));
     statements.push(db.prepare(`UPDATE VoidRankedSeasons SET
       rating = ?, points = ?, rounds_played = rounds_played + 1, wins = wins + ?, updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND season_key = ? AND NOT EXISTS (
-        SELECT 1 FROM VoidRankedMatchClaims WHERE match_id = ? AND user_id = ? AND rating_before = ?
-      )`).bind(change.rating_after, seasonPoints, isWinner ? 1 : 0, change.id, seasonKey, matchId, change.id, change.rating_before));
+      WHERE user_id = ? AND season_key = ? AND rounds_played = ?`).bind(change.rating_after, seasonPoints, isWinner ? 1 : 0, change.id, seasonKey, Number(original.rounds_played) || 0));
   }
   await db.batch(statements);
   const claims = await db.prepare("SELECT user_id, rating_before, rating_delta, rating_after FROM VoidRankedMatchClaims WHERE match_id = ? ORDER BY user_id").bind(matchId).all();

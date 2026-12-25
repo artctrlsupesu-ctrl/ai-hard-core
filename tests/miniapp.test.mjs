@@ -653,13 +653,15 @@ test("v1.2.0 home menu uses a primary play button and swipeable section carousel
   assert.ok(html.includes("nav.hidden=true"));
 });
 test("menu pages navigate with horizontal swipes while vertical scrolling and inner controls stay independent",()=>{
-  assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','quests','rewards','achievements','clans','rating','profile','settings']"));
+  assert.ok(html.includes("const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings']"));
   assert.ok(html.includes("document.addEventListener('pointerdown'"));
   assert.ok(html.includes("document.addEventListener('pointerup'"));
   assert.ok(html.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
   assert.ok(html.includes("event.target.closest?.('.itemlist')"));
   assert.ok(html.includes("start.list.children.length>1"));
+  assert.ok(html.includes("start.list.scrollWidth>start.list.clientWidth+12"));
   assert.ok(html.includes("item.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'})"));
+  assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
   assert.ok(html.includes("screen.querySelectorAll('.glass.panel')"));
   assert.ok(html.includes("target.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'})"));
   assert.ok(html.includes(".home-carousel-track,[data-no-page-swipe]"));
@@ -734,4 +736,15 @@ test("Rightward swipe returns to home while leftward swipe advances through menu
   assert.match(source, /if\(dx>0\)\{show\('home'\);return;\}/);
   assert.match(source, /const next=menuSwipeOrder\[index\+1\]/);
   assert.match(source, /Math\.abs\(dx\)<Math\.abs\(dy\)\*1\.35/);
+});
+
+
+test("secondary menu screens have consistent section and setting icon badges",()=>{
+ assert.ok(html.includes('id="asterion-swipe-icon-polish"'));
+ assert.ok(html.includes('id="asterion-menu-icon-map"'));
+ for(const id of ["shop","boosters","inventory","economy","quests","rewards","achievements","clans","rating","profile","settings"]) {
+  assert.ok(html.includes("const icons={shop:") && html.includes(id+":"), "missing menu icon mapping: "+id);
+ }
+ assert.ok(html.includes("className='section-icon'"));
+ assert.ok(html.includes("className='setting-icon'"));
 });

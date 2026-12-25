@@ -29,9 +29,11 @@ const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 500, height: 500 };
 
 const PELLET_COUNT = 280;
-const MAX_PELLET_COUNT = 8000;
+const MAX_PELLET_COUNT = 18000;
 const PELLET_RESPAWN_PER_SECOND = 4;
-const MAX_PELLET_RESPAWN_PER_SECOND = 6;
+const MAX_PELLET_RESPAWN_PER_SECOND = 32;
+const MAX_VIRUS_COUNT = 144;
+const MAX_ARENA_BOOSTERS = 24;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -48,24 +50,65 @@ export function getPelletRespawnRate(world = WORLD) {
   return Math.min(MAX_PELLET_RESPAWN_PER_SECOND, PELLET_RESPAWN_PER_SECOND * areaScale);
 }
 
+export function getVirusTargetCount(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const areaScale = (width * height) / (WORLD.width * WORLD.height);
+  return Math.min(MAX_VIRUS_COUNT, Math.max(12, Math.ceil(12 * areaScale)));
+}
+
+export function replenishViruses(viruses, world = WORLD, random = Math.random, maxToAdd = Infinity) {
+  if (!Array.isArray(viruses)) return 0;
+  const target = getVirusTargetCount(world);
+  const limit = Number.isFinite(Number(maxToAdd)) ? Math.max(0, Math.floor(Number(maxToAdd))) : Infinity;
+  const before = viruses.length;
+  let nextId = viruses.reduce((max, virus) => Math.max(max, Number(virus?.id) || 0), 0) + 1;
+  while (viruses.length < target && viruses.length - before < limit) {
+    const slot = viruses.length;
+    const columns = Math.max(1, Math.ceil(Math.sqrt(target)));
+    const rows = Math.max(1, Math.ceil(target / columns));
+    const column = slot % columns;
+    const row = Math.floor(slot / columns) % rows;
+    const jitterX = Math.max(0, Math.min(0.999999, Number(random()) || 0));
+    const jitterY = Math.max(0, Math.min(0.999999, Number(random()) || 0));
+    const x = (column + 0.15 + jitterX * 0.7) * world.width / columns;
+    const y = (row + 0.15 + jitterY * 0.7) * world.height / rows;
+    const minDistance = Math.min(world.width / columns, world.height / rows) * 0.28;
+    const tooClose = viruses.some(virus => Math.hypot(Number(virus.x) - x, Number(virus.y) - y) < minDistance);
+    if (tooClose && viruses.length < target - 1) {
+      // Try a different cell on the next iteration; bounded retries prevent a bad RNG loop.
+      const fallbackX = (column + 0.05 + jitterY * 0.9) * world.width / columns;
+      const fallbackY = (row + 0.05 + jitterX * 0.9) * world.height / rows;
+      viruses.push({ id: nextId++, x: fallbackX, y: fallbackY, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
+    } else {
+      viruses.push({ id: nextId++, x, y, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
+    }
+  }
+  return viruses.length - before;
+}
+
 export function getArenaTargetSize(players = []) {
   const active = players.filter(player => player && player.eliminated !== true && Number(player.mass) > 0);
   const humans = active.filter(player => player.is_bot !== true);
   const totalMass = active.reduce((sum, player) => sum + Math.max(0, Number(player.mass) || 0), 0);
   const largestMass = active.reduce((largest, player) => Math.max(largest, Number(player.mass) || 0), 0);
   const pressure = Math.max(largestMass, totalMass * 0.5);
+  // A larger baseline makes exploration meaningful from the first spawn.
+  // Mass milestones open substantially more territory without teleporting entities.
   let massTarget = pressure <= 100
-    ? 500
-    : pressure <= 1000
-      ? 500 + ((pressure - 100) / 900) * 250
-      : pressure <= 5000
-        ? 750 + (pressure - 1000) * 0.0625
-        : pressure <= 10000
-          ? 1000 + (pressure - 5000) * 0.05
-          : 1250;
+    ? 900
+    : pressure <= 500
+      ? 900 + ((pressure - 100) / 400) * 450
+      : pressure <= 1000
+        ? 1350 + ((pressure - 500) / 500) * 450
+        : pressure <= 5000
+          ? 1800 + ((pressure - 1000) / 4000) * 900
+          : pressure <= 10000
+            ? 2700 + ((pressure - 5000) / 5000) * 900
+            : 3600;
   const populationTier = Math.floor(Math.max(0, humans.length - 2) / 4);
-  const populationTarget = 500 + populationTier * 250;
-  return Math.min(2250, Math.max(500, massTarget, populationTarget));
+  const populationTarget = 900 + populationTier * 450;
+  return Math.min(3600, Math.max(900, massTarget, populationTarget));
 }
 
 export function getSpawnPoint(world = WORLD, random = Math.random) {
@@ -1433,6 +1476,10 @@ export class GameRoom {
     const statePlayers = this.getPlayers();
     // Include AI pilots and all mass gained during this tick; expand before broadcasting.
     const worldExpanded = await this.updateWorldBounds([...statePlayers, ...bots]);
+    if (replenishViruses(viruses, this.world, Math.random, Math.max(0, getVirusTargetCount(this.world) - viruses.length)) > 0) {
+      virusesChanged = true;
+      await this.ctx.storage.put("viruses", viruses);
+    }
     if (this.replenishPelletsOverTime(pellets, now) > 0) {
       pelletsChanged = true;
       await this.ctx.storage.put("pellets", pellets);
@@ -1465,19 +1512,8 @@ export class GameRoom {
       this.viruses = stored;
       return this.viruses;
     }
-    const points = [
-      [260, 300], [250, 65], [430, 90], [90, 250],
-      [250, 250], [410, 250], [70, 420], [250, 435],
-      [430, 420], [160, 160], [340, 160], [340, 340]
-    ];
-    const viruses = points.map(([x, y], index) => ({
-      id: index + 1,
-      x,
-      y,
-      r: GAMEPLAY_CONFIG.virusRadius,
-      feed_count: 0,
-      kind: "virus"
-    }));
+    const viruses = [];
+    replenishViruses(viruses, this.world, Math.random);
     await this.ctx.storage.put("viruses", viruses);
     this.viruses = viruses;
     return this.viruses;
@@ -1536,7 +1572,8 @@ export class GameRoom {
       : 0.25;
     if (this.lastWorldResizeAt && elapsed < 0.25) return false;
     this.lastWorldResizeAt = now;
-    const maxStep = Math.max(0.5, 60 * elapsed);
+    // Grow quickly enough to be perceptible while remaining smooth for clients.
+    const maxStep = Math.max(0.5, 240 * elapsed);
     const nextSize = oldSize < targetSize
       ? Math.min(targetSize, oldSize + maxStep)
       : Math.max(targetSize, oldSize - maxStep);
@@ -1608,6 +1645,13 @@ export class GameRoom {
     if (!this.arenaBoosters.length) {
       this.arenaBoosters = Object.keys(ARENA_BOOSTER_DEFINITIONS).map((type, index) =>
         createArenaBooster("arena-" + type + "-" + now + "-" + index, type, Math.random, this.world));
+      changed = true;
+    }
+    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
+    const targetBoosters = Math.min(MAX_ARENA_BOOSTERS, Math.max(Object.keys(ARENA_BOOSTER_DEFINITIONS).length, Math.ceil(5 * areaScale)));
+    while (this.arenaBoosters.length < targetBoosters) {
+      const type = Object.keys(ARENA_BOOSTER_DEFINITIONS)[this.arenaBoosters.length % Object.keys(ARENA_BOOSTER_DEFINITIONS).length];
+      this.arenaBoosters.push(createArenaBooster("arena-" + type + "-" + now + "-" + this.arenaBoosters.length, type, Math.random, this.world));
       changed = true;
     }
     for (let index = 0; index < this.arenaBoosters.length; index++) {

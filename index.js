@@ -3,7 +3,7 @@ import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { processImperatorInbox } from "./imperator-bridge.js";
 import { ECONOMY_CONFIG, GAME_SHOP_ITEMS, GAME_STARS_OFFERS, CRAFT_RECIPES, craftInventoryItem, getStarsOffer, QUEST_CONFIG, activateInventoryBooster, claimDailyGoldReward, claimQuestGoldReward, ensureNewPlayerEconomy, getDailyQuestProgress, getKyivDateKey, purchaseInventoryItem, withGoldAlias } from "./game-economy.js";
-import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, upgradeClan, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster } from "./game-clans.js";
+import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan, ensureClanSchema, upgradeClan, getClanState, getPlayerClan, joinPlayerClan, offerClanBooster, postClanMessage, purchaseFromClanTreasury, requestClanBooster, craftClanBooster, upgradeClanFacility, researchClanTechnology } from "./game-clans.js";
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
@@ -3872,6 +3872,15 @@ export default {
             break;
           case "upgrade":
             result = await upgradeClan(db, userId);
+            break;
+          case "craft":
+            result = await craftClanBooster(db, userId, body.recipe_id);
+            break;
+          case "facility_upgrade":
+            result = await upgradeClanFacility(db, userId, body.facility_id);
+            break;
+          case "research":
+            result = await researchClanTechnology(db, userId, body.research_id);
             break;
           case "state":
           case undefined:

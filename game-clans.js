@@ -1,5 +1,6 @@
 export const CLAN_CONFIG = Object.freeze({
-  startingTreasury: 6000,
+  creationCost: 500,
+  startingTreasury: 500,
   maxMembers: 50,
   maxMessageLength: 240,
   maxTransferQuantity: 20,
@@ -41,7 +42,7 @@ export const CLAN_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ id: "clan_craft_mass", name: "Подвійний метаболізм", output_item_id: "double_mass", required_workshop: 2, required_refinery: 2, ingredients: Object.freeze([{item_id:"boost_5m",quantity:1},{item_id:"eject_efficiency",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"energy_crystal",quantity:3}]) }),
   Object.freeze({ id: "clan_craft_lens", name: "Лінза поглинання", output_item_id: "absorb_lens", required_workshop: 2, required_refinery: 2, ingredients: Object.freeze([{item_id:"shield_pulse",quantity:1},{resource_id:"neutron_core",quantity:1},{resource_id:"plasma_alloy",quantity:5}]) })
 ]);
-export const CLAN_LEVEL_XP_REQUIREMENTS = Object.freeze({ 1: 100, 2: 250, 3: 500, 4: 900 });
+export const CLAN_LEVEL_XP_REQUIREMENTS = Object.freeze({ 1: 250, 2: 650, 3: 1300, 4: 2200 });
 export const CLAN_UPGRADE_COSTS = Object.freeze({
   1: Object.freeze({ core_shard: 5, plasma_alloy: 3, quantum_dust: 2, energy_crystal: 2, metal_scrap: 2 }),
   2: Object.freeze({ core_shard: 12, plasma_alloy: 8, quantum_dust: 6, energy_crystal: 5, metal_scrap: 5 }),
@@ -69,7 +70,7 @@ export async function ensureClanSchema(db) {
       name TEXT NOT NULL COLLATE NOCASE UNIQUE,
       tag TEXT NOT NULL COLLATE NOCASE UNIQUE,
       leader_user_id TEXT NOT NULL,
-      treasury INTEGER NOT NULL DEFAULT 6000 CHECK(treasury >= 0),
+      treasury INTEGER NOT NULL DEFAULT 500 CHECK(treasury >= 0),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS VoidClanMembers (
@@ -206,8 +207,10 @@ export async function createPlayerClan(db, userId, displayName, name, tag) {
   const normalizedTag = String(tag).trim().toUpperCase();
   try {
     const results = await db.batch([
+      db.prepare("UPDATE VoidPlayerProfiles SET coins = coins - ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND coins >= ?")
+        .bind(CLAN_CONFIG.creationCost, String(userId), CLAN_CONFIG.creationCost),
       db.prepare(`INSERT INTO VoidClans (clan_id, name, tag, leader_user_id, treasury)
-        VALUES (?, ?, ?, ?, ?)`).bind(clanId, name.trim(), normalizedTag, String(userId), CLAN_CONFIG.startingTreasury),
+        SELECT ?, ?, ?, ?, ? WHERE changes() = 1`).bind(clanId, name.trim(), normalizedTag, String(userId), CLAN_CONFIG.startingTreasury),
       db.prepare(`INSERT INTO VoidClanMembers (clan_id, user_id, role, clan_rank)
         SELECT ?, ?, 'leader', 'leader' WHERE changes() = 1`).bind(clanId, String(userId)),
       db.prepare(`INSERT INTO VoidClanMessages
@@ -215,7 +218,10 @@ export async function createPlayerClan(db, userId, displayName, name, tag) {
         SELECT ?, ?, ?, ?, 'Клан засновано. Вітаємо!', 'chat'
         WHERE changes() = 1`).bind(crypto.randomUUID(), clanId, String(userId), String(displayName || "Pilot").slice(0, 64))
     ]);
-    if (Number(results?.[0]?.meta?.changes) !== 1 || Number(results?.[1]?.meta?.changes) !== 1) {
+    if (Number(results?.[0]?.meta?.changes) !== 1) {
+      return { success: false, error: "Для створення клану потрібно 500 золота." };
+    }
+    if (Number(results?.[1]?.meta?.changes) !== 1 || Number(results?.[2]?.meta?.changes) !== 1) {
       return { success: false, error: "Не вдалося створити клан. Можливо, назва або тег уже зайняті." };
     }
     await db.prepare("INSERT OR IGNORE INTO VoidClanDevelopment (clan_id) VALUES (?)").bind(clanId).run();

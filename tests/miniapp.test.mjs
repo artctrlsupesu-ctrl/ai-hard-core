@@ -269,8 +269,8 @@ test("ASTERION primary navigation supports five tappable categories with active 
   assert.match(html,/id="globalNav" class="bottomnav"/);
   assert.match(html,/const setGlobalNav=\(group,openPanel=true\)=>/);
   assert.ok(html.includes("button.classList.toggle('active',activeButton)"));
-  assert.ok(html.includes("button.style.gridColumn=String(index-activeIndex+3)"));
-  assert.ok(html.includes("button.hidden=Math.abs(index-activeIndex)>2"));
+  assert.ok(html.includes("button.style.gridColumn=''"));
+  assert.ok(html.includes("button.hidden=false"));
   assert.ok(html.includes(".bottomnav button[hidden]{display:none!important}"));
   assert.ok(source.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
   assert.ok(source.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}]"));

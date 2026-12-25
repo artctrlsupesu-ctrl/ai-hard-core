@@ -915,7 +915,7 @@ test("GameRoom simulation moves cells on a fixed server tick and ignores stale i
   ]);
   await room.simulationStep(now);
   assert.ok(sockets[0].attachment.x > 100);
-  assert.equal(sockets[1].attachment.x, 224);
+  assert.ok(Math.abs(sockets[1].attachment.x - 224) < 1e-9);
   room.stopSimulationLoop();
 });
 

@@ -5,10 +5,13 @@ export const ROUND_REWARD_CONFIG = Object.freeze({
   xpPerAbsorption: 3,
   xpPerEvent: 2,
   winnerBonusXp: 10,
+  maxRewardPellets: 120,
+  maxRewardAbsorptions: 3,
+  maxRewardEvents: 3,
   pelletBlockSize: 10,
-  coinsPerPelletBlock: 5,
-  coinsPerAbsorption: 10,
-  coinsPerEvent: 3,
+  coinsPerPelletBlock: 3,
+  coinsPerAbsorption: 8,
+  coinsPerEvent: 2,
   winnerBonusCoins: 5,
   coinsPerPickup: 5
 });
@@ -26,9 +29,9 @@ export function normalizeRoundParticipant(player) {
     name: String(player.name || "Pilot").slice(0, 24),
     score: peakMass,
     final_mass: finalMass,
-    pellets_collected: Math.floor(nonNegative(player.pellets_collected ?? player.round_pellets_collected)),
-    players_eaten: Math.floor(nonNegative(player.players_eaten ?? player.round_players_eaten)),
-    events_survived: Math.floor(nonNegative(player.events_survived ?? player.round_events_survived)),
+    pellets_collected: Math.min(ROUND_REWARD_CONFIG.maxRewardPellets, Math.floor(nonNegative(player.pellets_collected ?? player.round_pellets_collected))),
+    players_eaten: Math.min(ROUND_REWARD_CONFIG.maxRewardAbsorptions, Math.floor(nonNegative(player.players_eaten ?? player.round_players_eaten))),
+    events_survived: Math.min(ROUND_REWARD_CONFIG.maxRewardEvents, Math.floor(nonNegative(player.events_survived ?? player.round_events_survived))),
     hunter_defeats: Math.floor(nonNegative(player.hunter_defeats ?? player.round_hunter_defeats)),
     coins_collected: Math.min(2, Math.floor(nonNegative(player.coins_collected ?? player.round_coins_collected)))
   };

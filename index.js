@@ -2951,6 +2951,21 @@ async function handleTelegramWebhook(request, env) {
   }
 
   const chatId = message.chat.id;
+  const subscriberDb = env.Allcore_Baza_dannih;
+  if (subscriberDb) {
+    try {
+      await subscriberDb.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseSubscribers (
+        chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`).run();
+      await subscriberDb.prepare(`INSERT INTO TelegramReleaseSubscribers (chat_id, telegram_user_id)
+        VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET
+        telegram_user_id = excluded.telegram_user_id, last_seen_at = CURRENT_TIMESTAMP`)
+        .bind(String(chatId), message.from?.id ? String(message.from.id) : null).run();
+    } catch (subscribeError) {
+      console.warn("Telegram release subscriber registration failed:", subscribeError?.message || "unknown error");
+    }
+  }
   const text = typeof message.text === "string" ? message.text.trim() : "";
   if (!text) return json({ ok: true, ignored: true });
 
@@ -3437,6 +3452,60 @@ export default {
           ai_fallback_configured: aiFallbackConfigured
         }
       }, ready ? 200 : 503);
+    }
+
+    if (path === "/telegram/release-announcement" && method === "POST") {
+      const authorization = request.headers.get("Authorization") || "";
+      const suppliedKey = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!env.CORE_ACCESS_KEY || !constantTimeTextEqual(suppliedKey, env.CORE_ACCESS_KEY)) {
+        return error("Unauthorized release announcement.", 401);
+      }
+      const body = await readBody(request);
+      const version = String(body.version || "").trim().slice(0, 40);
+      const title = String(body.title || "Оновлення ASTERION").trim().slice(0, 180);
+      const changes = Array.isArray(body.changes) ? body.changes.map(x => String(x).trim().slice(0, 180)).filter(Boolean).slice(0, 8) : [];
+      const url = String(body.url || ASTERION_MINI_APP_URL).trim().slice(0, 500);
+      if (!version) return error("Release version is required.");
+      await db.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseAnnouncements (
+        version TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        delivered_count INTEGER NOT NULL DEFAULT 0
+      )`).run();
+      const existing = await db.prepare("SELECT version FROM TelegramReleaseAnnouncements WHERE version = ?").bind(version).first();
+      if (existing) return json({ success: true, duplicate: true, delivered: 0, version });
+      await db.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseSubscribers (
+        chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`).run();
+      const chats = await db.prepare(`
+        SELECT chat_id FROM TelegramReleaseSubscribers
+        UNION
+        SELECT DISTINCT CAST(json_extract(details, '$.telegram_chat_id') AS TEXT) AS chat_id
+        FROM CoreLogs
+        WHERE agent_name = 'Imperator' AND event_type = 'telegram_bot_message'
+          AND json_valid(details) AND json_extract(details, '$.telegram_chat_id') IS NOT NULL
+        ORDER BY chat_id
+      `).all();
+      const chatIds = (chats.results || []).map(row => row.chat_id).filter(Boolean);
+      const message = [
+        "🚀 ASTERION — ОНОВЛЕННЯ",
+        "",
+        title,
+        "Версія: " + version,
+        ...(changes.length ? ["", "Що нового:", ...changes.map(item => "• " + item)] : []),
+        "",
+        "Грати: " + url
+      ].join("\n");
+      let delivered = 0, failed = 0;
+      for (const chatId of chatIds) {
+        const sent = await telegramApi(env, "sendMessage", {
+          chat_id: chatId, text: message, disable_web_page_preview: true,
+          reply_markup: { inline_keyboard: [[{ text: "🎮 Відкрити ASTERION", web_app: { url } }]] }
+        });
+        if (sent.success) delivered++; else failed++;
+      }
+      await db.prepare("INSERT INTO TelegramReleaseAnnouncements (version, title, delivered_count) VALUES (?, ?, ?)")
+        .bind(version, title, delivered).run();
+      return json({ success: true, version, recipients: chatIds.length, delivered, failed });
     }
 
     // Telegram Bot API status and webhook lifecycle.

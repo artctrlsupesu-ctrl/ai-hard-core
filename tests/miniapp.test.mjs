@@ -248,6 +248,7 @@ test("ASTERION groups existing screens into five requested primary navigation ca
   }
   assert.match(more, /data-go="dev" data-group="other" data-owner-only hidden/);
   assert.match(more, /data-go="gameAdmin" data-group="other" data-admin-only hidden/);
+  assert.match(more, /id="tutorialStart" type="button" data-group="other"/);
   assert.match(html, /id="navMoreClose"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes('const setGlobalNav='));

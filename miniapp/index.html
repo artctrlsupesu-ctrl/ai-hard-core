@@ -572,7 +572,28 @@ async function completeTutorialReward(){
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
 const show=id=>{if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home')window.AsterionMusic?.setMode('menu');if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
-/* ASTERION navigation policy: only the dedicated horizontal button strip is swipeable. Screens never change on a page-wide swipe. */
+const menuSwipeOrder=['home','shop','boosters','inventory','economy','quests','rewards','achievements','clans','rating','profile','settings'];
+let menuSwipeStart=null,suppressSwipeClickUntil=0;
+document.addEventListener('click',event=>{if(Date.now()<suppressSwipeClickUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
+document.addEventListener('pointerdown',event=>{
+ const screen=event.target.closest?.('.screen');
+ if(!screen||screen.id==='game'||screen.id==='dev'||screen.id==='gameAdmin'||event.button>0||
+    event.target.closest?.('input,select,textarea,[contenteditable="true"],#tutorialGuide,#gameCanvas,.joystick,.gamebuttons,[data-no-page-swipe]'))return;
+ menuSwipeStart={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY};
+});
+document.addEventListener('pointerup',event=>{
+ if(!menuSwipeStart||menuSwipeStart.pointerId!==event.pointerId)return;
+ const start=menuSwipeStart;menuSwipeStart=null;
+ const dx=event.clientX-start.x,dy=event.clientY-start.y;
+ if(Math.abs(dx)<64||Math.abs(dx)<Math.abs(dy)*1.35)return;
+ suppressSwipeClickUntil=Date.now()+450;
+ const index=menuSwipeOrder.indexOf(start.screenId);
+ if(index<0)return;
+ const next=menuSwipeOrder[index+(dx<0?1:-1)];
+ if(next)show(next);
+ else if(dx>0)show('home');
+});
+document.addEventListener('pointercancel',()=>{menuSwipeStart=null;});
 const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
 document.addEventListener('pointerdown',event=>{
  const target=event.target.closest?.(rippleTargets);
@@ -1288,7 +1309,7 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 </style>
 <style id="asterion-swipe-icon-polish">
 /* Horizontal page gestures coexist with native vertical scrolling on every menu. */
-.screen:not(#game){touch-action:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.screen:not(#game){touch-action:pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
 .home-carousel-track{touch-action:pan-x;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 .home-carousel-track>*{touch-action:pan-x}
 .screen:not(#game) .header .brand{display:inline-flex;align-items:center;justify-content:flex-end;gap:7px}

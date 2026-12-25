@@ -935,3 +935,13 @@ test("Every menu destination has its own compact original meteorite illustration
   assert.ok(html.includes("METEORITE COSMOS"));
   assert.ok(html.includes("#globalNav.bottomnav button.active::before"));
 });
+
+test("All visible data-go navigation controls resolve to an existing screen and share one click router",()=>{
+  const targets=[...html.matchAll(/data-go="([^"]+)"/g)].map(match=>match[1]);
+  assert.ok(targets.length>=12,"expected the complete menu route set");
+  for(const id of new Set(targets))assert.ok(html.includes('id="'+id+'"'),"missing destination screen: "+id);
+  assert.ok(html.includes("document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>"));
+  assert.ok(html.includes("show(b.dataset.go)"));
+  assert.ok(html.includes("#globalNav.bottomnav{position:fixed"));
+  assert.ok(html.includes("z-index:12"));
+});

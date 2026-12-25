@@ -284,6 +284,7 @@ test("Back controls restore the previous screen instead of always forcing home",
   assert.ok(html.includes("const goBack=()=>"));
   assert.ok(html.includes("show(target||'home',0,true)"));
   assert.ok(html.includes("document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goBack)"));
+  assert.ok(html.includes("data-settings-return')].forEach(button=>button.addEventListener('click',()=>goBack()))"));
 });
 test("ASTERION settings open as a category list and preserve existing control IDs", () => {
   const start = html.indexOf('<section id="settings"');

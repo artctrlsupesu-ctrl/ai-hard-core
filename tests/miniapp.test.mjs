@@ -1044,6 +1044,16 @@ test("ASTERION requests fullscreen on the first user touch and offers one explic
 });
 
 
+test("v1.4.0 arena HUD uses non-card text and has separated portrait and landscape layouts",()=>{
+ assert.match(html,/id="asterion-clean-arena-hud-v1-4"/);
+ assert.match(html,/#game \.gamehud\{[^}]*flex-wrap:wrap/);
+ assert.match(html,/#game \.gamehud>\.hudbox,#game \.boostmeter\{[^}]*background:transparent/);
+ assert.match(html,/@media\(max-width:700px\) and \(orientation:portrait\)/);
+ assert.match(html,/@media\(max-height:520px\) and \(orientation:landscape\)/);
+ assert.match(html,/#game \.roundclock\{[^}]*background:transparent/);
+ assert.ok(html.includes("ASTERION · v1.4.0"));
+});
+
 test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION themes",async()=>{
   const themes=["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"];
   for(const theme of themes){

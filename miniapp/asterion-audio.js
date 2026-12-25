@@ -7,7 +7,7 @@ const MODES={
  countdown:{root:50,scale:[0,3,7,10,12,15,12,10],bpm:136,level:1},
  drop:{root:48,scale:[0,7,12,15,12,10,7,3],bpm:128,level:1}
 };
-let ctx=null,master=null,limiter=null,musicGain=null,enabled=true,volume=1,phase='menu',unlocked=false,phaseStartedAt=0;
+const THEME_PROFILES={standard:{root:0,bpm:0,wave:'sine',scale:[0,7,10,12,15,12,10,7]},neon:{root:3,bpm:12,wave:'sawtooth',scale:[0,3,7,10,14,17,14,10]},cosmos:{root:0,bpm:0,wave:'sine',scale:[0,7,10,12,15,12,10,7]},warhammer:{root:-5,bpm:-8,wave:'triangle',scale:[0,3,5,7,10,12,10,7]},hearthstone:{root:2,bpm:4,wave:'sine',scale:[0,4,7,9,12,16,14,9]},dota:{root:-2,bpm:2,wave:'triangle',scale:[0,3,7,8,12,15,12,8]},cs:{root:-7,bpm:-4,wave:'square',scale:[0,5,7,10,12,15,17,12]},mlbb:{root:4,bpm:8,wave:'sine',scale:[0,4,7,11,12,16,19,16]},void:{root:-9,bpm:-10,wave:'sawtooth',scale:[0,1,5,6,8,12,13,8]},ancient:{root:-2,bpm:-5,wave:'triangle',scale:[0,2,7,9,12,14,19,14]},biomech:{root:-4,bpm:6,wave:'sawtooth',scale:[0,2,5,7,9,12,14,9]},frost:{root:5,bpm:-2,wave:'sine',scale:[0,2,7,9,14,12,9,7]}};\nlet theme='standard';\nlet ctx=null,master=null,limiter=null,musicGain=null,enabled=true,volume=1,phase='menu',unlocked=false,phaseStartedAt=0;
 let motionTempo=1,targetMotionTempo=1,beatTimer=null,nextStep=0,step=0,noiseBuffer=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function boot(){
@@ -51,10 +51,10 @@ function setPhase(next){
 }
 function tick(){
  if(!ctx||!enabled||ctx.state!=='running')return;
- const now=ctx.currentTime,mode=MODES[phase];motionTempo+=(targetMotionTempo-motionTempo)*.04;
- const sixteenth=60/(mode.bpm*motionTempo)/4;
+ const now=ctx.currentTime,mode=MODES[phase],profile=THEME_PROFILES[theme]||THEME_PROFILES.standard;motionTempo+=(targetMotionTempo-motionTempo)*.04;
+ const sixteenth=60/((mode.bpm+profile.bpm)*motionTempo)/4;
  while(nextStep<now+.12){
-  const at=nextStep,s=step%16,bar=Math.floor(step/16),note=mode.scale[(step+(bar%2?2:0))%8],root=mode.root;
+  const at=nextStep,s=step%16,bar=Math.floor(step/16),note=profile.scale[(step+(bar%2?2:0))%8],root=mode.root+profile.root;
   // Four-on-the-floor kick with syncopated 8-bit snare and bright hi-hats.
   if(s===0||s===8)kick(at,phase==='countdown'?.21:.15);
   if(s===4||s===12)snare(at);
@@ -86,7 +86,7 @@ function setEnabled(value){
  try{localStorage.setItem('asterion_music_enabled',enabled?'1':'0');}catch{}
 }
 function setVolume(value){volume=clamp(Number(value)/100,0,3);if(ctx&&enabled)crossfade(volume,.25);try{localStorage.setItem('asterion_music_volume',String(Math.round(volume*100)));}catch{}}
-function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}
+function setMode(mode){setPhase(mode==='menu'?'menu':mode==='game'?'drop':'menu');}\nfunction setTheme(next){if(!Object.prototype.hasOwnProperty.call(THEME_PROFILES,next))return;theme=next;if(ctx&&enabled){crossfade(volume,.25);nextStep=ctx.currentTime+.04;}}
 let sfxEnabled=true;
 function playUiSound(kind='tap'){
  if(!sfxEnabled||!boot())return;
@@ -94,7 +94,7 @@ function playUiSound(kind='tap'){
  const at=ctx.currentTime+.006;
  const soundGain=ctx.createGain();soundGain.gain.value=.72;soundGain.connect(master);
  const osc=(freq,endFreq,duration,wave,peak,offset=0)=>{
-  const o=ctx.createOscillator(),g=ctx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,at+offset);
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=wave==='sine'?(THEME_PROFILES[theme]||THEME_PROFILES.standard).wave:wave;o.frequency.setValueAtTime(freq,at+offset);
   if(endFreq!==freq)o.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),at+offset+duration);
   g.gain.setValueAtTime(.0001,at+offset);g.gain.linearRampToValueAtTime(peak,at+offset+.012);g.gain.exponentialRampToValueAtTime(.0001,at+offset+duration);
   o.connect(g);g.connect(soundGain);o.start(at+offset);o.stop(at+offset+duration+.02);
@@ -118,7 +118,7 @@ function setSfxEnabled(value){sfxEnabled=!!value;try{localStorage.setItem('aster
 function status(){return {phase,track:'PIXEL COSMOS',genre:'8/16-BIT ARCADE CHIPTUNE',bpm:Math.round(MODES[phase].bpm*motionTempo),enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300){volume=(saved===32?100:saved)/100;if(saved===32)localStorage.setItem('asterion_music_volume','100');}}catch{}
 try{sfxEnabled=localStorage.getItem('asterion_sfx_enabled')!=='0';}catch{}
-window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,playUiSound,status};
+window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,setTheme,playUiSound,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextStep=(ctx?.currentTime||0)+.04;if(!beatTimer)beatTimer=setInterval(tick,25);}});
 })();

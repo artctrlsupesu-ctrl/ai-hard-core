@@ -109,10 +109,10 @@ export async function settleRankedMatch(db, matchId, participants, seasonKey = g
       VALUES (?, ?, ?, ?, ?, ?)`).bind(matchId, change.id, change.rating_before, change.rating_delta, change.rating_after, seasonKey));
     statements.push(db.prepare(`UPDATE VoidRankedProfiles SET
       rating = ?, rated_rounds = ?, wins = wins + ?, updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND rated_rounds = ?`).bind(change.rating_after, change.rated_rounds_after, isWinner ? 1 : 0, change.id, Number(original.rated_rounds) || 0));
+      WHERE user_id = ? AND rated_rounds = ? AND EXISTS (SELECT 1 FROM VoidRankedMatchClaims c WHERE c.match_id = ? AND c.user_id = VoidRankedProfiles.user_id AND c.rating_before = ? AND c.rating_after = ?)`).bind(change.rating_after, change.rated_rounds_after, isWinner ? 1 : 0, change.id, Number(original.rated_rounds) || 0, matchId, change.rating_before, change.rating_after));
     statements.push(db.prepare(`UPDATE VoidRankedSeasons SET
       rating = ?, points = ?, rounds_played = rounds_played + 1, wins = wins + ?, updated_at = CURRENT_TIMESTAMP
-      WHERE user_id = ? AND season_key = ? AND rounds_played = ?`).bind(change.rating_after, seasonPoints, isWinner ? 1 : 0, change.id, seasonKey, Number(original.rounds_played) || 0));
+      WHERE user_id = ? AND season_key = ? AND rounds_played = ? AND EXISTS (SELECT 1 FROM VoidRankedMatchClaims c WHERE c.match_id = ? AND c.user_id = VoidRankedSeasons.user_id AND c.rating_before = ? AND c.rating_after = ?)`).bind(change.rating_after, seasonPoints, isWinner ? 1 : 0, change.id, seasonKey, Number(original.rounds_played) || 0, matchId, change.rating_before, change.rating_after));
   }
   const results = await db.batch(statements);
   const applied = [];

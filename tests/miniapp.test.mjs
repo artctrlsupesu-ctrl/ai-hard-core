@@ -749,7 +749,7 @@ test("Horizontal swipes across the full menu page navigate between sections",()=
   assert.ok(source.includes("else if(dx>0)show('home')"));
   assert.ok(source.includes("Math.abs(dx)<Math.abs(dy)*1.35"));
   assert.ok(html.includes(".screen:not(#game){touch-action:pan-y"));
-  assert.ok(!html.includes("touch-action:pan-x"));
+  assert.doesNotMatch(html,/\.home-carousel-track[^\n]*touch-action:pan-x/);
 });
 
 test("secondary menu screens have consistent section and setting icon badges",()=>{

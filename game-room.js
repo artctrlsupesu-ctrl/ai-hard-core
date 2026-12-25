@@ -598,7 +598,14 @@ export class GameRoom {
         `).bind(Number(participant.events_survived) || 0, Number(participant.score ?? participant.peak_mass) || 0, userId, statDate, userId, String(roundId), claimToken)
       ];
       const pelletsForClan = Math.max(0, Math.floor(Number(participant.pellets_collected) || 0));
-      const clanAwards = [{ id: "core_shard", quantity: Math.min(3, Math.floor(pelletsForClan / 20)) }, { id: "plasma_alloy", quantity: Number(participant.players_eaten) > 0 ? 1 : 0 }, { id: "quantum_dust", quantity: Number(participant.events_survived) > 0 ? 1 : 0 }].filter(item => item.quantity > 0);
+      const clanAwards = [
+        { id: "core_shard", quantity: Math.min(3, Math.floor(pelletsForClan / 20)) },
+        { id: "plasma_alloy", quantity: Number(participant.players_eaten) > 0 ? 1 : 0 },
+        { id: "quantum_dust", quantity: Number(participant.events_survived) > 0 ? 1 : 0 },
+        { id: "energy_crystal", quantity: Number(participant.events_survived) > 0 || isWinner ? 1 : 0 },
+        { id: "metal_scrap", quantity: Math.min(2, Math.floor(pelletsForClan / 40)) },
+        { id: "neutron_core", quantity: isWinner ? 1 : 0 }
+      ].filter(item => item.quantity > 0);
       for (const award of clanAwards) {
         rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
           .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
@@ -607,9 +614,11 @@ export class GameRoom {
       }
       const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
-      if (Number(results?.[1]?.meta?.changes) !== 1 ||
-          Number(results?.[3]?.meta?.changes) !== 1 ||
-          Number(results?.[5]?.meta?.changes) !== 1) return null;
+      if (Number(results?.[1]?.meta?.changes) !== 1) return null;
+      for (let index = 0; index < clanAwards.length; index++) {
+        if (Number(results?.[2 + index * 2]?.meta?.changes) !== 1 ||
+            Number(results?.[3 + index * 2]?.meta?.changes) !== 1) return null;
+      }
       const [profile, stats] = await Promise.all([
         db.prepare(`
           SELECT display_name, xp, coins, pellets_collected

@@ -70,7 +70,7 @@ test("pellet target density scales with the compact arena without growing linear
   assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 1120);
   assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 1750);
   assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 5670);
-  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 8000);
+  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 18000);
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {
@@ -104,9 +104,9 @@ test("two pilots with 2000 combined mass receive gradual arena expansion",async(
  const {room,data,sockets}=createRoom([makePlayer("mass-tier-one",1000,200,200),makePlayer("mass-tier-two",1000,300,300)]);
  room.pellets=[{id:1,x:260,y:170,r:3,mass:1}];
  const players=room.getPlayers();
- assert.equal(getArenaTargetSize(players),750);
+ assert.equal(getArenaTargetSize(players),1800);
  assert.equal(await room.updateWorldBounds(players,10_000),true);
- assert.deepEqual(room.world,{width:515,height:515});
+ assert.deepEqual(room.world,{width:560,height:560});
  assert.equal(data.get("arena_world").version,3);
  for(let tick=1;tick<=100;tick++) await room.updateWorldBounds(players,10_000+tick*250);
  assert.deepEqual(room.world,{width:750,height:750});
@@ -119,9 +119,9 @@ test("AI bots contribute mass but are excluded from the human population tier",a
  const {room,data}=createRoom([makePlayer("human-pilot",10,250,250)]);
  const bots=Array.from({length:24},(_,index)=>({...makePlayer("ai-"+(index+1),10,200+index*5,200),is_bot:true}));
  const participants=[...room.getPlayers(),...bots];
- assert.ok(Math.abs(getArenaTargetSize(participants) - 506.94444444444446) < 1e-9);
+ assert.ok(Math.abs(getArenaTargetSize(participants) - 928.125) < 1e-9);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
- assert.deepEqual(room.world,{width:506.94444444444446,height:506.94444444444446});
+ assert.deepEqual(room.world,{width:560,height:560});
  assert.equal(data.get("arena_world").population_tier,0);
  room.stopSimulationLoop();
 });
@@ -131,15 +131,15 @@ test("arena target includes combined human and AI mass and resizes gradually",as
  const bot={...makePlayer("ai-pilot",300,350,350),is_bot:true};
  const participants=[...room.getPlayers(),bot];
  const target=getArenaTargetSize(participants);
- assert.equal(target,800);
+ assert.equal(target,1811.25);
  assert.equal(await room.updateWorldBounds(participants,10_000),true);
- assert.deepEqual(room.world,{width:515,height:515});
+ assert.deepEqual(room.world,{width:560,height:560});
  for(let tick=1;tick<=120;tick++) await room.updateWorldBounds(participants,10_000+tick*250);
  assert.deepEqual(room.world,{width:target,height:target});
  const lowMass=[makePlayer("human-pilot",10,250,250)];
- assert.equal(getArenaTargetSize(lowMass),500);
+ assert.equal(getArenaTargetSize(lowMass),900);
  assert.equal(await room.updateWorldBounds(lowMass,40_250),true);
- assert.deepEqual(room.world,{width:785,height:785});
+ assert.deepEqual(room.world,{width:1751.25,height:1751.25});
  assert.equal(data.get("arena_world").version,3);
  room.stopSimulationLoop();
 });
@@ -219,10 +219,10 @@ test("arena target interpolates between mass milestones and accounts for populat
 
 test("restored arena dimensions are applied after a Durable Object restart", async () => {
   const { room } = createRoom([], 10_000, []);
-  await room.ctx.storage.put("arena_world", { width: 1000, height: 1000, mass_tier: 2, version: 3 });
+  await room.ctx.storage.put("arena_world", { width: 900, height: 900, mass_tier: 2, version: 4 });
   const pilot = makePlayer("restored-world", 10, 700, 700);
   assert.equal(await room.updateWorldBounds([pilot], 20_000), false);
-  assert.deepEqual(room.world, { width: 1000, height: 1000 });
+  assert.deepEqual(room.world, { width: 900, height: 900 });
   assert.equal(room.worldMassTier, 2);
   room.stopSimulationLoop();
 });

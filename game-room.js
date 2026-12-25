@@ -527,6 +527,8 @@ export class GameRoom {
         `).run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanMembers (clan_id TEXT NOT NULL, user_id TEXT NOT NULL UNIQUE, role TEXT NOT NULL DEFAULT 'member', joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, user_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanFacilities (clan_id TEXT NOT NULL, facility_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 3), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, facility_id))").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResearch (clan_id TEXT NOT NULL, research_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 2), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, research_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, period_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -535,7 +537,7 @@ export class GameRoom {
         this.roundRewardTablesReady = true;
       }
       await ensureNewPlayerEconomy(db, userId, participant.name);
-      const clanLevel = await db.prepare("SELECT d.level FROM VoidClanMembers m LEFT JOIN VoidClanDevelopment d ON d.clan_id = m.clan_id WHERE m.user_id = ?").bind(userId).first();
+      const clanLevel = await db.prepare("SELECT d.level, COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = m.clan_id AND facility_id = 'reactor'), 0) AS reactor_level, COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = m.clan_id AND research_id = 'rapid_production'), 0) AS production_level FROM VoidClanMembers m LEFT JOIN VoidClanDevelopment d ON d.clan_id = m.clan_id WHERE m.user_id = ?").bind(userId).first();
       const clanPerks = getClanLevelPerks(clanLevel?.level || 1);
       reward.xp = Math.floor(reward.xp * (1 + clanPerks.xp_percent / 100));
       reward.coins = Math.floor(reward.coins * (1 + clanPerks.gold_percent / 100));
@@ -605,7 +607,7 @@ export class GameRoom {
         { id: "core_shard", quantity: Math.min(3, Math.floor(pelletsForClan / 20)) },
         { id: "plasma_alloy", quantity: Number(participant.players_eaten) > 0 ? 1 : 0 },
         { id: "quantum_dust", quantity: Number(participant.events_survived) > 0 ? 1 : 0 },
-        { id: "energy_crystal", quantity: Number(participant.events_survived) > 0 || isWinner ? 1 : 0 },
+        { id: "energy_crystal", quantity: Number(participant.events_survived) > 0 || isWinner ? Math.min(5, 1 + Number(clanLevel?.reactor_level || 0) + Number(clanLevel?.production_level || 0)) : 0 },
         { id: "metal_scrap", quantity: Math.min(2, Math.floor(pelletsForClan / 40)) },
         { id: "neutron_core", quantity: isWinner ? 1 : 0 }
       ].filter(item => item.quantity > 0);
@@ -613,7 +615,7 @@ export class GameRoom {
       for (const award of clanAwards) {
         rewardStatements.push(db.prepare(`INSERT OR IGNORE INTO VoidClanRoundResourceClaims (clan_id, user_id, round_id, resource_id, quantity) SELECT m.clan_id, ?, ?, ?, ? FROM VoidClanMembers m WHERE m.user_id = ? AND EXISTS (SELECT 1 FROM VoidPlayerRoundClaims WHERE user_id = ? AND round_id = ? AND claim_token = ?)`)
           .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
-        rewardStatements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP`)
+        rewardStatements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500 + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500, VoidClanResources.quantity + excluded.quantity), updated_at = CURRENT_TIMESTAMP`)
           .bind(userId, String(roundId), award.id));
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key) SELECT lower(hex(randomblob(16))), clan_id, ?, resource_id, quantity, 'match_reward', ? FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1`)
           .bind(userId, statDate, userId, String(roundId), award.id));

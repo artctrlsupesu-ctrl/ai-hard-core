@@ -529,6 +529,7 @@ export class GameRoom {
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))").run();
         await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))").run();
+        await db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResourceLedger (entry_id TEXT PRIMARY KEY, clan_id TEXT NOT NULL, user_id TEXT NOT NULL, resource_id TEXT NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, period_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
         this.roundRewardTablesReady = true;
       }
       await ensureNewPlayerEconomy(db, userId, participant.name);
@@ -611,15 +612,18 @@ export class GameRoom {
           .bind(userId, String(roundId), award.id, award.quantity, userId, userId, String(roundId), claimToken));
         rewardStatements.push(db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity) SELECT clan_id, resource_id, quantity FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1 ON CONFLICT(clan_id, resource_id) DO UPDATE SET quantity = VoidClanResources.quantity + excluded.quantity, updated_at = CURRENT_TIMESTAMP`)
           .bind(userId, String(roundId), award.id));
+        rewardStatements.push(db.prepare(`INSERT INTO VoidClanResourceLedger (entry_id, clan_id, user_id, resource_id, delta, reason, period_key) SELECT lower(hex(randomblob(16))), clan_id, ?, resource_id, quantity, 'match_reward', ? FROM VoidClanRoundResourceClaims WHERE user_id = ? AND round_id = ? AND resource_id = ? AND changes() = 1`)
+          .bind(userId, statDate, userId, String(roundId), award.id));
       }
       const results = await db.batch(rewardStatements);
       if (Number(results?.[0]?.meta?.changes) !== 1) return { already_claimed: true };
       if (Number(results?.[1]?.meta?.changes) !== 1) return null;
       for (let index = 0; index < clanAwards.length; index++) {
-        const claimChanges = Number(results?.[2 + index * 2]?.meta?.changes) || 0;
-        const resourceChanges = Number(results?.[3 + index * 2]?.meta?.changes) || 0;
-        // Players outside a clan receive normal match rewards; clan resources are optional.
-        if (claimChanges > 1 || resourceChanges !== claimChanges) return null;
+        const claimChanges = Number(results?.[2 + index * 3]?.meta?.changes) || 0;
+        const resourceChanges = Number(results?.[3 + index * 3]?.meta?.changes) || 0;
+        const ledgerChanges = Number(results?.[4 + index * 3]?.meta?.changes) || 0;
+        // Pilots outside a clan receive normal match rewards; clan resources are optional.
+        if (claimChanges > 1 || resourceChanges !== claimChanges || ledgerChanges !== claimChanges) return null;
       }
       const [profile, stats] = await Promise.all([
         db.prepare(`

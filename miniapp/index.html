@@ -47,8 +47,8 @@
 <nav id="globalNav" class="bottomnav" aria-label="Головна навігація">
  <button data-menu="play" aria-label="Грати" aria-expanded="false"><span>🪐</span><b>ГРАТИ</b></button>
  <button data-menu="shop" aria-label="Магазин" aria-expanded="false"><span>🛒</span><b>МАГАЗИН</b></button>
- <button data-menu="development" aria-label="Ігровий розвиток" aria-expanded="false"><span>⚒️</span><b>ІГРОВИЙ РОЗВИТОК</b></button>
- <button data-menu="settings" aria-label="Налаштування" aria-expanded="false"><span>⚙️</span><b>НАЛАШТУВАННЯ</b></button>
+ <button data-menu="development" aria-label="Ігровий розвиток" aria-expanded="false"><span>⚒️</span><b>РОЗВИТОК</b></button>
+ <button data-menu="settings" aria-label="Налаштування" aria-expanded="false"><span>⚙️</span><b>ПАРАМЕТРИ</b></button>
  <button data-menu="other" aria-label="Інше" aria-expanded="false"><span>✦</span><b>ІНШЕ</b></button>
 </nav>
 <div id="navMorePanel" class="nav-more" hidden aria-label="Підрозділи">
@@ -820,7 +820,7 @@ document.addEventListener('pointerdown',event=>{
  window.AsterionMusic?.playUiSound(kind);
 },{capture:true,passive:true});
 const globalNav=$('#globalNav'),navButtons=[...document.querySelectorAll('#globalNav [data-menu]')];
-const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'ІГРОВИЙ РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'};
+const navGroupNames={play:'ГРАТИ',shop:'МАГАЗИН',development:'РОЗВИТОК',settings:'ПАРАМЕТРИ',other:'ІНШЕ'};
 let suppressNavClickUntil=0;
 const setGlobalNav=(group,openPanel=true)=>{
  const button=navButtons.find(item=>item.dataset.menu===group);if(!button)return;
@@ -833,14 +833,15 @@ const setGlobalNav=(group,openPanel=true)=>{
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}navButtons.forEach(button=>button.setAttribute('aria-expanded','false'));show(b.dataset.go);});
 navButtons.forEach(button=>button.addEventListener('click',()=>{if(Date.now()<suppressNavClickUntil)return;const panel=$('#navMorePanel');const alreadyOpen=panel&&!panel.hidden&&panel.dataset.group===button.dataset.menu;setGlobalNav(button.dataset.menu,!alreadyOpen);}));
 $('#navMoreClose')?.addEventListener('click',()=>setGlobalNav($('#navMorePanel')?.dataset.group||'play',false));
-const pageSwipeOrder=['home','game','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
+const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'},{group:'development',screen:'inventory'},{group:'settings',screen:'settings'},{group:'other',screen:null}];
+ const pageSwipeGroupByScreen={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development',quests:'development',rewards:'development',achievements:'development',clans:'development',rating:'development',profile:'settings',settings:'settings',dev:'other',gameAdmin:'other'};
 const pageSwipeExcluded='button,a,input,textarea,select,[role="button"],[contenteditable="true"],.joystick,.gamebuttons,#gameCanvas,.home-carousel-track,.clan-dashboard-track,[data-no-page-swipe]';
 let pageGesture=null,pageSwipeLockUntil=0;
 document.addEventListener('pointerdown',event=>{
  if(event.pointerType==='mouse'&&event.button!==0)return;
  const screen=event.target.closest?.('.screen.active');
  if(!screen||screen.id==='loading'||screen.id==='startupError'||(screen.id==='game'&&(gameOn||$('#gameMode')?.hidden))||event.target.closest?.(pageSwipeExcluded))return;
- pageGesture={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY,time:performance.now(),claimed:false};
+ pageGesture={pointerId:event.pointerId,screenId:screen.id,group:pageSwipeGroupByScreen[screen.id]||'play',x:event.clientX,y:event.clientY,time:performance.now(),claimed:false};
 },{capture:true,passive:true});
 document.addEventListener('pointermove',event=>{
  if(!pageGesture||pageGesture.pointerId!==event.pointerId)return;
@@ -852,14 +853,15 @@ const finishPageGesture=event=>{
  const gesture=pageGesture;pageGesture=null;
  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,elapsed=Math.max(1,performance.now()-gesture.time);
  if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.3||(!gesture.claimed&&Math.abs(dx)/elapsed<.22)||Date.now()<pageSwipeLockUntil)return;
- const current=pageSwipeOrder.indexOf(gesture.screenId);
+ const current=pageSwipeGroups.findIndex(item=>item.group===gesture.group);
  if(current<0)return;
- const next=pageSwipeOrder[current+(dx<0?1:-1)];
- if(!next)return;
+ const destination=pageSwipeGroups[current+(dx<0?1:-1)];
+ if(!destination)return;
  pageSwipeLockUntil=Date.now()+420;
  const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}
  navButtons.forEach(button=>button.setAttribute('aria-expanded','false'));
- show(next,dx<0?1:-1);
+ if(destination.screen){setGlobalNav(destination.group,false);show(destination.screen,dx<0?1:-1);}
+ else setGlobalNav(destination.group,true);
 };
 document.addEventListener('pointerup',finishPageGesture,{capture:true,passive:true});
 document.addEventListener('pointercancel',event=>{if(pageGesture?.pointerId===event.pointerId)pageGesture=null;},{capture:true,passive:true});
@@ -1875,5 +1877,24 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 .mode-choice:focus-visible{outline:2px solid #f1bd77}
 .mode-notice{border-color:#a88b5e;border-radius:8px;background:linear-gradient(145deg,#36363a,#101720)}
 @media(max-width:640px){#home,#shop,#boosters,#economy,#inventory,#quests,#rewards,#achievements,#clans,#rating,#profile,#settings{background-position:right -18% top 10%,center;background-size:min(94vw,390px) auto,auto}}
+
+
+/* METEORITE NAVIGATION REWORK — five real sections, stable typography and carved-stone lettering. */
+#globalNav.bottomnav{left:8px;right:8px;bottom:calc(9px + env(safe-area-inset-bottom));height:66px;min-height:66px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:5px;padding:5px 7px;overflow:visible;border:1px solid #79664b;border-radius:12px;background:linear-gradient(180deg,#39383a 0%,#1c2027 48%,#10151c 100%);box-shadow:inset 0 1px 0 #fff2,inset 0 -3px 0 #0008,0 6px 18px #000a;backdrop-filter:none;touch-action:pan-y}
+#globalNav.bottomnav button{position:relative;isolation:isolate;display:flex;min-width:0;width:100%;height:52px;min-height:52px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px;border:1px solid transparent;border-radius:8px;background:transparent;color:#b8ad99;opacity:.94;transform:none;white-space:nowrap;overflow:visible;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+#globalNav.bottomnav button span{display:block;font-size:16px;line-height:1;flex:0 0 auto}
+#globalNav.bottomnav button b{display:block;max-width:100%;font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-size:clamp(7px,2.25vw,9px);font-weight:900;letter-spacing:-.025em;line-height:1;white-space:nowrap;word-break:normal;overflow-wrap:normal;text-align:center;color:#c5b99f;text-shadow:0 1px 0 #080a0d,1px 0 0 #514737,-1px -1px 0 #fff2}
+#globalNav.bottomnav button.active{height:62px;min-height:62px;transform:translateY(-5px) scale(1.035);border:2px solid #d1ad76;border-radius:9px;background:linear-gradient(155deg,#514638 0%,#292a2c 52%,#171b21 100%);color:#fff0d2;opacity:1;box-shadow:inset 0 0 0 2px #8e704a,inset 0 2px 0 #fff3,0 4px 0 #090b0f,0 0 15px #d99c5430;z-index:3}
+#globalNav.bottomnav button.active b{font-size:clamp(8px,2.45vw,10px);font-weight:950;color:#fff0d2;text-shadow:0 1px 0 #090a0d,1px 0 0 #9c7950,-1px -1px 0 #fff5}
+#globalNav.bottomnav button.active span{font-size:18px;color:#ffd58f;text-shadow:1px 1px 0 #38291b,0 0 7px #e6ad5a55}
+#globalNav.bottomnav button.active::before{content:"";position:absolute;inset:-4px;border:2px solid #d7b77f;border-radius:11px;box-shadow:0 0 0 1px #17130f,0 0 12px #d6a25a38;pointer-events:none}
+#globalNav.bottomnav button.active::after{content:"";position:absolute;left:8px;right:8px;top:4px;height:1px;background:linear-gradient(90deg,transparent,#f6e0b2aa,transparent);pointer-events:none}
+#navMorePanel{background:repeating-linear-gradient(135deg,transparent 0 13px,#ffffff05 14px 15px),linear-gradient(145deg,#403d38,#20242a 55%,#11171f);border-color:#a58a62;box-shadow:inset 0 1px #fff2,0 14px 34px #000c}
+#navMorePanel .nav-more-head{font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;color:#f0dfbd;text-shadow:0 1px #080a0d,1px 0 #806c4b,-1px -1px #fff3}
+#navMorePanel .nav-more-grid button{font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;font-weight:850;letter-spacing:.015em;color:#e8dcc5;background:repeating-linear-gradient(135deg,transparent 0 12px,#ffffff04 13px 14px),linear-gradient(145deg,#37383a,#181e25);text-shadow:0 1px #090b0e,1px 0 #806f56,-1px -1px #fff2}
+.screen:not(#game) h1,.screen:not(#game) h2,.screen:not(#game) h3,.screen:not(#game) .brand,.screen:not(#game) .panel h2,.screen:not(#game) .gameitem b,.screen:not(#game) button,.modecard h2,.mode-choice-copy b{font-family:"Arial Narrow","Roboto Condensed",system-ui,sans-serif;-webkit-text-stroke:.18px currentColor;text-shadow:0 1px 0 #090b0e,1px 0 0 rgba(202,174,126,.55),-1px -1px 0 rgba(255,244,218,.22)}
+.screen:not(#game) .glass,.screen:not(#game) .panel,.screen:not(#game) .gameitem,.screen:not(#game) .setting-category,.screen:not(#game) .shop-category{background-image:repeating-linear-gradient(135deg,transparent 0 17px,rgba(230,205,164,.025) 18px 19px),linear-gradient(145deg,rgba(58,57,55,.97),rgba(20,24,30,.99))}
+@media(max-width:360px){#globalNav.bottomnav{left:5px;right:5px;gap:2px;padding:4px}#globalNav.bottomnav button b{font-size:7px}#globalNav.bottomnav button.active b{font-size:8px}}
+@media(min-width:900px){#globalNav.bottomnav{left:50%;right:auto;width:min(900px,calc(100% - 32px));transform:translateX(-50%)}}
 
 </style></body></html>

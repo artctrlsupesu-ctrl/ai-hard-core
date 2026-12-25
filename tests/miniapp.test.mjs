@@ -147,6 +147,14 @@ test("Imperator exposes owner preferences and approval-first proposals", () => {
 });
 
 
+test("local single-player movement mirrors the authoritative server mass and boost curve", () => {
+  assert.match(html, /function clientCellSpeed\(mass,boost=false,speedBoost=false\)\{const safeMass=Math\.max\(1,Number\(mass\)\|\|1\);return 110\*\(boost\?1\.25:1\)\*\(speedBoost\?1\.08:1\)\*Math\.pow\(10\/safeMass,\.18\)\/60;\}/);
+  assert.match(html, /clientCellSpeed\(c\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
+  assert.match(html, /clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
+  assert.match(html, /function cameraZoomForMass\(mass\)/);
+  assert.match(html, /function cameraZoomForCells\(cells,w,h,fallbackMass=10\)/);
+});
+
 test("Telegram SDK cannot block the app and optional methods are version-gated", () => {
   assert.match(html, /<script async src="https:\/\/telegram\.org\/js\/telegram-web-app\.js" onload=/);
   assert.match(html, /safeTelegramCall\('expand'\)/);

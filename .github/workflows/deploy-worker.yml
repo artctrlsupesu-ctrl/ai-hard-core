@@ -200,21 +200,27 @@ jobs:
           console.log('Worker health, two guest tickets, two-player room visibility, independent authoritative movement: OK');
           NODE
 
-      - name: Announce successful ASTERION production release in Telegram
+      - name: Send a clear player update to Telegram
         shell: bash
         env:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
-          RELEASE_SHA: ${{ github.sha }}
-          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          version="v$(date -u +%Y.%m.%d)-${RELEASE_SHA:0:7}"
-          title="$(printf '%s' "$RELEASE_MESSAGE" | head -n 1 | cut -c1-160)"
-          mapfile -t changes < <(git log -5 --pretty=format:'%s' "$RELEASE_SHA")
+          version="$(sed -n 's/.*Release \\(v[0-9.]*\\):.*/\\1/p' miniapp/index.html | head -n 1)"
+          if [[ ! "$version" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
+            echo "::error::A valid player-facing ASTERION version is missing from miniapp/index.html."
+            exit 1
+          fi
           payload="$(node -e '
-            const [version,title,url,...changes]=process.argv.slice(1);
-            console.log(JSON.stringify({version,title,changes,url}));
-          ' "$version" "$title" 'https://ai-hard-core.artctrlsupesu.workers.dev/play' "${changes[@]}")"
+            const [version,url]=process.argv.slice(1);
+            const changes=[
+              "Додали 12 тематичних стилів: Стандарт, Неон, Космос, Імперіум та інші.",
+              "Оновили фони, кнопки й звукову атмосферу відповідно до обраної теми.",
+              "Замінили сторонній мотив у клановому центрі на космічний артефакт ASTERION.",
+              "Зберегли спільне керування та навігацію в усіх стилях."
+            ];
+            console.log(JSON.stringify({version,changes,url}));
+          ' "$version" 'https://ai-hard-core.artctrlsupesu.workers.dev/play')"
           curl --fail --silent --show-error --retry 3 --retry-all-errors \
             --request POST 'https://ai-hard-core.artctrlsupesu.workers.dev/telegram/release-announcement' \
             --header "Authorization: Bearer $CORE_ACCESS_KEY" \

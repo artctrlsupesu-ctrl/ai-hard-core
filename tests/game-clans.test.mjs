@@ -169,6 +169,7 @@ test("leadership transfer updates the new leader, old leader and clan owner in o
   assert.equal(result.success, true);
   assert.equal(statements.length, 3);
   assert.match(statements[0].sql, /clan_rank = 'leader'/);
+  assert.ok(statements[0].sql.includes("leader_user_id = ?"));
   assert.match(statements[1].sql, /clan_rank = 'officer'.*changes\(\) = 1/);
   assert.match(statements[2].sql, /UPDATE VoidClans SET leader_user_id/);
 });

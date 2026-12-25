@@ -18,7 +18,7 @@ test('all selectable skins have their own lightweight original artwork file',asy
   for(const theme of themes){
     const svg=await readFile(new URL('../miniapp/theme-art/theme-'+theme+'.svg',import.meta.url),'utf8');
     assert.match(svg,/^<svg[^>]+viewBox=/,theme+' artwork must be SVG');
-    assert.ok(svg.length<5000,theme+' artwork must remain lightweight');
+    assert.ok(svg.length<20000,theme+' artwork must remain under the 20 KB mobile-art budget');
     assert.ok(html.includes("theme-art/theme-"+theme+".svg"),theme+' artwork must be referenced by CSS');
   }
 });

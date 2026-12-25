@@ -772,7 +772,7 @@ function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTel
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',syncTelegramViewport);tg.onEvent?.('fullscreenFailed',()=>safeTelegramCall('expand'));tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
-function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;const more=$('#navMorePanel');const isMenuScreen=active&&active!=='loading'&&active!=='startupError'&&active!=='game'&&active!=='dev'&&active!=='gameAdmin';nav.hidden=gameOn||!isMenuScreen;const routeGroup={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development',quests:'development',rewards:'development',achievements:'development',clans:'development',rating:'development',profile:'settings',settings:'settings',dev:'other',gameAdmin:'other'}[active]||'';const order=['play','shop','development','settings','other'],activeIndex=Math.max(0,order.indexOf(routeGroup));nav.querySelectorAll('[data-menu]').forEach(button=>{const index=order.indexOf(button.dataset.menu);button.classList.toggle('active',button.dataset.menu===routeGroup);button.hidden=Math.abs(index-activeIndex)>2;button.style.gridColumn=String(index-activeIndex+3);});if(more){if(gameOn||!isMenuScreen){more.hidden=true;more.dataset.group='';}more.querySelectorAll('[data-group]').forEach(item=>{const allowed=(!item.hasAttribute('data-owner-only')||imperatorOwner)&&(!item.hasAttribute('data-admin-only')||gameAdminAccess);item.hidden=item.dataset.group!==more.dataset.group||!allowed;});nav.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded',String(!more.hidden&&button.dataset.menu===more.dataset.group)));}}
+function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;const more=$('#navMorePanel');const isMenuScreen=active&&active!=='loading'&&active!=='startupError'&&active!=='game'&&active!=='dev'&&active!=='gameAdmin';nav.hidden=gameOn||!isMenuScreen;const routeGroup={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development',quests:'development',rewards:'development',achievements:'development',clans:'development',rating:'development',profile:'settings',settings:'settings',dev:'other',gameAdmin:'other'}[active]||'';const order=['play','shop','development','settings','other'],activeIndex=Math.max(0,order.indexOf(routeGroup));const routeLabels={home:'ГРАТИ 🗡️',shop:'МАГАЗИН 💎',boosters:'БУСТЕРИ 🚀',economy:'ЕКОНОМІКА 💎',inventory:'ІНВЕНТАР 🎒',quests:'ЗАВДАННЯ 🧭',rewards:'НАГОРОДИ 🎁',achievements:'ДОСЯГНЕННЯ 🏆',clans:'КЛАНОВІ БОЇ ⚔️',rating:'РЕЙТИНГ 🏆',profile:'ПРОФІЛЬ 👤',settings:'НАЛАШТУВАННЯ ⚙️'};nav.querySelectorAll('[data-menu]').forEach(button=>{const index=order.indexOf(button.dataset.menu),activeButton=button.dataset.menu===routeGroup;button.classList.toggle('active',activeButton);button.hidden=Math.abs(index-activeIndex)>2;button.style.gridColumn=String(index-activeIndex+3);const label=button.querySelector('b');if(label)label.textContent=activeButton?(routeLabels[active]||({play:'ГРАТИ 🗡️',shop:'МАГАЗИН 💎',development:'РОЗВИТОК ⚒️',settings:'НАЛАШТУВАННЯ ⚙️',other:'ІНШЕ ✦'}[button.dataset.menu])):({play:'ГРАТИ',shop:'МАГАЗИН',development:'РОЗВИТОК',settings:'НАЛАШТУВАННЯ',other:'ІНШЕ'}[button.dataset.menu]);button.setAttribute('aria-label',activeButton?(routeLabels[active]||button.dataset.menu):button.dataset.menu);});if(more){if(gameOn||!isMenuScreen){more.hidden=true;more.dataset.group='';}more.querySelectorAll('[data-group]').forEach(item=>{const allowed=(!item.hasAttribute('data-owner-only')||imperatorOwner)&&(!item.hasAttribute('data-admin-only')||gameAdminAccess);item.hidden=item.dataset.group!==more.dataset.group||!allowed;});nav.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded',String(!more.hidden&&button.dataset.menu===more.dataset.group)));}}
 let tutorialMode=false,tutorialRewardBusy=false,tutorialRewardDone=false;
 const tutorialSteps=[
  {screen:'game',title:'АРЕНА',text:'Це головний екран ASTERION. Тут обирається сектор і запускається матч. Натисни «Далі», щоб познайомитися з іншими можливостями.'},
@@ -832,20 +832,36 @@ const setGlobalNav=(group,openPanel=true)=>{
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}navButtons.forEach(button=>button.setAttribute('aria-expanded','false'));show(b.dataset.go);});
 navButtons.forEach(button=>button.addEventListener('click',()=>{if(Date.now()<suppressNavClickUntil)return;const panel=$('#navMorePanel');const alreadyOpen=panel&&!panel.hidden&&panel.dataset.group===button.dataset.menu;setGlobalNav(button.dataset.menu,!alreadyOpen);}));
 $('#navMoreClose')?.addEventListener('click',()=>setGlobalNav($('#navMorePanel')?.dataset.group||'play',false));
-if(globalNav){
- let navStart=null;
- globalNav.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')return;navStart={x:event.clientX,y:event.clientY};try{globalNav.setPointerCapture(event.pointerId);}catch{}},{passive:true});
- globalNav.addEventListener('pointerup',event=>{
-  if(!navStart||event.pointerType==='mouse')return;
-  const dx=event.clientX-navStart.x,dy=event.clientY-navStart.y;navStart=null;
-  if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.25)return;
-  suppressNavClickUntil=Date.now()+500;
-  const current=Math.max(0,navButtons.findIndex(button=>button.classList.contains('active')));
-  const next=navButtons[current+(dx<0?1:-1)];
-  if(next)setGlobalNav(next.dataset.menu,true);
- },{passive:true});
- globalNav.addEventListener('pointercancel',()=>{navStart=null;});
-}
+const pageSwipeOrder=['home','shop','boosters','economy','inventory','quests','rewards','achievements','clans','rating','profile','settings'];
+const pageSwipeExcluded='button,a,input,textarea,select,[role="button"],[contenteditable="true"],.joystick,.gamebuttons,#gameCanvas,.home-carousel-track,.clan-dashboard-track,[data-no-page-swipe]';
+let pageGesture=null,pageSwipeLockUntil=0;
+document.addEventListener('pointerdown',event=>{
+ if(event.pointerType==='mouse'&&event.button!==0)return;
+ const screen=event.target.closest?.('.screen.active:not(#game)');
+ if(!screen||screen.id==='loading'||screen.id==='startupError'||event.target.closest?.(pageSwipeExcluded))return;
+ pageGesture={pointerId:event.pointerId,screenId:screen.id,x:event.clientX,y:event.clientY,time:performance.now(),claimed:false};
+},{capture:true,passive:true});
+document.addEventListener('pointermove',event=>{
+ if(!pageGesture||pageGesture.pointerId!==event.pointerId)return;
+ const dx=event.clientX-pageGesture.x,dy=event.clientY-pageGesture.y;
+ if(Math.abs(dx)>18&&Math.abs(dx)>Math.abs(dy)*1.25)pageGesture.claimed=true;
+},{capture:true,passive:true});
+const finishPageGesture=event=>{
+ if(!pageGesture||pageGesture.pointerId!==event.pointerId)return;
+ const gesture=pageGesture;pageGesture=null;
+ const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,elapsed=Math.max(1,performance.now()-gesture.time);
+ if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.3||(!gesture.claimed&&Math.abs(dx)/elapsed<.22)||Date.now()<pageSwipeLockUntil)return;
+ const current=pageSwipeOrder.indexOf(gesture.screenId);
+ if(current<0)return;
+ const next=pageSwipeOrder[current+(dx<0?1:-1)];
+ if(!next)return;
+ pageSwipeLockUntil=Date.now()+420;
+ const panel=$('#navMorePanel');if(panel){panel.hidden=true;panel.dataset.group='';}
+ navButtons.forEach(button=>button.setAttribute('aria-expanded','false'));
+ show(next,dx<0?1:-1);
+};
+document.addEventListener('pointerup',finishPageGesture,{capture:true,passive:true});
+document.addEventListener('pointercancel',event=>{if(pageGesture?.pointerId===event.pointerId)pageGesture=null;},{capture:true,passive:true});
 const shopRoot=$('#shop');
 if(shopRoot){
  const categoryList=$('#shopCategoryList'),productDetail=$('#shopProductDetail');
@@ -1756,9 +1772,6 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
  const existing=window.asterionClanShow;
  if(existing)window.asterionClanShow=(id)=>{existing(id);const i=buttons.findIndex(b=>b.dataset.clanOpen===id);if(i>=0)paint(i,false);};
  nav.addEventListener('click',e=>{const b=e.target.closest('button[data-clan-open]');if(!b)return;const i=buttons.indexOf(b);if(i>=0)paint(i,true);});
- let sx=0,sy=0,tracking=false;
- nav.addEventListener('touchstart',e=>{if(!e.touches.length)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;tracking=true;},{passive:true});
- nav.addEventListener('touchend',e=>{if(!tracking||!e.changedTouches.length)return;tracking=false;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.25)paint(active+(dx<0?1:-1),true);},{passive:true});
  window.addEventListener('resize',()=>paint(active,false),{passive:true});
  requestAnimationFrame(()=>paint(active,false));
 })();
@@ -1793,4 +1806,35 @@ body[data-theme="imperium"] #globalNav.bottomnav{max-height:calc(100dvh - 24px);
 @keyframes clanShirtBreath{0%,100%{transform:translateY(1px);filter:drop-shadow(0 0 8px rgba(103,194,255,.16))}50%{transform:translateY(-2px);filter:drop-shadow(0 0 15px rgba(164,112,255,.3))}}
 @media(max-width:420px){#clans .clan-ornament{min-height:96px;margin:-3px 0 10px}#clans .clan-ornament svg{height:96px;width:100%}}
 @media(prefers-reduced-motion:reduce){#clans .clan-ornament svg{animation:none}}
+</style><style id="asterion-meteorite-cosmos-ui">
+/* METEORITE COSMOS: lightweight pixel-stone surfaces; no blur filters or animated particle layers. */
+:root{--stone-0:#080b12;--stone-1:#171b25;--stone-2:#252a35;--stone-edge:#75664e;--ember:#f1a85d;--crystal:#8be5f2;--rune:#c8b28b}
+.screen:not(#game){background-color:#080b12;background-image:radial-gradient(ellipse at 50% 0%,rgba(107,91,69,.19),transparent 48%),repeating-linear-gradient(0deg,rgba(210,192,155,.018) 0 1px,transparent 1px 5px),linear-gradient(145deg,#10151e,#080b12 58%,#11151d)}
+.screen:not(#game)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.26;background:repeating-linear-gradient(135deg,transparent 0 34px,rgba(201,174,127,.07) 35px 36px,transparent 37px 70px),radial-gradient(ellipse at 15% 78%,rgba(199,111,54,.13),transparent 38%)}
+.screen:not(#game) .glass,.screen:not(#game) .panel,.screen:not(#game) .gameitem,.nav-more,.setting-category,.shop-category{background:linear-gradient(145deg,rgba(43,46,53,.97),rgba(17,21,29,.98));border:1px solid rgba(174,150,111,.48);border-radius:12px;box-shadow:inset 0 1px rgba(255,241,210,.12),inset 0 -3px rgba(0,0,0,.34),3px 3px 0 rgba(0,0,0,.35)}
+.screen:not(#game) .panel h2,.screen:not(#game) .header .brand{color:#f0dfbd;text-shadow:2px 2px 0 #17130f,0 0 12px rgba(231,164,93,.16)}
+.screen:not(#game) .gameitem{position:relative;overflow:hidden}
+.screen:not(#game) .gameitem::after,.screen:not(#game) .glass::after{content:"";position:absolute;top:0;left:12px;right:12px;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,222,166,.4),transparent)}
+.screen:not(#game) button:not(.back):not(.toggle){border-color:rgba(174,150,111,.55)}
+.screen:not(#game) .action,.screen:not(#game) .gameitem button{background:linear-gradient(180deg,#87613c,#503a2b);border:1px solid #c5a16b;color:#fff1d5;box-shadow:inset 0 1px rgba(255,239,200,.2),2px 3px 0 #090a0d}
+.screen:not(#game) .back{background:linear-gradient(180deg,#30343b,#171c25);border-color:#8d7a5d;color:#e8d8b9}
+.screen:not(#game) .muted,.screen:not(#game) .tag{color:#b6aa93}
+#globalNav.bottomnav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));gap:3px;padding:6px;border:1px solid #77664d;border-radius:11px;background:linear-gradient(180deg,rgba(42,43,46,.98),rgba(13,17,24,.99));box-shadow:inset 0 1px rgba(255,239,200,.13),0 5px 0 rgba(0,0,0,.45);backdrop-filter:none;touch-action:pan-y}
+#globalNav.bottomnav button{position:relative;isolation:isolate;min-width:0;min-height:48px;padding:5px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:#a99d87;opacity:.82;transform:none;transition:color .18s ease,background .18s ease,border-color .18s ease;gap:3px}
+#globalNav.bottomnav button span{font-size:17px;line-height:1.1}
+#globalNav.bottomnav button b{font-size:clamp(10px,2.8vw,12px);line-height:1.15;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+#globalNav.bottomnav button.active{color:#fff0d1;opacity:1;background:linear-gradient(180deg,#4a4033,#211f20);border-color:#d2a86b;box-shadow:inset 0 0 0 1px #8e6d45,0 0 12px rgba(237,167,89,.18);transform:translateY(-2px);z-index:2}
+#globalNav.bottomnav button.active b{font-size:clamp(12px,3.35vw,15px);font-weight:950;letter-spacing:.01em}
+#globalNav.bottomnav button.active span{color:#ffd38b;text-shadow:1px 1px #4d291b}
+#globalNav.bottomnav button.active::before{content:"";position:absolute;inset:2px;border:2px solid transparent;border-radius:5px;background:conic-gradient(from 0deg,transparent 0 72%,#f3b66b 82%,#a4edf1 91%,transparent 100%) border-box;mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none;animation:meteorite-rune-orbit 4.8s linear infinite}
+@keyframes meteorite-rune-orbit{to{transform:rotate(360deg)}}
+#navMorePanel{position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8;max-height:min(58vh,480px);overflow:auto;padding:12px;background:linear-gradient(145deg,#35343a,#111720);border:1px solid #a48a61;border-radius:12px;box-shadow:0 12px 32px #000b,inset 0 1px #fff2}
+#navMorePanel[hidden]{display:none!important}
+#navMorePanel .nav-more-head{color:#f1d9ad;letter-spacing:.1em}
+#navMorePanel .nav-more-grid button{min-height:48px;padding:10px;border:1px solid #78684f;border-radius:8px;background:linear-gradient(145deg,#282c34,#151a22);color:#e7dcc7;text-align:left;font-size:11px;line-height:1.35}
+#navMorePanel .nav-more-grid button span{margin-right:7px;font-size:17px}
+.screen:not(#game){touch-action:pan-y;overscroll-behavior-x:contain}
+.screen.page-swipe-in{animation:asterion-page-swipe-in .32s cubic-bezier(.2,.72,.22,1) both;will-change:transform,opacity}
+@media(prefers-reduced-motion:reduce){#globalNav.bottomnav button.active::before{animation:none}.screen.page-swipe-in{animation:none}}
+@media(max-width:360px){#globalNav.bottomnav{left:5px;right:5px;padding:4px;gap:1px}#globalNav.bottomnav button b{font-size:10px}#globalNav.bottomnav button.active b{font-size:12px}}
 </style></body></html>

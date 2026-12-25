@@ -3476,15 +3476,12 @@ export default {
         chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`).run();
-      const chats = await db.prepare(`
-        SELECT chat_id FROM TelegramReleaseSubscribers
-        UNION
-        SELECT DISTINCT CAST(json_extract(details, '$.telegram_chat_id') AS TEXT) AS chat_id
-        FROM CoreLogs
-        WHERE agent_name = 'Imperator' AND event_type = 'telegram_bot_message'
-          AND json_valid(details) AND json_extract(details, '$.telegram_chat_id') IS NOT NULL
-        ORDER BY chat_id
-      `).all();
+      // The webhook maintains this dedicated, normalized subscriber table.
+      // Avoid parsing legacy CoreLogs JSON here: older rows may contain malformed
+      // details, and a JSON function error must never block a production release.
+      const chats = await db.prepare(
+        "SELECT chat_id FROM TelegramReleaseSubscribers ORDER BY chat_id"
+      ).all();
       const chatIds = (chats.results || []).map(row => row.chat_id).filter(Boolean);
       const message = [
         "🚀 ASTERION — ОНОВЛЕННЯ",

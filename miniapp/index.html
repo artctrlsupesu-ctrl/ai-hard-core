@@ -826,6 +826,28 @@ if(globalNav){
  },{passive:true});
  globalNav.addEventListener('pointercancel',()=>{navStart=null;});
 }
+const shopRoot=$('#shop');
+if(shopRoot){
+ const categoryList=$('#shopCategoryList'),productDetail=$('#shopProductDetail');
+ const openShopCategory=category=>{const panel=shopRoot.querySelector('[data-shop-panel="'+category+'"]');if(!panel)return;categoryList.hidden=true;productDetail.hidden=true;shopRoot.querySelectorAll('[data-shop-panel]').forEach(item=>item.hidden=item!==panel);window.__asterionShopCategory=category;};
+ shopRoot.addEventListener('click',event=>{
+  const category=event.target.closest('[data-shop-open]');
+  if(category){openShopCategory(category.dataset.shopOpen);return;}
+  if(event.target.closest('[data-shop-back]')){productDetail.hidden=true;shopRoot.querySelectorAll('[data-shop-panel]').forEach(panel=>panel.hidden=true);categoryList.hidden=false;return;}
+  if(event.target.closest('[data-shop-product-back]')){productDetail.hidden=true;const panel=shopRoot.querySelector('[data-shop-panel="'+(window.__asterionShopCategory||'boosters')+'"]');if(panel)panel.hidden=false;return;}
+  const itemButton=event.target.closest('[data-shop-item]');
+  if(!itemButton)return;
+  const item=(window.__asterionShopCatalog||[]).find(product=>String(product.id)===itemButton.dataset.shopItem);if(!item)return;
+  const duration=Number(item.durationMs)>0?'Тривалість: '+Math.ceil(Number(item.durationMs)/1000)+' с':'Без обмеження часу';
+  $('#shopProductTitle').textContent=item.name||'ТОВАР';
+  $('#shopProductDescription').textContent=item.description||'Опис товару відсутній.';
+  $('#shopProductStats').textContent=(item.type==='booster'?'Категорія: бустер':'Категорія: косметика')+' · '+duration;
+  const price=Number(item.price)||0;
+  $('#shopProductPrice').textContent='🪙 '+price+' золота';
+  const buy=$('#shopProductBuy');buy.disabled=Number(window.__asterionShopGold||0)<price;buy.textContent=buy.disabled?'НЕДОСТАТНЬО ЗОЛОТА':'КУПИТИ ЗА ЗОЛОТО';buy.onclick=()=>purchaseItem(item.id);
+  shopRoot.querySelectorAll('[data-shop-panel]').forEach(panel=>panel.hidden=true);productDetail.hidden=false;
+ });
+}
 document.querySelectorAll('[data-settings-return]').forEach(button=>button.addEventListener('click',()=>show('settings')));
 const settingsRoot=$('#settings');
 if(settingsRoot){
@@ -1043,9 +1065,9 @@ $('#eliminatedExit').onclick=()=>{stopGame();$('#playerEliminated').classList.re
 $('#multiStart').onclick=()=>connectMultiplayer(false);$('#guestStart').onclick=()=>{if(!tg?.initData)connectMultiplayer(true);};
 $('#ownerMassTestBtn')?.addEventListener('click',()=>{if(!isGameOwner||!roomSocket||roomSocket.readyState!==WebSocket.OPEN)return;try{roomSocket.send(JSON.stringify({type:'owner_add_mass'}));}catch{}});
 async function loadEconomy(){
- const inventory=$('#inventoryList'),shop=$('#shopList'),starsOffers=$('#starsOffers'),restoreButton=$('#restoreStarsPurchases');
+ const inventory=$('#inventoryList'),shop=$('#shopList'),shopCosmetics=$('#shopCosmeticsList'),starsOffers=$('#starsOffers'),restoreButton=$('#restoreStarsPurchases');
  if(restoreButton)restoreButton.hidden=!tg?.initData;
- if(!tg?.initData){for(const id of ['inventoryList','shopList','starsOffers','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent='Відкрий гру через Telegram.';}return;}
+ if(!tg?.initData){for(const id of ['inventoryList','shopList','shopCosmeticsList','starsOffers','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent='Відкрий гру через Telegram.';}return;}
  try{
   const r=await fetch(API_BASE+'/game/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося завантажити економіку.');
@@ -1053,10 +1075,12 @@ async function loadEconomy(){
   $('#inventoryCoins').textContent='ЗОЛОТО · '+gold;$('#shopCoins').textContent='ЗОЛОТО · '+gold;
   const anchor=$('#priceAnchor');if(anchor)anchor.textContent='Усі бустери, косметика та поліпшення купуються за золото. Зірочки потрібні лише для поповнення золота й спеціальних наборів.';
   const economyOverview=$('#economyOverview');if(economyOverview)economyOverview.innerHTML='<div class="gameitem"><b>🪙 Золото · '+gold+'</b><p>Ігровий баланс</p></div><div class="gameitem"><b>⭐ Telegram Stars</b><p>Преміальна оплата напряму через Telegram. Баланс Stars зберігає Telegram.</p></div>';
-  const items=d.inventory||[],catalog=d.shop||[];syncAbilitySlots(items);
+  const items=d.inventory||[],catalog=d.shop||[];window.__asterionShopCatalog=catalog;window.__asterionShopGold=gold;syncAbilitySlots(items);
   if(inventory)inventory.innerHTML=items.length?items.map(item=>{const product=catalog.find(x=>x.id===item.item_id)||{name:item.item_id,description:''};return '<div class="gameitem"><b>'+escapeHtml(product.name)+' × '+item.quantity+(item.equipped?' · ЕКІПІРОВАНО':'')+'</b><p>'+escapeHtml(product.description)+'</p>'+(['skin','trail','absorb_effect','profile_frame'].includes(item.item_type)?'<button data-equip="'+escapeHtml(item.item_id)+'">'+(item.equipped?'ОБРАНО':'ЕКІПІРУВАТИ')+'</button>':'<button data-activate="'+escapeHtml(item.item_id)+'">АКТИВУВАТИ</button>')+'</div>';}).join(''):'<p class="muted">Інвентар поки порожній. Завітай до магазину.</p>';
-  const renderShopItem=item=>{const duration=Number(item.durationMs)>0?'ТРИВАЛІСТЬ · '+Math.ceil(Number(item.durationMs)/1000)+' с':'';return '<div class="gameitem"><b>'+escapeHtml(item.name)+' · 🪙 '+Number(item.price||0)+'</b><p>'+escapeHtml(item.description)+'</p>'+(duration?'<p class="muted">'+duration+'</p>':'')+'<button data-buy="'+escapeHtml(item.id)+'" '+(gold<item.price?'disabled':'')+'>КУПИТИ ЗА ЗОЛОТО</button></div>';};
-  if(shop){const battleItems=catalog.filter(item=>item.type==='booster'),cosmeticItems=catalog.filter(item=>item.type!=='booster');shop.innerHTML='<h3>БУСТЕРИ · '+battleItems.length+'</h3>'+battleItems.map(renderShopItem).join('')+'<h3>КОСМЕТИКА</h3>'+cosmeticItems.map(renderShopItem).join('');}
+  const renderShopItem=item=>'<div class="gameitem"><b>'+escapeHtml(item.name)+'</b><p>'+escapeHtml(item.description)+'</p><button type="button" data-shop-item="'+escapeHtml(item.id)+'">ДЕТАЛІ ТОВАРУ</button></div>';
+  const battleItems=catalog.filter(item=>item.type==='booster'),cosmeticItems=catalog.filter(item=>item.type!=='booster');
+  if(shop)shop.innerHTML=battleItems.length?battleItems.map(renderShopItem).join(''):'<p class="muted">У цій категорії поки немає товарів.</p>';
+  if(shopCosmetics)shopCosmetics.innerHTML=cosmeticItems.length?cosmeticItems.map(renderShopItem).join(''):'<p class="muted">У цій категорії поки немає товарів.</p>';
   const offers=d.stars_offers||[];
   if(starsOffers)starsOffers.innerHTML=offers.map(offer=>'<div class="gameitem"><b>⭐ '+Number(offer.stars)+' · '+escapeHtml(offer.name)+(offer.badge?' · '+escapeHtml(offer.badge):'')+'</b><p>'+escapeHtml(offer.description)+'</p><p>🪙 '+Number(offer.gold).toLocaleString('uk-UA')+' золота'+(offer.items?.length?' + '+offer.items.reduce((sum,item)=>sum+Number(item.quantity||0),0)+' бустерів':'')+'</p><button data-stars-offer="'+escapeHtml(offer.id)+'">КУПИТИ ЗА '+Number(offer.stars)+' ⭐</button></div>').join('');
   const boosterList=$('#boosterList');if(boosterList){const boosters=items.filter(item=>item.item_type==='booster');boosterList.innerHTML=boosters.length?boosters.map(item=>{const product=catalog.find(x=>x.id===item.item_id)||{name:item.item_id,description:''};const duration=Number(product.durationMs)>0?' · '+Math.ceil(Number(product.durationMs)/1000)+' с':'';return '<div class="gameitem"><b>'+escapeHtml(product.name)+' × '+item.quantity+'</b><p>'+escapeHtml(product.description)+'</p>'+(duration?'<p class="muted">ТРИВАЛІСТЬ'+duration+'</p>':'')+'<button data-activate="'+escapeHtml(item.item_id)+'">АКТИВУВАТИ</button></div>';}).join(''):'<p class="muted">Бустерів поки немає. Їх можна придбати в магазині.</p>';}
@@ -1069,7 +1093,7 @@ async function loadEconomy(){
   document.querySelectorAll('[data-equip]').forEach(btn=>btn.onclick=()=>equipItem(btn.dataset.equip));
   document.querySelectorAll('[data-activate]').forEach(btn=>btn.onclick=()=>activateBooster(btn.dataset.activate));
   const restoreButton=$('#restoreStarsPurchases');if(restoreButton)restoreButton.onclick=restoreStarsPurchases;
- }catch(e){for(const id of ['inventoryList','shopList','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent=e.message;}}
+ }catch(e){for(const id of ['inventoryList','shopList','shopCosmeticsList','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent=e.message;}}
 }
 async function loadCrafting(){
  const panel=$('#craftList');if(!panel)return;if(!tg?.initData){panel.textContent='Відкрий гру через Telegram.';return;}

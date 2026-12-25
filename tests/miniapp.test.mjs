@@ -155,6 +155,15 @@ test("local single-player movement mirrors the authoritative server mass and boo
   assert.match(html, /function cameraZoomForCells\(cells,w,h,fallbackMass=10\)/);
 });
 
+test("server-synchronized arena coins are visible before pickup and render from world coordinates", () => {
+  assert.match(html, /arenaCoins=Array\.isArray\(data\.arena_coins\)\?data\.arena_coins:\[\]/);
+  assert.match(html, /if\(Array\.isArray\(data\.arena_coins\)\)arenaCoins=data\.arena_coins/);
+  assert.match(html, /function drawArenaCoins\(\)/);
+  assert.match(html, /drawArenaCoins\(\);drawArenaBoosters\(\);/);
+  assert.match(html, /coin\.collected_at/);
+  assert.match(html, /coin\.spawn_at/);
+});
+
 test("Telegram SDK cannot block the app and optional methods are version-gated", () => {
   assert.match(html, /<script async src="https:\/\/telegram\.org\/js\/telegram-web-app\.js" onload=/);
   assert.match(html, /safeTelegramCall\('expand'\)/);

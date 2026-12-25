@@ -1755,3 +1755,42 @@ test("bots evade nearby stronger players before pursuing pellets", async () => {
   assert.ok(bots[0].x < 400, "bot should move away from the stronger player");
   room.stopSimulationLoop();
 });
+
+
+test("live clan members receive server-tagged AI allies with bounded database refresh", async () => {
+  const human = makePlayer("123456789", 30, 180, 180);
+  const socket = createSocket(human);
+  const stored = new Map([["ai_bots", []], ["admin_bots_override", null]]);
+  const storage = {
+    async get(key) { return stored.get(key); },
+    async put(key, value) { stored.set(key, structuredClone(value)); },
+    async delete(key) { stored.delete(key); }
+  };
+  let clanQueries = 0;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async all() {
+              clanQueries++;
+              assert.match(sql, /VoidClanMembers/);
+              assert.deepEqual(values, ["123456789"]);
+              return { results: [{ user_id: "123456789", clan_id: "clan-alpha", tag: "ALFA" }] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const room = new GameRoom({ storage, getWebSockets() { return [socket]; } }, { Allcore_Baza_dannih: db });
+  const bots = await room.getBots(1);
+  assert.equal(socket.attachment.clan_id, "clan-alpha");
+  assert.equal(socket.attachment.clan_tag, "ALFA");
+  assert.ok(bots.length > 0);
+  assert.ok(bots.every(bot => bot.clan_id === "clan-alpha" && bot.clan_tag === "ALFA"));
+  assert.ok(bots.every(bot => ["guardian", "scout", "harvester"].includes(bot.ai_role)));
+  await room.getBots(1);
+  assert.equal(clanQueries, 1, "D1 clan membership lookup must be cached for at least five seconds");
+  room.stopSimulationLoop();
+});

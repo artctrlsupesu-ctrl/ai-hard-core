@@ -194,6 +194,7 @@ export function simulateMatch(options = {}) {
     botCount: config.botCount,
     survivors: survivors.length,
     winnerStrategy: winner?.strategy ?? null,
+    winnerAgentId: winner?.id ?? null,
     winnerMass: winner ? Number(winner.mass.toFixed(2)) : 0,
     agents: agents.map(agent => ({
       strategy: agent.strategy,
@@ -222,7 +223,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     for (const agent of result.agents) {
       const stats = strategyStats[agent.strategy];
       stats.matches++;
-      stats.wins += result.winnerStrategy === agent.strategy ? 1 : 0;
+      stats.wins += result.winnerAgentId === agent.id ? 1 : 0;
       stats.survivalSeconds += agent.survivalSeconds;
       stats.peakMass += agent.peakMass;
       stats.pelletsEaten += agent.pelletsEaten;
@@ -249,6 +250,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     averageSurvivors: count ? Number((totalSurvivors / count).toFixed(3)) : 0,
     strategies: strategyStats,
     model: "deterministic-balance-sandbox-v1",
-    productionReplay: false
+    productionReplay: false,
+    winnerAccounting: "unique-agent-id-v1"
   };
 }

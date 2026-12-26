@@ -10,15 +10,15 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Dynamic arena | Expands with mass/population pressure, up to 3,600 × 3,600; coordinates are scaled together and resize is rate-limited |
 | New player | 20 mass |
 | Manual respawn | 10 mass (current code; consistency review required; no design rationale is confirmed) |
-| Food | 280 initial pellets; each pellet gives 1–3 mass |
-| Food field | Target count scales with arena area, capped at 18,000 pellets |
+| Food | 160 initial pellets; each pellet gives 1–3 mass (43% fewer initial pellets than the previous build) |
+| Food field | Target count scales with arena area, capped at 18,000 pellets; Classic FFA density is reduced by 43% |
 | Food replenishment | 4 pellets/s on 500 × 500, scaling with the square root of area up to 7.5 pellets/s |
 | Cell radius | `8 + 3.2 × sqrt(mass)` world units |
 | Movement | `110 × (10 / mass)^0.18` world units/s before temporary boosts |
 | PvP | A cell must have at least 1.12× the opponent's mass and satisfy the radius-based overlap test |
 | Manual split | Minimum cell mass 30; at most 16 cells; total mass is conserved |
 | Merge | 12-second delay; proximity-based merge |
-| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 12 to 144 with arena area |
+| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 2 to 18 with arena area, with minimum spacing and legacy-field normalization |
 | Virus feeding | 7 ejected pellets can create a virus while feed-created count is below 20; separate ambient replenishment target scales to 144 |
 | Ejection | Costs 5 mass (4 with the efficiency effect); ejected pellet carries that mass |
 | Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |

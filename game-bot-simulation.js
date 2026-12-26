@@ -197,6 +197,7 @@ export function simulateMatch(options = {}) {
     winnerAgentId: winner?.id ?? null,
     winnerMass: winner ? Number(winner.mass.toFixed(2)) : 0,
     agents: agents.map(agent => ({
+      id: agent.id,
       strategy: agent.strategy,
       alive: agent.alive,
       survivalSeconds: Number(agent.survivalSeconds.toFixed(2)),

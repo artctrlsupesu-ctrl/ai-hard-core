@@ -170,12 +170,12 @@ test("world pellets carry balanced mass rewards from one to three",()=>{
 
 test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  const {room}=createRoom([]);
- room.pellets=Array.from({length:272},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
+ room.pellets=Array.from({length:152},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
  assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),4);
- assert.equal(room.pellets.length,276);
+ assert.equal(room.pellets.length,156);
  room.world={width:750,height:750};
- room.pellets.length=270;
+ room.pellets.length=354;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
  assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),6);
@@ -1084,10 +1084,10 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
   room.viruses = [{ id: 1, x: 260, y: 300, r: 34, feed_count: 0, kind: "virus" }];
   await room.simulationStep(now);
   const viruses = data.get("viruses");
-  assert.equal(viruses.length, 16);
+  assert.equal(viruses.length, 3);
   assert.equal(viruses[0].feed_count, 0);
   const state = sockets[0].messages.find(message => message.type === "state");
-  assert.equal(state.viruses.length, 16);
+  assert.equal(state.viruses.length, 3);
   assert.equal(state.virus_events.some(event => event.type === "virus_created"), true);
   room.stopSimulationLoop();
 });

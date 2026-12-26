@@ -7,6 +7,7 @@ on:
     paths:
       - "miniapp/**"
       - "tests/miniapp.test.mjs"
+      - "tests/miniapp.browser-smoke.mjs"
       - ".github/workflows/deploy-miniapp-preview.yml"
   workflow_dispatch:
 
@@ -21,7 +22,7 @@ jobs:
   validate-and-deploy:
     name: Validate and publish Mini App production
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout active game branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -38,6 +39,15 @@ jobs:
 
       - name: Run Mini App regression tests
         run: node --test tests/miniapp.test.mjs
+
+      - name: Install cross-browser smoke-test dependencies
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run responsive browser smoke tests
+        run: node tests/miniapp.browser-smoke.mjs
 
       - name: Deploy active production branch to Cloudflare Pages
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3

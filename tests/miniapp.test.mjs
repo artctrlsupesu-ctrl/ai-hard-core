@@ -838,7 +838,7 @@ test("Portrait controls use a fixed left joystick and a compact right-side actio
   assert.match(html, /#game \.joystick\{opacity:1!important;visibility:visible!important;pointer-events:auto!important;left:14px!important/);
   assert.match(html, /#game \.gamebuttons\{display:block!important;right:8px!important/);
   assert.match(html, /asterion-six-booster-slots/);
-  assert.match(html, /grid-template-columns:repeat\(3,48px\)/);
+  assert.match(html, /grid-template-columns:repeat\(3,46px\)/);
   assert.match(html, /#game \.gamebuttons #boostBtn/);
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.match(source, /function spawnDynamicJoystick\(e\)\{if\(matchMedia\('\(orientation:portrait\)'\)\.matches\)return;/);

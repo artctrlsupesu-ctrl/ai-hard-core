@@ -52,7 +52,7 @@ function makeAgent(id, strategy, random, worldSize, startingMass) {
     pelletsEaten: 0,
     kills: 0,
     deaths: 0,
-    boostUses: 0,
+    boostActiveTicks: 0,\n    boostActivations: 0,\n    boostWasActive: false,
     boostEnergy: GAMEPLAY_CONFIG.boostEnergyMax,
     target: null
   };
@@ -144,7 +144,7 @@ export function simulateMatch(options = {}) {
         agent.boostEnergy > 0;
       if (wantsBoost) {
         agent.boostEnergy = Math.max(0, agent.boostEnergy - GAMEPLAY_CONFIG.boostEnergyDrainPerSecond * dt);
-        agent.boostUses++;
+        agent.boostActiveTicks++;\n        if (!agent.boostWasActive) agent.boostActivations++;
       } else {
         agent.boostEnergy = Math.min(GAMEPLAY_CONFIG.boostEnergyMax,
           agent.boostEnergy + GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * dt);
@@ -201,7 +201,7 @@ export function simulateMatch(options = {}) {
       pelletsEaten: agent.pelletsEaten,
       kills: agent.kills,
       deaths: agent.deaths,
-      boostUses: agent.boostUses
+      boostActiveTicks: agent.boostActiveTicks,\n      boostActivations: agent.boostActivations
     }))
   };
 }
@@ -209,7 +209,7 @@ export function simulateMatch(options = {}) {
 export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}) {
   const count = Math.max(0, Math.floor(Number(matches) || 0));
   const strategyStats = Object.fromEntries(BOT_STRATEGIES.map(strategy => [strategy, {
-    matches: 0, wins: 0, survivalSeconds: 0, peakMass: 0, pelletsEaten: 0, kills: 0, deaths: 0, boostUses: 0
+    matches: 0, wins: 0, survivalSeconds: 0, peakMass: 0, pelletsEaten: 0, kills: 0, deaths: 0, boostActiveTicks: 0, boostActivations: 0
   }]));
   let totalSurvivors = 0;
   for (let index = 0; index < count; index++) {
@@ -224,7 +224,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
       stats.pelletsEaten += agent.pelletsEaten;
       stats.kills += agent.kills;
       stats.deaths += agent.deaths;
-      stats.boostUses += agent.boostUses;
+      stats.boostActiveTicks += agent.boostActiveTicks;\n      stats.boostActivations += agent.boostActivations;
     }
   }
   for (const stats of Object.values(strategyStats)) {
@@ -235,7 +235,7 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     stats.averagePelletsEaten = Number((stats.pelletsEaten / stats.matches).toFixed(2));
     stats.averageKills = Number((stats.kills / stats.matches).toFixed(3));
     stats.deathRate = Number((stats.deaths / stats.matches).toFixed(4));
-    stats.averageBoostUses = Number((stats.boostUses / stats.matches).toFixed(2));
+    stats.averageBoostActivations = Number((stats.boostActivations / stats.matches).toFixed(2));\n    stats.averageBoostActiveTicks = Number((stats.boostActiveTicks / stats.matches).toFixed(2));
   }
   return {
     matches: count,

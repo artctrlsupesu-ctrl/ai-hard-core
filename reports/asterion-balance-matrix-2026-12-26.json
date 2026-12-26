@@ -1,0 +1,210 @@
+{
+  "schema": "asterion-balance-matrix-report-v1",
+  "generated_from": "GitHub Actions run 51909122684",
+  "run_url": "https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51909122684",
+  "seed": 20261228,
+  "totalMatches": 1000,
+  "matchesPerScenario": 200,
+  "model": "deterministic-balance-sandbox-v1",
+  "productionReplay": false,
+  "scenarios": [
+    {
+      "id": "baseline",
+      "worldSize": 1200,
+      "botCount": 8,
+      "pelletCount": 24,
+      "averageSurvivors": 4.985,
+      "topWinProfile": "tactician",
+      "wins": {
+        "newcomer": 9,
+        "collector": 26,
+        "aggressive": 38,
+        "cautious": 9,
+        "tactician": 42,
+        "veteran": 24,
+        "team": 25,
+        "competitive": 27
+      },
+      "survivalSeconds": {
+        "newcomer": 22.64,
+        "collector": 25.08,
+        "aggressive": 23.68,
+        "cautious": 28.5,
+        "tactician": 24.33,
+        "veteran": 24.77,
+        "team": 24.48,
+        "competitive": 24.11
+      },
+      "deathRate": {
+        "newcomer": 0.505,
+        "collector": 0.385,
+        "aggressive": 0.415,
+        "cautious": 0.155,
+        "tactician": 0.375,
+        "veteran": 0.36,
+        "team": 0.39,
+        "competitive": 0.43
+      }
+    },
+    {
+      "id": "sparse-food",
+      "worldSize": 1200,
+      "botCount": 8,
+      "pelletCount": 12,
+      "averageSurvivors": 4.755,
+      "topWinProfile": "aggressive",
+      "wins": {
+        "newcomer": 18,
+        "collector": 21,
+        "aggressive": 33,
+        "cautious": 5,
+        "tactician": 30,
+        "veteran": 29,
+        "team": 36,
+        "competitive": 28
+      },
+      "survivalSeconds": {
+        "newcomer": 23.28,
+        "collector": 23.17,
+        "aggressive": 22.93,
+        "cautious": 28.68,
+        "tactician": 23.45,
+        "veteran": 22.91,
+        "team": 24.14,
+        "competitive": 24.25
+      },
+      "deathRate": {
+        "newcomer": 0.47,
+        "collector": 0.475,
+        "aggressive": 0.445,
+        "cautious": 0.105,
+        "tactician": 0.49,
+        "veteran": 0.465,
+        "team": 0.42,
+        "competitive": 0.395
+      }
+    },
+    {
+      "id": "dense-food",
+      "worldSize": 1200,
+      "botCount": 8,
+      "pelletCount": 48,
+      "averageSurvivors": 5.08,
+      "topWinProfile": "aggressive",
+      "wins": {
+        "newcomer": 19,
+        "collector": 18,
+        "aggressive": 48,
+        "cautious": 9,
+        "tactician": 32,
+        "veteran": 29,
+        "team": 25,
+        "competitive": 20
+      },
+      "survivalSeconds": {
+        "newcomer": 22.84,
+        "collector": 22.94,
+        "aggressive": 26.15,
+        "cautious": 27.64,
+        "tactician": 24.49,
+        "veteran": 24.98,
+        "team": 23.91,
+        "competitive": 24.68
+      },
+      "deathRate": {
+        "newcomer": 0.5,
+        "collector": 0.475,
+        "aggressive": 0.275,
+        "cautious": 0.155,
+        "tactician": 0.375,
+        "veteran": 0.365,
+        "team": 0.42,
+        "competitive": 0.36
+      }
+    },
+    {
+      "id": "crowded-arena",
+      "worldSize": 1200,
+      "botCount": 16,
+      "pelletCount": 48,
+      "averageSurvivors": 6.31,
+      "topWinProfile": "aggressive",
+      "wins": {
+        "newcomer": 13,
+        "collector": 12,
+        "aggressive": 40,
+        "cautious": 15,
+        "tactician": 38,
+        "veteran": 30,
+        "team": 23,
+        "competitive": 29
+      },
+      "survivalSeconds": {
+        "newcomer": 18.76,
+        "collector": 20.14,
+        "aggressive": 19.9,
+        "cautious": 23.98,
+        "tactician": 20.44,
+        "veteran": 19.15,
+        "team": 16.17,
+        "competitive": 19.97
+      },
+      "deathRate": {
+        "newcomer": 0.68,
+        "collector": 0.605,
+        "aggressive": 0.5925,
+        "cautious": 0.41,
+        "tactician": 0.595,
+        "veteran": 0.655,
+        "team": 0.7325,
+        "competitive": 0.5875
+      },
+      "note": "Two agents per strategy; strategy-level matches count 400 agent observations. Win counts sum to exactly 200 unique winners."
+    },
+    {
+      "id": "large-arena",
+      "worldSize": 2200,
+      "botCount": 8,
+      "pelletCount": 48,
+      "averageSurvivors": 6.915,
+      "topWinProfile": "veteran",
+      "wins": {
+        "newcomer": 22,
+        "collector": 29,
+        "aggressive": 31,
+        "cautious": 15,
+        "tactician": 22,
+        "veteran": 34,
+        "team": 18,
+        "competitive": 29
+      },
+      "survivalSeconds": {
+        "newcomer": 27.14,
+        "collector": 27.98,
+        "aggressive": 27.89,
+        "cautious": 29.92,
+        "tactician": 28.26,
+        "veteran": 28.41,
+        "team": 28.11,
+        "competitive": 28.27
+      },
+      "deathRate": {
+        "newcomer": 0.22,
+        "collector": 0.18,
+        "aggressive": 0.125,
+        "cautious": 0.01,
+        "tactician": 0.15,
+        "veteran": 0.105,
+        "team": 0.15,
+        "competitive": 0.145
+      }
+    }
+  ],
+  "findings": [
+    "Crowded 16-bot arenas sharply increased elimination pressure: newcomer death rate 68%, team heuristic 73.25%; the team label does not represent actual coordinated multi-agent play.",
+    "Large arenas with the same 48 pellets had the highest survival (6.915/8), but the low pellet density reduced growth and PvP encounters; arena area must be paired with proportional food population.",
+    "Dense food improved aggressive profile win count to 48/200 and survival to 26.15s; aggressive advantage is environment-dependent, not universally dominant.",
+    "Cautious bots had the best survival in every scenario but relatively few wins; defensive behavior is viable for survival but under-converts to victories.",
+    "The matrix is a deterministic sandbox reusing production mass, movement and hunger curves, not a live Durable Object replay; no production PvP tuning was applied from it."
+  ]
+}

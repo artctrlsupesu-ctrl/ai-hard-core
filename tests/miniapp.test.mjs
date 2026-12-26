@@ -349,7 +349,7 @@ test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes",
   assert.match(html,/data-ability="boost_5m,warp_drive"/);
   assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
   assert.match(html,/asterion-six-booster-slots/);
-  assert.match(html,/split\(
+  assert.match(html,/split\(','\)/);
   assert.match(html, /function syncAbilitySlots/);
   assert.match(html, /function spawnDynamicJoystick/);
   assert.match(html, /id="asterion-complete-theme-system"/);
@@ -819,9 +819,8 @@ test("shop opens category lists before products and uses separate product detail
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.8\.0: cosmic screen art, clan AI tactics and in-game sound effects/);
- assert.match(html,/id="abilitySpeedBtn"/);
- assert.match(html,/id="abilityMagnetBtn"/);
- assert.match(html,/id="abilityWarpBtn"/);
+ assert.equal((html.match(/data-ability="/g)||[]).length,6);
+ for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
  assert.match(html,/data-craft/);

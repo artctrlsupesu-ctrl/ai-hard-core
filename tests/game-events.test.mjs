@@ -16,15 +16,15 @@ function player(id, mass, x, y) {
 }
 
 test("event schedule stays within the configured first and repeat windows", () => {
-  assert.equal(getNextArenaEventAt(1000, true, () => 0), 19000);
-  assert.equal(getNextArenaEventAt(1000, true, () => 0.999), 26992);
-  assert.equal(getNextArenaEventAt(1000, false, () => 0), 29000);
-  assert.equal(getNextArenaEventAt(1000, false, () => 0.999), 42986);
+  assert.equal(getNextArenaEventAt(1000, true, () => 0), 61000);
+  assert.equal(getNextArenaEventAt(1000, true, () => 0.999), 90970);
+  assert.equal(getNextArenaEventAt(1000, false, () => 0), 91000);
+  assert.equal(getNextArenaEventAt(1000, false, () => 0.999), 120970);
 });
 
 test("all five event types are created with bounded durations and valid data", () => {
   const events = Array.from({ length: 5 }, (_, index) =>
-    createArenaEvent(1000, { width: 2600, height: 1800 }, () => (index + 0.01) / 5)
+    createArenaEvent(1000, { width: 2600, height: 1800 }, () => (index + 0.01) / 5, "experimental")
   );
   assert.deepEqual(new Set(events.map(event => event.type)), new Set(ARENA_EVENT_CONFIG.eventTypes));
   for (const event of events) {
@@ -34,6 +34,16 @@ test("all five event types are created with bounded durations and valid data", (
     assert.ok(event.description.length > 0);
     assert.ok(event.id.length > 0);
   }
+});
+
+test("Classic FFA events are rare positive bonuses, not hostile hazards", () => {
+  const event = createArenaEvent(1000, { width: 900, height: 900 }, () => 0.99);
+  assert.equal(event.type, "double_energy");
+  assert.equal(event.multiplier, 2);
+  assert.equal(ARENA_EVENT_CONFIG.firstEventMinDelayMs, 60_000);
+  assert.equal(ARENA_EVENT_CONFIG.firstEventMaxDelayMs, 90_000);
+  assert.equal(ARENA_EVENT_CONFIG.nextEventMinDelayMs, 90_000);
+  assert.equal(ARENA_EVENT_CONFIG.nextEventMaxDelayMs, 120_000);
 });
 
 test("event is active only inside its time window", () => {
@@ -89,7 +99,7 @@ test("hunter pursues a pilot, can be defeated by a larger cell, and never kills 
 
 
 test("space darkness publishes a bounded visibility radius without changing player state", () => {
-  const event = createArenaEvent(1000, undefined, () => 0.41);
+  const event = createArenaEvent(1000, undefined, () => 0.41, "experimental");
   assert.equal(event.type, "space_darkness");
   assert.ok(event.visibility_radius >= 150 && event.visibility_radius <= 500);
   const pilot = player("pilot", 25, 500, 500);
@@ -100,7 +110,7 @@ test("space darkness publishes a bounded visibility radius without changing play
 });
 
 test("meteor warnings precede impact and hunter pressure remains non-lethal to starter mass", () => {
-  const meteor = createArenaEvent(1000, undefined, () => 0.61);
+  const meteor = createArenaEvent(1000, undefined, () => 0.61, "experimental");
   assert.equal(meteor.type, "meteor_shower");
   assert.equal(meteor.meteors.length, 3);
   assert.ok(meteor.meteors.every((item, index) =>

@@ -2,10 +2,10 @@ import { cellRadius, ensurePlayerCells, syncPlayerTotals } from "./game-simulati
 
 export const ARENA_EVENT_CONFIG = Object.freeze({
   durationMs: 20_000,
-  firstEventMinDelayMs: 18_000,
-  firstEventMaxDelayMs: 26_000,
-  nextEventMinDelayMs: 28_000,
-  nextEventMaxDelayMs: 42_000,
+  firstEventMinDelayMs: 60_000,
+  firstEventMaxDelayMs: 90_000,
+  nextEventMinDelayMs: 90_000,
+  nextEventMaxDelayMs: 120_000,
   eventTypes: Object.freeze([
     "gravity_anomaly",
     "double_energy",
@@ -39,8 +39,10 @@ export function getNextArenaEventAt(now = Date.now(), first = false, random = Ma
   return Math.max(0, Number(now) || 0) + Math.round(min + randomValue(random) * (max - min));
 }
 
-export function createArenaEvent(now = Date.now(), world = { width: 2600, height: 1800 }, random = Math.random) {
-  const types = ARENA_EVENT_CONFIG.eventTypes;
+export function createArenaEvent(now = Date.now(), world = { width: 2600, height: 1800 }, random = Math.random, mode = "classic_ffa") {
+  // Classic FFA keeps the Agar.io loop readable: events are occasional bonuses,
+  // never hostile hunters, meteors, darkness or forced movement.
+  const types = mode === "classic_ffa" ? ["double_energy"] : ARENA_EVENT_CONFIG.eventTypes;
   const type = types[Math.floor(randomValue(random) * types.length)] || types[0];
   const point = randomPoint(world, random);
   const event = {

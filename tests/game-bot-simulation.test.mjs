@@ -43,6 +43,7 @@ test("1000 repeatable bot matches produce per-strategy balance statistics", () =
     assert.ok(stats.averagePelletsEaten >= 0);
     assert.ok(stats.averageKills >= 0);
     assert.ok(stats.deathRate >= 0 && stats.deathRate <= 1);
-    assert.ok(stats.averageBoostUses >= 0);
+    assert.ok(stats.averageBoostActivations >= 0);
+    assert.ok(stats.averageBoostActiveTicks >= stats.averageBoostActivations);
   }
 });

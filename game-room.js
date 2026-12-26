@@ -28,11 +28,11 @@ const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 500, height: 500 };
 
-const PELLET_COUNT = 280;
+const PELLET_COUNT = 160;
 const MAX_PELLET_COUNT = 18000;
 const PELLET_RESPAWN_PER_SECOND = 4;
 const MAX_PELLET_RESPAWN_PER_SECOND = 7.5;
-const MAX_VIRUS_COUNT = 144;
+const MAX_VIRUS_COUNT = 18;
 const MAX_ARENA_BOOSTERS = 24;
 
 export function getPelletTargetCount(world = WORLD) {
@@ -54,7 +54,53 @@ export function getVirusTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const areaScale = (width * height) / (WORLD.width * WORLD.height);
-  return Math.min(MAX_VIRUS_COUNT, Math.max(12, Math.ceil(12 * areaScale)));
+  // Classic FFA uses a sparse hazard field: two viruses on the compact map,
+  // scaling gently with area and never exceeding eighteen ambient viruses.
+  return Math.min(MAX_VIRUS_COUNT, Math.max(2, Math.ceil(2 * areaScale)));
+}
+
+export function getVirusMinimumSpacing(world = WORLD, target = getVirusTargetCount(world)) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const count = Math.max(1, Number(target) || 1);
+  return Math.max(GAMEPLAY_CONFIG.virusRadius * 3, Math.sqrt((width * height) / count) * 0.58);
+}
+
+export function normalizeVirusField(viruses, world = WORLD) {
+  if (!Array.isArray(viruses)) return 0;
+  const target = getVirusTargetCount(world);
+  const spacing = getVirusMinimumSpacing(world, target);
+  const originalLength = viruses.length;
+  const candidates = viruses
+    .filter(virus => Number.isFinite(Number(virus?.x)) && Number.isFinite(Number(virus?.y)) &&
+      Number(virus.x) >= 0 && Number(virus.x) <= world.width &&
+      Number(virus.y) >= 0 && Number(virus.y) <= world.height)
+    .slice()
+    .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+  const selected = [];
+  const center = { x: world.width / 2, y: world.height / 2 };
+
+  // Farthest-point sampling keeps the most useful existing locations while
+  // removing old overpopulation and nearby clusters without moving live hazards.
+  while (candidates.length && selected.length < target) {
+    let bestIndex = -1;
+    let bestClearance = -Infinity;
+    for (let index = 0; index < candidates.length; index++) {
+      const candidate = candidates[index];
+      const clearance = selected.length
+        ? Math.min(...selected.map(item => Math.hypot(item.x - candidate.x, item.y - candidate.y)))
+        : Math.hypot(candidate.x - center.x, candidate.y - center.y);
+      if (clearance > bestClearance) {
+        bestClearance = clearance;
+        bestIndex = index;
+      }
+    }
+    if (bestIndex < 0 || (selected.length && bestClearance < spacing)) break;
+    selected.push(candidates.splice(bestIndex, 1)[0]);
+  }
+
+  viruses.splice(0, viruses.length, ...selected);
+  return originalLength - viruses.length;
 }
 
 export function replenishViruses(viruses, world = WORLD, random = Math.random, maxToAdd = Infinity) {
@@ -74,20 +120,26 @@ export function replenishViruses(viruses, world = WORLD, random = Math.random, m
     }
     return result;
   };
+  const minimumSpacing = getVirusMinimumSpacing(world, target);
   while (viruses.length < target && viruses.length - before < limit) {
     const id = nextId++;
-    // Low-discrepancy coordinates spread hazards over the entire arena, including
-    // newly opened territory, instead of relying on clustered independent rolls.
-    let x = (0.04 + halton(id, 2) * 0.92) * world.width;
-    let y = (0.04 + halton(id, 3) * 0.92) * world.height;
-    const minimumSpacing = Math.sqrt((world.width * world.height) / target) * 0.24;
-    for (let attempt = 1; attempt <= 8 && viruses.some(virus =>
-      Math.hypot(Number(virus.x) - x, Number(virus.y) - y) < minimumSpacing); attempt++) {
-      const candidate = id + attempt * target;
-      x = (0.04 + halton(candidate, 2) * 0.92) * world.width;
-      y = (0.04 + halton(candidate, 3) * 0.92) * world.height;
+    let point = null;
+    // A candidate must pass the spacing rule. Never place a hazard merely
+    // because a retry counter expired; sparse is safer than clustered.
+    for (let attempt = 0; attempt < 64; attempt++) {
+      const candidateId = id + attempt * target;
+      const candidate = {
+        x: (0.04 + halton(candidateId, 2) * 0.92) * world.width,
+        y: (0.04 + halton(candidateId, 3) * 0.92) * world.height
+      };
+      if (viruses.every(virus =>
+        Math.hypot(Number(virus.x) - candidate.x, Number(virus.y) - candidate.y) >= minimumSpacing)) {
+        point = candidate;
+        break;
+      }
     }
-    viruses.push({ id, x, y, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
+    if (!point) break;
+    viruses.push({ id, x: point.x, y: point.y, r: GAMEPLAY_CONFIG.virusRadius, feed_count: 0, kind: "virus" });
   }
   return viruses.length - before;
 }
@@ -1529,15 +1581,15 @@ export class GameRoom {
   }
 
   async getViruses() {
-    if (Array.isArray(this.viruses) && this.viruses.length) return this.viruses;
-    const stored = await this.ctx.storage.get("viruses");
-    if (Array.isArray(stored) && stored.length) {
-      this.viruses = stored;
-      return this.viruses;
+    const stored = Array.isArray(this.viruses) && this.viruses.length
+      ? this.viruses
+      : await this.ctx.storage.get("viruses");
+    const viruses = Array.isArray(stored) ? stored : [];
+    const removed = normalizeVirusField(viruses, this.world);
+    const added = replenishViruses(viruses, this.world, Math.random);
+    if (removed > 0 || added > 0 || !Array.isArray(stored)) {
+      await this.ctx.storage.put("viruses", viruses);
     }
-    const viruses = [];
-    replenishViruses(viruses, this.world, Math.random);
-    await this.ctx.storage.put("viruses", viruses);
     this.viruses = viruses;
     return this.viruses;
   }

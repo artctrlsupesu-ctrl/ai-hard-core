@@ -1232,6 +1232,40 @@ test("overlapping AI pilots cannot consume the same pellet twice", async () => {
   room.stopSimulationLoop();
 });
 
+test("AI pilot update handles the maximum arena food field with spatial queries", async () => {
+  const now = 57_000;
+  const pellets = Array.from({ length: 18_000 }, (_, index) => ({
+    id: index + 1,
+    x: (index * 97) % 3600,
+    y: (index * 193) % 3600,
+    r: 3,
+    mass: 1,
+    kind: "normal"
+  }));
+  const bots = Array.from({ length: 16 }, (_, index) => ({
+    id: "ai-stress-" + (index + 1),
+    name: "STRESS-" + (index + 1),
+    x: 180 + (index % 4) * 1000,
+    y: 180 + Math.floor(index / 4) * 1000,
+    mass: 10,
+    color: "#73dfff",
+    is_bot: true,
+    ai_style: "cautious"
+  }));
+  const { room, data } = createRoom([], now, pellets);
+  room.world = { width: 3600, height: 3600 };
+  room.getBots = async () => bots;
+  const startedAt = Date.now();
+  await room.updateBots(now + 200);
+  const durationMs = Date.now() - startedAt;
+  assert.equal(bots.length, 16);
+  assert.ok(bots.every(bot => bot.x >= 0 && bot.x <= 3600 && bot.y >= 0 && bot.y <= 3600));
+  assert.ok(data.get("pellets").length <= 18_000);
+  assert.ok(durationMs < 5000, "maximum-field AI update should finish within the generous 5-second CI budget");
+  console.log("ASTERION_SERVER_AI_STRESS=" + JSON.stringify({ bots: 16, pellets: 18_000, durationMs }));
+  room.stopSimulationLoop();
+});
+
 test("AI bots absorb the full mass value of ejected pellets", async () => {
   const now = Date.now();
   const bot = { id: "ai-test", name: "AI TEST", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true };

@@ -24,11 +24,11 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |
 | Hunger anchors | 500 mass → 2 mass/s; 1,000 → 8 mass/s; 10,000 → 100 mass/s; capped at 300 mass/s |
 | Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms |
-| AI | 6–16 AI pilots based on human population; AI pays the same hunger and uses the same PvP resolver |
+| AI | 6–16 AI pilots based on human population; guardian/scout/harvester clan roles; tactical boost use; shared server PvP and hunger rules |
 
 ## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Latest model-based balance run (2026-12-26)
 
-The latest deterministic batch ran 1,000 matches (30 seconds each, eight behavioral profiles, seed 20261226). The run completed with 373 passing tests and zero failures.
+The latest deterministic batch ran 1,000 matches (30 seconds each, eight behavioral profiles, seed 20261226). The run completed with 380 passing tests and zero failures.
 
 | Profile | Win share | Avg. survival | Avg. kills | Death rate |
 |---|---:|---:|---:|---:|
@@ -55,15 +55,15 @@ These are deterministic sandbox results, not live-server telemetry. The team pro
 
 1. New-player spawn coordinates were previously hard-coded around (1,300, 900), outside the 500 × 500 starting arena. This release changes spawn generation to use the current world bounds and adds a regression test.
 2. New players start at 20 mass while manual respawns start at 10. This is a real rules difference and remains a balance decision; it must not be hidden by documentation.
-3. Arena coins and boosters are server-side contact pickups. Clan resources are currently awarded from match results through idempotent round claims and a clan ledger; they are not yet physical clan-resource pickups on the map.
-4. AI pilots are functional arena bots, but they do not yet have clan membership/roles or clan-aware cooperation. They should not be represented as clan members until that is implemented.
+3. Arena coins and boosters are server-side contact pickups. Clan resources are also physical arena pickups. The server records authenticated pickup claims, clan resource balances and ledger entries; round-result claims remain idempotent.
+4. AI pilots receive clan affiliations from the D1 roster. Guardian bots escort clanmates and assess nearby threats; scouts forage beyond an ally's immediate food pocket; harvesters prioritize food; aggressive hunters and endangered bots use server-side boost energy. This is still lightweight tactical cooperation, not full squad pathfinding or coordinated split attacks.
 5. The published game rooms currently share the same simulation module/config. Mode-specific win conditions and rewards may differ, but no separate independently tuned physics configuration should be introduced.
 
 ## Balance and performance guardrails
 
 - Keep mass, collision, pickup and reward authority on the server.
 - Keep one shared `GAMEPLAY_CONFIG` for all room types.
-- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency.
+- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency. AI movement and collection now use a shared spatial pellet index per bot update rather than rescanning the entire food field for every bot.
 - Do not tune hunger, pellet rewards or respawn rates from intuition alone. Record match telemetry (time-to-100/500/1,000 mass, survival time, peak mass, pellet intake, ejection and virus events) before changing the established anchors.
 - Separate normal passive hunger from anti-team/anti-feed penalties; do not silently add an Agar.io-style penalty without evidence and tests.
 

@@ -35,6 +35,7 @@ test("1000 repeatable bot matches produce per-strategy balance statistics", () =
   assert.equal(report.model, "deterministic-balance-sandbox-v1");
   assert.equal(report.productionReplay, false);
   assert.ok(report.averageSurvivors >= 0 && report.averageSurvivors <= 8);
+  let observedContinuousBoost = false;
   for (const strategy of BOT_STRATEGIES) {
     const stats = report.strategies[strategy];
     assert.equal(stats.matches, 1000);
@@ -47,7 +48,9 @@ test("1000 repeatable bot matches produce per-strategy balance statistics", () =
     assert.ok(stats.averageBoostActivations >= 0);
     assert.ok(stats.averageBoostActiveTicks >= stats.averageBoostActivations);
     assert.ok(stats.averageBoostActivations <= stats.averageBoostActiveTicks);
+    if (stats.averageBoostActiveTicks > stats.averageBoostActivations) observedContinuousBoost = true;
   }
+  assert.equal(observedContinuousBoost, true, "a sustained boost must count one activation across multiple active ticks");
 });
 
 

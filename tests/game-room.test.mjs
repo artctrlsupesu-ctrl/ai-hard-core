@@ -979,6 +979,9 @@ test("absorbing one fragment does not count as eliminating a multi-cell player",
     { id: "fragment-victim:b", x: 100, y: 100, mass: 25, color: "#fff", vx: 0, vy: 0, merge_ready_at: 0 }
   ];
   const { room, sockets } = createRoom([eater, victim], now);
+  // This test advances the room manually; disable the constructor's real-time loop
+  // so wall-clock ticks cannot race the deterministic simulation step below.
+  room.stopSimulationLoop();
   room.adminBotsOverride = false;
   room.pellets = [];
   // Keep unrelated random arena hazards out of this focused PvP-fragment regression.

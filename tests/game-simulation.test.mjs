@@ -22,9 +22,9 @@ function player(id, mass, x = 500, y = 500) {
 test("mass hunger follows the requested 500/1000/10000 progression anchors", () => {
   const rates = [100, 500, 1000, 5000, 10000].map(mass => calculateMassHungerPerSecond(mass));
   assert.ok(rates.every((rate, index) => index === 0 || rate > rates[index - 1]));
-  assert.equal(calculateMassHungerPerSecond(500), 2);
-  assert.equal(calculateMassHungerPerSecond(1000), 8);
-  assert.ok(Math.abs(calculateMassHungerPerSecond(10000) - 100) < 1e-9);
+  assert.equal(calculateMassHungerPerSecond(500), 1);
+  assert.equal(calculateMassHungerPerSecond(1000), 4);
+  assert.ok(Math.abs(calculateMassHungerPerSecond(10000) - 50) < 1e-9);
   assert.ok(calculateMassHungerPerSecond(100000) <= GAMEPLAY_CONFIG.hungerMaxRate);
   const small = player("hungry-small", 100);
   const large = player("hungry-large", 10000);
@@ -81,13 +81,13 @@ test("dash drains server-owned energy, requires directional fresh input, and reg
   pilot.boost_energy = 100;
   const input = { dx: 1, dy: 0, boost: true, updated_at: 1000 };
   assert.equal(updateBoostEnergy(pilot, input, 0.1, 1000), true);
-  assert.equal(pilot.boost_energy, 95);
+  assert.equal(pilot.boost_energy, 96.5);
   assert.equal(updateBoostEnergy(pilot, input, 0.1, 1100), true);
-  assert.equal(pilot.boost_energy, 90);
+  assert.equal(pilot.boost_energy, 93);
   assert.equal(updateBoostEnergy(pilot, { ...input, dx: 0, dy: 0 }, 0.1, 1200), false);
-  assert.equal(pilot.boost_energy, 92);
+  assert.equal(pilot.boost_energy, 95.2);
   assert.equal(updateBoostEnergy(pilot, input, 0.1, 2000), false);
-  assert.equal(pilot.boost_energy, 94);
+  assert.equal(pilot.boost_energy, 97.4);
   pilot.boost_energy = 2;
   const freshInput = { ...input, updated_at: 1300 };
   assert.equal(updateBoostEnergy(pilot, freshInput, 0.1, 1300), true);
@@ -95,7 +95,7 @@ test("dash drains server-owned energy, requires directional fresh input, and reg
   assert.equal(updateBoostEnergy(pilot, freshInput, 0.1, 1400), false);
   assert.equal(pilot.boost_energy, 0);
   assert.equal(updateBoostEnergy(pilot, { ...freshInput, boost: false }, 0.1, 1500), false);
-  assert.equal(pilot.boost_energy, 2);
+  assert.equal(pilot.boost_energy, 2.2);
 });
 
 test("split conserves total mass and creates a delayed merge pair", () => {

@@ -23,7 +23,7 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Ejection | Costs 5 mass (4 with the efficiency effect); ejected pellet carries that mass |
 | Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |
 | Hunger anchors | 500 mass → 2 mass/s; 1,000 → 8 mass/s; 10,000 → 100 mass/s; capped at 300 mass/s |
-| Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms |
+| Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms; Classic FFA arena events are bonus-only (double energy) and occur after 60–90 s, then every 90–120 s |
 | AI | 6–16 AI pilots based on human population; guardian/scout/harvester clan roles; tactical boost use; shared server PvP and hunger rules |
 
 ## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Latest model-based balance run (2026-12-26)

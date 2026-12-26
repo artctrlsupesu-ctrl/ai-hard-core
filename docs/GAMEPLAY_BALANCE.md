@@ -59,11 +59,15 @@ These are deterministic sandbox results, not live-server telemetry. The team pro
 4. AI pilots receive clan affiliations from the D1 roster. Guardian bots escort clanmates and assess nearby threats; scouts forage beyond an ally's immediate food pocket; harvesters prioritize food; aggressive hunters and endangered bots use server-side boost energy. This is still lightweight tactical cooperation, not full squad pathfinding or coordinated split attacks.
 5. The published game rooms currently share the same simulation module/config. Mode-specific win conditions and rewards may differ, but no separate independently tuned physics configuration should be introduced.
 
+## Audio and ability controls
+
+The Mini App exposes six server-backed booster slots: speed/warp, magnet/singularity magnet, eject efficiency, double mass, shield, and absorption lens. Each slot resolves to an owned inventory item; the server remains authoritative for activation and cooldowns. The original chiptune soundtrack supports 0–300% music volume, independent music/SFX toggles, and throttled event cues for food, boost, collision, rewards, booster activation, split, and ejection.
+
 ## Balance and performance guardrails
 
 - Keep mass, collision, pickup and reward authority on the server.
 - Keep one shared `GAMEPLAY_CONFIG` for all room types.
-- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency. AI movement and collection now use a shared spatial pellet index per bot update rather than rescanning the entire food field for every bot. A maximum-field regression exercised 16 AI pilots against 18,000 pellets in 58 ms in the GitHub Actions Node test environment; this is a local harness benchmark, not a live Durable Object latency guarantee.
+- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency. AI movement and collection now use a shared spatial pellet index per bot update rather than rescanning the entire food field for every bot. A maximum-field regression exercised 16 AI pilots against 18,000 pellets in 110 ms in the GitHub Actions Node test environment; this is a local harness benchmark, not a live Durable Object latency guarantee.
 - Do not tune hunger, pellet rewards or respawn rates from intuition alone. Record match telemetry (time-to-100/500/1,000 mass, survival time, peak mass, pellet intake, ejection and virus events) before changing the established anchors.
 - Separate normal passive hunger from anti-team/anti-feed penalties; do not silently add an Agar.io-style penalty without evidence and tests.
 

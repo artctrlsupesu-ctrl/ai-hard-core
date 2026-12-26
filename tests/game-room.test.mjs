@@ -211,14 +211,14 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 7.5);
   assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 7.5);
   assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 2);
-  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 7);
-  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 18);
+  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 4);
+  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 8);
   const distributedViruses = [];
-  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 7);
-  assert.equal(distributedViruses.length, 7);
+  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 4);
+  assert.equal(distributedViruses.length, 4);
   assert.ok(distributedViruses.every(virus => virus.x >= 0 && virus.x <= 900 && virus.y >= 0 && virus.y <= 900));
-  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 6);
-  const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 7);
+  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 3);
+  const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 4);
   for (let i = 0; i < distributedViruses.length; i++) {
     for (let j = i + 1; j < distributedViruses.length; j++) {
       assert.ok(Math.hypot(distributedViruses[i].x - distributedViruses[j].x,
@@ -229,8 +229,8 @@ test("arena target interpolates between mass milestones and accounts for populat
     id: index + 1, x: (index % 9) * 100, y: Math.floor(index / 9) * 100, r: 34
   }));
   assert.ok(normalizeVirusField(legacyCrowd, { width: 900, height: 900 }) > 0);
-  assert.ok(legacyCrowd.length <= 7);
-  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), 7 - legacyCrowd.length);
+  assert.ok(legacyCrowd.length <= 4);
+  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), 4 - legacyCrowd.length);
   const crowded = Array.from({length:10},(_,index)=>makePlayer("crowd-"+index,100,250,250));
   assert.ok(getArenaTargetSize(crowded)>500);
 });
@@ -1058,9 +1058,9 @@ test("GameRoom virus collision splits a large player cell and preserves total ma
   room.viruses = [{ id: 1, x: 260, y: 300, r: 34, feed_count: 0, kind: "virus" }];
   room.lastSimulationAt = now;
   await room.simulationStep(now);
-  assert.equal(sockets[0].attachment.cells.length, 6);
+  assert.equal(sockets[0].attachment.cells.length, 4);
   assert.ok(Math.abs(sockets[0].attachment.mass - 200) < 1e-9);
-  assert.equal(sockets[0].attachment.cells.every(cell => Math.abs(cell.mass - 200 / 6) < 1e-9), true);
+  assert.equal(sockets[0].attachment.cells.every(cell => Math.abs(cell.mass - 200 / 4) < 1e-9), true);
   room.stopSimulationLoop();
 });
 

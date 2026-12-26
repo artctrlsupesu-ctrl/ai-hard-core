@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOT_STRATEGIES, simulateMatch, runSimulationBatch } from "../game-bot-simulation.js";
+import { BOT_STRATEGIES, simulateMatch, runSimulationBatch, runSimulationMatrix } from "../game-bot-simulation.js";
 
 test("balance sandbox is deterministic for a fixed seed and exposes match telemetry", () => {
   const options = { seed: 741, durationSeconds: 20, tickSeconds: 0.5, pelletCount: 24, botCount: 8 };
@@ -63,4 +63,21 @@ test("larger matches count exactly one winning agent even when strategies repeat
   const totalWins = Object.values(report.strategies).reduce((sum, stats) => sum + stats.wins, 0);
   assert.equal(totalWins, 40);
   assert.equal(report.winnerAccounting, "unique-agent-id-v1");
+});
+
+
+test("1000-match balance matrix covers five distinct arena configurations", () => {
+  const matrix = runSimulationMatrix({ seed: 20261228 });
+  console.log("ASTERION_BALANCE_MATRIX_REPORT=" + JSON.stringify(matrix));
+  assert.equal(matrix.totalMatches, 1000);
+  assert.equal(matrix.scenarios.length, 5);
+  assert.deepEqual(matrix.scenarios.map(scenario => scenario.id), [
+    "baseline", "sparse-food", "dense-food", "crowded-arena", "large-arena"
+  ]);
+  for (const scenario of matrix.scenarios) {
+    assert.equal(scenario.report.matches, 200);
+    assert.equal(scenario.report.productionReplay, false);
+    const wins = Object.values(scenario.report.strategies).reduce((sum, stats) => sum + stats.wins, 0);
+    assert.equal(wins, 200);
+  }
 });

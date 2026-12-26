@@ -62,11 +62,22 @@ jobs:
           set -euo pipefail
           url='https://ai-hard-core.artctrlsupesu.workers.dev/play'
           html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$url")"
-          if [[ "$html" != *ASTERION* ]]; then
-            echo "::error::Worker Mini App response does not contain the expected ASTERION marker."
+          if [[ "$html" != *"Release v1.8.0"* ]]; then
+            echo "::error::Worker Mini App does not serve the expected v1.8.0 release marker."
             exit 1
           fi
-          echo "ASTERION Mini App is reachable on Worker: $url"
+          for id in abilityImpulseBtn abilityMagnetBtn abilityEjectBtn abilityMassBtn abilityShieldBtn abilityAbsorbBtn; do
+            if [[ "$html" != *"id=\"$id\""* ]]; then
+              echo "::error::Production Mini App is missing booster slot $id."
+              exit 1
+            fi
+          done
+          slot_count="$(printf '%s' "$html" | grep -o 'data-ability=' | wc -l | tr -d ' ')"
+          if [[ "$slot_count" -ne 6 ]]; then
+            echo "::error::Expected six server-backed booster slots, found $slot_count."
+            exit 1
+          fi
+          echo "Verified ASTERION v1.8.0 and all six booster slots on Worker: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

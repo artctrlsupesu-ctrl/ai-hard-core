@@ -1,0 +1,107 @@
+{
+  "schema": "asterion-balance-report-v1",
+  "generated_from": "GitHub Actions run 51867739878",
+  "run_url": "https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51867739878",
+  "iteration": 3,
+  "model": "deterministic-balance-sandbox-v1",
+  "productionReplay": false,
+  "config": {
+    "matches": 1000,
+    "seed": 20261226,
+    "durationSeconds": 30,
+    "tickSeconds": 0.5,
+    "worldSize": 1200,
+    "botCount": 8,
+    "pelletCount": 24
+  },
+  "averageSurvivors": 5.195,
+  "strategies": {
+    "newcomer": {
+      "wins": 83,
+      "winRate": 0.083,
+      "averageSurvivalSeconds": 23.26,
+      "averagePeakMass": 34.98,
+      "averagePelletsEaten": 6.36,
+      "averageKills": 0.206,
+      "deathRate": 0.445,
+      "averageBoostUses": 0
+    },
+    "collector": {
+      "wins": 139,
+      "winRate": 0.139,
+      "averageSurvivalSeconds": 24.55,
+      "averagePeakMass": 39.79,
+      "averagePelletsEaten": 7.65,
+      "averageKills": 0.355,
+      "deathRate": 0.386,
+      "averageBoostUses": 0
+    },
+    "aggressive": {
+      "wins": 158,
+      "winRate": 0.158,
+      "averageSurvivalSeconds": 24.51,
+      "averagePeakMass": 42.43,
+      "averagePelletsEaten": 7.45,
+      "averageKills": 0.492,
+      "deathRate": 0.369,
+      "averageBoostUses": 1.51
+    },
+    "cautious": {
+      "wins": 11,
+      "winRate": 0.011,
+      "averageSurvivalSeconds": 27.99,
+      "averagePeakMass": 26.58,
+      "averagePelletsEaten": 3.47,
+      "averageKills": 0.035,
+      "deathRate": 0.153,
+      "averageBoostUses": 0
+    },
+    "tactician": {
+      "wins": 201,
+      "winRate": 0.201,
+      "averageSurvivalSeconds": 24.86,
+      "averagePeakMass": 44.14,
+      "averagePelletsEaten": 7.56,
+      "averageKills": 0.576,
+      "deathRate": 0.343,
+      "averageBoostUses": 1.98
+    },
+    "veteran": {
+      "wins": 133,
+      "winRate": 0.133,
+      "averageSurvivalSeconds": 23.98,
+      "averagePeakMass": 40.77,
+      "averagePelletsEaten": 7.54,
+      "averageKills": 0.395,
+      "deathRate": 0.392,
+      "averageBoostUses": 0.5
+    },
+    "team": {
+      "wins": 125,
+      "winRate": 0.125,
+      "averageSurvivalSeconds": 24.68,
+      "averagePeakMass": 39.83,
+      "averagePelletsEaten": 7.76,
+      "averageKills": 0.323,
+      "deathRate": 0.361,
+      "averageBoostUses": 0
+    },
+    "competitive": {
+      "wins": 150,
+      "winRate": 0.15,
+      "averageSurvivalSeconds": 24.86,
+      "averagePeakMass": 41.69,
+      "averagePelletsEaten": 7.73,
+      "averageKills": 0.425,
+      "deathRate": 0.358,
+      "averageBoostUses": 0.78
+    }
+  },
+  "analysis": [
+    "Aggressive profile is no longer dominant: win share fell from 41.2% baseline to 15.8%.",
+    "No profile exceeds 20.1% win share in this iteration.",
+    "Cautious profile has the best survival (27.99 seconds) and lowest death rate (15.3%), but converts too few opportunities into kills and wins (1.1%).",
+    "Aggressive, tactician, veteran, and competitive profiles use boost; average uses are measured per agent per match.",
+    "This is a deterministic sandbox, not a live Durable Object replay; do not use it alone to change production PvP constants."
+  ]
+}

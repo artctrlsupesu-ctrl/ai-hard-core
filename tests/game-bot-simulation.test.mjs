@@ -8,6 +8,7 @@ test("balance sandbox is deterministic for a fixed seed and exposes match teleme
   const second = simulateMatch(options);
   assert.deepEqual(first, second);
   assert.equal(first.agents.length, 8);
+  assert.ok(first.agents.some(agent => agent.id === first.winnerAgentId));
   assert.ok(first.agents.every(agent => agent.survivalSeconds >= 0));
   assert.ok(first.agents.every(agent => agent.peakMass >= 20));
   assert.ok(first.agents.every(agent => Number.isFinite(agent.finalMass)));
@@ -46,4 +47,20 @@ test("1000 repeatable bot matches produce per-strategy balance statistics", () =
     assert.ok(stats.averageBoostActivations >= 0);
     assert.ok(stats.averageBoostActiveTicks >= stats.averageBoostActivations);
   }
+});
+
+
+test("larger matches count exactly one winning agent even when strategies repeat", () => {
+  const report = runSimulationBatch({
+    matches: 40,
+    seed: 20261227,
+    durationSeconds: 12,
+    tickSeconds: 0.5,
+    worldSize: 1200,
+    botCount: 16,
+    pelletCount: 24
+  });
+  const totalWins = Object.values(report.strategies).reduce((sum, stats) => sum + stats.wins, 0);
+  assert.equal(totalWins, 40);
+  assert.equal(report.winnerAccounting, "unique-agent-id-v1");
 });

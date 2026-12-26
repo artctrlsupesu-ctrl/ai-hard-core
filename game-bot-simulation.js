@@ -52,7 +52,9 @@ function makeAgent(id, strategy, random, worldSize, startingMass) {
     pelletsEaten: 0,
     kills: 0,
     deaths: 0,
-    boostActiveTicks: 0,\n    boostActivations: 0,\n    boostWasActive: false,
+    boostActiveTicks: 0,
+    boostActivations: 0,
+    boostWasActive: false,
     boostEnergy: GAMEPLAY_CONFIG.boostEnergyMax,
     target: null
   };
@@ -144,7 +146,8 @@ export function simulateMatch(options = {}) {
         agent.boostEnergy > 0;
       if (wantsBoost) {
         agent.boostEnergy = Math.max(0, agent.boostEnergy - GAMEPLAY_CONFIG.boostEnergyDrainPerSecond * dt);
-        agent.boostActiveTicks++;\n        if (!agent.boostWasActive) agent.boostActivations++;
+        agent.boostActiveTicks++;
+        if (!agent.boostWasActive) agent.boostActivations++;
       } else {
         agent.boostEnergy = Math.min(GAMEPLAY_CONFIG.boostEnergyMax,
           agent.boostEnergy + GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * dt);
@@ -201,7 +204,8 @@ export function simulateMatch(options = {}) {
       pelletsEaten: agent.pelletsEaten,
       kills: agent.kills,
       deaths: agent.deaths,
-      boostActiveTicks: agent.boostActiveTicks,\n      boostActivations: agent.boostActivations
+      boostActiveTicks: agent.boostActiveTicks,
+      boostActivations: agent.boostActivations
     }))
   };
 }
@@ -224,7 +228,8 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
       stats.pelletsEaten += agent.pelletsEaten;
       stats.kills += agent.kills;
       stats.deaths += agent.deaths;
-      stats.boostActiveTicks += agent.boostActiveTicks;\n      stats.boostActivations += agent.boostActivations;
+      stats.boostActiveTicks += agent.boostActiveTicks;
+      stats.boostActivations += agent.boostActivations;
     }
   }
   for (const stats of Object.values(strategyStats)) {
@@ -235,7 +240,8 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     stats.averagePelletsEaten = Number((stats.pelletsEaten / stats.matches).toFixed(2));
     stats.averageKills = Number((stats.kills / stats.matches).toFixed(3));
     stats.deathRate = Number((stats.deaths / stats.matches).toFixed(4));
-    stats.averageBoostActivations = Number((stats.boostActivations / stats.matches).toFixed(2));\n    stats.averageBoostActiveTicks = Number((stats.boostActiveTicks / stats.matches).toFixed(2));
+    stats.averageBoostActivations = Number((stats.boostActivations / stats.matches).toFixed(2));
+    stats.averageBoostActiveTicks = Number((stats.boostActiveTicks / stats.matches).toFixed(2));
   }
   return {
     matches: count,

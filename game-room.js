@@ -32,7 +32,7 @@ const PELLET_COUNT = 160;
 const MAX_PELLET_COUNT = 18000;
 const PELLET_RESPAWN_PER_SECOND = 4;
 const MAX_PELLET_RESPAWN_PER_SECOND = 7.5;
-const MAX_VIRUS_COUNT = 18;
+const MAX_VIRUS_COUNT = 8;
 const MAX_ARENA_BOOSTERS = 24;
 
 export function getPelletTargetCount(world = WORLD) {
@@ -54,16 +54,16 @@ export function getVirusTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const areaScale = (width * height) / (WORLD.width * WORLD.height);
-  // Classic FFA uses a sparse hazard field: two viruses on the compact map,
-  // scaling gently with area and never exceeding eighteen ambient viruses.
-  return Math.min(MAX_VIRUS_COUNT, Math.max(2, Math.ceil(2 * areaScale)));
+  // Keep the arena readable: two hazards on the starter map, then grow
+  // with the square root of area and stop at eight across the largest arena.
+  return Math.min(MAX_VIRUS_COUNT, Math.max(2, Math.ceil(2 * Math.sqrt(areaScale))));
 }
 
 export function getVirusMinimumSpacing(world = WORLD, target = getVirusTargetCount(world)) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const count = Math.max(1, Number(target) || 1);
-  return Math.max(GAMEPLAY_CONFIG.virusRadius * 3, Math.sqrt((width * height) / count) * 0.58);
+  return Math.max(GAMEPLAY_CONFIG.virusRadius * 4, Math.sqrt((width * height) / count) * 0.78);
 }
 
 export function normalizeVirusField(viruses, world = WORLD) {
@@ -188,7 +188,7 @@ export function getSpawnPoint(world = WORLD, random = Math.random, obstacles = [
       Math.min(minimum, Math.hypot(point.x - Number(item.x), point.y - Number(item.y)) - Math.max(0, Number(item.r) || 0)),
       Infinity);
     if (clearance > bestClearance) { safest = point; bestClearance = clearance; }
-    if (clearance >= 46) return point;
+    if (clearance >= 110) return point;
   }
   return safest || candidate();
 }

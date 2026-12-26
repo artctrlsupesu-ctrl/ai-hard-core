@@ -1218,6 +1218,20 @@ test("AI bots receive the double-energy multiplier for ordinary food but not eje
   room.stopSimulationLoop();
 });
 
+test("overlapping AI pilots cannot consume the same pellet twice", async () => {
+  const now = 56_000;
+  const first = { id: "ai-overlap-1", name: "AI ONE", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true, ai_style: "cautious" };
+  const second = { id: "ai-overlap-2", name: "AI TWO", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true, ai_style: "cautious" };
+  const pellet = { id: 1, x: 500, y: 500, r: 3, mass: 1, kind: "normal", vx: 0, vy: 0 };
+  const { room, data } = createRoom([], now, [pellet]);
+  room.getBots = async () => [first, second];
+  room.world = { width: 1000, height: 1000 };
+  await room.updateBots(now + 200);
+  assert.equal(data.get("pellets").length, 0);
+  assert.ok(first.mass > second.mass, "only the first overlapping pilot should receive the pellet mass");
+  room.stopSimulationLoop();
+});
+
 test("AI bots absorb the full mass value of ejected pellets", async () => {
   const now = Date.now();
   const bot = { id: "ai-test", name: "AI TEST", x: 500, y: 500, mass: 10, color: "#fff", is_bot: true };

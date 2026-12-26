@@ -2179,6 +2179,7 @@ export class GameRoom {
     const clanAwareRealPlayers = this.getAlivePlayers();
     if (!bots.length) return;
     const pellets = await this.getPellets();
+    const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     let pelletsChanged = false;
     for (const bot of bots) {
       // Keep an eliminated bot visible briefly, then respawn it as a small cell.
@@ -2279,15 +2280,27 @@ export class GameRoom {
       } else {
         // Scouts spread beyond their clanmate's immediate food pocket; harvesters
         // stay focused on the closest available pellet instead of chasing prey.
-        const scoutPellets = bot.ai_role === "scout" && nearestAlly
-          ? pellets.filter(pellet => Math.hypot(pellet.x - nearestAlly.x, pellet.y - nearestAlly.y) > 180)
-          : pellets;
-        const candidates = scoutPellets.length ? scoutPellets : pellets;
+        const searchPellets = reach => pelletSpatialIndex.query(bot.x, bot.y, reach)
+          .map(index => ({ index, pellet: pellets[index] }))
+          .filter(entry => entry.pellet);
+        let candidates = searchPellets(520);
+        if (bot.ai_role === "scout" && nearestAlly) {
+          let spread = candidates.filter(entry =>
+            Math.hypot(entry.pellet.x - nearestAlly.x, entry.pellet.y - nearestAlly.y) > 180);
+          if (!spread.length) {
+            const wider = searchPellets(1000);
+            spread = wider.filter(entry =>
+              Math.hypot(entry.pellet.x - nearestAlly.x, entry.pellet.y - nearestAlly.y) > 180);
+          }
+          if (spread.length) candidates = spread;
+        }
+        if (!candidates.length) candidates = searchPellets(1000);
+        if (!candidates.length) candidates = searchPellets(Math.hypot(this.world.width, this.world.height));
         let nearest = null;
         let nearestDistance = Infinity;
-        for (const pellet of candidates) {
-          const distance = (pellet.x - bot.x) ** 2 + (pellet.y - bot.y) ** 2;
-          if (distance < nearestDistance) { nearestDistance = distance; nearest = pellet; }
+        for (const entry of candidates) {
+          const distance = (entry.pellet.x - bot.x) ** 2 + (entry.pellet.y - bot.y) ** 2;
+          if (distance < nearestDistance) { nearestDistance = distance; nearest = entry.pellet; }
         }
         if (!nearest) continue;
         dx = nearest.x - bot.x;
@@ -2319,21 +2332,21 @@ export class GameRoom {
       primaryCell.x = bot.x;
       primaryCell.y = bot.y;
       const radius = cellRadius(bot.mass);
-      for (let i = pellets.length - 1; i >= 0; i--) {
-        const pellet = pellets[i];
-        if (Math.hypot(bot.x - pellet.x, bot.y - pellet.y) <= radius + pellet.r) {
-          pellets.splice(i, 1);
-          pelletsChanged = true;
-          const storedMass = Number(pellet.mass);
-          const baseMass = Number.isFinite(storedMass) && storedMass > 0 ? storedMass : 1;
-          const pelletMass = pellet.kind !== "ejected" && arenaEvent?.type === "double_energy"
-            ? baseMass * Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
-            : baseMass;
-          primaryCell.mass = Math.min(500, Number(primaryCell.mass) + pelletMass);
-          syncPlayerTotals(bot);
-        }
+      for (const pelletIndex of pelletSpatialIndex.query(bot.x, bot.y, radius + 8)) {
+        const pellet = pellets[pelletIndex];
+        if (!pellet || Math.hypot(bot.x - pellet.x, bot.y - pellet.y) > radius + pellet.r) continue;
+        pelletSpatialIndex.consume(pelletIndex);
+        pelletsChanged = true;
+        const storedMass = Number(pellet.mass);
+        const baseMass = Number.isFinite(storedMass) && storedMass > 0 ? storedMass : 1;
+        const pelletMass = pellet.kind !== "ejected" && arenaEvent?.type === "double_energy"
+          ? baseMass * Math.min(2, Math.max(1, Number(arenaEvent.multiplier) || 2))
+          : baseMass;
+        primaryCell.mass = Math.min(500, Number(primaryCell.mass) + pelletMass);
+        syncPlayerTotals(bot);
       }
     }
+    if (pelletsChanged) pelletSpatialIndex.compact();
     this.bots = bots;
     // Main simulation includes consumed pellets in its next authoritative broadcast.
     // Main simulation already broadcasts the authoritative state at 20 Hz.

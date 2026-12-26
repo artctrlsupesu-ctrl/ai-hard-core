@@ -2222,15 +2222,6 @@ export class GameRoom {
             if (distance < allyDistance) { nearestAlly = cell; allyDistance = distance; }
             continue;
           }
-          if (bot.ai_role === "guardian" && nearestAlly &&
-              cellMass >= Number(nearestAlly.mass || 0) * GAMEPLAY_CONFIG.eatMassRatio) {
-            const allyDangerRange = cellRadius(cellMass) + cellRadius(Number(nearestAlly.mass) || 10) + 180;
-            const allyThreatDistanceNow = Math.hypot(Number(cell.x) - Number(nearestAlly.x), Number(cell.y) - Number(nearestAlly.y));
-            if (allyThreatDistanceNow < allyDangerRange && allyThreatDistanceNow < allyThreatDistance) {
-              nearestAllyThreat = cell;
-              allyThreatDistance = allyThreatDistanceNow;
-            }
-          }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
             const dangerRange = botRadius + cellRadius(cellMass) + 80;
             if (distance < dangerRange && distance < threatDistance) {
@@ -2241,6 +2232,27 @@ export class GameRoom {
                      huntingEnabled && distance < preyRange && distance < preyDistance) {
             nearestPrey = cell;
             preyDistance = distance;
+          }
+        }
+      }
+
+      // Resolve guardian threats in a second pass: socket order must not decide
+      // whether an opponent is examined before the nearest clanmate is known.
+      if (bot.ai_role === "guardian" && nearestAlly) {
+        for (const player of opponents) {
+          if (bot.clan_id && String(player.clan_id || "") === String(bot.clan_id)) continue;
+          const cells = Array.isArray(player.cells) && player.cells.length
+            ? player.cells
+            : [{ x: player.x, y: player.y, mass: player.mass }];
+          for (const cell of cells) {
+            const cellMass = Number(cell.mass) || 0;
+            if (cellMass < Number(nearestAlly.mass || 0) * GAMEPLAY_CONFIG.eatMassRatio) continue;
+            const dangerRange = cellRadius(cellMass) + cellRadius(Number(nearestAlly.mass) || 10) + 180;
+            const distanceToAlly = Math.hypot(Number(cell.x) - Number(nearestAlly.x), Number(cell.y) - Number(nearestAlly.y));
+            if (distanceToAlly < dangerRange && distanceToAlly < allyThreatDistance) {
+              nearestAllyThreat = cell;
+              allyThreatDistance = distanceToAlly;
+            }
           }
         }
       }

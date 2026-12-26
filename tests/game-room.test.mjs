@@ -1867,6 +1867,27 @@ test("guardian AI stays near its clanmate instead of abandoning them to forage",
   room.stopSimulationLoop();
 });
 
+test("guardian threat detection is independent of socket ordering and attacks only a winnable threat", async () => {
+  const now = 53_000;
+  const hostile = makePlayer("hostile-near-clanmate", 20, 480, 500);
+  const ally = makePlayer("guardian-ally-order", 10, 700, 500);
+  ally.clan_id = "clan-alpha";
+  const guardian = {
+    ...makePlayer("ai-guardian-order", 40, 500, 500),
+    is_bot: true,
+    clan_id: "clan-alpha",
+    ai_role: "guardian",
+    ai_style: "cautious"
+  };
+  // Hostile deliberately appears before the ally in the socket list.
+  const { room } = createRoom([hostile, ally], now, [{ id: 1, x: 950, y: 950, r: 3, mass: 1 }]);
+  room.world = { width: 1000, height: 1000 };
+  room.getBots = async () => [guardian];
+  await room.updateBots(now + 200);
+  assert.ok(guardian.x < 500, "guardian should engage the nearby hostile rather than chase the ally");
+  room.stopSimulationLoop();
+});
+
 test("live clan members receive server-tagged AI allies with bounded database refresh", async () => {
   const human = makePlayer("123456789", 30, 180, 180);
   const socket = createSocket(human);

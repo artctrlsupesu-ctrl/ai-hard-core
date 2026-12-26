@@ -1304,6 +1304,8 @@ test("Double energy doubles ordinary pellet mass but leaves ejected mass unchang
   ];
   const { room, sockets, data } = createRoom([makePlayer("energy-pilot", 10, 100, 100)], now, pellets);
   room.adminBotsOverride = false;
+  // This assertion isolates the event's pellet multiplier from random AI spawns.
+  room.getBots = async () => [];
   room.pellets = pellets;
   room.viruses = [{ id: 99, x: 400, y: 400, r: 34, feed_count: 0, kind: "virus" }];
   data.set("arena_event", {

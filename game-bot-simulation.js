@@ -254,3 +254,38 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
     winnerAccounting: "unique-agent-id-v1"
   };
 }
+
+/**
+ * Runs a balanced scenario matrix instead of repeatedly testing one arena setup.
+ * The default matrix executes 1,000 matches across five distinct configurations.
+ */
+export function runSimulationMatrix({ matchesPerScenario = 200, seed = 1, durationSeconds = 30, tickSeconds = 0.5 } = {}) {
+  const scenarios = [
+    { id: "baseline", worldSize: 1200, botCount: 8, pelletCount: 24 },
+    { id: "sparse-food", worldSize: 1200, botCount: 8, pelletCount: 12 },
+    { id: "dense-food", worldSize: 1200, botCount: 8, pelletCount: 48 },
+    { id: "crowded-arena", worldSize: 1200, botCount: 16, pelletCount: 48 },
+    { id: "large-arena", worldSize: 2200, botCount: 8, pelletCount: 48 }
+  ];
+  const matches = Math.max(0, Math.floor(Number(matchesPerScenario) || 0));
+  const results = scenarios.map((scenario, index) => ({
+    ...scenario,
+    report: runSimulationBatch({
+      matches,
+      seed: (Number(seed) + index * 1000003) >>> 0,
+      durationSeconds,
+      tickSeconds,
+      worldSize: scenario.worldSize,
+      botCount: scenario.botCount,
+      pelletCount: scenario.pelletCount
+    })
+  }));
+  return {
+    totalMatches: results.reduce((sum, scenario) => sum + scenario.report.matches, 0),
+    matchesPerScenario: matches,
+    seed,
+    scenarios: results,
+    model: "deterministic-balance-sandbox-v1",
+    productionReplay: false
+  };
+}

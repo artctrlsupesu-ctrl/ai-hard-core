@@ -73,6 +73,29 @@ The balance sandbox now records the unique winning agent ID and increments exact
 
 A regression test runs 40 matches with 16 bots (two agents per strategy) and asserts that the sum of strategy wins is exactly 40.
 
+## Five-scenario balance matrix (2026-12-26)
+
+A second, broader automated pass completed **1,000 matches across five configurations** (200 each; seed 20261228). GitHub Actions run: https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51909122684
+
+| Scenario | Arena | Bots | Pellets | Avg. survivors |
+|---|---:|---:|---:|---:|
+| Baseline | 1,200² | 8 | 24 | 4.985 |
+| Sparse food | 1,200² | 8 | 12 | 4.755 |
+| Dense food | 1,200² | 8 | 48 | 5.080 |
+| Crowded | 1,200² | 16 | 48 | 6.310 |
+| Large arena | 2,200² | 8 | 48 | 6.915 |
+
+Findings:
+- The large arena had the highest survival but substantially lower food density; this reduced encounters and growth. A larger world must receive food proportional to area if the intended experience is not a sparse survival mode.
+- Dense food improved aggressive bots' win count to 48/200 and survival to 26.15 seconds. Aggressive advantage is therefore scenario-dependent.
+- Cautious bots had the best survival in every scenario but converted relatively few matches into wins.
+- Crowded 16-bot matches increased elimination pressure: newcomer death rate was 68%, and the current team heuristic's death rate was 73.25%. The team profile is not coordinated team AI; that remains an explicit gap.
+- The crowded scenario has two bots per strategy. Strategy-level observation counts are 400 agents per profile; the win counts still sum to exactly 200 unique match winners after the winner-ID accounting fix.
+
+The simulator now exposes each agent's unique ID and counts only the actual winning agent. A regression test verifies exactly one win per match even when strategies repeat. The complete measured matrix is in `reports/asterion-balance-matrix-2026-12-26.json`.
+
+These remain deterministic model-level results, not live room telemetry or real-device tests. No production PvP constants were changed solely from this sandbox.
+
 ## Change discipline
 
 Any balance change must update the configuration, focused unit tests, this document and the reference-research notes together. Production deployment and real-device checks are separate acceptance gates; a passing unit suite alone does not prove mobile performance.

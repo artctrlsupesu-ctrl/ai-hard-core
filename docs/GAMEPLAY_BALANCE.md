@@ -67,6 +67,12 @@ These are deterministic sandbox results, not live-server telemetry. The team pro
 - Do not tune hunger, pellet rewards or respawn rates from intuition alone. Record match telemetry (time-to-100/500/1,000 mass, survival time, peak mass, pellet intake, ejection and virus events) before changing the established anchors.
 - Separate normal passive hunger from anti-team/anti-feed penalties; do not silently add an Agar.io-style penalty without evidence and tests.
 
+## Simulation accounting correction (2026-12-26)
+
+The balance sandbox now records the unique winning agent ID and increments exactly one win per match. Earlier reports grouped wins by strategy name; that can overcount if a scenario contains multiple bots using the same strategy. The stored eight-bot runs have one bot per strategy and are unaffected by this specific correction. Larger-bot-count reports generated before this fix must not be used for win-rate comparisons.
+
+A regression test runs 40 matches with 16 bots (two agents per strategy) and asserts that the sum of strategy wins is exactly 40.
+
 ## Change discipline
 
 Any balance change must update the configuration, focused unit tests, this document and the reference-research notes together. Production deployment and real-device checks are separate acceptance gates; a passing unit suite alone does not prove mobile performance.

@@ -1847,6 +1847,26 @@ test("bots evade nearby stronger players before pursuing pellets", async () => {
 });
 
 
+test("guardian AI stays near its clanmate instead of abandoning them to forage", async () => {
+  const now = 52_000;
+  const ally = makePlayer("guardian-ally", 40, 650, 500);
+  ally.clan_id = "clan-alpha";
+  const guardian = {
+    ...makePlayer("ai-guardian", 30, 300, 500),
+    is_bot: true,
+    clan_id: "clan-alpha",
+    ai_role: "guardian",
+    ai_style: "cautious"
+  };
+  const { room } = createRoom([ally], now, [{ id: 1, x: 950, y: 950, r: 3, mass: 1 }]);
+  room.world = { width: 1000, height: 1000 };
+  room.getBots = async () => [guardian];
+  await room.updateBots(now + 200);
+  assert.ok(guardian.x > 300, "guardian should move toward its distant clanmate");
+  assert.ok(Math.hypot(guardian.x - ally.x, guardian.y - ally.y) < 360);
+  room.stopSimulationLoop();
+});
+
 test("live clan members receive server-tagged AI allies with bounded database refresh", async () => {
   const human = makePlayer("123456789", 30, 180, 180);
   const socket = createSocket(human);

@@ -2207,6 +2207,8 @@ export class GameRoom {
       let preyDistance = Infinity;
       let nearestAlly = null;
       let allyDistance = Infinity;
+      let nearestAllyThreat = null;
+      let allyThreatDistance = Infinity;
       const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
         const cells = Array.isArray(player.cells) && player.cells.length
@@ -2219,6 +2221,15 @@ export class GameRoom {
           if (sameClan) {
             if (distance < allyDistance) { nearestAlly = cell; allyDistance = distance; }
             continue;
+          }
+          if (bot.ai_role === "guardian" && nearestAlly &&
+              cellMass >= Number(nearestAlly.mass || 0) * GAMEPLAY_CONFIG.eatMassRatio) {
+            const allyDangerRange = cellRadius(cellMass) + cellRadius(Number(nearestAlly.mass) || 10) + 180;
+            const allyThreatDistanceNow = Math.hypot(Number(cell.x) - Number(nearestAlly.x), Number(cell.y) - Number(nearestAlly.y));
+            if (allyThreatDistanceNow < allyDangerRange && allyThreatDistanceNow < allyThreatDistance) {
+              nearestAllyThreat = cell;
+              allyThreatDistance = allyThreatDistanceNow;
+            }
           }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
             const dangerRange = botRadius + cellRadius(cellMass) + 80;
@@ -2240,10 +2251,19 @@ export class GameRoom {
         // Survival takes priority over hunting.
         dx = bot.x - Number(nearestThreat.x);
         dy = bot.y - Number(nearestThreat.y);
+      } else if (bot.ai_role === "guardian" && nearestAllyThreat &&
+                 Number(bot.mass) >= Number(nearestAllyThreat.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
+        // A guardian only engages a threat when it can win the same server-side mass check.
+        dx = Number(nearestAllyThreat.x) - bot.x;
+        dy = Number(nearestAllyThreat.y) - bot.y;
+      } else if (bot.ai_role === "guardian" && nearestAlly && allyDistance > 150) {
+        // Stay close enough to a clanmate to provide cover instead of abandoning them to forage.
+        dx = Number(nearestAlly.x) - bot.x;
+        dy = Number(nearestAlly.y) - bot.y;
       } else if (nearestPrey) {
         dx = Number(nearestPrey.x) - bot.x;
         dy = Number(nearestPrey.y) - bot.y;
-      } else if (nearestAlly && allyDistance > 150 && bot.ai_role !== "guardian") {
+      } else if (nearestAlly && allyDistance > 150) {
         dx = Number(nearestAlly.x) - bot.x;
         dy = Number(nearestAlly.y) - bot.y;
       } else {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GAMEPLAY_CONFIG, GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GAMEPLAY_CONFIG } from "../game-simulation.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);

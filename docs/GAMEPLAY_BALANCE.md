@@ -26,7 +26,32 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms |
 | AI | 6–16 AI pilots based on human population; AI pays the same hunger and uses the same PvP resolver |
 
-## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Important known gaps
+## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Latest model-based balance run (2026-12-26)
+
+The latest deterministic batch ran 1,000 matches (30 seconds each, eight behavioral profiles, seed 20261226). The run completed with 373 passing tests and zero failures.
+
+| Profile | Win share | Avg. survival | Avg. kills | Death rate |
+|---|---:|---:|---:|---:|
+| Newcomer | 7.7% | 22.96 s | 0.194 | 44.5% |
+| Collector | 13.7% | 24.46 s | 0.359 | 38.8% |
+| Aggressive | 15.8% | 24.18 s | 0.495 | 38.6% |
+| Cautious | 3.0% | 27.91 s | 0.133 | 15.6% |
+| Tactician | 19.6% | 24.46 s | 0.559 | 36.7% |
+| Veteran | 12.2% | 24.09 s | 0.383 | 38.5% |
+| Team heuristic | 12.5% | 24.52 s | 0.328 | 36.9% |
+| Competitive | 15.5% | 24.75 s | 0.440 | 37.3% |
+
+Average survivors: 5.11 per match. Aggressive win share fell from 41.2% in the first baseline to 15.8% after two strategy adjustments. Cautious win share rose from 0.1% to 3.0%, while remaining the strongest survival profile. The model still shows a cautious-play trade-off; it should be tested against richer player and team scenarios before production balance decisions.
+
+Reports:
+- `reports/asterion-balance-baseline-2026-12-26.json`
+- `reports/asterion-balance-iteration-2-2026-12-26.json`
+- `reports/asterion-balance-iteration-3-2026-12-26.json`
+- `reports/asterion-balance-iteration-4-2026-12-26.json`
+
+These are deterministic sandbox results, not live-server telemetry. The team profile is not a real multi-agent clan simulation, and the sandbox does not model the complete production room, economy, matchmaking, or player population.
+
+## Important known gaps
 
 1. New-player spawn coordinates were previously hard-coded around (1,300, 900), outside the 500 × 500 starting arena. This release changes spawn generation to use the current world bounds and adds a regression test.
 2. New players start at 20 mass while manual respawns start at 10. This is a real rules difference and remains a balance decision; it must not be hidden by documentation.

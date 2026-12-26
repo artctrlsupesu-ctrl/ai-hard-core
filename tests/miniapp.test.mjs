@@ -348,6 +348,9 @@ test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes",
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/data-ability="boost_5m,warp_drive"/);
   assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
+  assert.match(html,/function syncAbilitySlots\(items=\[\],active=\{\}\)/);
+  assert.match(html,/activeUntil/);
+  assert.match(html,/button\.classList\.toggle\('is-active',left>0\)/);
   assert.match(html,/asterion-six-booster-slots/);
   assert.match(html,/split\(','\)/);
   assert.match(html, /function syncAbilitySlots/);

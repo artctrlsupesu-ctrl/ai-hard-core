@@ -2295,7 +2295,22 @@ export class GameRoom {
       }
 
       const distance = Math.hypot(dx, dy) || 1;
-      const step = Math.min(distance, cellSpeed(bot.mass) * botDeltaSeconds);
+      const boostAvailable = Number(bot.boost_energy ?? GAMEPLAY_CONFIG.boostEnergyMax) > 0;
+      const wantsBoost = boostAvailable && (
+        (!!nearestPrey && bot.ai_style === "aggressive" && preyDistance < 260) ||
+        (!!nearestPrey && bot.ai_style === "balanced" && preyDistance < 160) ||
+        (!!nearestThreat && threatDistance < 140) ||
+        (bot.ai_role === "guardian" && !!nearestAllyThreat &&
+          Number(bot.mass) >= Number(nearestAllyThreat.mass) * GAMEPLAY_CONFIG.eatMassRatio &&
+          allyThreatDistance < 200)
+      );
+      const boostActive = updateBoostEnergy(bot, {
+        dx: dx / distance,
+        dy: dy / distance,
+        boost: wantsBoost,
+        updated_at: now
+      }, botDeltaSeconds, now);
+      const step = Math.min(distance, cellSpeed(bot.mass, boostActive) * botDeltaSeconds);
       bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GAMEPLAY_CONFIG, GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -1824,6 +1824,9 @@ test("AI bots hunt weaker bots and evade stronger bots independently", async () 
   await room.updateBots(now + 200);
   assert.ok(larger.x > 400, "larger bot should pursue the weaker bot");
   assert.ok(smaller.x > 520, "smaller bot should flee away from the stronger bot");
+  assert.equal(larger.boost_active, true, "aggressive hunters should spend boost energy on a nearby prey");
+  assert.equal(smaller.boost_active, true, "bots in immediate danger should boost to escape");
+  assert.ok(larger.boost_energy < GAMEPLAY_CONFIG.boostEnergyMax);
   room.stopSimulationLoop();
 });
 

@@ -78,13 +78,13 @@ function chooseTarget(agent, agents, pellets, random, worldSize) {
   const nearest = candidates => candidates.reduce((best, other) =>
     !best || distance(agent, other) < distance(agent, best) ? other : best, null);
   const aggressiveTargets = prey.filter(other => agent.mass >= other.mass * 1.45 && distance(agent, other) < 320);
-  const cautiousTargets = prey.filter(other => agent.mass >= other.mass * 1.2 && distance(agent, other) < 420);
+  const cautiousTargets = prey.filter(other => agent.mass >= other.mass * 1.12 && distance(agent, other) < 500);
   const tacticalTargets = prey.filter(other => agent.mass >= other.mass * 1.28 && distance(agent, other) < 360);
   const veteranTargets = prey.filter(other => agent.mass >= other.mass * 1.35 && distance(agent, other) < 420);
   if (agent.strategy === "aggressive" && aggressiveTargets.length && random() < 0.55) {
     return nearest(aggressiveTargets);
   }
-  if (agent.strategy === "cautious" && cautiousTargets.length && random() < 0.55) {
+  if (agent.strategy === "cautious" && cautiousTargets.length && random() < 0.65) {
     return nearest(cautiousTargets);
   }
   if (agent.strategy === "cautious" && threats.length) {

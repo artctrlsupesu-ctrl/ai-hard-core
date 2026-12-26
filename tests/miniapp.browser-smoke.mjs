@@ -48,47 +48,47 @@ let failures = [];
 try {
   for (const [engineName, engine] of engines) {
     const browser = await engine.launch({ headless: true });
-    const page = await browser.newPage({ viewport: viewports[0] });
-    const pageErrors = [];
-    page.on("pageerror", error => pageErrors.push(error.message));
-    await page.route("**/*", route => {
-      const url = new URL(route.request().url());
-      return url.origin === origin ? route.continue() : route.abort();
-    });
-    await page.addInitScript(() => {
-      const noop = () => {};
-      window.Telegram = { WebApp: {
-        initData: "",
-        initDataUnsafe: {},
-        platform: "unknown",
-        version: "7.0",
-        colorScheme: "dark",
-        themeParams: {},
-        viewportHeight: window.innerHeight,
-        viewportStableHeight: window.innerHeight,
-        isExpanded: true,
-        ready: noop,
-        expand: noop,
-        close: noop,
-        onEvent: noop,
-        offEvent: noop,
-        disableVerticalSwipes: noop,
-        enableClosingConfirmation: noop,
-        requestFullscreen: () => Promise.resolve(),
-        exitFullscreen: noop,
-        isVersionAtLeast: () => true,
-        setHeaderColor: noop,
-        setBackgroundColor: noop,
-        setBottomBarColor: noop,
-        BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop },
-        MainButton: { show: noop, hide: noop, setText: noop, onClick: noop, offClick: noop, showProgress: noop, hideProgress: noop },
-        HapticFeedback: { impactOccurred: noop, notificationOccurred: noop, selectionChanged: noop }
-      }};
-    });
-    await page.goto(origin, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => !!document.querySelector("#home"), null, { timeout: 7000 });
     for (const viewport of viewports) {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      const pageErrors = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+      await page.route("**/*", route => {
+        const url = new URL(route.request().url());
+        return url.origin === origin ? route.continue() : route.abort();
+      });
+      await page.addInitScript(() => {
+        const noop = () => {};
+        window.Telegram = { WebApp: {
+          initData: "",
+          initDataUnsafe: {},
+          platform: "unknown",
+          version: "7.0",
+          colorScheme: "dark",
+          themeParams: {},
+          viewportHeight: window.innerHeight,
+          viewportStableHeight: window.innerHeight,
+          isExpanded: true,
+          ready: noop,
+          expand: noop,
+          close: noop,
+          onEvent: noop,
+          offEvent: noop,
+          disableVerticalSwipes: noop,
+          enableClosingConfirmation: noop,
+          requestFullscreen: () => Promise.resolve(),
+          exitFullscreen: noop,
+          isVersionAtLeast: () => true,
+          setHeaderColor: noop,
+          setBackgroundColor: noop,
+          setBottomBarColor: noop,
+          BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop },
+          MainButton: { show: noop, hide: noop, setText: noop, onClick: noop, offClick: noop, showProgress: noop, hideProgress: noop },
+          HapticFeedback: { impactOccurred: noop, notificationOccurred: noop, selectionChanged: noop }
+        }};
+      });
+      await page.goto(origin, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => !!document.querySelector("#home"), null, { timeout: 7000 });
+      await page.waitForTimeout(120);
       await page.evaluate(() => {
         const game = document.querySelector("#game");
         game?.classList.add("active");
@@ -126,8 +126,9 @@ try {
       assert.equal(metrics.overlaps.length, 0, `${engineName} ${viewport.name}: booster slots do not overlap`);
       assert.ok(metrics.scrollWidth <= metrics.width + 4, `${engineName} ${viewport.name}: no horizontal page overflow`);
       console.log(`BROWSER_SMOKE ${engineName} ${viewport.name} ${JSON.stringify({ slots: metrics.slotCount, grid: metrics.gridDisplay, overlaps: metrics.overlaps.length, scrollWidth: metrics.scrollWidth })}`);
+      assert.deepEqual(pageErrors, [], `${engineName} ${viewport.name}: no uncaught page errors`);
+      await page.close();
     }
-    assert.deepEqual(pageErrors, [], `${engineName}: no uncaught page errors`);
     await browser.close();
   }
 } finally {

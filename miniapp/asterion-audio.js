@@ -118,10 +118,49 @@ function playUiSound(kind='tap'){
  setTimeout(()=>{try{soundGain.disconnect();}catch{}},900);
 }
 function setSfxEnabled(value){sfxEnabled=!!value;try{localStorage.setItem('asterion_sfx_enabled',sfxEnabled?'1':'0');}catch{}}
+const sfxCooldowns={food:110,boost:180,collision:350,reward:500,booster:240,eject:100,split:140};
+const lastSfxAt=Object.create(null);
+function playGameSound(kind='food'){
+ if(!sfxEnabled||!boot())return;
+ const cooldown=sfxCooldowns[kind]??180,stamp=performance.now();
+ if(stamp-(lastSfxAt[kind]||0)<cooldown)return;
+ lastSfxAt[kind]=stamp;
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+ const at=ctx.currentTime+.004,bus=ctx.createGain();bus.gain.value=.72;bus.connect(master);
+ const voice=(freq,endFreq,duration,wave='sine',peak=.07,offset=0)=>{
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,at+offset);
+  if(endFreq!==freq)o.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),at+offset+duration);
+  g.gain.setValueAtTime(.0001,at+offset);g.gain.linearRampToValueAtTime(peak,at+offset+.008);
+  g.gain.exponentialRampToValueAtTime(.0001,at+offset+duration);o.connect(g);g.connect(bus);
+  o.start(at+offset);o.stop(at+offset+duration+.015);
+ };
+ const hiss=(duration=.08,peak=.025,highpass=1200,offset=0)=>{
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+  source.buffer=noiseBuffer;filter.type='highpass';filter.frequency.value=highpass;
+  gain.gain.setValueAtTime(peak,at+offset);gain.gain.exponentialRampToValueAtTime(.0001,at+offset+duration);
+  source.connect(filter);filter.connect(gain);gain.connect(bus);source.start(at+offset);source.stop(at+offset+duration+.01);
+ };
+ if(kind==='food'){
+  voice(520,920,.105,'sine',.075);voice(840,1260,.12,'sine',.045,.045);
+ }else if(kind==='boost'){
+  voice(150,520,.24,'sawtooth',.065);hiss(.16,.025,1350);
+ }else if(kind==='collision'){
+  voice(118,42,.24,'triangle',.13);hiss(.14,.045,220);
+ }else if(kind==='reward'){
+  [523,659,784,1046].forEach((freq,index)=>voice(freq,freq*1.08,.2,'sine',.075,index*.075));
+ }else if(kind==='booster'){
+  [440,660,880].forEach((freq,index)=>voice(freq,freq*1.12,.16,'square',.055,index*.065));hiss(.12,.018,2200);
+ }else if(kind==='eject'){
+  voice(300,125,.105,'triangle',.06);hiss(.07,.018,1800);
+ }else if(kind==='split'){
+  voice(260,620,.13,'square',.055);voice(620,300,.15,'triangle',.045,.065);
+ }
+ setTimeout(()=>{try{bus.disconnect();}catch{}},900);
+}
 function status(){return {phase,track:'PIXEL COSMOS',genre:'8/16-BIT ARCADE CHIPTUNE',bpm:Math.round(MODES[phase].bpm*motionTempo),enabled,volume:Math.round(volume*100),unlocked,phaseElapsed:Math.max(0,performance.now()-phaseStartedAt)};}
 try{enabled=localStorage.getItem('asterion_music_enabled')!=='0';const saved=Number(localStorage.getItem('asterion_music_volume'));if(Number.isFinite(saved)&&saved>=0&&saved<=300){volume=(saved===32?100:saved)/100;if(saved===32)localStorage.setItem('asterion_music_volume','100');}}catch{}
 try{sfxEnabled=localStorage.getItem('asterion_sfx_enabled')!=='0';}catch{}
-window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,setTheme,playUiSound,status};
+window.AsterionMusic={unlock,setMode,setPhase,setEnabled,setVolume,setMotion,setSfxEnabled,setTheme,playUiSound,playGameSound,status};
 document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{});}else if(enabled&&unlocked){ctx?.resume().catch(()=>{});nextStep=(ctx?.currentTime||0)+.04;if(!beatTimer)beatTimer=setInterval(tick,25);}});
 })();

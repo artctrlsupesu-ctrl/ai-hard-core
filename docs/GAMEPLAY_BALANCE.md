@@ -28,7 +28,7 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 
 ## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Latest model-based balance run (2026-12-26)
 
-The latest deterministic batch ran 1,000 matches (30 seconds each, eight behavioral profiles, seed 20261226). The run completed with 380 passing tests and zero failures.
+The latest deterministic batch ran 1,000 matches (30 seconds each, eight behavioral profiles, seed 20261226). The run completed with 381 passing tests and zero failures.
 
 | Profile | Win share | Avg. survival | Avg. kills | Death rate |
 |---|---:|---:|---:|---:|
@@ -63,7 +63,7 @@ These are deterministic sandbox results, not live-server telemetry. The team pro
 
 - Keep mass, collision, pickup and reward authority on the server.
 - Keep one shared `GAMEPLAY_CONFIG` for all room types.
-- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency. AI movement and collection now use a shared spatial pellet index per bot update rather than rescanning the entire food field for every bot.
+- Preserve spatial broad phases for PvP, pellets and viruses, deterministic candidate ordering, 20 Hz simulation, stale-input cutoff and bounded AI update frequency. AI movement and collection now use a shared spatial pellet index per bot update rather than rescanning the entire food field for every bot. A maximum-field regression exercised 16 AI pilots against 18,000 pellets in 58 ms in the GitHub Actions Node test environment; this is a local harness benchmark, not a live Durable Object latency guarantee.
 - Do not tune hunger, pellet rewards or respawn rates from intuition alone. Record match telemetry (time-to-100/500/1,000 mass, survival time, peak mass, pellet intake, ejection and virus events) before changing the established anchors.
 - Separate normal passive hunger from anti-team/anti-feed penalties; do not silently add an Agar.io-style penalty without evidence and tests.
 

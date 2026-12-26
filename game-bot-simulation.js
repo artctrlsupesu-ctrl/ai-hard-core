@@ -152,6 +152,8 @@ export function simulateMatch(options = {}) {
         agent.boostEnergy = Math.min(GAMEPLAY_CONFIG.boostEnergyMax,
           agent.boostEnergy + GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * dt);
       }
+      // Count a boost activation only on the rising edge, not on every active tick.
+      agent.boostWasActive = wantsBoost;
       const speed = cellSpeed(agent.mass, wantsBoost);
       agent.x = clamp(agent.x + dx / length * speed * dt, 0, config.worldSize);
       agent.y = clamp(agent.y + dy / length * speed * dt, 0, config.worldSize);

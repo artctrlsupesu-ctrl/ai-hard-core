@@ -2197,8 +2197,9 @@ export class GameRoom {
         bot.ai_style = ["cautious", "balanced", "aggressive"][botIndex % 3];
       }
       const botRadius = cellRadius(bot.mass);
-      const huntingEnabled = bot.ai_style === "aggressive" ||
-        (bot.ai_style === "balanced" && Math.floor(now / 5000) % 2 === 0);
+      const roleForages = bot.ai_role === "scout" || bot.ai_role === "harvester";
+      const huntingEnabled = !roleForages && (bot.ai_style === "aggressive" ||
+        (bot.ai_style === "balanced" && Math.floor(now / 5000) % 2 === 0));
       const preyRange = bot.ai_style === "aggressive" ? 440 : 320;
 
       let nearestThreat = null;
@@ -2275,13 +2276,16 @@ export class GameRoom {
       } else if (nearestPrey) {
         dx = Number(nearestPrey.x) - bot.x;
         dy = Number(nearestPrey.y) - bot.y;
-      } else if (nearestAlly && allyDistance > 150) {
-        dx = Number(nearestAlly.x) - bot.x;
-        dy = Number(nearestAlly.y) - bot.y;
       } else {
+        // Scouts spread beyond their clanmate's immediate food pocket; harvesters
+        // stay focused on the closest available pellet instead of chasing prey.
+        const scoutPellets = bot.ai_role === "scout" && nearestAlly
+          ? pellets.filter(pellet => Math.hypot(pellet.x - nearestAlly.x, pellet.y - nearestAlly.y) > 180)
+          : pellets;
+        const candidates = scoutPellets.length ? scoutPellets : pellets;
         let nearest = null;
         let nearestDistance = Infinity;
-        for (const pellet of pellets) {
+        for (const pellet of candidates) {
           const distance = (pellet.x - bot.x) ** 2 + (pellet.y - bot.y) ** 2;
           if (distance < nearestDistance) { nearestDistance = distance; nearest = pellet; }
         }

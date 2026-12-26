@@ -1888,6 +1888,49 @@ test("guardian threat detection is independent of socket ordering and attacks on
   room.stopSimulationLoop();
 });
 
+test("clan scouts forage outside their ally's immediate food pocket", async () => {
+  const now = 54_000;
+  const ally = makePlayer("scout-ally", 30, 500, 500);
+  ally.clan_id = "clan-alpha";
+  const scout = {
+    ...makePlayer("ai-scout", 30, 600, 500),
+    is_bot: true,
+    clan_id: "clan-alpha",
+    ai_role: "scout",
+    ai_style: "cautious"
+  };
+  const pellets = [
+    { id: 1, x: 450, y: 500, r: 3, mass: 1 },
+    { id: 2, x: 850, y: 500, r: 3, mass: 1 }
+  ];
+  const { room } = createRoom([ally], now, pellets);
+  room.world = { width: 1000, height: 1000 };
+  room.getBots = async () => [scout];
+  await room.updateBots(now + 200);
+  assert.ok(scout.x > 600, "scout should choose food beyond the ally's immediate pocket");
+  room.stopSimulationLoop();
+});
+
+test("clan harvesters prioritize food over opportunistic prey", async () => {
+  const now = 55_000;
+  const ally = makePlayer("harvester-ally", 30, 500, 500);
+  ally.clan_id = "clan-alpha";
+  const prey = makePlayer("harvester-prey", 10, 720, 500);
+  const harvester = {
+    ...makePlayer("ai-harvester", 30, 600, 500),
+    is_bot: true,
+    clan_id: "clan-alpha",
+    ai_role: "harvester",
+    ai_style: "aggressive"
+  };
+  const { room } = createRoom([ally, prey], now, [{ id: 1, x: 450, y: 500, r: 3, mass: 1 }]);
+  room.world = { width: 1000, height: 1000 };
+  room.getBots = async () => [harvester];
+  await room.updateBots(now + 200);
+  assert.ok(harvester.x < 600, "harvester should collect food rather than chase a weaker opponent");
+  room.stopSimulationLoop();
+});
+
 test("live clan members receive server-tagged AI allies with bounded database refresh", async () => {
   const human = makePlayer("123456789", 30, 180, 180);
   const socket = createSocket(human);

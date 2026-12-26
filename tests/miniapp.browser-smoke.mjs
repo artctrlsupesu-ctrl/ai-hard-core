@@ -122,6 +122,7 @@ try {
       assert.equal(metrics.slotCount, 6, `${engineName} ${viewport.name}: six booster slots`);
       assert.equal(metrics.gridDisplay, "grid", `${engineName} ${viewport.name}: booster grid layout`);
       assert.ok(metrics.rects.every(rect => rect.width > 0 && rect.height > 0), `${engineName} ${viewport.name}: all slots have dimensions`);
+      assert.ok(metrics.rects.every(rect => rect.width >= 44 && rect.height >= 44), `${engineName} ${viewport.name}: slots retain 44px touch targets`);
       assert.ok(metrics.rects.every(rect => rect.x >= -1 && rect.y >= -1 && rect.right <= metrics.width + 1 && rect.bottom <= metrics.height + 1), `${engineName} ${viewport.name}: slots remain inside the viewport: ${JSON.stringify(metrics)}`);
       assert.equal(metrics.overlaps.length, 0, `${engineName} ${viewport.name}: booster slots do not overlap`);
       assert.ok(metrics.scrollWidth <= metrics.width + 4, `${engineName} ${viewport.name}: no horizontal page overflow`);

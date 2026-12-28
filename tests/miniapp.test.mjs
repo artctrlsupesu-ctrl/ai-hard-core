@@ -173,8 +173,8 @@ test("local single-player movement mirrors the authoritative server mass and boo
 test("server-synchronized arena coins are visible before pickup and render from world coordinates", () => {
   assert.match(html, /arenaCoins=Array\.isArray\(data\.arena_coins\)\?data\.arena_coins:\[\]/);
   assert.match(html, /if\(Array\.isArray\(data\.arena_coins\)\)arenaCoins=data\.arena_coins/);
-  assert.match(html, /function drawArenaCoins\(\)/);
-  assert.match(html, /drawArenaCoins\(\);drawArenaBoosters\(\);/);
+  assert.match(html, /function drawArenaCoins\(now\)/);
+  assert.match(html, /drawArenaCoins\(renderNow\);drawArenaBoosters\(renderNow\);/);
   assert.match(html, /coin\.collected_at/);
   assert.match(html, /coin\.spawn_at/);
 });
@@ -227,8 +227,8 @@ test("ASTERION renders server-synchronized arena pickups and all five timed boos
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /arenaBoosters=Array\.isArray\(data\.arena_boosters\)\?data\.arena_boosters:\[\]/);
   assert.match(source, /if\(Array\.isArray\(data\.arena_boosters\)\)arenaBoosters=data\.arena_boosters/);
-  assert.match(source, /function drawArenaBoosters\(\)/);
-  assert.match(source, /function drawActiveBoosterHud\(width\)/);
+  assert.match(source, /function drawArenaBoosters\(now\)/);
+  assert.match(source, /function drawActiveBoosterHud\(width,now\)/);
   assert.match(source, /data\.type==='booster_pickup'/);
   for (const type of ["speed","double_mass","magnet","shield","absorb_radius"]) {
     assert.ok(html.includes(type), "Missing visual or data support for booster " + type);

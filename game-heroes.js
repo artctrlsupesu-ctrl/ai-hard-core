@@ -20,3 +20,39 @@ export function getHeroAbilityTuning(heroId, ability, base) {
   if (Number.isFinite(base.impulseSpeed)) result.impulseSpeed=Math.round(base.impulseSpeed*clamp(m.impulse||1,.85,1.25));
   return result;
 }
+
+
+const PASSIVE_LIMITS = Object.freeze({ chronomancerRefundMs: 900, chronomancerLockMs: 4500, chronomancerWindowMs: 7000, catastropheResonanceMs: 8000, catastropheImpulseMultiplier: 1.18 });
+export function applyChronomancerCycle(player, ability, now = Date.now()) {
+  if (!player || player.hero_id !== "chronomancer" || !["dash", "shield", "impulse", "absorb"].includes(ability)) return false;
+  const previous = String(player.passive_last_ability || "");
+  const previousAt = Number(player.passive_last_ability_at) || 0;
+  const readyAt = Number(player.passive_cycle_ready_at) || 0;
+  player.passive_last_ability = ability;
+  player.passive_last_ability_at = now;
+  if (!previous || previous === ability || now - previousAt > PASSIVE_LIMITS.chronomancerWindowMs || now < readyAt) return false;
+  const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
+    ? { ...player.ability_cooldowns } : {};
+  for (const key of ["dash", "shield", "impulse", "absorb"]) {
+    if (key === ability) continue;
+    const until = Number(cooldowns[key]) || 0;
+    if (until > now) cooldowns[key] = Math.max(now, until - PASSIVE_LIMITS.chronomancerRefundMs);
+  }
+  player.ability_cooldowns = cooldowns;
+  player.passive_cycle_ready_at = now + PASSIVE_LIMITS.chronomancerLockMs;
+  return true;
+}
+
+export function armCatastropheResonance(player, now = Date.now()) {
+  if (!player || player.hero_id !== "catastrophe") return false;
+  player.passive_resonance_until = now + PASSIVE_LIMITS.catastropheResonanceMs;
+  return true;
+}
+
+export function getPassiveImpulseSpeed(player, ability, baseSpeed, now = Date.now()) {
+  const base = Math.max(0, Number(baseSpeed) || 0);
+  if (!player || player.hero_id !== "catastrophe" || ability !== "impulse" ||
+      Number(player.passive_resonance_until) <= now) return base;
+  player.passive_resonance_until = 0;
+  return Math.round(base * PASSIVE_LIMITS.catastropheImpulseMultiplier);
+}

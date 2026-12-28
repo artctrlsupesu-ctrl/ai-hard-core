@@ -1204,7 +1204,7 @@ test("mobile renderer preserves crisp resolution and recovers after moderate FPS
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
   assert.match(source, /mobile\?\(quality==='low'\?\.62:quality==='high'\?\.88:\.76\)/);
-  assert.match(source, /adaptiveRenderScale=Math\\.max\\(\\.72,Math\\.round\\(\\(adaptiveRenderScale-\\.05\\)\\*100\\)\\/100\\)/);
+  assert.ok(source.includes("adaptiveRenderScale=Math.max(.72,Math.round((adaptiveRenderScale-.05)*100)/100)"));
   assert.match(source, /measuredFps<35/);
   assert.match(source, /measuredFps>=54\)/);
   assert.match(source, /highFpsWindows>=4/);

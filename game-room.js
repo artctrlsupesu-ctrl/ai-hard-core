@@ -47,6 +47,29 @@ const MASS_ACTION_CONFIG = Object.freeze({
   recoil: { cooldownMs: 14000, massCost: 5, radius: 220, impulseSpeed: 520 }
 });
 
+const AVATAR_STATS = Object.freeze({
+  skin_azure: Object.freeze({ speedMultiplier: 1.02, absorbMultiplier: 1, boostRegenMultiplier: 1, passive: "ГІПЕРШВИДКІСТЬ · +2% РУХУ" }),
+  skin_nebula: Object.freeze({ speedMultiplier: 1, absorbMultiplier: 1.04, boostRegenMultiplier: 1, passive: "СИНГУЛЯРНІСТЬ · +4% ПОГЛИНАННЯ" }),
+  skin_solar: Object.freeze({ speedMultiplier: 1, absorbMultiplier: 1, boostRegenMultiplier: 1.05, passive: "СОНЯЧНЕ ЯДРО · +5% ВІДНОВЛЕННЯ РИВКА" })
+});
+
+export function getAvatarStats(skinId) {
+  return AVATAR_STATS[String(skinId || "")] || Object.freeze({
+    speedMultiplier: 1, absorbMultiplier: 1, boostRegenMultiplier: 1, passive: "БАЗОВИЙ КОРПУС"
+  });
+}
+
+const AVATAR_MOVEMENT_CONFIGS = Object.freeze({
+  skin_azure: Object.freeze({
+    ...GAMEPLAY_CONFIG,
+    baseSpeed: GAMEPLAY_CONFIG.baseSpeed * AVATAR_STATS.skin_azure.speedMultiplier
+  }),
+  skin_solar: Object.freeze({
+    ...GAMEPLAY_CONFIG,
+    boostEnergyRegenPerSecond: GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * AVATAR_STATS.skin_solar.boostRegenMultiplier
+  })
+});
+
 function getArenaAreaScale(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
@@ -482,6 +505,7 @@ export function applyArenaBooster(player, type, now = Date.now()) {
 
 const CLIENT_PLAYER_FIELDS = [
   "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
+  "equipped_skin", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
   "equipped_trail", "clan_id", "clan_tag"
@@ -1308,12 +1332,13 @@ export class GameRoom {
           boost: player.input_boost === true,
           updated_at: player.input_updated_at
         };
-        const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now);
+        const avatarMovementConfig = AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] || GAMEPLAY_CONFIG;
+        const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now, avatarMovementConfig);
         movePlayerCells(player, {
           ...movementInput,
           boost: dashActive,
           speed_boost: Number(player.speed_boost_until) > now
-        }, deltaSeconds, now, this.world);
+        }, deltaSeconds, now, this.world, avatarMovementConfig);
         mergePlayerCells(player, now);
         activePlayers.push(player);
       }
@@ -2836,6 +2861,9 @@ export class GameRoom {
       mass: initialMass,
       color: playerColor,
       equipped_skin: equippedSkinId,
+      avatar_speed_multiplier: getAvatarStats(equippedSkinId).speedMultiplier,
+      avatar_absorb_multiplier: getAvatarStats(equippedSkinId).absorbMultiplier,
+      avatar_boost_regen_multiplier: getAvatarStats(equippedSkinId).boostRegenMultiplier,
       ...equippedCosmetics,
       is_owner: identity.is_owner === true,
       speed_boost_until: Math.max(speedBoostUntil, restored ? Number(savedState.speed_boost_until) || 0 : 0),

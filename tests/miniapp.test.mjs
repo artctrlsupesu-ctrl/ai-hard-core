@@ -6,6 +6,7 @@ import test from "node:test";
 
 const html = await readFile(new URL("../miniapp/index.html", import.meta.url), "utf8");
 const audioSource = await readFile(new URL("../miniapp/asterion-audio.js", import.meta.url), "utf8");
+const gameRoomSource = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
 const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attributes, source]) => !/\bsrc\s*=/.test(attributes) && source.trim());
 
@@ -190,9 +191,7 @@ test("server-synchronized arena coins are visible before pickup and render from 
 });
 
 test("arena gold coins display their actual +1 +2 and +5 values", () => {
-  assert.match(html, /amount: 1/);
-  assert.match(html, /amount: 2/);
-  assert.match(html, /amount: 5/);
+  for (const amount of [1, 2, 5]) assert.match(gameRoomSource, new RegExp("amount: " + amount + "\\b"));
   assert.match(html, /\+'\+Math\.max\(1,Number\(coin\.amount\)\|\|1\)/);
 });
 

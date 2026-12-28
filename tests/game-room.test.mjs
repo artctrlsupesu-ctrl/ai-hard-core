@@ -65,17 +65,17 @@ test("pellet synchronization sends a full snapshot once and compact deltas after
 test("depleted food fields refill back to their target instead of remaining permanently empty",()=>{
  const pellets=Array.from({length:12},(_,index)=>({id:index+1,x:10+index,y:10,r:3,mass:1}));
  const added=replenishPellets(pellets,{width:500,height:500},()=>0.5);
- assert.equal(added,148);
- assert.equal(pellets.length,160);
- assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,160);
+ assert.equal(added,38);
+ assert.equal(pellets.length,50);
+ assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,50);
 });
 test("pellet target density scales with the compact arena without growing linearly", () => {
-  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 160);
-  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 360);
-  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 640);
-  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 1000);
-  assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 3240);
-  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 18000);
+  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 50);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 75);
+  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 100);
+  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 125);
+  assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 225);
+  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 360);
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {
@@ -210,15 +210,15 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(getPelletRespawnRate({ width: 750, height: 750 }), 6);
   assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 7.5);
   assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 7.5);
-  assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 2);
-  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 4);
-  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 8);
+  assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 1);
+  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 2);
+  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 4);
   const distributedViruses = [];
-  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 4);
-  assert.equal(distributedViruses.length, 4);
+  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 2);
+  assert.equal(distributedViruses.length, 2);
   assert.ok(distributedViruses.every(virus => virus.x >= 0 && virus.x <= 900 && virus.y >= 0 && virus.y <= 900));
-  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 3);
-  const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 4);
+  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 2);
+  const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 2);
   for (let i = 0; i < distributedViruses.length; i++) {
     for (let j = i + 1; j < distributedViruses.length; j++) {
       assert.ok(Math.hypot(distributedViruses[i].x - distributedViruses[j].x,
@@ -229,8 +229,8 @@ test("arena target interpolates between mass milestones and accounts for populat
     id: index + 1, x: (index % 9) * 100, y: Math.floor(index / 9) * 100, r: 34
   }));
   assert.ok(normalizeVirusField(legacyCrowd, { width: 900, height: 900 }) > 0);
-  assert.ok(legacyCrowd.length <= 4);
-  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), 4 - legacyCrowd.length);
+  assert.ok(legacyCrowd.length <= 2);
+  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), 2 - legacyCrowd.length);
   const crowded = Array.from({length:10},(_,index)=>makePlayer("crowd-"+index,100,250,250));
   assert.ok(getArenaTargetSize(crowded)>500);
 });

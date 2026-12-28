@@ -32,6 +32,75 @@ test("ASTERION release notices hide engineering commit titles and provide a one-
   assert.match(fallback.updateUrl, /update=v1\.2\.2/);
 });
 
+test("Telegram release announcement retries versions previously recorded with zero deliveries", async () => {
+  let sentMessages = 0;
+  let savedDeliveryCount = 0;
+  const db = {
+    prepare(sql) {
+      const statement = {
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (sql.includes("SELECT version, delivered_count")) {
+            return { version: "v1.8.0", delivered_count: 0 };
+          }
+          throw new Error("Unexpected first query: " + sql);
+        },
+        async all() {
+          if (sql.includes("FROM TelegramReleaseSubscribers")) {
+            return { results: [{ chat_id: "123456789" }] };
+          }
+          throw new Error("Unexpected all query: " + sql);
+        },
+        async run() {
+          if (sql.includes("UPDATE TelegramReleaseAnnouncements")) {
+            savedDeliveryCount = this.values[0];
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+      return statement;
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    assert.match(String(url), /api\.telegram\.org\/bot.+\/sendMessage/);
+    const payload = JSON.parse(options.body);
+    assert.equal(String(payload.chat_id), "123456789");
+    assert.match(payload.text, /v1\.8\.0/);
+    assert.match(payload.reply_markup.inline_keyboard[0][0].web_app.url, /update=v1\.8\.0/);
+    sentMessages++;
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 99 } }), {
+      status: 200, headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/telegram/release-announcement", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer correct-key"
+      },
+      body: JSON.stringify({ version: "v1.8.0", url: "https://asterion.test/play", changes: ["Оновили арену."] })
+    }), {
+      CORE_ACCESS_KEY: "correct-key",
+      TELEGRAM_BOT_TOKEN: "test-bot-token",
+      Allcore_Baza_dannih: db
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.duplicate, undefined);
+    assert.equal(body.pending, false);
+    assert.equal(body.recipients, 1);
+    assert.equal(body.delivered, 1);
+    assert.equal(body.failed, 0);
+    assert.equal(sentMessages, 1);
+    assert.equal(savedDeliveryCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Imperator backend authorization is strictly bound to the configured owner ID", async () => {
   const source = await readFile(new URL("../index.js", import.meta.url), "utf8");
   assert.match(source, /function hasImperatorAccess\(user, env\)\s*\{\s*const ownerId = String\(env\.IMPERATOR_OWNER_TELEGRAM_ID \|\| env\.TELEGRAM_ALLOWED_USER_ID \|\| ""\)\.trim\(\);\s*const id = String\(user\?\.id \|\| ""\)\.trim\(\);\s*return !!ownerId && !!id && id === ownerId;/);

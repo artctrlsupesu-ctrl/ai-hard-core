@@ -1292,7 +1292,7 @@ test("arena animation loop keeps scheduling frames and recovers from renderer ex
 test("mobile adaptive rendering preserves a minimum canvas clarity floor", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(measuredFps<35\)/);
-  assert.match(source, /Math\.max\(\.95,Math\.round\(\(adaptiveRenderScale-\.025\)\*100\)\/100\)/);
+  assert.ok(source.includes("Math.max(.72,Math.round((adaptiveRenderScale-.05)*100)/100)"));
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
 

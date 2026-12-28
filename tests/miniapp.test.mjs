@@ -680,7 +680,7 @@ test("Asterion client uses the authoritative server cell-radius curve for camera
   assert.match(source, /r:clientCellRadius\(10\)/);
   assert.match(source, /r=clientCellRadius\(largestCellMass\(player\.cells,player\.mass\)\)/);
   assert.match(source, /_asterionRenderRadius=clientCellRadius\(mass\)/);
-  assert.match(source, /const r=c\._asterionRenderRadius/);
+  assert.match(source, /r=c\._asterionRenderRadius/);
   assert.doesNotMatch(source, /Math\.sqrt\(Math\.max\(1,Number\(c\.mass\)\|\|1\)\)\*5\.7/);
 });
 

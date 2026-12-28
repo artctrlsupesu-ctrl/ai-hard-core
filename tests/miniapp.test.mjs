@@ -1081,7 +1081,7 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 
 test("render frame cap follows the live graphics-quality setting", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/40:1000\/45\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/45:1000\/50\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
   assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
 });
 
@@ -1123,8 +1123,8 @@ test("mobile renderer preserves crisp resolution and recovers after moderate FPS
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
   assert.match(source, /mobile\?\(quality==='low'\?\.9:quality==='high'\?1\.15:1\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.9,adaptiveRenderScale-\.02\)/);
-  assert.match(source, /measuredFps>=48\)adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.01\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.84,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /measuredFps>=44\)adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.02\)/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);
 });

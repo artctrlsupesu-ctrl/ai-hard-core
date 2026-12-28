@@ -80,3 +80,25 @@ test("mass resonance links Flow movement, Core resistance, Synapse cooldown and 
  const high=getHeroAbilityTuning("colossus","dash",{cooldownMs:7000,durationMs:1400},5000);
  assert.ok(low.cooldownMs<high.cooldownMs);
 });
+
+test("all five heroes expose mass eject, split and unique ultimate profiles",()=>{
+ for(const heroId of Object.keys(HEROES)){
+  for(const ability of ["eject","split","ultimate"]){
+   const profile=getHeroAbilityProfile(heroId,ability);
+   assert.ok(profile.label.length>0,heroId+" "+ability+" label");
+   assert.ok(profile.glyph.length>0,heroId+" "+ability+" glyph");
+  }
+  const eject=getHeroAbilityTuning(heroId,"eject",{cooldownMs:5600,impulseSpeed:360},700);
+  const split=getHeroAbilityTuning(heroId,"split",{cooldownMs:9000},700);
+  const ultimate=getHeroAbilityTuning(heroId,"ultimate",{cooldownMs:30000},700);
+  assert.ok(eject.impulseSpeed>0);
+  assert.ok(split.cooldownMs>0);
+  assert.ok(ultimate.cooldownMs>0);
+ }
+});
+test("Chronomancer passive cycle supports the new eject, split and ultimate skills",()=>{
+ const player={hero_id:"chronomancer",ability_cooldowns:{ultimate:30000}};
+ assert.equal(applyChronomancerCycle(player,"eject",1000),false);
+ assert.equal(applyChronomancerCycle(player,"split",2000),true);
+ assert.ok(player.ability_cooldowns.ultimate<30000);
+});

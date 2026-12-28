@@ -1301,3 +1301,14 @@ test("desktop keyboard shortcuts activate the four hero abilities without replac
   assert.match(html, /if\(code==='Space'\)splitCells\(\)/);
   assert.match(html, /if\(code==='KeyE'\)ejectMass\(\)/);
 });
+
+
+test("mass eject performs a short authoritative blink and mass recoil has its own action button", () => {
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу та телепортуватися"/);
+  assert.match(html, /id="massRecoilBtn" aria-label="Віддача маси"/);
+  assert.match(html, /function massRecoil\(\)/);
+  assert.match(html, /type:'mass_recoil',dx,dy/);
+  assert.match(html, /mass_action_cooldowns/);
+  assert.match(html, /cell\.x = clamp\(cell\.x \+ nx \* teleport\.distance/);
+  assert.match(html, /function updateMassActionButtons\(\)/);
+});

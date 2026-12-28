@@ -92,7 +92,7 @@ test("Every literal jQuery-style ID selector resolves to an HTML element", () =>
 
 test("ASTERION preloads and decodes local artwork before opening the menu; tutorial stays optional", () => {
   assert.match(html, /<section id="loading" class="screen active">/);
-  assert.match(html, /#loading\\{display:flex!important;position:fixed!important;inset:0!important;z-index:10000!important\\}/);
+  assert.ok(html.includes('#loading{display:flex!important;position:fixed!important;inset:0!important;z-index:10000!important}'));
   assert.match(html, /<section id="game" class="screen">/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\\\n");
   assert.ok(source.includes("async function preloadAsterionAssets()"));

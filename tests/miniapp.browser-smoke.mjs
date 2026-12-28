@@ -87,8 +87,8 @@ try {
         }};
       });
       await page.goto(origin, { waitUntil: "domcontentloaded" });
-      await page.waitForFunction(() => !!document.querySelector("#home"), null, { timeout: 7000 });
-      await page.waitForTimeout(120);
+      await page.waitForFunction(() => document.querySelector("#home")?.classList.contains("active"), null, { timeout: 15000 });
+      await page.waitForTimeout(80);
       await page.evaluate(() => {
         const game = document.querySelector("#game");
         game?.classList.add("active");

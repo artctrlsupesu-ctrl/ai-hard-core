@@ -206,3 +206,14 @@ test("reconnect snapshots preserve only the four supported hero ability cooldown
     dash: 11000, shield: 12000, impulse: 13000, absorb: 14000
   });
 });
+
+
+test("reconnect snapshots preserve mass teleport and recoil cooldowns", () => {
+  const snapshot = createRecoverablePlayerState({
+    id: "pilot-mass-actions",
+    x: 100, y: 200, mass: 10,
+    cells: [{ id: "cell-1", x: 100, y: 200, mass: 10 }],
+    mass_action_cooldowns: { teleport: 21000, recoil: 22000, unsupported: 999999 }
+  }, 23000, 24000);
+  assert.deepEqual(snapshot.mass_action_cooldowns, { teleport: 21000, recoil: 22000 });
+});

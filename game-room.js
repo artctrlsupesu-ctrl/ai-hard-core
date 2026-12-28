@@ -230,6 +230,17 @@ export function getArenaTargetSize(players = []) {
   return Math.min(3600, Math.max(900, massTarget, populationTarget));
 }
 
+export function isSpawnPointInsideWorld(point, world = WORLD, margin = 8) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  const safeMargin = Math.max(0, Number(margin) || 0);
+  return Number.isFinite(x) && Number.isFinite(y) &&
+    x >= safeMargin && x <= width - safeMargin &&
+    y >= safeMargin && y <= height - safeMargin;
+}
+
 export function getSpawnPoint(world = WORLD, random = Math.random, obstacles = []) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
@@ -2857,6 +2868,15 @@ export class GameRoom {
     } else {
       if (savedState) await this.ctx.storage.delete("player_state:" + userId);
     }
+    // Recovery snapshots can outlive an arena resize or an older map layout.
+    // Keep the recovered mass/cosmetics, but never place a pilot outside the
+    // current authoritative arena: choose a fresh safe spawn when coordinates
+    // (including any split cells) no longer fit.
+    const restoredCellsFit = !Array.isArray(savedState?.cells) || savedState.cells.every(cell =>
+      isSpawnPointInsideWorld(cell, this.world, Math.max(8, cellRadius(Number(cell?.mass) || initialMass))));
+    const canRestorePosition = restored &&
+      isSpawnPointInsideWorld(savedState, this.world, Math.max(8, cellRadius(initialMass))) &&
+      restoredCellsFit;
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
@@ -2869,13 +2889,13 @@ export class GameRoom {
         r: cellRadius(Number(player.mass) || 10) + 30
       }))
     ];
-    const spawnPoint = restored ? null : getSpawnPoint(this.world, Math.random, spawnObstacles);
+    const spawnPoint = canRestorePosition ? null : getSpawnPoint(this.world, Math.random, spawnObstacles);
     const defaultColor = ["#6be7ff", "#ff91bd", "#a78bfa", "#72efbd", "#ffc46b"][players.length % 5];
-    const playerX = restored ? Number(savedState.x) : spawnPoint.x;
-    const playerY = restored ? Number(savedState.y) : spawnPoint.y;
+    const playerX = canRestorePosition ? Number(savedState.x) : spawnPoint.x;
+    const playerY = canRestorePosition ? Number(savedState.y) : spawnPoint.y;
     const savedColor = restored && /^#[0-9a-f]{6}$/i.test(String(savedState.color || "")) ? savedState.color : defaultColor;
     const playerColor = getEquippedSkinColor(equippedSkinId, savedColor);
-    const playerCells = restored && Array.isArray(savedState.cells)
+    const playerCells = canRestorePosition && Array.isArray(savedState.cells)
       ? savedState.cells.map(cell => ({ ...cell, color: playerColor, vx: 0, vy: 0 }))
       : [{
           id: userId + ":0",

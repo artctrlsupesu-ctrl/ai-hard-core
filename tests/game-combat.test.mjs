@@ -35,6 +35,14 @@ test("hero profiles trade attack power for survivability",()=>{
  applyCombatAttack(c,d,"arcane",1000,{x:1,y:0});
  assert.ok(d.mass<100&&d.mass>95,"Colossus resists incoming direct damage");
 });
+test("elemental signatures cannot be spoofed by another hero and status effects do not stack",()=>{
+ const a=pilot("a",0,0),b=pilot("b",50,0);
+ assert.equal(applyCombatAttack(a,b,"poison",1000,{x:1,y:0}),null,"Colossus cannot cast Devourer poison");
+ a.hero_id="devourer";
+ assert.ok(applyCombatAttack(a,b,"poison",1000,{x:1,y:0}));
+ a.combat_cooldowns={fire:0};a.hero_id="catastrophe";
+ assert.equal(applyCombatAttack(a,b,"fire",1100,{x:1,y:0}),null,"burn and poison cannot be stacked");
+});
 test("a trapped pilot can escape the warp before the demon consume resolves",()=>{
  const a=pilot("a",0,0),b=pilot("b",50,0);
  applyCombatAttack(a,b,"warp",1000,{x:1,y:0});

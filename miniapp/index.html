@@ -866,6 +866,9 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <button type="button" class="booster-slot" data-equipped-booster-slot="0" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>1</b></button>
 <button type="button" class="booster-slot" data-equipped-booster-slot="1" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>2</b></button>
 <button type="button" class="booster-slot" data-equipped-booster-slot="2" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>3</b></button>
+<button type="button" class="booster-slot" data-equipped-booster-slot="3" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>4</b></button>
+<button type="button" class="booster-slot" data-equipped-booster-slot="4" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>5</b></button>
+<button type="button" class="booster-slot" data-equipped-booster-slot="5" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>6</b></button>
 </div></div>
 <button id="boostBtn" aria-label="Енергійний розгін"><span>💨</span><small>РОЗГІН</small></button>
 <div class="mass-action-circle" aria-label="Старі дії маси"></div>
@@ -1430,7 +1433,7 @@ async function restoreStarsPurchases(){
  catch(error){if(button)button.textContent=error.message.slice(0,50);}
  finally{if(button)button.disabled=false;}
 }
-const BOOSTER_SLOT_COUNT=3;
+const BOOSTER_SLOT_COUNT=6;
 const BOOSTER_SLOT_META={boost_5m:{name:'РОЗГІН',glyph:'⚡'},warp_drive:{name:'ВАРП',glyph:'🌀'},pellet_magnet:{name:'МАГНІТ',glyph:'🧲'},singularity_magnet:{name:'СИНГУЛЯРНІСТЬ',glyph:'✧'},eject_efficiency:{name:'ЕКО-ВИКИД',glyph:'⤴'},double_mass:{name:'МАСА ×2',glyph:'✦'},shield_pulse:{name:'ЩИТ',glyph:'⬡'},absorb_lens:{name:'ЛІНЗА',glyph:'◉'}};
 let equippedBoosterLoadout=[];
 function boosterLoadoutStorageKey(){return 'asterion_booster_loadout_v2_'+String(tg?.initDataUnsafe?.user?.id||'guest');}
@@ -1791,7 +1794,7 @@ gc.addEventListener('pointerdown',spawnDynamicJoystick,{passive:false});
 addEventListener('pointermove',e=>{if(document.body.classList.contains('asterion-menu-active')){if(joystick.active)releaseJoystick({pointerId:joystick.pointerId});return;}if(joystick.active&&joystick.pointerId===e.pointerId)moveJoystick(e);},{passive:false,capture:true});
 addEventListener('pointerup',releaseJoystick,true);addEventListener('pointercancel',releaseJoystick,true);
 function currentAim(){const keyboard=keyboardVector(),dx=joystick.active?joystick.dx:(keyboard?.x??(mouseAimEnabled?mouse.x:0)),dy=joystick.active?joystick.dy:(keyboard?.y??(mouseAimEnabled?mouse.y:0)),len=Math.hypot(dx,dy);if(len<.001)return {...lastAim};lastAim={dx:dx/len,dy:dy/len};return {...lastAim};}
-document.querySelectorAll('[data-hero-ability]').forEach(button=>button.addEventListener('click',()=>activateHeroAbility(button.dataset.heroAbility)));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));$('#tutorialBoosterBtn').onclick=()=>{if(tutorialMode&&tg?.initData)activateBooster('boost_5m');};
+document.querySelectorAll('[data-hero-ability]').forEach(button=>button.addEventListener('click',()=>activateHeroAbility(button.dataset.heroAbility)));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));$('#tutorialBoosterBtn').onclick=()=>{if(tutorialMode&&tg?.initData)activateBooster('boost_5m');};
 $('#boostBtn').onpointerdown=e=>{if(!gameReady)return;if(!boost)window.AsterionMusic?.playGameSound('boost');boost=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}};
 $('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;$('#boostBtn').onpointercancel=()=>boost=false;$('#boostBtn').onlostpointercapture=()=>boost=false;
 $('#exitGame').onclick=()=>{stopGame();show('home');};
@@ -2719,7 +2722,7 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 #game .hero-ability .skill-cooldown{position:absolute!important;inset:0!important;border-radius:inherit!important;background:linear-gradient(to top,rgba(1,5,14,.72),transparent)!important;pointer-events:none!important}
 #game .hero-ability .skill-cooldown[hidden]{display:none!important}
 #game .ability-arc{position:static!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;padding-top:13px!important;border-left:1px solid #8fb9dc25!important;padding-left:13px!important;pointer-events:auto!important}
-#game .ability-arc:before{content:"BATTLE ITEMS · 03";position:absolute!important;right:15px!important;top:-17px!important;color:#8faecb!important;font:800 8px/1 system-ui!important;letter-spacing:.16em!important}
+#game .ability-arc:before{content:"BATTLE ITEMS · 06";position:absolute!important;right:15px!important;top:-17px!important;color:#8faecb!important;font:800 8px/1 system-ui!important;letter-spacing:.16em!important}
 #game .booster-slot{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border:1px solid #d5b36c66!important;border-radius:13px!important;background:linear-gradient(145deg,#3b3020,#151625 75%)!important;box-shadow:inset 0 1px #ffffff18,0 5px 13px #0008!important;color:#fff3d8!important}
 #game .booster-slot .booster-glyph{font:900 22px/1 system-ui!important;color:#ffd47a!important}
 #game .booster-slot small{max-width:95%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font:800 6px/1 system-ui!important;color:#e8d9b7!important}

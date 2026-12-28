@@ -381,6 +381,7 @@ test("mass resonance is visible on the arena ball and explains its Flow Core and
   assert.ok(html.includes("baseFlow=tier===0?1.06"));
   assert.ok(html.includes("baseCore=tier===0?1.04"));
   assert.ok(html.includes("baseSynapse=tier===0?.96"));
+  assert.ok(html.includes("ПОТІК '+signed(flowPct)+'% · ЯДРО '+signed(corePct)+'% · СИН '+signed(synapsePct)+'%"));
 });
 test("v2 HUD editor keeps exactly three configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));

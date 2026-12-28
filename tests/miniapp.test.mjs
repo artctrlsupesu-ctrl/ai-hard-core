@@ -120,11 +120,15 @@ test("New-player academy includes a full menu tour, guided practice, controls an
   assert.match(html, /500 золота · \+100 XP/);
 });
 
-test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
+test("ASTERION Standard uses automatic shared matchmaking while Ranked and Clan remain separate", () => {
   assert.doesNotMatch(html, /id="soloStart"/);
   assert.doesNotMatch(html, /СОЛО\s*[·-]\s*ГРАТИ/iu);
-  assert.match(html, /value="orbit-01"/);
-  assert.match(html, /value="nebula-02"/);
+  assert.match(html, /id="roomName" type="hidden" value="orbit-01"/);
+  assert.match(html, /Автоматично приєднуємо до активної спільної арени Standard/);
+  assert.match(html, /id="modeRanked"/);
+  assert.match(html, /id="modeClan"/);
+  assert.match(html, /reconnect:isReconnect/);
+  assert.match(html, /ticketData\.room\|\|room/);
   assert.match(html, /id="multiStart"/);
   assert.match(html, /id="roundClock"/);
   assert.match(html, /id="gameSettingsPanel"/);
@@ -191,7 +195,7 @@ test("Startup failures and stalled initialization show a retry screen", () => {
 test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
   assert.ok(html.includes("starCanvas?.getContext?.('2d',{alpha:true,desynchronized:true})"));
   assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
-  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,mobile\?1:1\.25\)/);
+  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,cap\)\*adaptiveRenderScale/);
   assert.match(html, /if\(!ctx\)return/);
 });
 
@@ -588,7 +592,7 @@ test("game and pixel starfield pause in hidden tabs and resume without duplicate
   assert.match(html,/function startStarLoop\(\)\{if\(starLoopActive\|\|!sc\|\|!starOn\|\|document\.hidden\|\|gameOn\)return;/);
   assert.match(html,/function stopStarLoop\(\)/);
   assert.match(html,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(!document\.hidden\)startStarLoop\(\);else stopStarLoop\(\);\}\)/);
-  assert.match(source,/if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
+  assert.match(source,/if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;lastRenderAt=0;fpsAt=performance\.now\(\);frames=0;frameTimeSamples\.length=0;raf=requestAnimationFrame\(loop\);\}/);
 });test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {
   assert.match(html, /class="desktop-controls-hint"/);
   assert.match(html, /РУХ · WASD/);
@@ -1081,7 +1085,7 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 
 test("render frame cap follows the live graphics-quality setting", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?1000\/45:1000\/60;\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
   assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
 });
 
@@ -1123,8 +1127,8 @@ test("mobile renderer adapts internal resolution when sustained FPS drops", () =
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
   assert.match(source, /mobile\?\(quality==='low'\?\.78:\.9\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.08\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.12\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.06\)/);
   assert.match(source, /adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);
@@ -1141,4 +1145,15 @@ test("virus geometry is cached instead of rebuilt on every mobile frame", () => 
 test("unnamed player cells skip unnecessary text rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(name\)\{ctx\.fillStyle='#071322';ctx\.font=/);
+});
+
+test("mobile arena rendering targets 60 FPS by default and reports 1% low and p95 frame time", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
+  assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0,measuredGameFps=60,frameTimeSamples=\[\]/);
+  assert.match(source, /measuredGameFps=frames\*1000\/sampleMs/);
+  assert.match(source, /p95FrameMs=sortedFrameTimes\[Math\.floor\(Math\.max\(0,sortedFrameTimes\.length-1\)\*\.95\)\]/);
+  assert.match(source, /onePercentLow=Math\.floor\(1000\/Math\.max\(1,p99FrameMs\)\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.12\)/);
+  assert.match(source, /FPS '\+Math\.round\(measuredGameFps\)\+' · 1% '\+onePercentLow/);
 });

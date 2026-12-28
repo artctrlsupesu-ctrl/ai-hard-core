@@ -77,7 +77,7 @@ The balance sandbox now records the unique winning agent ID and increments exact
 
 A regression test runs 40 matches with 16 bots (two agents per strategy) and asserts that the sum of strategy wins is exactly 40.
 
-## Five-scenario balance matrix (2026-12-26)
+## Historical five-scenario balance matrix (2026-12-26)
 
 A second, broader automated pass completed **1,000 matches across five configurations** (200 each; seed 20261228). GitHub Actions run: https://github.com/artctrlsupesu-ctrl/ai-hard-core/actions/runs/51909122684
 
@@ -99,6 +99,10 @@ Findings:
 The simulator now exposes each agent's unique ID and counts only the actual winning agent. A regression test verifies exactly one win per match even when strategies repeat. The complete measured matrix is in `reports/asterion-balance-matrix-2026-12-26.json`.
 
 These remain deterministic model-level results, not live room telemetry or real-device tests. No production PvP constants were changed solely from this sandbox.
+
+## Current production-aligned matrix
+
+`runSimulationMatrix()` now tests the live starter field (500×500, 8 bots, 50 pellets), sparse and dense food sensitivity (25/75 pellets), crowded play (16 bots, 50 pellets), and an expanded 1,200-unit arena with the same fixed 50-pellet field. This explicitly tests the production fixed-count food rule rather than extrapolating from the obsolete 24/48-pellet, 1,200-unit baseline. The refreshed CI report is required before any combat or hunger tuning is promoted.
 
 ## Change discipline
 

@@ -380,6 +380,9 @@ test("v2 hero combat HUD exposes four hero-specific skills and hides redundant a
 });
 test("mass resonance is visible on the arena ball and explains its Flow Core and Synapse tradeoffs",()=>{
   assert.ok(html.includes('id="massHudBox"'));
+  assert.ok(html.includes('aria-label="Здоров’я героя: поточна маса"'));
+  assert.ok(html.includes("<span>HP · МАСА</span>"));
+  assert.ok(html.includes('id="mass">10</b>'));
   assert.ok(html.includes('id="massResonanceHud"'));
   assert.ok(html.includes('id="massAttributeEffectHud"'));
   assert.ok(html.includes("function updateMassResonanceHud(p=player)"));

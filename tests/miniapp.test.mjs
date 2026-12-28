@@ -1106,3 +1106,14 @@ test("static arena backdrop is rendered once per size and device-pixel-ratio ins
   assert.match(source, /ctx\.drawImage\(arenaBackdropCanvas,0,0,w,h\)/);
   assert.match(source, /drawCachedArenaBackdrop\(w,h,dpr\)/);
 });
+
+
+test("cell rendering avoids per-entity Canvas save and restore calls", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  const match = source.match(/function cell\(x,y,r,color,name\)\{([^}]+)\}/);
+  assert.ok(match, "cell renderer must exist");
+  assert.doesNotMatch(match[1], /ctx\.save\(|ctx\.restore\(/);
+  for (const property of ["shadowBlur=0", "fillStyle=color", "strokeStyle='#ffffff77'", "textAlign='center'", "textBaseline='middle'"]) {
+    assert.ok(match[1].includes(property), "cell renderer must set its own " + property);
+  }
+});

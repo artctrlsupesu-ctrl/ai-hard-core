@@ -2576,6 +2576,28 @@ export class GameRoom {
   }
 
   async handleFetch(request) {
+    const requestUrl = new URL(request.url);
+    if (request.method === "GET" && requestUrl.pathname === "/online") {
+      const expectedKey = this.env.CORE_ACCESS_KEY;
+      if (!expectedKey || request.headers.get("X-Asterion-Internal-Key") !== expectedKey) {
+        return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
+          status: 403, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+      const room = requestUrl.searchParams.get("room") || "unknown";
+      this.roomName = room;
+      const players = this.getPlayers().map(player => ({
+        telegram_id: String(player.id),
+        name: safeName(player.name) || "Pilot",
+        mass: Math.max(0, Math.round(Number(player.mass) || 0)),
+        status: player.eliminated === true ? "Відродження" : "У грі",
+        is_owner: player.is_owner === true
+      }));
+      return new Response(JSON.stringify({ success: true, room, online_count: players.length, players }), {
+        status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+      });
+    }
+
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }

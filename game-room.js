@@ -1,4 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
+import { getHero, getHeroAbilityTuning, getHeroModifiers, HERO_DEFAULT } from "./game-heroes.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
@@ -3148,8 +3149,12 @@ export class GameRoom {
 
     if (data.type === "ability") {
       const ability = String(data.ability || "");
-      const definition = HERO_ABILITY_CONFIG[ability];
-      if (!definition) return;
+      const baseDefinition = HERO_ABILITY_CONFIG[ability];
+      if (!baseDefinition) return;
+      const heroId = Object.hasOwn(player, "hero_id") ? player.hero_id : HERO_DEFAULT;
+      const hero = getHero(heroId);
+      player.hero_id = hero.id;
+      const definition = getHeroAbilityTuning(hero.id, ability, baseDefinition);
       const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
         ? { ...player.ability_cooldowns }
         : {};
@@ -3169,7 +3174,9 @@ export class GameRoom {
       } else if (ability === "shield") {
         player.shield_until = Math.max(Number(player.shield_until) || 0, now + definition.durationMs);
       } else if (ability === "absorb") {
+        const absorbRadiusBonus = Math.max(.8, Math.min(1.25, getHeroModifiers(hero.id).absorbRadius || 1));
         player.absorb_radius_until = Math.max(Number(player.absorb_radius_until) || 0, now + definition.durationMs);
+        player.absorb_radius_multiplier = absorbRadiusBonus;
       } else if (ability === "impulse") {
         for (const cell of ensurePlayerCells(player)) {
           cell.vx = (Number(cell.vx) || 0) + directionX * definition.impulseSpeed;

@@ -1350,7 +1350,7 @@ export class GameRoom {
         };
         const avatarMovementConfig = AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] || GAMEPLAY_CONFIG;
         const baseMovementConfig = HERO_MOVEMENT_CONFIGS[(AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] ? player.equipped_skin : "default") + ":" + (player.hero_id || HERO_DEFAULT)] || avatarMovementConfig;
-        const resonance=getMassResonanceProfile(player.mass);
+        const resonance=getMassResonanceProfile(player.mass,player.hero_id);
         const dashActiveHero=Number(player.hero_dash_until)>now;
         const movementConfig={...baseMovementConfig,baseSpeed:baseMovementConfig.baseSpeed*resonance.flowMultiplier*(dashActiveHero?Math.max(1,Math.min(1.4,Number(player.hero_dash_multiplier)||1)):1)};
         const chill = player.combat_statuses?.chill, warp = player.combat_statuses?.warp;
@@ -2109,7 +2109,7 @@ export class GameRoom {
       try {
         const player=socket.deserializeAttachment();
         if(!player||!player.id||player.removed===true||player.leaving===true)return null;
-        const resonance=getMassResonanceProfile(player.mass);
+        const resonance=getMassResonanceProfile(player.mass,player.hero_id);
         player.mass_color=resonance.color;player.mass_resonance=resonance.name;player.mass_tier=resonance.tier;
         return player;
       } catch { return null; }
@@ -2502,7 +2502,7 @@ export class GameRoom {
         boost: wantsBoost,
         updated_at: now
       }, botDeltaSeconds, now);
-      const step = Math.min(distance, cellSpeed(bot.mass, boostActive) * getMassResonanceProfile(bot.mass).flowMultiplier * botDeltaSeconds);
+      const step = Math.min(distance, cellSpeed(bot.mass, boostActive) * getMassResonanceProfile(bot.mass,bot.hero_id).flowMultiplier * botDeltaSeconds);
       bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);

@@ -527,10 +527,7 @@ const CLIENT_PLAYER_FIELDS = [
 function toClientPlayerSnapshot(player) {
   if (!player || typeof player !== "object") return null;
   const snapshot = {};
-  const resonance=getMassResonanceProfile(player.mass);
-  snapshot.mass_color=resonance.color;
-  snapshot.mass_resonance=resonance.name;
-  snapshot.mass_tier=resonance.tier;
+  if(player.mass_color){snapshot.mass_color=player.mass_color;snapshot.mass_resonance=player.mass_resonance;snapshot.mass_tier=player.mass_tier;}
   for (const field of CLIENT_PLAYER_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(player, field)) snapshot[field] = player[field];
   }

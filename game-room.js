@@ -1,5 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
-import { getHero, getHeroAbilityTuning, getHeroModifiers, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed, HERO_DEFAULT, HEROES } from "./game-heroes.js";
+import { getHero, getHeroAbilityTuning, getHeroModifiers, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed, getHeroAbilityProfile, getMassResonanceProfile, HERO_DEFAULT, HEROES } from "./game-heroes.js";
 import { applyCombatAttack, tickCombatStatuses, COMBAT_CONFIG } from "./game-combat.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
@@ -521,12 +521,16 @@ const CLIENT_PLAYER_FIELDS = [
   "equipped_skin", "hero_id", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
-  "equipped_trail", "clan_id", "clan_tag", "combat_statuses", "combat_cooldowns"
+  "equipped_trail", "clan_id", "clan_tag", "combat_statuses", "combat_cooldowns", "mass_guard_until", "hero_dash_until", "hero_dash_multiplier"
 ];
 
 function toClientPlayerSnapshot(player) {
   if (!player || typeof player !== "object") return null;
   const snapshot = {};
+  const resonance=getMassResonanceProfile(player.mass);
+  snapshot.mass_color=resonance.color;
+  snapshot.mass_resonance=resonance.name;
+  snapshot.mass_tier=resonance.tier;
   for (const field of CLIENT_PLAYER_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(player, field)) snapshot[field] = player[field];
   }
@@ -1348,7 +1352,10 @@ export class GameRoom {
           updated_at: player.input_updated_at
         };
         const avatarMovementConfig = AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] || GAMEPLAY_CONFIG;
-        const movementConfig = HERO_MOVEMENT_CONFIGS[(AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] ? player.equipped_skin : "default") + ":" + (player.hero_id || HERO_DEFAULT)] || avatarMovementConfig;
+        const baseMovementConfig = HERO_MOVEMENT_CONFIGS[(AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] ? player.equipped_skin : "default") + ":" + (player.hero_id || HERO_DEFAULT)] || avatarMovementConfig;
+        const resonance=getMassResonanceProfile(player.mass);
+        const dashActiveHero=Number(player.hero_dash_until)>now;
+        const movementConfig={...baseMovementConfig,baseSpeed:baseMovementConfig.baseSpeed*resonance.flowMultiplier*(dashActiveHero?Math.max(1,Math.min(1.4,Number(player.hero_dash_multiplier)||1)):1)};
         const chill = player.combat_statuses?.chill, warp = player.combat_statuses?.warp;
         const combatSlow = Math.max(.3, Math.min(1,
           Number(chill?.until) > now ? Number(chill.slow) || 1 : 1,
@@ -3175,7 +3182,8 @@ export class GameRoom {
       const heroId = Object.hasOwn(player, "hero_id") ? player.hero_id : HERO_DEFAULT;
       const hero = getHero(heroId);
       player.hero_id = hero.id;
-      const definition = getHeroAbilityTuning(hero.id, ability, baseDefinition);
+      const profile=getHeroAbilityProfile(hero.id,ability);
+      const definition = getHeroAbilityTuning(hero.id, ability, baseDefinition, player.mass);
       const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
         ? { ...player.ability_cooldowns }
         : {};
@@ -3191,17 +3199,40 @@ export class GameRoom {
         directionY = 0;
       }
       if (ability === "dash") {
-        player.speed_boost_until = Math.max(Number(player.speed_boost_until) || 0, now + definition.durationMs);
+        player.hero_dash_until = now + definition.durationMs;
+        player.hero_dash_multiplier = definition.speedMultiplier;
+        if(definition.guardMs)player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+definition.guardMs);
       } else if (ability === "shield") {
         player.shield_until = Math.max(Number(player.shield_until) || 0, now + definition.durationMs);
+        if(definition.guardMs)player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+definition.guardMs);
       } else if (ability === "absorb") {
-        const absorbRadiusBonus = Math.max(.8, Math.min(1.25, getHeroModifiers(hero.id).absorbRadius || 1));
+        const absorbRadiusBonus = Math.max(.8, Math.min(1.65, getHeroModifiers(hero.id).absorbRadius || 1, definition.absorbRadiusMultiplier));
         player.absorb_radius_until = Math.max(Number(player.absorb_radius_until) || 0, now + definition.durationMs);
         player.absorb_radius_multiplier = absorbRadiusBonus;
+        if(hero.id==="lightning")player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+900);
       } else if (ability === "impulse") {
         for (const cell of ensurePlayerCells(player)) {
           cell.vx = (Number(cell.vx) || 0) + directionX * definition.impulseSpeed;
           cell.vy = (Number(cell.vy) || 0) + directionY * definition.impulseSpeed;
+        }
+        if(definition.pulse){
+          for(const targetSocket of this.ctx.getWebSockets()){
+            if(targetSocket===socket)continue;
+            let target;try{target=targetSocket.deserializeAttachment();}catch{continue;}
+            if(!target||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)continue;
+            const ox=Number(target.x)-Number(player.x),oy=Number(target.y)-Number(player.y),distance=Math.hypot(ox,oy);
+            if(distance<1||distance>176)continue;
+            if(definition.pulse==="knockback"){
+              for(const targetCell of ensurePlayerCells(target)){targetCell.vx=(Number(targetCell.vx)||0)+(ox/distance)*260;targetCell.vy=(Number(targetCell.vy)||0)+(oy/distance)*260;}
+            }else{
+              const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+              if(definition.pulse==="poison"&&!statuses.burn&&!statuses.poison)statuses.poison={until:now+2600,nextTick:now+COMBAT_CONFIG.poison.tickMs,damage:.0035};
+              if(definition.pulse==="burn"&&!statuses.poison&&!statuses.burn)statuses.burn={until:now+2200,nextTick:now+COMBAT_CONFIG.fire.tickMs,damage:.0045};
+              if(definition.pulse==="chill"&&!statuses.warp&&!statuses.chill)statuses.chill={until:now+1800,slow:.72};
+              target.combat_statuses=statuses;
+            }
+            targetSocket.serializeAttachment(target);
+          }
         }
       }
       cooldowns[ability] = now + definition.cooldownMs;

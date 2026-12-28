@@ -2730,7 +2730,7 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 #game .tutorial-battle-tip{top:calc(58px + env(safe-area-inset-top))!important;left:50%!important;transform:translateX(-50%)!important;z-index:7!important}
 body:has(#game.active) #globalNav,body:has(#game.active) #navMorePanel{display:none!important}
 @media(hover:hover) and (pointer:fine) and (min-width:900px){
- #game .gamebuttons{width:min(1160px,calc(100vw - 40px))!important;grid-template-columns:190px 230px 170px 185px 64px!important;gap:10px!important;bottom:14px!important;padding:13px 15px 12px!important;border-radius:18px!important}
+ #game .gamebuttons{width:min(1160px,calc(100vw - 40px))!important;grid-template-columns:minmax(150px,.9fr) minmax(190px,1.1fr) minmax(150px,.9fr) minmax(150px,.9fr) 64px!important;gap:10px!important;bottom:14px!important;padding:13px 15px 12px!important;border-radius:18px!important}
  #game .gamebuttons:before{grid-column:1/-1;content:"ASTERION  /  COMMAND DECK  /  HERO  ·  SKILLS  ·  ITEMS"}
  #game .gamebuttons .combat-actions{grid-column:1;grid-template-columns:repeat(2,1fr)!important}
  #game .gamebuttons .hero-abilities{grid-column:2;grid-template-columns:repeat(2,1fr)!important}

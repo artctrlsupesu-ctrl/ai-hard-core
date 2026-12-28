@@ -190,3 +190,19 @@ test("empty recovery snapshots are valid only for eliminated players with zero m
     mass: 1
   }, 15000, 17000), false);
 });
+
+
+test("reconnect snapshots preserve only the four supported hero ability cooldowns", () => {
+  const snapshot = createRecoverablePlayerState({
+    id: "pilot-ability-cooldowns",
+    x: 100, y: 200, mass: 10,
+    cells: [{ id: "cell-1", x: 100, y: 200, mass: 10 }],
+    ability_cooldowns: {
+      dash: 11000, shield: 12000, impulse: 13000, absorb: 14000,
+      unsupported: 999999
+    }
+  }, 18000, 19000);
+  assert.deepEqual(snapshot.ability_cooldowns, {
+    dash: 11000, shield: 12000, impulse: 13000, absorb: 14000
+  });
+});

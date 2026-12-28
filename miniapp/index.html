@@ -978,18 +978,24 @@ async function preloadAsterionAssets(){
  const unique=[...new Set(ASTERION_STARTUP_ASSETS)];
  const retained=window.ASTERION_PRELOADED_IMAGES||(window.ASTERION_PRELOADED_IMAGES=Object.create(null));
  let loaded=0;
- const jobs=unique.map(src=>new Promise(resolve=>{
-  const img=new Image();
-  retained[src]=img;
-  img.decoding='async';
-  let finished=false;const done=()=>{if(finished)return;finished=true;loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
-  img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
-  img.onerror=done;
-  img.src=src;
-  if(img.complete)done();
- }));
+ let cursor=0;
+ const worker=async()=>{while(cursor<unique.length){
+  const src=unique[cursor++];
+  await new Promise(resolve=>{
+   const img=new Image();
+   retained[src]=img;
+   img.decoding='async';
+   let finished=false;const done=()=>{if(finished)return;finished=true;loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
+   img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
+   img.onerror=done;
+   img.src=src;
+   if(img.complete)done();
+  });
+ }};
+ // Decode a small batch at a time to avoid a burst of network, CPU and GPU-memory pressure on phones.
+ const workers=Array.from({length:Math.min(4,unique.length)},()=>worker());
  // Never trap the player on a weak connection; failed artwork falls back to CSS/background colors.
- await Promise.race([Promise.all(jobs),new Promise(resolve=>setTimeout(resolve,12000))]);
+ await Promise.race([Promise.all(workers),new Promise(resolve=>setTimeout(resolve,12000))]);
 }
 (async()=>{
  const started=performance.now();

@@ -1166,7 +1166,7 @@ test("unnamed player cells skip unnecessary text rendering", () => {
 
 test("mobile gameplay uses a thermally stable frame cap, bounded render work and safe canvas recovery", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/40:1000\/45\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/45:1000\/50\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?300:420\):Infinity/);
   assert.match(source, /roomSocket\.bufferedAmount<8192/);
   assert.match(source, /addEventListener\('contextlost'/);

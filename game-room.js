@@ -195,9 +195,9 @@ export function normalizePelletField(pellets, world = WORLD) {
   const target = getPelletTargetCount(world);
   if (pellets.length <= target) return 0;
   const before = pellets.length;
-  const ejected = pellets.filter(pellet => pellet?.kind === "ejected")
+  const ejected = pellets.filter(pellet => pellet && typeof pellet === "object" && pellet.kind === "ejected")
     .sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0));
-  const regular = pellets.filter(pellet => pellet?.kind !== "ejected")
+  const regular = pellets.filter(pellet => pellet && typeof pellet === "object" && pellet.kind !== "ejected")
     .sort((a, b) => (Number(a?.id) || 0) - (Number(b?.id) || 0));
   // Preserve a small recent ejected-mass reserve; increase it only when
   // regular food is too sparse to fill the 50-object target.

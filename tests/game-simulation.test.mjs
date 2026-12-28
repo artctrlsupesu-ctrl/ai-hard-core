@@ -19,6 +19,10 @@ function player(id, mass, x = 500, y = 500) {
   return { id, name: id, x, y, mass, color: "#73dfff" };
 }
 
+test("arena hazard cap matches the sparse four-virus production balance", () => {
+  assert.equal(GAMEPLAY_CONFIG.maxViruses, 4);
+});
+
 test("mass hunger follows the requested 500/1000/10000 progression anchors", () => {
   const rates = [100, 500, 1000, 5000, 10000].map(mass => calculateMassHungerPerSecond(mass));
   assert.ok(rates.every((rate, index) => index === 0 || rate > rates[index - 1]));

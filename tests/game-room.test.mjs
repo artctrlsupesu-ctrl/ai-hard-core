@@ -2035,3 +2035,53 @@ test("live clan members receive server-tagged AI allies with bounded database re
   assert.equal(clanQueries, 1, "D1 clan membership lookup must be cached for at least five seconds");
   room.stopSimulationLoop();
 });
+
+test("shared matchmaking exposes only the configured room pool", () => {
+  assert.equal(GAME_ROOM_IDS.length, 8);
+  assert.ok(GAME_ROOM_IDS.every(room => isAllowedGameRoom(room)));
+  assert.equal(isAllowedGameRoom("ranked-01"), false);
+  assert.equal(isAllowedGameRoom("clan-01"), false);
+});
+
+test("matchmaking status endpoint is private and reports available slots", async () => {
+  const { room } = createRoom([]);
+  room.env = { CORE_ACCESS_KEY: "room-status-secret" };
+  const unauthorized = await room.fetch(new Request("https://room.internal/__matchmaking/status"));
+  assert.equal(unauthorized.status, 401);
+  const response = await room.fetch(new Request("https://room.internal/__matchmaking/status", {
+    headers: { "X-Game-Room-Status-Key": "room-status-secret" }
+  }));
+  assert.equal(response.status, 200);
+  const status = await response.json();
+  assert.equal(status.player_count, 0);
+  assert.equal(status.reservation_count, 0);
+  assert.equal(status.capacity, 32);
+  assert.equal(status.available, 32);
+  room.stopSimulationLoop();
+});
+
+test("concurrent matchmaking reservations cannot exceed room capacity", async () => {
+  const { room } = createRoom([]);
+  room.env = { CORE_ACCESS_KEY: "room-status-secret" };
+  const results = await Promise.all(Array.from({ length: 40 }, (_, index) => {
+    const reservationId = "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+    return room.fetch(new Request("https://room.internal/__matchmaking/reserve", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Game-Room-Status-Key": "room-status-secret"
+      },
+      body: JSON.stringify({ reservation_id: reservationId, user_id: "pilot-" + index })
+    }));
+  }));
+  assert.equal(results.filter(response => response.status === 200).length, 32);
+  assert.equal(results.filter(response => response.status === 409).length, 8);
+  const statusResponse = await room.fetch(new Request("https://room.internal/__matchmaking/status", {
+    headers: { "X-Game-Room-Status-Key": "room-status-secret" }
+  }));
+  const status = await statusResponse.json();
+  assert.equal(status.reservation_count, 32);
+  assert.equal(status.available, 0);
+  room.stopSimulationLoop();
+});
+

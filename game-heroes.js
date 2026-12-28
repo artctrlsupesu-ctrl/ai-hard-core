@@ -12,12 +12,60 @@ export const HERO_DEFAULT = "colossus";
 export const HERO_LIMITS = freeze({cooldownMin:.75,cooldownMax:1.15,effectMin:.8,effectMax:1.25,speedMin:.85,speedMax:1.18});
 export function getHero(heroId) { return HEROES[String(heroId||"")] || HEROES[HERO_DEFAULT]; }
 export function getHeroModifiers(heroId) { return getHero(heroId).mods; }
-export function getHeroAbilityTuning(heroId, ability, base) {
-  const m=getHeroModifiers(heroId), result={...base};
+export const HERO_ABILITY_PROFILES = freeze({
+ colossus:freeze({
+  dash:freeze({label:"НЕЗЛАМНИЙ РИВОК",glyph:"⚡",color:"#ffb35c",duration:1.12,speed:1.14,guardMs:900}),
+  shield:freeze({label:"БАСТІОН",glyph:"🛡",color:"#ffb35c",duration:1.3,guardMs:2400}),
+  impulse:freeze({label:"ТАРАН",glyph:"💥",color:"#ffb35c",impulse:1.28,pulse:"knockback"}),
+  absorb:freeze({label:"ГРАВІТАЦІЯ",glyph:"◉",color:"#ffb35c",duration:1.18,radius:1.34})
+ }),
+ lightning:freeze({
+  dash:freeze({label:"ФАЗОВИЙ СТРИБОК",glyph:"ϟ",color:"#5fe8ff",duration:1.38,speed:1.28}),
+  shield:freeze({label:"ІОННИЙ ЩИТ",glyph:"◈",color:"#5fe8ff",duration:.82,speed:1.08}),
+  impulse:freeze({label:"ГРОМОВИЙ ІМПУЛЬС",glyph:"⚡",color:"#5fe8ff",impulse:1.42,pulse:"knockback"}),
+  absorb:freeze({label:"ПЕРЕЗАРЯД",glyph:"✧",color:"#5fe8ff",duration:.9,radius:1.08,speed:1.16})
+ }),
+ devourer:freeze({
+  dash:freeze({label:"ГОЛОДНИЙ РИВОК",glyph:"➶",color:"#9bf078",duration:1.12,speed:1.1,radius:1.08}),
+  shield:freeze({label:"ХІТИНОВИЙ ПАНЦИР",glyph:"⬡",color:"#9bf078",duration:1.02,guardMs:900}),
+  impulse:freeze({label:"СПОРОВИЙ ВИБУХ",glyph:"☣",color:"#9bf078",impulse:1.08,pulse:"poison"}),
+  absorb:freeze({label:"ПОЖИРАННЯ",glyph:"◉",color:"#9bf078",duration:1.35,radius:1.55})
+ }),
+ catastrophe:freeze({
+  dash:freeze({label:"МЕТЕОРИТНИЙ РИВОК",glyph:"☄",color:"#ff765f",duration:1.08,speed:1.18}),
+  shield:freeze({label:"МАГМОВА БРОНЯ",glyph:"♨",color:"#ff765f",duration:1.08,guardMs:1100}),
+  impulse:freeze({label:"ВИВЕРЖЕННЯ",glyph:"🌋",color:"#ff765f",impulse:1.18,pulse:"burn"}),
+  absorb:freeze({label:"ПЛАЗМОВЕ ЯДРО",glyph:"✹",color:"#ff765f",duration:1.16,radius:1.3})
+ }),
+ chronomancer:freeze({
+  dash:freeze({label:"ЧАСОВИЙ ЗСУВ",glyph:"⌛",color:"#bd9aff",duration:1.2,speed:1.12}),
+  shield:freeze({label:"СТАЗИСНИЙ КУПОЛ",glyph:"◌",color:"#bd9aff",duration:1.18,guardMs:1300}),
+  impulse:freeze({label:"ЧАСОВА ХВИЛЯ",glyph:"❄",color:"#bd9aff",impulse:1.02,pulse:"chill"}),
+  absorb:freeze({label:"ПЕТЛЯ МАСИ",glyph:"⟳",color:"#bd9aff",duration:1.2,radius:1.2})
+ })
+});
+export function getHeroAbilityProfile(heroId, ability) {
+  return HERO_ABILITY_PROFILES[String(heroId||HERO_DEFAULT)]?.[String(ability||"")] ||
+    HERO_ABILITY_PROFILES[HERO_DEFAULT][String(ability||"")] || freeze({label:String(ability||"").toUpperCase(),glyph:"✦",color:"#7ceaff"});
+}
+export function getMassResonanceProfile(mass) {
+  const value=Math.max(0,Number(mass)||0);
+  if(value<100)return freeze({tier:0,name:"ПОТІК",color:"#62eaff",flowMultiplier:1.06,damageMultiplier:1.04,cooldownMultiplier:.96});
+  if(value<500)return freeze({tier:1,name:"БАЛАНС",color:"#78baff",flowMultiplier:1,damageMultiplier:1,cooldownMultiplier:1});
+  if(value<2000)return freeze({tier:2,name:"ЯДРО",color:"#ffc36b",flowMultiplier:.96,damageMultiplier:.93,cooldownMultiplier:1.02});
+  return freeze({tier:3,name:"СИНГУЛЯРНІСТЬ",color:"#ff6c87",flowMultiplier:.9,damageMultiplier:.86,cooldownMultiplier:1.06});
+}
+export function getHeroAbilityTuning(heroId, ability, base, mass=100) {
+  const m=getHeroModifiers(heroId), profile=getHeroAbilityProfile(heroId,ability), resonance=getMassResonanceProfile(mass), result={...base};
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-  result.cooldownMs=Math.round(base.cooldownMs*clamp(m.cooldown||1,HERO_LIMITS.cooldownMin,HERO_LIMITS.cooldownMax));
-  if (Number.isFinite(base.durationMs)) result.durationMs=Math.round(base.durationMs*clamp((m.effectDuration||1)*(ability==="dash"?(m.dashDuration||1):1)*(ability==="shield"?(m.shield||1):1),HERO_LIMITS.effectMin,HERO_LIMITS.effectMax));
-  if (Number.isFinite(base.impulseSpeed)) result.impulseSpeed=Math.round(base.impulseSpeed*clamp(m.impulse||1,.85,1.25));
+  result.cooldownMs=Math.round(base.cooldownMs*clamp((m.cooldown||1)*(profile.cooldown||1)*resonance.cooldownMultiplier,HERO_LIMITS.cooldownMin,1.25));
+  if(Number.isFinite(base.durationMs))result.durationMs=Math.round(base.durationMs*clamp((m.effectDuration||1)*(ability==="dash"?(m.dashDuration||1):1)*(ability==="shield"?(m.shield||1):1)*(profile.duration||1),HERO_LIMITS.effectMin,1.6));
+  if(Number.isFinite(base.impulseSpeed))result.impulseSpeed=Math.round(base.impulseSpeed*clamp((m.impulse||1)*(profile.impulse||1),.85,1.6));
+  result.speedMultiplier=clamp(Number(profile.speed)||1,.9,1.4);
+  result.absorbRadiusMultiplier=clamp(Number(profile.radius)||1,.8,1.65);
+  result.guardMs=Math.max(0,Math.round(Number(profile.guardMs)||0));
+  result.pulse=String(profile.pulse||"");
+  result.profile=profile;
   return result;
 }
 

@@ -1231,6 +1231,6 @@ test("clan lobby exposes server-authoritative resource mining controls", () => {
 test("mobile adaptive rendering preserves a minimum canvas clarity floor", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(measuredFps<35\)/);
-  assert.match(source, /Math\.max\(\.78,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
+  assert.match(source, /Math\.max\(\.88,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });

@@ -1545,22 +1545,22 @@ let arenaViewBounds=null;
 function isArenaPointVisible(x,y,r=0){const b=arenaViewBounds;return !b||(x+r>=b.left&&x-r<=b.right&&y+r>=b.top&&y-r<=b.bottom);}
 function drawGame(){
  if(!ctx)return;
- const w=innerWidth,h=innerHeight,dpr=getRenderDpr(),quality=graphicsQuality||'medium';
+ const renderNow=Date.now(),w=innerWidth,h=innerHeight,dpr=getRenderDpr(),quality=graphicsQuality||'medium';
  syncGameCanvasResolution(w,h,dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);drawCachedArenaBackdrop(w,h,dpr);
  const scale=cameraZoomForCells(player.cells,w,h,largestCellMass(player.cells,player.mass));
  arenaViewBounds={left:cam.x-w/(2*scale)-80,right:cam.x+w/(2*scale)+80,top:cam.y-h/(2*scale)-80,bottom:cam.y+h/(2*scale)+80};
  ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
  ctx.shadowBlur=0;
- const pelletBudget=isMobileGame?(quality==='low'?150:quality==='high'?300:240):Infinity,cullNow=Date.now(),cameraShift=Math.hypot(cam.x-pelletCullCamX,cam.y-pelletCullCamY)>60;if(pelletCullDirty||cameraShift||cullNow-lastPelletCullAt>=180){visiblePelletsCache.length=0;for(const batch of pelletBatchBuckets.values())batch.items.length=0;for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;visiblePelletsCache.push(p);const color=p.color||'#b9d9e8';let batch=pelletBatchBuckets.get(color);if(!batch){batch={color,items:[]};pelletBatchBuckets.set(color,batch);}batch.items.push(p);if(visiblePelletsCache.length>=pelletBudget)break;}visiblePelletBatches.length=0;for(const batch of pelletBatchBuckets.values())if(batch.items.length)visiblePelletBatches.push(batch);pelletCullDirty=false;lastPelletCullAt=cullNow;pelletCullCamX=cam.x;pelletCullCamY=cam.y;}for(const batch of visiblePelletBatches){ctx.fillStyle=batch.color;for(const p of batch.items){const pixelSize=Math.max(2,Math.round((p.r||2)*2));ctx.fillRect(Math.round(p.x-pixelSize/2),Math.round(p.y-pixelSize/2),pixelSize,pixelSize);}}
+ const pelletBudget=isMobileGame?(quality==='low'?150:quality==='high'?300:240):Infinity,cullNow=renderNow,cameraShift=Math.hypot(cam.x-pelletCullCamX,cam.y-pelletCullCamY)>60;if(pelletCullDirty||cameraShift||cullNow-lastPelletCullAt>=180){visiblePelletsCache.length=0;for(const batch of pelletBatchBuckets.values())batch.items.length=0;for(const p of pellets){if(!isArenaPointVisible(p.x,p.y,p.r))continue;visiblePelletsCache.push(p);const color=p.color||'#b9d9e8';let batch=pelletBatchBuckets.get(color);if(!batch){batch={color,items:[]};pelletBatchBuckets.set(color,batch);}batch.items.push(p);if(visiblePelletsCache.length>=pelletBudget)break;}visiblePelletBatches.length=0;for(const batch of pelletBatchBuckets.values())if(batch.items.length)visiblePelletBatches.push(batch);pelletCullDirty=false;lastPelletCullAt=cullNow;pelletCullCamX=cam.x;pelletCullCamY=cam.y;}for(const batch of visiblePelletBatches){ctx.fillStyle=batch.color;for(const p of batch.items){const pixelSize=Math.max(2,Math.round((p.r||2)*2));ctx.fillRect(Math.round(p.x-pixelSize/2),Math.round(p.y-pixelSize/2),pixelSize,pixelSize);}}
  ctx.shadowBlur=0;
  if(!multiplayer)for(const b of bots){if(isArenaPointVisible(b.x,b.y,b.r))cell(b.x,b.y,b.r,b.color,b.name);}
  for(const v of viruses){if(isArenaPointVisible(v.x,v.y,v.r))drawVirus(v.x,v.y,v.r);}
- drawArenaCoins();drawArenaBoosters();drawArenaClanResources();drawArenaEventWorld();drawCosmeticTrails();drawAbsorbBursts();
+ drawArenaCoins(renderNow);drawArenaBoosters(renderNow);drawArenaClanResources(renderNow);drawArenaEventWorld();drawCosmeticTrails();drawAbsorbBursts();
  for(const p of remotePlayers)drawPlayerCells(p,false);
- drawPlayerCells(player,true);ctx.restore();drawArenaEventDarkness(w,h,scale);drawActiveBoosterHud(w);
+ drawPlayerCells(player,true);ctx.restore();drawArenaEventDarkness(w,h,scale);drawActiveBoosterHud(w,renderNow);
 }
-function drawArenaCoins(){
- const now=Date.now(),sprite=isMobileGame?arenaItemSpriteCache.get('coin'):null;
+function drawArenaCoins(now){
+ const sprite=isMobileGame?arenaItemSpriteCache.get('coin'):null;
  for(const coin of arenaCoins){
   if(!coin||Number(coin.collected_at)>0||now<Number(coin.spawn_at)||!isArenaPointVisible(coin.x,coin.y,coin.r||15))continue;
   const pulse=isMobileGame?1:.9+Math.sin(now/240)*.1,r=(coin.r||15)*pulse;
@@ -1568,8 +1568,7 @@ function drawArenaCoins(){
   ctx.save();ctx.globalAlpha=.96;ctx.shadowColor='#ffd66b';ctx.shadowBlur=16;ctx.fillStyle='rgba(255,198,65,.2)';ctx.strokeStyle='#ffda78';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(coin.x,coin.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff4bd';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',coin.x,coin.y);ctx.restore();
  }
 }
-function drawArenaBoosters(){
- const now=Date.now();
+function drawArenaBoosters(now){
  const palette={speed:'#64d9ff',double_mass:'#ffc857',magnet:'#78ffbd',shield:'#a98bff',absorb_radius:'#ff83c8'};
  const glyph={speed:'S',double_mass:'2×',magnet:'M',shield:'◆',absorb_radius:'◎'};
  for(const booster of arenaBoosters){
@@ -1579,8 +1578,8 @@ function drawArenaBoosters(){
   ctx.save();ctx.globalAlpha=.92;ctx.shadowColor=color;ctx.shadowBlur=18;ctx.fillStyle=color+'33';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(booster.x,booster.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(glyph[booster.type]||'?',booster.x,booster.y);ctx.restore();
  }
 }
-function drawArenaClanResources(){
- const now=Date.now(),palette={core_shard:{color:'#72e5ff',glyph:'✦'},plasma_alloy:{color:'#ff9b65',glyph:'⬡'},quantum_dust:{color:'#c59cff',glyph:'✧'},energy_crystal:{color:'#ffe27a',glyph:'◇'},metal_scrap:{color:'#aebdcb',glyph:'▧'},neutron_core:{color:'#ff7bbd',glyph:'◉'}};
+function drawArenaClanResources(now){
+ const palette={core_shard:{color:'#72e5ff',glyph:'✦'},plasma_alloy:{color:'#ff9b65',glyph:'⬡'},quantum_dust:{color:'#c59cff',glyph:'✧'},energy_crystal:{color:'#ffe27a',glyph:'◇'},metal_scrap:{color:'#aebdcb',glyph:'▧'},neutron_core:{color:'#ff7bbd',glyph:'◉'}};
  for(const item of arenaClanResources){
   if(!item||!isArenaPointVisible(item.x,item.y,item.r||14)||now<Number(item.spawn_at))continue;
   const style=palette[item.resource_id]||palette.core_shard,pulse=isMobileGame?1:.9+Math.sin(now/210)*.1,r=(Number(item.r)||14)*pulse,sprite=isMobileGame?arenaItemSpriteCache.get('resource:'+item.resource_id):null;
@@ -1588,9 +1587,9 @@ function drawArenaClanResources(){
   ctx.save();ctx.globalAlpha=.96;ctx.shadowColor=style.color;ctx.shadowBlur=14;ctx.fillStyle=style.color+'2b';ctx.strokeStyle=style.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(item.x,item.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(style.glyph,item.x,item.y);ctx.restore();
  }
 }
-function drawActiveBoosterHud(width){
+function drawActiveBoosterHud(width,now){
  if(!player)return;
- const now=Date.now(),items=[
+ const items=[
   ['speed_boost_until','ШВИДКІСТЬ','#64d9ff'],
   ['double_mass_until','МАСА ×2','#ffc857'],
   ['pellet_magnet_until','МАГНІТ','#78ffbd'],

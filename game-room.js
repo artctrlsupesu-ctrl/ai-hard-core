@@ -531,6 +531,9 @@ function toClientPlayerSnapshot(player) {
   snapshot.mass_color=resonance.color;
   snapshot.mass_resonance=resonance.name;
   snapshot.mass_tier=resonance.tier;
+  snapshot.mass_flow_multiplier=resonance.flowMultiplier;
+  snapshot.mass_damage_multiplier=resonance.damageMultiplier;
+  snapshot.mass_cooldown_multiplier=resonance.cooldownMultiplier;
   for (const field of CLIENT_PLAYER_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(player, field)) snapshot[field] = player[field];
   }
@@ -2113,7 +2116,7 @@ export class GameRoom {
         const player=socket.deserializeAttachment();
         if(!player||!player.id||player.removed===true||player.leaving===true)return null;
         const resonance=getMassResonanceProfile(player.mass);
-        player.mass_color=resonance.color;player.mass_resonance=resonance.name;player.mass_tier=resonance.tier;
+        player.mass_color=resonance.color;player.mass_resonance=resonance.name;player.mass_tier=resonance.tier;player.mass_flow_multiplier=resonance.flowMultiplier;player.mass_damage_multiplier=resonance.damageMultiplier;player.mass_cooldown_multiplier=resonance.cooldownMultiplier;
         return player;
       } catch { return null; }
     }).filter(Boolean);

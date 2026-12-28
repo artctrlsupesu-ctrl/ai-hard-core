@@ -1,4 +1,4 @@
-import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
+import { createGameTicket, GAME_ROOM_IDS, isAllowedGameRoom } from "./game-room.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { processImperatorInbox } from "./imperator-bridge.js";
@@ -15,6 +15,53 @@ function resolveWorkersAIModel(value) {
   if (typeof value !== "string") return MODEL;
   const candidate = value.trim();
   return /^@cf\/[a-z0-9][a-z0-9._/-]*$/i.test(candidate) ? candidate : MODEL;
+}
+
+async function reserveSharedGameRoom(env, userId, preferredRoom = "") {
+  if (!env.GAME_ROOMS || !env.CORE_ACCESS_KEY) return null;
+  let candidates = [];
+  if (preferredRoom && isAllowedGameRoom(preferredRoom)) {
+    candidates = [preferredRoom];
+  } else {
+    const statuses = await Promise.all(GAME_ROOM_IDS.map(async room => {
+      try {
+        const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(room));
+        const response = await stub.fetch(new Request("https://game-room.internal/__matchmaking/status", {
+          headers: { "X-Game-Room-Status-Key": env.CORE_ACCESS_KEY }
+        }));
+        if (!response.ok) return null;
+        return { room, ...(await response.json()) };
+      } catch (error) {
+        console.error("Matchmaking room status failed:", room, error);
+        return null;
+      }
+    }));
+    candidates = statuses.filter(item => item && Number(item.available) > 0)
+      .sort((a, b) =>
+        Number(b.active_player_count > 0) - Number(a.active_player_count > 0) ||
+        Number(b.player_count) - Number(a.player_count) ||
+        a.room.localeCompare(b.room))
+      .map(item => item.room);
+  }
+
+  for (const room of candidates) {
+    const reservationId = crypto.randomUUID();
+    try {
+      const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(room));
+      const response = await stub.fetch(new Request("https://game-room.internal/__matchmaking/reserve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Game-Room-Status-Key": env.CORE_ACCESS_KEY
+        },
+        body: JSON.stringify({ reservation_id: reservationId, user_id: String(userId) })
+      }));
+      if (response.ok) return { room, reservation_id: reservationId };
+    } catch (error) {
+      console.error("Matchmaking room reservation failed:", room, error);
+    }
+  }
+  return null;
 }
 
 const corsHeaders = {
@@ -3556,36 +3603,42 @@ export default {
     // They grant gameplay identity only; they do not authenticate Telegram or Imperator access.
     if (path === "/game/guest-ticket" && method === "POST") {
       const body = await readBody(request);
-      const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
+      const requestedRoom = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
       const deviceKey = typeof body?.device_key === "string" ? body.device_key.toLowerCase() : "";
-      if (!isAllowedGameRoom(room)) return error("Unknown game room.", 404);
       if (!/^[a-f0-9]{64}$/.test(deviceKey)) return error("Invalid guest device key.", 400);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(deviceKey));
       const deviceId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const userId = "guest-" + deviceId;
+      const preferredRoom = body?.reconnect === true && isAllowedGameRoom(requestedRoom) ? requestedRoom : "";
+      const reservation = await reserveSharedGameRoom(env, userId, preferredRoom);
+      if (!reservation) return error("Усі спільні кімнати зараз заповнені. Спробуй ще раз за хвилину.", 409);
       const ticket = await createGameTicket({
-        user_id: "guest-" + deviceId,
+        user_id: userId,
         name: "Guest-" + deviceId.slice(0, 4).toUpperCase(),
-        room,
+        room: reservation.room,
+        reservation_id: reservation.reservation_id,
         is_owner: false,
         is_guest: true,
         exp: Date.now() + 90_000
       }, env.CORE_ACCESS_KEY);
-      return json({ success: true, ticket, expires_in: 90, guest: true });
+      return json({ success: true, ticket, room: reservation.room, expires_in: 90, guest: true });
     }
 
     // Multiplayer authentication and short-lived room tickets.
     // Telegram initData is verified here; the browser never receives CORE_ACCESS_KEY.
     if (path === "/game/room-ticket" && method === "POST") {
       const body = await readBody(request);
-      const room = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
-      if (!isAllowedGameRoom(room)) return error("Unknown game room.", 404);
+      const requestedRoom = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
+      const preferredRoom = body?.reconnect === true && isAllowedGameRoom(requestedRoom) ? requestedRoom : "";
+      const reservation = await reserveSharedGameRoom(env, String(user.id), preferredRoom);
+      if (!reservation) return error("Усі спільні кімнати зараз заповнені. Спробуй ще раз за хвилину.", 409);
       const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       let clanPrefix = "";
       if (env.Allcore_Baza_dannih) {
@@ -3601,11 +3654,12 @@ export default {
       const ticket = await createGameTicket({
         user_id: String(user.id),
         name: (clanPrefix + pilotName).slice(0, 24),
-        room,
+        room: reservation.room,
+        reservation_id: reservation.reservation_id,
         is_owner: !!ownerId && String(user.id) === String(ownerId),
         exp: Date.now() + 90_000
       }, env.CORE_ACCESS_KEY);
-      return json({ success: true, ticket, expires_in: 90 });
+      return json({ success: true, ticket, room: reservation.room, expires_in: 90 });
     }
 
     if (path === "/game/room-connect" && method === "GET") {

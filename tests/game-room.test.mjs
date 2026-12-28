@@ -2307,3 +2307,51 @@ test("Chronomancer chains different skills to refund cooldown and Catastrophe co
  assert.ok(boosted.cells.some(cell=>Number(cell.vx)>0),"The empowered impulse moves the hero forward");
  catRoom.room.stopSimulationLoop();
 });
+
+test("mass eject spends a controlled mass cost and damages a target in the aimed lane",async()=>{
+ const now=Date.now(),attacker=makePlayer("mass-shot",1000,500,500),target=makePlayer("mass-shot-target",1000,560,500);
+ attacker.hero_id="colossus";
+ const {room,sockets,data}=createRoom([attacker,target],now),socket=sockets[0],beforeTarget=sockets[1].attachment.mass;
+ const current=socket.attachment;current.last_input_at=now-1000;socket.serializeAttachment(current);
+ await room.processWebSocketMessage(socket,JSON.stringify({type:"ability",ability:"eject",dx:1,dy:0}));
+ assert.ok(socket.attachment.mass<1000,"mass projectile spends mass");
+ assert.ok(sockets[1].attachment.mass<beforeTarget,"aimed mass projectile removes target mass");
+ assert.ok(socket.attachment.ability_cooldowns.eject>Date.now(),"mass eject has server cooldown");
+ assert.ok((await data.get("pellets")).some(p=>p.kind==="ejected"),"the spent mass becomes a collectible projectile");
+ room.stopSimulationLoop();
+});
+
+test("mass split is the second hero skill and grants a short attribute-scaled guard",async()=>{
+ const now=Date.now(),player=makePlayer("mass-split",1000,500,500);player.hero_id="colossus";
+ const {room,sockets}=createRoom([player],now),socket=sockets[0],current=socket.attachment;current.last_input_at=now-1000;socket.serializeAttachment(current);
+ await room.processWebSocketMessage(socket,JSON.stringify({type:"ability",ability:"split",dx:1,dy:0}));
+ assert.equal(socket.attachment.cells.length,2);
+ assert.equal(Math.round(socket.attachment.mass),1000);
+ assert.ok(socket.attachment.mass_guard_until>Date.now(),"Core attribute adds brief protection after splitting");
+ assert.ok(socket.attachment.ability_cooldowns.split>Date.now(),"split uses a server-authoritative cooldown");
+ room.stopSimulationLoop();
+});
+
+test("hero ultimate consumes mass and applies a unique Devourer siphon effect",async()=>{
+ const now=Date.now(),devourer=makePlayer("ultimate-devourer",1200,500,500),target=makePlayer("ultimate-target",1000,550,500);
+ devourer.hero_id="devourer";
+ const {room,sockets}=createRoom([devourer,target],now),socket=sockets[0],beforeTarget=sockets[1].attachment.mass;
+ const current=socket.attachment;current.last_input_at=now-1000;socket.serializeAttachment(current);
+ await room.processWebSocketMessage(socket,JSON.stringify({type:"ability",ability:"ultimate",dx:1,dy:0}));
+ assert.ok(sockets[1].attachment.mass<beforeTarget,"Devourer ultimate drains enemy mass");
+ assert.ok(socket.attachment.mass>1200-80,"Devourer returns part of drained mass");
+ assert.ok(socket.attachment.ability_cooldowns.ultimate>Date.now(),"ultimate cooldown is enforced by the server");
+ assert.ok(socket.attachment.absorb_radius_until>Date.now(),"Devourer gains an absorption window");
+ room.stopSimulationLoop();
+});
+
+test("Catastrophe and Chronomancer ultimates apply their unique status effects",async()=>{
+ for(const [heroId,expected] of [["catastrophe","burn"],["chronomancer","chill"]]){
+  const now=Date.now(),player=makePlayer("ultimate-"+heroId,1400,500,500),target=makePlayer("target-"+heroId,1000,550,500);
+  player.hero_id=heroId;
+  const {room,sockets}=createRoom([player,target],now),socket=sockets[0],current=socket.attachment;current.last_input_at=now-1000;socket.serializeAttachment(current);
+  await room.processWebSocketMessage(socket,JSON.stringify({type:"ability",ability:"ultimate",dx:1,dy:0}));
+  assert.ok(sockets[1].attachment.combat_statuses?.[expected],heroId+" applies its signature ultimate status");
+  room.stopSimulationLoop();
+ }
+});

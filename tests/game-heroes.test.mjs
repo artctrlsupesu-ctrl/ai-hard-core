@@ -60,6 +60,8 @@ test("each hero has four named and mechanically distinct signature skills",()=>{
  assert.equal(getHeroAbilityProfile("chronomancer","impulse").pulse,"chill");
  assert.equal(getHeroAbilityProfile("colossus","impulse").pulse,"knockback");
  assert.notEqual(getHeroAbilityProfile("lightning","dash").speed,getHeroAbilityProfile("colossus","dash").speed);
+ assert.equal(getHeroAbilityProfile("lightning","shield").guardMs,650);
+ assert.ok(getHeroAbilityProfile("devourer","shield").guardMs>0);
 });
 test("mass resonance links Flow movement, Core resistance, Synapse cooldown and arena color",()=>{
  const light=getMassResonanceProfile(50),balanced=getMassResonanceProfile(250),heavy=getMassResonanceProfile(1000),singularity=getMassResonanceProfile(5000);

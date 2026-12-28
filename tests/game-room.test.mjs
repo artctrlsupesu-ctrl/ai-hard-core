@@ -2172,6 +2172,25 @@ test("GameRoom applies four authoritative hero abilities with independent server
 });
 
 
+test("GameRoom resolves server-authoritative elemental attacks against nearby opponents", async () => {
+  const now=Date.now();
+  const attacker=makePlayer("elemental-attacker",100,500,500);
+  const target=makePlayer("elemental-target",100,560,500);
+  attacker.hero_id="devourer";
+  const {room,sockets}=createRoom([attacker,target],now);
+  const source=sockets[0],victim=sockets[1];
+  const ready=source.attachment;ready.last_input_at=now-1000;source.serializeAttachment(ready);
+  await room.processWebSocketMessage(source,JSON.stringify({type:"combat_attack",attack:"poison",dx:1,dy:0}));
+  assert.ok(victim.attachment.combat_statuses?.poison,"Devourer applies poison on the server");
+  assert.ok(source.attachment.combat_cooldowns?.poison>Date.now(),"server owns attack cooldown");
+  const before=victim.attachment;
+  before.last_input_at=Date.now()-1000;victim.serializeAttachment(before);
+  await room.processWebSocketMessage(source,JSON.stringify({type:"combat_attack",attack:"invalid",dx:1,dy:0}));
+  assert.ok(victim.attachment.combat_statuses?.poison,"unknown attacks are ignored");
+  room.stopSimulationLoop();
+});
+
+
 test("GameRoom mass recoil spends mass and pushes nearby opponents away", async () => {
   const now = Date.now();
   const { room, sockets } = createRoom([

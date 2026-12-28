@@ -2841,7 +2841,7 @@ export class GameRoom {
       round_hunter_defeats: restored ? Number(savedState.round_hunter_defeats) || 0 : 0,
       round_pellets_collected: restored ? Number(savedState.round_pellets_collected) || 0 : 0,
       round_players_eaten: restored ? Number(savedState.round_players_eaten) || 0 : 0,
-      round_coins_collected: restored ? Math.min(2, Number(savedState.round_coins_collected) || 0) : 0,
+      round_coins_collected: restored ? Math.min(8, Number(savedState.round_coins_collected) || 0) : 0,
       round_peak_mass: restored ? Math.max(initialMass, Number(savedState.round_peak_mass) || 0) : initialMass,
       round_joined_at: restored ? Number(savedState.round_joined_at) || Date.now() : Date.now(),
       life_started_at: restored ? Number(savedState.life_started_at) || Date.now() : Date.now(),

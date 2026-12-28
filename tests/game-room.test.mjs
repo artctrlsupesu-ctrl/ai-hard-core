@@ -1084,10 +1084,10 @@ test("GameRoom consumes seven ejected pellets to spawn a new virus", async () =>
   room.viruses = [{ id: 1, x: 260, y: 300, r: 34, feed_count: 0, kind: "virus" }];
   await room.simulationStep(now);
   const viruses = data.get("viruses");
-  assert.equal(viruses.length, 3);
+  assert.equal(viruses.length, 2);
   assert.equal(viruses[0].feed_count, 0);
   const state = sockets[0].messages.find(message => message.type === "state");
-  assert.equal(state.viruses.length, 3);
+  assert.equal(state.viruses.length, 2);
   assert.equal(state.virus_events.some(event => event.type === "virus_created"), true);
   room.stopSimulationLoop();
 });

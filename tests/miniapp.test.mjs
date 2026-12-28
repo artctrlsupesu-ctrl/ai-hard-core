@@ -902,7 +902,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
 test("Dota-style HUD has four hero skills, exactly three booster slots and mobile-safe groups",()=>{
   assert.ok(html.includes('id="asterion-hero-deck-v4"'));
   assert.ok(html.includes('#game .gamebuttons{'));
-  assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 166px'));
+  assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 176px'));
   assert.ok(html.includes('ПРЕДМЕТИ'));
   assert.ok(html.includes('#game .gamebuttons .hero-ability .skill-glyph'));
   assert.ok(html.includes('#game .booster-slot'));

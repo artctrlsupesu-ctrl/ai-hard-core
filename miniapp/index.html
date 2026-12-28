@@ -357,6 +357,7 @@ body{position:fixed;inset:0;width:100%;height:var(--app-height);overflow:hidden;
 .home-tutorial{border:0;background:transparent;color:#8eb8d7;font-size:8px;font-weight:800;letter-spacing:.09em;padding:8px}
 .home-tutorial span{color:var(--cyan);margin-left:5px}
 .home-footer{display:flex;justify-content:space-between;gap:10px;color:#6683a5;font-size:7px;letter-spacing:.12em}
+.home-online{flex:0 0 auto;color:#8df5c1;font-size:9px;font-weight:900;letter-spacing:.1em;text-shadow:0 0 10px #3bff9a66;white-space:nowrap}.home-online::before{content:"";display:inline-block;width:6px;height:6px;margin:0 5px 1px 0;border-radius:50%;background:#48f5a0;box-shadow:0 0 8px #48f5a0;vertical-align:middle}
 .home-screen #globalNav{display:none}
 body[data-theme="imperium"] .home-play{background:linear-gradient(110deg,#75451d,#3c2815);border-color:#d7a54b88}
 body[data-theme="ocean"] .home-play{background:linear-gradient(110deg,#075d61,#104b6b);border-color:#57e7d488}
@@ -642,7 +643,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
   </div>
 
  </div>
- <div class="home-footer"><span>SECTOR 001</span><span>EXPLORE · GROW · DOMINATE</span></div>
+ <div class="home-footer"><span>SECTOR 001</span><span id="homeOnlineCount" class="home-online">У ГРІ · —</span><span>EXPLORE · GROW · DOMINATE</span></div>
 </section>
 <section id="settings" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">НАЛАШТУВАННЯ</div></div>
 <div id="settingsCategoryList" class="glass panel settings-category-list"><h2>КАТЕГОРІЇ НАЛАШТУВАНЬ</h2><p class="muted">Обери потрібний розділ. Параметри відкриваються окремо.</p>
@@ -733,6 +734,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  <input id="adminNewId" class="field" inputmode="numeric" placeholder="Telegram ID нового адміністратора">
  <div class="workers"><label class="worker"><input type="checkbox" data-admin-permission="grant_currency"><span><b>Золото</b>Видавати ігрову валюту</span></label><label class="worker"><input type="checkbox" data-admin-permission="grant_items"><span><b>Предмети</b>Видавати бустери й косметику</span></label><label class="worker"><input type="checkbox" data-admin-permission="manage_progress"><span><b>Досвід</b>Коригувати XP гравців</span></label></div>
  <button id="adminGrantRole" class="action" type="button">НАДАТИ ДОСТУП</button><div id="adminRoster" class="itemlist">Завантаження...</div></div>
+ <div class="glass panel"><div class="tag">LIVE PRESENCE</div><h2>ОНЛАЙН ГРАВЦІВ</h2><p class="muted">Лише реальні підключені гравці. Боти арени не враховуються.</p><button id="adminOnlineOpen" class="action" type="button">ВІДКРИТИ ОНЛАЙН</button><div id="adminOnlinePanel" class="itemlist" hidden><div id="adminOnlineStatus" class="muted">Завантаження...</div><div id="adminOnlineDetails"></div></div></div>
  </section>
  <section id="dev" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">ІМПЕРАТОР · COMMAND</div><button class="back" id="imperatorSettingsToggle" type="button">⚙ НАЛАШТ.</button></div><div class="glass panel"><div class="tag">AI HARD CORE / COMMAND CHANNEL</div><h2>IMPERATOR</h2><p class="muted">Центральний координатор. Спочатку готує фантомну версію змін; реалізація — лише після твого затвердження.</p><div class="workers" id="agentChoices"><label class="worker agent-pick"><input type="checkbox" data-agent="Architect AI" checked><span><b>Architect AI</b>Архітектура</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Programmer AI" checked><span><b>Programmer AI</b>Програмування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Backend Developer AI" checked><span><b>Backend Developer AI</b>Серверна розробка</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Frontend Developer AI" checked><span><b>Frontend Developer AI</b>Інтерфейси</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="QA Engineer AI" checked><span><b>QA Engineer AI</b>Тестування</span></label><label class="worker agent-pick"><input type="checkbox" data-agent="Security Engineer AI" checked><span><b>Security Engineer AI</b>Безпека</span></label></div></div><div id="imperatorPrefs" class="glass pref-panel" hidden><h2>ПОВЕДІНКА ІМПЕРАТОРА</h2><div class="pref-row"><label for="toneRange"><span>Манера спілкування</span><span class="pref-value" id="toneValue">70% · культурно</span></label><input id="toneRange" type="range" min="0" max="100" value="70"><div class="muted">0% — грубіше · 100% — максимально культурно</div></div><div class="pref-row"><label for="lengthRange"><span>Довжина відповіді</span><span class="pref-value" id="lengthValue">55% · збалансовано</span></label><input id="lengthRange" type="range" min="0" max="100" value="55"><div class="muted">0% — коротко · 100% — докладно</div></div><div class="pref-row"><label><span>Власні ідеї ІІ щодо проєкту</span><input id="projectIdeas" type="checkbox" checked></label><div class="muted">Дозволити Імператору самостійно пропонувати покращення.</div></div><div class="pref-row"><label><span>Додавати власні задуми до моїх запитів</span><input id="addIdeas" type="checkbox" checked></label></div><div class="pref-row"><label><span>Використовувати знайдені в інтернеті ідеї</span><input id="webIdeas" type="checkbox" checked></label><div class="muted">Перевага зберігається; реальний вебпошук Імператора ще потребує підключення пошукового інструмента.</div></div><div class="pref-row"><label><span>Показувати варіанти агентів до рішення Імператора</span><input id="showAgentWork" type="checkbox" checked></label></div><div class="pref-row"><label><span>Показувати ризики та план перевірки</span><input id="showRiskAssessment" type="checkbox" checked></label></div><div class="muted">Налаштування зберігаються на цьому пристрої та передаються Імператору разом із дорученням.</div></div><div id="chatlog" class="glass chatlog"><div class="msg ai"><div class="agent">IMPERATOR</div>Система очікує на доручення. Спочатку підготую пропозицію, а зміни внесу лише після твого затвердження.</div></div><form id="chatform" class="row"><input id="chatinput" class="field grow" maxlength="4000" placeholder="Доручення Імператору..." autocomplete="off"><button class="action" type="submit">➤</button></form><div id="proposalActions"></div><div id="chatstatus" class="tag" style="padding:10px 2px">CHANNEL READY</div></section>
 <section id="game" class="screen"><div id="gameMode" hidden>
@@ -819,6 +821,20 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)hideFullscreenPrompt();});
 function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();});tg.onEvent?.('fullscreenFailed',()=>{safeTelegramCall('expand');showFullscreenPrompt();});tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
+async function refreshHomeOnline(){
+ const target=$('#homeOnlineCount');
+ if(!target||document.hidden||!$('#home')?.classList.contains('active'))return;
+ try{
+  const response=await fetch(API_BASE+'/game/online',{cache:'no-store'});
+  if(!response.ok)throw new Error('Live count unavailable');
+  const data=await response.json();
+  if(!data.success)throw new Error('Live count unavailable');
+  target.textContent='У ГРІ · '+Math.max(0,Number(data.online_count)||0);
+ }catch{target.textContent='У ГРІ · —';}
+}
+setInterval(refreshHomeOnline,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshHomeOnline();});
+setTimeout(refreshHomeOnline,1200);
 let imperatorOwner=false,isGameOwner=false,adminBotsEnabled=false;
 let gameOn=false;
 function updateGlobalNav(){const nav=$('#globalNav');if(!nav)return;const active=Array.from(screens).find(screen=>screen.classList.contains('active'))?.id;const more=$('#navMorePanel');const isMenuScreen=active&&active!=='loading'&&active!=='startupError'&&(active!=='game'||(!gameOn&&!$('#gameMode')?.hidden))&&active!=='dev'&&active!=='gameAdmin';nav.hidden=gameOn||!isMenuScreen;const routeGroup={home:'play',game:'play',shop:'shop',boosters:'shop',economy:'shop',inventory:'development',quests:'development',rewards:'development',achievements:'development',clans:'development',rating:'development',profile:'settings',settings:'settings',dev:'other',gameAdmin:'other'}[active]||'';const order=['play','shop','development','settings','other'];const routeLabels={home:'ГРАТИ 🗡️',shop:'МАГАЗИН 💎',boosters:'БУСТЕРИ 🚀',economy:'ЕКОНОМІКА 💎',inventory:'ІНВЕНТАР 🎒',quests:'ЗАВДАННЯ 🧭',rewards:'НАГОРОДИ 🎁',achievements:'ДОСЯГНЕННЯ 🏆',clans:'КЛАНИ 🛡️',rating:'РЕЙТИНГ 🏆',profile:'ПРОФІЛЬ 👤',settings:'НАЛАШТУВАННЯ ⚙️'};nav.querySelectorAll('[data-menu]').forEach(button=>{const activeButton=button.dataset.menu===routeGroup;button.classList.toggle('active',activeButton);button.hidden=false;button.style.gridColumn='';const groupLabel={play:'ГРАТИ',shop:'МАГАЗИН',development:'РОЗВИТОК',settings:'ПАРАМЕТРИ',other:'ІНШЕ'}[button.dataset.menu];const label=button.querySelector('b');if(label)label.textContent=groupLabel;button.setAttribute('aria-label',activeButton?groupLabel:button.dataset.menu);});if(more){if(gameOn||!isMenuScreen){more.hidden=true;more.dataset.group='';}more.querySelectorAll('[data-group]').forEach(item=>{const allowed=(!item.hasAttribute('data-owner-only')||imperatorOwner)&&(!item.hasAttribute('data-admin-only')||gameAdminAccess);item.hidden=item.dataset.group!==more.dataset.group||!allowed;});nav.querySelectorAll('[data-menu]').forEach(button=>button.setAttribute('aria-expanded',String(!more.hidden&&button.dataset.menu===more.dataset.group)));}}
@@ -1054,6 +1070,25 @@ let gameAdminAccess=false,gameAdminPermissions=[];
   const response=await fetch(API_BASE+'/game/admin',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...payload,initData:tg.initData})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Адміністративну дію відхилено.');return data;
  }
+ async function loadAdminOnline(){
+  const status=$('#adminOnlineStatus'),details=$('#adminOnlineDetails');
+  if(status)status.textContent='Оновлюємо підключення...';
+  if(details)details.innerHTML='';
+  try{
+   const data=await gameAdminApi({action:'online'});
+   if(status)status.textContent='ЗАРАЗ У ГРІ · '+Math.max(0,Number(data.online_count)||0)+' РЕАЛЬНИХ ГРАВЦІВ';
+   if(!details)return;
+   details.innerHTML=(data.rooms||[]).map(room=>{
+    const players=Array.isArray(room.players)?room.players:[];
+    const rows=players.map(player=>'<div class="gameitem"><b>'+escapeHtml(player.name||'Pilot')+'</b><p>Telegram ID · '+escapeHtml(player.telegram_id||'—')+'<br>Маса · '+escapeHtml(player.mass||0)+'<br>Статус · '+escapeHtml(player.status||'У грі')+'</p></div>').join('');
+    return '<div class="gameitem"><b>'+escapeHtml(room.room||'Арена')+' · '+players.length+'</b>'+(rows||'<p>Поки немає підключених гравців.</p>')+'</div>';
+   }).join('')||'<p class="muted">Немає активних ігрових кімнат.</p>';
+  }catch(error){if(status)status.textContent='ПОМИЛКА · '+error.message;}
+ }
+ $('#adminOnlineOpen')?.addEventListener('click',async()=>{
+  const panel=$('#adminOnlinePanel');if(panel)panel.hidden=false;
+  await loadAdminOnline();
+ });
  async function loadGameAdmin(){
   const status=$('#adminActionStatus');if(status)status.textContent='Перевірка прав доступу...';
   try{

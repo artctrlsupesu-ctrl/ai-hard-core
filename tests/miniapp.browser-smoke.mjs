@@ -100,6 +100,8 @@ try {
         const buttons = [...(arc?.querySelectorAll("[data-equipped-booster-slot]") || [])];
         const skills = [...(game?.querySelectorAll("[data-hero-ability]") || [])];
         const skillRects = skills.map(button => { const rect=button.getBoundingClientRect(); return {x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height}; });
+        const skillOverlaps=[];
+        for(let i=0;i<skillRects.length;i++)for(let j=i+1;j<skillRects.length;j++){const a=skillRects[i],b=skillRects[j];if(Math.min(a.right,b.right)-Math.max(a.x,b.x)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)skillOverlaps.push([i,j]);}
         const rects = buttons.map(button => {
           const rect = button.getBoundingClientRect();
           return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
@@ -114,6 +116,7 @@ try {
           slotCount: buttons.length,
           skillCount: skills.length,
           skillRects,
+          skillOverlaps,
           gridDisplay: arc ? getComputedStyle(arc).display : "missing",
           rects,
           overlaps,
@@ -126,6 +129,7 @@ try {
       assert.equal(metrics.slotCount, 3, `${engineName} ${viewport.name}: exactly three selected booster slots`);
       assert.equal(metrics.skillCount, 4, `${engineName} ${viewport.name}: four hero skills`);
       assert.ok(metrics.skillRects.every(rect => rect.width >= 44 && rect.height >= 44), `${engineName} ${viewport.name}: hero skills retain 44px touch targets`);
+      assert.equal(metrics.skillOverlaps.length, 0, `${engineName} ${viewport.name}: hero skills do not overlap`);
       assert.ok(metrics.skillRects.every(rect => rect.x >= -1 && rect.y >= -1 && rect.right <= metrics.width + 1 && rect.bottom <= metrics.height + 1), `${engineName} ${viewport.name}: hero skills stay inside viewport`);
       assert.equal(metrics.gridDisplay, "grid", `${engineName} ${viewport.name}: booster grid layout`);
       assert.ok(metrics.rects.every(rect => rect.width > 0 && rect.height > 0), `${engineName} ${viewport.name}: all slots have dimensions`);

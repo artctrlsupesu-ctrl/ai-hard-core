@@ -61,6 +61,7 @@
   <button data-go="shop" data-group="shop"><span>🏪</span>КАТАЛОГ МАГАЗИНУ</button>
   <button data-go="boosters" data-group="shop"><span>🚀</span>БУСТЕРИ</button>
   <button data-go="economy" data-group="shop"><span>💎</span>ВАЛЮТИ ТА ПРОПОЗИЦІЇ</button>
+  <button data-go="heroes" data-group="development"><span>✦</span>ГЕРОЇ ТА СТИЛІ</button>
   <button data-go="inventory" data-group="development"><span>🎒</span>ІНВЕНТАР</button>
   <button data-go="quests" data-group="development"><span>🧭</span>ЗАВДАННЯ</button>
   <button data-go="rewards" data-group="development"><span>🎁</span>ЩОДЕННІ НАГОРОДИ</button>
@@ -750,6 +751,48 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  #game .gamebuttons .mass-action-circle button{flex-basis:48px;width:48px;min-width:48px;height:48px}
 }
 </style>
+<style id="asterion-hero-workshop-ui">
+.home-main-actions{display:grid;grid-template-columns:1fr;gap:10px}
+.home-customize{width:100%;min-height:60px!important;display:grid!important;grid-template-columns:32px 1fr;grid-template-rows:auto auto;align-items:center;justify-items:start;gap:2px 10px!important;padding:10px 16px;border:1px solid #b69bff88;background:linear-gradient(115deg,#241d48,#101a34);color:#e7ddff;box-shadow:inset 0 0 18px #9b79ff12,0 7px 22px #0006}
+.home-customize>span:first-child{grid-row:1/3;font-size:25px;color:#c6a8ff}
+.home-customize>span:nth-child(2){font-size:13px;letter-spacing:.1em}
+.home-customize small{font-size:9px;color:#a8b8d8;letter-spacing:.12em}
+.hero-workshop-screen{gap:12px}
+.hero-workshop-intro{padding:16px 14px;text-align:center;border:1px solid #8d83c655;border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#6d5ca833,transparent 68%),linear-gradient(145deg,#101a32,#090e20)}
+.hero-workshop-intro .tag{color:#b9a5ff;font-size:9px;letter-spacing:.2em}
+.hero-workshop-intro h2{margin:7px 0;color:#f0eaff;font-size:19px;letter-spacing:.1em}
+.hero-workshop-intro p{margin:0;color:#a8b9d4;font-size:11px;line-height:1.5}
+.hero-workshop-section{padding:13px;border:1px solid #50668b66;border-radius:15px;background:linear-gradient(145deg,#101b31ed,#080f20ed);box-shadow:0 8px 24px #0004}
+.hero-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px;color:#d9d2ff;font-size:11px;letter-spacing:.1em}
+.hero-section-heading span{font-size:8px;color:#8298b8}
+.hero-workshop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.hero-workshop-card{position:relative;min-width:0;padding:10px 9px;border:1px solid #586a8c88;border-radius:13px;background:linear-gradient(155deg,#17233b,#0a1224);overflow:hidden}
+.hero-workshop-card.is-selected{border-color:#9cecff;box-shadow:inset 0 0 20px #5edfff12,0 0 15px #69dcff22}
+.hero-workshop-card .hero-card-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hero-workshop-card .hero-portrait{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border:1px solid var(--hero-accent);border-radius:50%;background:radial-gradient(circle,var(--hero-accent) 0%,#19223a 48%,#070d1c 72%);box-shadow:0 0 16px color-mix(in srgb,var(--hero-accent) 38%,transparent);color:#fff;font-size:21px}
+.hero-workshop-card h3{margin:0;color:#f1f5ff;font-size:11px;letter-spacing:.07em}
+.hero-workshop-card .hero-role{margin-top:3px;color:#9db4d1;font-size:9px;line-height:1.25}
+.hero-workshop-card .hero-passive{min-height:43px;margin:7px 0;color:#b6c6df;font-size:9px;line-height:1.4}
+.hero-stat{display:grid;grid-template-columns:43px 1fr 20px;align-items:center;gap:5px;margin:4px 0;color:#9db5d2;font-size:8px}
+.hero-stat i{height:5px;border-radius:9px;background:#26364f;overflow:hidden}
+.hero-stat i b{display:block;height:100%;border-radius:9px;background:var(--hero-accent)}
+.hero-stat strong{text-align:right;color:#dce9ff;font-size:8px}
+.hero-workshop-card button{width:100%;min-height:34px;margin-top:8px;border:1px solid #7185aa88;border-radius:8px;background:#192b48;color:#dceeff;font-size:9px;font-weight:800;letter-spacing:.08em}
+.hero-workshop-card.is-selected button{border-color:#79e4ff;background:linear-gradient(100deg,#14536b,#25345c);color:#e9fbff}
+.hero-cosmetic-list{display:grid;gap:7px}
+.hero-cosmetic-item{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #455c7b88;border-radius:10px;background:#0a1427}
+.hero-cosmetic-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#1c2d49;color:#b9dfff;font-size:18px}
+.hero-cosmetic-item>div:nth-child(2){flex:1;min-width:0}
+.hero-cosmetic-item b{display:block;color:#e5f1ff;font-size:10px}
+.hero-cosmetic-item small{display:block;margin-top:3px;color:#8fa9c8;font-size:8px}
+.hero-cosmetic-item button{padding:7px 9px;border:1px solid #6484a5;border-radius:8px;background:#14243b;color:#cceaff;font-size:8px;font-weight:800}
+.hero-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hero-theme-choice{min-height:54px;padding:7px 4px;border:1px solid #52698c88;border-radius:9px;background:linear-gradient(145deg,#17243a,#0a1325);color:#d4e4fa;font-size:9px;font-weight:700}
+.hero-theme-choice:before{content:"";display:block;width:100%;height:13px;margin-bottom:6px;border-radius:4px;background:var(--theme-swatch)}
+.hero-theme-choice[aria-pressed="true"]{border-color:#b6a1ff;box-shadow:0 0 12px #9d81ff33;color:#f2eaff}
+.hero-shop-link{width:100%;margin-top:10px;padding:12px;border:1px solid #b69bff88;border-radius:10px;background:linear-gradient(100deg,#38275c,#17294a);color:#e8dcff;font-size:10px;font-weight:900;letter-spacing:.1em}
+@media(max-width:360px){.hero-workshop-grid{grid-template-columns:1fr}.hero-workshop-card .hero-passive{min-height:0}}
+</style>
 </head>
 <body>
 <canvas id="space"></canvas>
@@ -762,10 +805,18 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
   <div class="home-tagline">Твій всесвіт. Твоя стратегія. Твоя арена.</div>
   <div class="home-main-actions">
    <button class="home-play" data-go="game"><span class="home-action-icon">▶</span><span>ГРАТИ</span></button>
+   <button class="home-customize" data-go="heroes"><span>✦</span><span>ГЕРОЇ ТА СТИЛІ</span><small>ОБЕРИ СВОГО ПІЛОТА</small></button>
   </div>
 
  </div>
  <div class="home-footer"><span>SECTOR 001</span><span id="homeOnlineCount" class="home-online">У ГРІ · —</span><span>EXPLORE · GROW · DOMINATE</span></div>
+</section>
+<section id="heroes" class="screen hero-workshop-screen">
+ <div class="header"><button class="back" data-home>← ГОЛОВНЕ МЕНЮ</button><div class="brand">ГЕРОЇ ТА СТИЛІ</div></div>
+ <div class="hero-workshop-intro"><div class="tag">ASTERION / PILOT FORGE</div><h2>СТВОРИ СВІЙ ОБРАЗ</h2><p>Обери бойового героя та зовнішність. Вибір героя безкоштовний і зберігається в профілі.</p></div>
+ <div class="hero-workshop-section"><div class="hero-section-heading"><b>01 · КОСМІЧНІ ГЕРОЇ</b><span>5 ПІЛОТІВ</span></div><div id="heroWorkshopCatalog" class="hero-workshop-grid"><div class="hero-workshop-loading">ЗАВАНТАЖЕННЯ ГЕРОЇВ...</div></div></div>
+ <div class="hero-workshop-section"><div class="hero-section-heading"><b>02 · ЗОВНІШНІЙ ВИГЛЯД</b><span>КОСМЕТИКА</span></div><p class="muted">Встановлені скіни, сліди та ефекти. Нові образи можна відкрити в магазині.</p><div id="heroWorkshopCosmetics" class="hero-cosmetic-list"><div class="hero-workshop-loading">ЗАВАНТАЖЕННЯ КОСМЕТИКИ...</div></div><button type="button" class="hero-shop-link" id="heroOpenCosmetics">✧ ВІДКРИТИ МАГАЗИН СТИЛІВ</button></div>
+ <div class="hero-workshop-section"><div class="hero-section-heading"><b>03 · СТИЛЬ ІНТЕРФЕЙСУ</b><span>12 ТЕМ</span></div><p class="muted">Зміни кольори панелей та оформлення ASTERION.</p><div id="heroThemeChoices" class="hero-theme-grid"></div></div>
 </section>
 <section id="settings" class="screen"><div class="header"><button class="back" data-home>← ПОВЕРНУТИСЯ</button><div class="brand">НАЛАШТУВАННЯ</div></div>
 <div id="settingsCategoryList" class="glass panel settings-category-list"><h2>КАТЕГОРІЇ НАЛАШТУВАНЬ</h2><p class="muted">Обери потрібний розділ. Параметри відкриваються окремо.</p>
@@ -997,7 +1048,7 @@ async function completeTutorialReward(){
  finally{tutorialRewardBusy=false;}
 }
 $('#tutorialStart').onclick=beginTutorial;$('#tutorialSkip').onclick=endTutorialTour;$('#tutorialNext').onclick=()=>{if(tutorialStep<tutorialSteps.length-1){tutorialStep++;renderTutorialStep();}else startTutorialMatch();};
-const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(!fromHistory&&previousScreen&&previousScreen.id!==id){screenHistory.push(previousScreen.id);if(screenHistory.length>20)screenHistory.shift();}if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';document.body.classList.toggle('asterion-menu-active',id!=='game');screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home'){window.AsterionMusic?.setMode('menu');refreshHomeOnline();}if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements')loadPlayerProfile();updateGlobalNav();};
+const screenHistory=[];const show=(id,swipeDirection=0,fromHistory=false)=>{const previousScreen=screens.find(screen=>screen.classList.contains('active')&&screen.id!=='game');if(!fromHistory&&previousScreen&&previousScreen.id!==id){screenHistory.push(previousScreen.id);if(screenHistory.length>20)screenHistory.shift();}if(id==='dev'&&!imperatorOwner||id==='gameAdmin'&&!gameAdminAccess){screens.forEach(s=>{s.classList.toggle('active',s.id==='home');s.classList.remove('menu-overlay');});window.AsterionMusic?.setMode('menu');updateGlobalNav();return;}const overlayMenu=gameOn&&id!=='game'&&id!=='home'&&id!=='dev'&&id!=='gameAdmin';document.body.classList.toggle('asterion-menu-active',id!=='game');screens.forEach(s=>{const active=s.id===id||(overlayMenu&&s.id==='game');s.classList.toggle('active',active);s.classList.toggle('menu-overlay',overlayMenu&&s.id===id);});const incomingScreen=screens.find(screen=>screen.id===id);if(swipeDirection&&incomingScreen){incomingScreen.classList.remove('page-swipe-in');incomingScreen.style.setProperty('--page-swipe-from',swipeDirection>0?'34px':'-34px');void incomingScreen.offsetWidth;incomingScreen.classList.add('page-swipe-in');incomingScreen.addEventListener('animationend',event=>{if(event.target===incomingScreen)incomingScreen.classList.remove('page-swipe-in');},{once:true});}if(id==='game'){window.AsterionMusic?.setMode('menu');startGame();}else if(!overlayMenu&&gameOn)stopGame();if(id==='home'){window.AsterionMusic?.setMode('menu');refreshHomeOnline();}if(id==='gameAdmin')loadGameAdmin();if(id==='rating')loadLeaderboard();if(id==='clans')loadClans();if(['inventory','shop','boosters','economy'].includes(id))loadEconomy();if(id==='inventory')loadCrafting();if(id==='quests')loadQuests();if(id==='rewards')loadDailyReward();if(id==='profile'||id==='achievements'||id==='heroes')loadPlayerProfile();if(id==='heroes'){loadEconomy();renderHeroThemeChoices();}updateGlobalNav();};
 const rippleTargets='button,a,[role="button"],[data-go],[data-buy],[data-equip],[data-activate],[data-craft],[data-clan-join],[data-claim-quest],#ratingGlobal,#ratingDaily';
 document.addEventListener('pointerdown',event=>{
  const target=event.target.closest?.(rippleTargets);
@@ -1394,7 +1445,7 @@ async function loadEconomy(){
   const gold=Number(d.profile?.gold??d.profile?.coins)||0;
   $('#inventoryCoins').textContent='ЗОЛОТО · '+gold;$('#shopCoins').textContent='ЗОЛОТО · '+gold;
   const economyOverview=$('#economyOverview');if(economyOverview)economyOverview.innerHTML='<div class="gameitem"><b>🪙 Золото · '+gold+'</b><p>Ігровий баланс</p></div><div class="gameitem"><b>⭐ Telegram Stars</b><p>Преміальна оплата напряму через Telegram. Баланс Stars зберігає Telegram.</p></div>';
-  const items=d.inventory||[],catalog=d.shop||[],active=d.active_boosters||{};window.__asterionShopCatalog=catalog;window.__asterionShopGold=gold;syncAbilitySlots(items,active);
+  const items=d.inventory||[],catalog=d.shop||[],active=d.active_boosters||{};window.__asterionShopCatalog=catalog;renderHeroCosmetics(items,catalog);window.__asterionShopGold=gold;syncAbilitySlots(items,active);
   if(inventory)inventory.innerHTML=items.length?items.map(item=>{const product=catalog.find(x=>x.id===item.item_id)||{name:item.item_id,description:''};return '<div class="gameitem"><b>'+escapeHtml(product.name)+' × '+item.quantity+(item.equipped?' · ЕКІПІРОВАНО':'')+'</b><p>'+escapeHtml(product.description)+'</p>'+(['skin','trail','absorb_effect','profile_frame'].includes(item.item_type)?'<button data-equip="'+escapeHtml(item.item_id)+'">'+(item.equipped?'ОБРАНО':'ЕКІПІРУВАТИ')+'</button>':'<button data-activate="'+escapeHtml(item.item_id)+'">АКТИВУВАТИ</button>')+'</div>';}).join(''):'<p class="muted">Інвентар поки порожній. Завітай до магазину.</p>';
   const renderShopItem=item=>'<div class="gameitem"><b>'+escapeHtml(item.name)+'</b><p>'+escapeHtml(item.description)+'</p><button type="button" data-shop-item="'+escapeHtml(item.id)+'">ДЕТАЛІ ТОВАРУ</button></div>';
   const battleItems=catalog.filter(item=>item.type==='booster'),cosmeticItems=catalog.filter(item=>item.type!=='booster');
@@ -1520,6 +1571,28 @@ $('#clanCreateButton').onclick=async()=>{const button=$('#clanCreateButton');if(
 $('#clanChatForm').onsubmit=async e=>{e.preventDefault();const input=$('#clanChatInput'),message=input.value.trim();if(!message)return;try{await clanApi('chat',{message});input.value='';await loadClans();}catch(error){alert(error.message);}};
 $('#clanOfferButton').onclick=async()=>{try{await clanApi('offer',{item_id:$('#clanOfferItem').value,quantity:$('#clanBoosterQty').value});await Promise.all([loadClans(),loadEconomy()]);}catch(e){alert(e.message);}};
 $('#clanRequestButton').onclick=async()=>{try{await clanApi('request',{item_id:$('#clanRequestItem').value||'boost_5m',quantity:$('#clanBoosterQty').value,message:'Прошу поділитися бустером.'});await loadClans();}catch(e){alert(e.message);}};
+function renderHeroWorkshop(p){
+ const root=$('#heroWorkshopCatalog');if(!root)return;
+ const heroes=Array.isArray(p?.hero_catalog)?p.hero_catalog:[],selected=String(p?.hero_id||'colossus');window.__asterionSelectedHero=selected;
+ const visual={colossus:['#ffad63','🛡️'],lightning:['#62eaff','⚡'],devourer:['#a2ef76','◉'],catastrophe:['#ff6e8a','✹'],chronomancer:['#b99aff','⌛']};
+ root.innerHTML=heroes.map(hero=>{const [accent,glyph]=visual[hero.id]||['#82dfff','✦'],stats=[['ЯДРО',hero.attributes?.core],['ПОТІК',hero.attributes?.flow],['СИНАПС',hero.attributes?.synapse]];return '<article class="hero-workshop-card '+(selected===hero.id?'is-selected':'')+'" style="--hero-accent:'+accent+'"><div class="hero-card-top"><div class="hero-portrait">'+glyph+'</div><div><h3>'+escapeHtml(hero.name)+'</h3><div class="hero-role">'+escapeHtml(hero.role)+'</div></div></div><p class="hero-passive">'+escapeHtml(hero.passive)+'</p>'+stats.map(([label,value])=>'<div class="hero-stat"><span>'+label+'</span><i><b style="width:'+Math.max(0,Math.min(100,Number(value)||0))+'%"></b></i><strong>'+Math.max(0,Number(value)||0)+'</strong></div>').join('')+'<button type="button" data-workshop-select-hero="'+escapeHtml(hero.id)+'" '+(selected===hero.id?'disabled':'')+'>'+(selected===hero.id?'ОБРАНО ✓':'ОБРАТИ ГЕРОЯ')+'</button></article>';}).join('')||'<p class="muted">Каталог героїв поки недоступний.</p>';
+ root.querySelectorAll('[data-workshop-select-hero]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;button.textContent='ЗБЕРЕЖЕННЯ...';try{const response=await fetch(API_BASE+'/game/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg?.initData||'',hero_id:button.dataset.workshopSelectHero})});const data=await response.json();if(!response.ok||!data.profile)throw new Error(data.error||'Не вдалося зберегти героя.');showPlayerProfile(data.profile);}catch(error){button.disabled=false;button.textContent='ПОВТОРИТИ';alert(error.message);}}));
+}
+function renderHeroCosmetics(items=[],catalog=[]){
+ const root=$('#heroWorkshopCosmetics');if(!root)return;
+ const kinds=['skin','trail','absorb_effect','profile_frame'],owned=(Array.isArray(items)?items:[]).filter(item=>kinds.includes(String(item.item_type)));
+ const names=new Map((Array.isArray(catalog)?catalog:[]).map(item=>[String(item.id),item]));
+ root.innerHTML=owned.length?owned.map(item=>{const product=names.get(String(item.item_id))||{},equipped=!!item.equipped;return '<div class="hero-cosmetic-item"><div class="hero-cosmetic-icon">'+({skin:'◉',trail:'〰',absorb_effect:'✧',profile_frame:'▣'}[item.item_type]||'✦')+'</div><div><b>'+escapeHtml(product.name||item.item_id)+'</b><small>'+({skin:'МОДЕЛЬ ПІЛОТА',trail:'КОСМІЧНИЙ СЛІД',absorb_effect:'ЕФЕКТ ПОГЛИНАННЯ',profile_frame:'РАМКА ПРОФІЛЮ'}[item.item_type]||'КОСМЕТИКА')+' · ×'+Math.max(1,Number(item.quantity)||1)+'</small></div><button type="button" data-workshop-equip="'+escapeHtml(item.item_id)+'" '+(equipped?'disabled':'')+'>'+(equipped?'АКТИВНО ✓':'ОБРАТИ')+'</button></div>';}).join(''):'<p class="muted">Косметичних предметів ще немає. Відкрий магазин стилів, щоб переглянути доступні образи.</p>';
+ root.querySelectorAll('[data-workshop-equip]').forEach(button=>button.addEventListener('click',()=>equipItem(button.dataset.workshopEquip)));
+}
+function renderHeroThemeChoices(){
+ const root=$('#heroThemeChoices');if(!root||root.dataset.ready)return;root.dataset.ready='1';
+ const themes=[['standard','Стандарт','#193b5b'],['neon','Неон','#e94aff'],['cosmos','Космос','#376bba'],['warhammer','Імперіум','#b47a37'],['hearthstone','Фентезі','#c58a39'],['dota','Стародавні сили','#a94e4b'],['cs','Тактичний','#b58c3b'],['mlbb','Арена','#aa70dc'],['void','Пустота','#874bd2'],['ancient','Давні зорі','#b7a17a'],['biomech','Біомеханіка','#4bbca0'],['frost','Крижаний сектор','#7bc8f0']];
+ root.innerHTML=themes.map(([id,label,color])=>'<button type="button" class="hero-theme-choice" data-theme-choice="'+id+'" style="--theme-swatch:'+color+'" aria-pressed="'+(document.body.dataset.theme===id?'true':'false')+'">'+label+'</button>').join('');
+ root.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{applyInterfaceTheme(button.dataset.themeChoice);root.querySelectorAll('[data-theme-choice]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));}));
+}
+$('#heroOpenCosmetics')?.addEventListener('click',()=>{show('shop');requestAnimationFrame(()=>document.querySelector('[data-shop-open="cosmetics"]')?.click());});
+renderHeroThemeChoices();
 async function loadPlayerProfile(){if(!tg?.initData){const el=$('#profileCard');if(el)el.textContent='Відкрий гру через Telegram.';return;}try{const r=await fetch(API_BASE+'/game/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});const d=await r.json();if(r.ok&&d.profile){showPlayerProfile(d.profile);await loadReferralCard();}}catch{}} 
 async function loadReferralCard(){
  const box=$('#referralCard');if(!box||!tg?.initData)return;
@@ -1535,6 +1608,7 @@ async function loadReferralCard(){
 }
 function levelProgress(totalXp){let remaining=Math.max(0,Math.floor(Number(totalXp)||0)),level=1,required=100;while(remaining>=required&&level<10000){remaining-=required;level++;required=100+(level-1)*50;}return {level,current:remaining,required,ratio:Math.max(0,Math.min(1,remaining/required))};}
 function showPlayerProfile(p){
+ renderHeroWorkshop(p);
  const xp=Number(p.xp)||0,gold=Number(p.gold??p.coins)||0,pellets=Number(p.pellets_collected)||0,roundStats=p.round_stats||{};
  const level=levelProgress(xp);const totalMass=Number(p.mass??p.total_mass??p.mass_collected??0)||0;const safeName=String(p.display_name||'Pilot').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
  $('#rewardHud').textContent='XP '+xp+' · ЗОЛОТО '+gold;

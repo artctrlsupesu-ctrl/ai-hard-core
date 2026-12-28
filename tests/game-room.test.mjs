@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMEPLAY_CONFIG } from "../game-simulation.js";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaBoosterTargetCount, getArenaClanResourceTargetCount, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, getAvatarStats, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaBoosterTargetCount, getArenaClanResourceTargetCount, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -2221,4 +2221,21 @@ test("mass recoil does not consume mass when no opponent is inside its radius", 
   assert.equal(source.attachment.mass, 40);
   assert.equal(source.attachment.mass_action_cooldowns?.recoil, undefined);
   room.stopSimulationLoop();
+});
+
+
+test("three equipped ball avatars expose small distinct passive bonuses", () => {
+  assert.deepEqual(getAvatarStats("skin_azure"), {
+    speedMultiplier: 1.02, absorbMultiplier: 1, boostRegenMultiplier: 1,
+    passive: "ГІПЕРШВИДКІСТЬ · +2% РУХУ"
+  });
+  assert.deepEqual(getAvatarStats("skin_nebula"), {
+    speedMultiplier: 1, absorbMultiplier: 1.04, boostRegenMultiplier: 1,
+    passive: "СИНГУЛЯРНІСТЬ · +4% ПОГЛИНАННЯ"
+  });
+  assert.deepEqual(getAvatarStats("skin_solar"), {
+    speedMultiplier: 1, absorbMultiplier: 1, boostRegenMultiplier: 1.05,
+    passive: "СОНЯЧНЕ ЯДРО · +5% ВІДНОВЛЕННЯ РИВКА"
+  });
+  assert.equal(getAvatarStats("unknown_skin").speedMultiplier, 1);
 });

@@ -146,7 +146,7 @@ test("Game exit control is pinned to the top and does not overlap bottom control
   assert.ok((html.match(/class="back" data-home/g) || []).length >= 4, "Expected Back controls on the home-level screens.");
   assert.match(html, /id="exitGame">← ПОВЕРНУТИСЯ/);
   assert.match(html, /id="roundClock"/);
-  assert.match(html, /roundEndsAt-Date\.now\(\)/);
+  assert.match(html, /roundEndsAt-wallNow/);
 });
 
 test("Imperator exposes owner preferences and approval-first proposals", () => {
@@ -164,8 +164,8 @@ test("Imperator exposes owner preferences and approval-first proposals", () => {
 
 test("local single-player movement mirrors the authoritative server mass and boost curve", () => {
   assert.match(html, /function clientCellSpeed\(mass,boost=false,speedBoost=false\)\{const safeMass=Math\.max\(1,Number\(mass\)\|\|1\);return 110\*\(boost\?1\.25:1\)\*\(speedBoost\?1\.08:1\)\*Math\.pow\(10\/safeMass,\.18\)\/60;\}/);
-  assert.match(html, /clientCellSpeed\(c\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
-  assert.match(html, /clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
+  assert.match(html, /clientCellSpeed\(c\.mass,boost,speedBoostActive\)/);
+  assert.match(html, /clientCellSpeed\(player\.mass,boost,speedBoostActive\)/);
   assert.match(html, /function cameraZoomForMass\(mass\)/);
   assert.match(html, /function cameraZoomForCells\(cells,w,h,fallbackMass=10\)/);
 });
@@ -710,16 +710,16 @@ test("Compact and landscape layouts reserve safe areas and keep menus scrollable
 test("Asterion local movement matches server speed curve and configured boost multiplier", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function clientCellSpeed\(mass,boost=false,speedBoost=false\)\{const safeMass=Math\.max\(1,Number\(mass\)\|\|1\);return 110\*\(boost\?1\.25:1\)\*\(speedBoost\?1\.08:1\)\*Math\.pow\(10\/safeMass,\.18\)\/60;\}/);
-  assert.match(source, /clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
+  assert.match(source, /clientCellSpeed\(player\.mass,boost,speedBoostActive\)/);
   assert.doesNotMatch(source, /\(boost\?3\.5:2\.35\)\*Math\.max\(\.45,25\/player\.r\)/);
 });
 
 
 test("Asterion local split cells move independently using their own mass and server speed curve", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /for\(const c of player\.cells\)\{const speed=clientCellSpeed\(c\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\);c\.x=/);
+  assert.match(source, /for\(const c of player\.cells\)\{const speed=clientCellSpeed\(c\.mass,boost,speedBoostActive\);c\.x=/);
   assert.match(source, /player\.x=primary\.x;player\.y=primary\.y;player\.r=clientCellRadius\(primary\.mass\)/);
-  assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost,Number\(player\.speed_boost_until\)>Date\.now\(\)\)/);
+  assert.match(source, /else\{const speed=clientCellSpeed\(player\.mass,boost,speedBoostActive\)/);
 });
 
 test("clan interface exposes creation, tagged identity, chat and shared booster actions", () => {

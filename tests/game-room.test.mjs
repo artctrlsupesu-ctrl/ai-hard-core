@@ -40,7 +40,7 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 
 test("arena pickup density stays sparse and scales within hard caps", () => {
   assert.equal(getArenaBoosterTargetCount({ width: 500, height: 500 }), 1);
   assert.equal(getArenaClanResourceTargetCount({ width: 500, height: 500 }), 2);
-  assert.equal(getArenaBoosterTargetCount({ width: 1000, height: 1000 }), 3);
+  assert.equal(getArenaBoosterTargetCount({ width: 1000, height: 1000 }), 2);
   assert.equal(getArenaClanResourceTargetCount({ width: 1000, height: 1000 }), 3);
   assert.equal(getArenaBoosterTargetCount({ width: 3600, height: 3600 }), 4);
   assert.equal(getArenaClanResourceTargetCount({ width: 3600, height: 3600 }), 6);

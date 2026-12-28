@@ -1102,7 +1102,7 @@ test("pellet visibility is cached between frames and invalidated by server updat
   assert.match(source, /pelletCullDirty=true;bots=\[\]/);
   assert.match(source, /cameraShift=Math\.hypot\(cam\.x-pelletCullCamX,cam\.y-pelletCullCamY\)>60/);
   assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=180/);
-  assert.match(source, /for\(const p of visiblePelletsCache\)/);
+  assert.match(source, /pelletBatchBuckets=new Map\(\)/);\n  assert.match(source, /visiblePelletsCache\.length=0;for\(const batch of pelletBatchBuckets\.values\(\)\)batch\.items\.length=0/);\n  assert.match(source, /for\(const batch of visiblePelletBatches\)/);\n  assert.match(source, /for\(const p of batch\.items\)/);
 });
 
 
@@ -1132,8 +1132,8 @@ test("mobile renderer preserves crisp resolution and recovers after moderate FPS
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
   assert.match(source, /mobile\?\(quality==='low'\?\.9:quality==='high'\?1\.15:1\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.84,adaptiveRenderScale-\.04\)/);
-  assert.match(source, /measuredFps>=44\)adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.02\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.76,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
+  assert.match(source, /measuredFps>=56\)/);\n  assert.match(source, /highFpsWindows>=3/);\n  assert.match(source, /lowFpsWindows>=2/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);
 });

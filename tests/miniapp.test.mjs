@@ -530,9 +530,9 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
 
 test("Asterion uses a layered dark-fantasy arena backdrop", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("function drawArenaBackdrop(w,h)"));
-  assert.ok(source.includes("ctx.createLinearGradient(0,0,0,h)"));
-  assert.ok(source.includes("ctx.createRadialGradient("));
+  assert.ok(source.includes("function drawArenaBackdrop(w,h,target=ctx)"));
+  assert.ok(source.includes("target.createLinearGradient(0,0,0,h)"));
+  assert.ok(source.includes("target.createRadialGradient("));
   assert.ok(source.includes("Distant, deliberately soft silhouettes"));
   assert.ok(source.includes("drawArenaBackdrop(w,h)"));
 });
@@ -628,9 +628,9 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
 
 test("Asterion keeps the layered fantasy arena and removes minimap rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("function drawArenaBackdrop(w,h){"));
-  assert.ok(source.includes("const sky=ctx.createLinearGradient"));
-  assert.ok(source.includes("const haze=ctx.createRadialGradient"));
+  assert.ok(source.includes("function drawArenaBackdrop(w,h,target=ctx){"));
+  assert.ok(source.includes("const sky=target.createLinearGradient"));
+  assert.ok(source.includes("const haze=target.createRadialGradient"));
   assert.ok(source.includes("Distant, deliberately soft silhouettes"));
   assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn){starLoopActive=false;starRaf=0;return;}"));
   assert.ok(!source.includes("minimapCanvas"));
@@ -1009,14 +1009,14 @@ test("The play-mode selector participates in page swipes without blocking vertic
 });
 
 test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()=>{
-  const start=html.indexOf("function drawArenaBackdrop(w,h){");
+  const start=html.indexOf("function drawArenaBackdrop(w,h,target=ctx){");
   const end=html.indexOf("let arenaViewBounds=null;",start);
   assert.ok(start>=0&&end>start);
   const backdrop=html.slice(start,end);
   assert.ok(backdrop.includes("if(isMobileGame){"));
-  assert.ok(backdrop.includes("ctx.fillRect(i*step,base-blockHeight,step+1,h-base+blockHeight)"));
+  assert.ok(backdrop.includes("target.fillRect(i*step,base-blockHeight,step+1,h-base+blockHeight)"));
   assert.ok(backdrop.includes("return;"));
-  assert.ok(backdrop.indexOf("return;")<backdrop.indexOf("const sky=ctx.createLinearGradient"));
+  assert.ok(backdrop.indexOf("return;")<backdrop.indexOf("const sky=target.createLinearGradient"));
   assert.ok(html.includes("pulse=isMobileGame?1:.86+Math.sin(now/180)*.12"));
   assert.ok(html.includes("ctx.shadowBlur=isMobileGame?0:18"));
 });

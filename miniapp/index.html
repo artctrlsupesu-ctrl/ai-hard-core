@@ -979,7 +979,7 @@ async function preloadAsterionAssets(){
  let loaded=0;
  const jobs=unique.map(src=>new Promise(resolve=>{
   const img=new Image();
-  const done=()=>{loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
+  let finished=false;const done=()=>{if(finished)return;finished=true;loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
   img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
   img.onerror=done;
   img.src=src;

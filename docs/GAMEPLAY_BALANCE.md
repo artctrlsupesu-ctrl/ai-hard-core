@@ -10,20 +10,22 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | Dynamic arena | Expands with mass/population pressure, up to 3,600 × 3,600; coordinates are scaled together and resize is rate-limited |
 | New player | 20 mass |
 | Manual respawn | 10 mass (current code; consistency review required; no design rationale is confirmed) |
-| Food | 160 initial pellets; each pellet gives 1–3 mass (43% fewer initial pellets than the previous build) |
-| Food field | Target count scales with arena area, capped at 18,000 pellets; Classic FFA density is reduced by 43% |
-| Food replenishment | 4 pellets/s on 500 × 500, scaling with the square root of area up to 7.5 pellets/s |
+| Food | 50 initial pellets; each pellet gives 1–3 mass (69% fewer than the previous 160-pellet build) |
+| Food field | Fixed 50-pellet target across arena sizes; legacy stored fields are trimmed on room load while retaining a limited share of recent ejected mass |
+| Food replenishment | 2 pellets/s on 500 × 500, scaling with the square root of area up to 4 pellets/s |
 | Cell radius | `8 + 3.2 × sqrt(mass)` world units |
 | Movement | `110 × (10 / mass)^0.18` world units/s before temporary boosts |
 | PvP | A cell must have at least 1.12× the opponent's mass and satisfy the radius-based overlap test |
 | Manual split | Minimum cell mass 30; at most 16 cells; total mass is conserved |
 | Merge | 12-second delay; proximity-based merge |
-| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 2 to 18 with arena area, with minimum spacing and legacy-field normalization |
-| Virus feeding | 7 ejected pellets can create a virus while feed-created count is below 20; separate ambient replenishment target scales to 144 |
+| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 1 to 4 with arena size, with minimum spacing and legacy-field normalization |
+| Virus feeding | 7 ejected pellets can create a virus while feed-created count is below 20; ambient replenishment follows the 1–4 target |
 | Ejection | Costs 5 mass (4 with the efficiency effect); ejected pellet carries that mass |
 | Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |
 | Hunger anchors | 500 mass → 2 mass/s; 1,000 → 8 mass/s; 10,000 → 100 mass/s; capped at 300 mass/s |
 | Simulation | 20 Hz active-room simulation; directional input becomes stale after 250 ms; Classic FFA arena events are bonus-only (double energy) and occur after 60–90 s, then every 90–120 s |
+| Matchmaking | Standard joins the fullest active shared room first; 8-room pool; 90-second Durable Object slot reservations serialize concurrent admissions; reconnect prefers the same room |
+| Mobile rendering | Medium targets 60 FPS; High targets up to 120 FPS on supported displays; adaptive DPR, rolling 1% low and p95 frame-time telemetry |
 | AI | 6–16 AI pilots based on human population; guardian/scout/harvester clan roles; tactical boost use; shared server PvP and hunger rules |
 
 ## Simulation evidence\n\n`game-bot-simulation.js` provides a deterministic, model-level sandbox that reuses the production movement-speed, cell-radius, hunger, and boost-energy constants. Its simplified agent navigation, pellet contacts, and PvP encounters are not a replay of the live Durable Object room. Its reports are suitable for repeatable comparative balance experiments, not proof of live-server outcomes. `tests/game-bot-simulation.test.mjs` runs 1,000 seeded matches across eight behavioral profiles and asserts telemetry coverage.\n\n## Latest model-based balance run (2026-12-26)

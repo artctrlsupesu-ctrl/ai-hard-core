@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMEPLAY_CONFIG } from "../game-simulation.js";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, normalizePelletField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -76,6 +76,32 @@ test("pellet target density scales with the compact arena without growing linear
   assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 50);
   assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 50);
   assert.equal(getPelletTargetCount({ width: 100000, height: 100000 }), 50);
+});
+
+test("legacy stored pellet fields are trimmed to the current 50-pellet target", () => {
+  const legacy = Array.from({ length: 160 }, (_, index) => ({
+    id: index + 1, x: (index * 37) % 500, y: (index * 71) % 500, r: 3, mass: 1
+  }));
+  for (let index = 0; index < 20; index++) {
+    legacy.push({ id: 161 + index, x: 20 + index, y: 30 + index, r: 3, mass: 1, kind: "ejected" });
+  }
+  assert.equal(normalizePelletField(legacy, { width: 500, height: 500 }), 130);
+  assert.equal(legacy.length, 50);
+  assert.equal(new Set(legacy.map(pellet => pellet.id)).size, 50);
+  assert.equal(legacy.filter(pellet => pellet.kind === "ejected").length, 10);
+  assert.equal(normalizePelletField(legacy, { width: 500, height: 500 }), 0);
+});
+
+test("loading a legacy Durable Object food field persists the reduced 50-pellet target", async () => {
+  const legacy = Array.from({ length: 180 }, (_, index) => ({
+    id: index + 1, x: (index * 29) % 500, y: (index * 53) % 500, r: 3, mass: 1
+  }));
+  const { room, data } = createRoom([], 10_000, legacy);
+  const loaded = await room.getPellets();
+  assert.equal(loaded.length, 50);
+  assert.equal(data.get("pellets").length, 50);
+  assert.equal(new Set(loaded.map(pellet => pellet.id)).size, 50);
+  room.stopSimulationLoop();
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {
@@ -715,8 +741,8 @@ test("round deadline is restored after a Durable Object restart and the round fi
   restartedRoom.stopSimulationLoop();
 });
 
-test("multiplayer accepts only the two configured public rooms and rejects forged room tickets", async () => {
-  assert.deepEqual(GAME_ROOM_IDS, ["orbit-01", "nebula-02"]);
+test("multiplayer accepts only the configured matchmaking room pool and rejects forged room tickets", async () => {
+  assert.deepEqual(GAME_ROOM_IDS, ["orbit-01", "nebula-02", "orbit-03", "nebula-04", "orbit-05", "nebula-06", "orbit-07", "nebula-08"]);
   assert.equal(isAllowedGameRoom("orbit-01"), true);
   assert.equal(isAllowedGameRoom("nebula-02"), true);
   assert.equal(isAllowedGameRoom("attacker-created-room"), false);
@@ -740,6 +766,55 @@ test("multiplayer accepts only the two configured public rooms and rejects forge
   }, "test-room-secret");
   assert.notEqual((await verifyGameTicket(second, "test-room-secret"))?.ticket_id, verified.ticket_id);
   assert.equal(await verifyGameTicket(invalid, "test-room-secret"), null);
+});
+
+test("shared matchmaking exposes the configured Standard room pool only", () => {
+  assert.equal(GAME_ROOM_IDS.length, 8);
+  assert.ok(GAME_ROOM_IDS.every(room => isAllowedGameRoom(room)));
+  assert.equal(isAllowedGameRoom("ranked-01"), false);
+  assert.equal(isAllowedGameRoom("clan-01"), false);
+});
+
+test("matchmaking status endpoint is private and reports available slots", async () => {
+  const { room } = createRoom([]);
+  room.env = { CORE_ACCESS_KEY: "room-status-secret" };
+  const unauthorized = await room.fetch(new Request("https://room.internal/__matchmaking/status"));
+  assert.equal(unauthorized.status, 401);
+  const response = await room.fetch(new Request("https://room.internal/__matchmaking/status", {
+    headers: { "X-Game-Room-Status-Key": "room-status-secret" }
+  }));
+  assert.equal(response.status, 200);
+  const status = await response.json();
+  assert.equal(status.player_count, 0);
+  assert.equal(status.reservation_count, 0);
+  assert.equal(status.capacity, 32);
+  assert.equal(status.available, 32);
+  room.stopSimulationLoop();
+});
+
+test("concurrent matchmaking reservations cannot exceed room capacity", async () => {
+  const { room } = createRoom([]);
+  room.env = { CORE_ACCESS_KEY: "room-status-secret" };
+  const results = await Promise.all(Array.from({ length: 40 }, (_, index) => {
+    const reservationId = "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+    return room.fetch(new Request("https://room.internal/__matchmaking/reserve", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Game-Room-Status-Key": "room-status-secret"
+      },
+      body: JSON.stringify({ reservation_id: reservationId, user_id: "pilot-" + index })
+    }));
+  }));
+  assert.equal(results.filter(response => response.status === 200).length, 32);
+  assert.equal(results.filter(response => response.status === 409).length, 8);
+  const statusResponse = await room.fetch(new Request("https://room.internal/__matchmaking/status", {
+    headers: { "X-Game-Room-Status-Key": "room-status-secret" }
+  }));
+  const status = await statusResponse.json();
+  assert.equal(status.reservation_count, 32);
+  assert.equal(status.available, 0);
+  room.stopSimulationLoop();
 });
 
 test("32-player room completes a simulation tick with the maximum 16 cells per player", async () => {

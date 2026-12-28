@@ -1,11 +1,41 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_LEVEL_XP_REQUIREMENTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, createPlayerClan, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, startClanExpedition, claimClanExpedition } from "../game-clans.js";
+import { CLAN_CONFIG, CLAN_RESOURCES, CLAN_UPGRADE_COSTS, CLAN_LEVEL_XP_REQUIREMENTS, CLAN_FACILITIES, CLAN_RESEARCH, CLAN_CRAFT_RECIPES, CLAN_TASKS, CLAN_EXPEDITIONS, getClanLevelPerks, createPlayerClan, upgradeClan, craftClanBooster, setClanMemberRole, leavePlayerClan, transferClanLeadership, claimClanTask, mineClanResource, startClanExpedition, claimClanExpedition } from "../game-clans.js";
 
 const source = await readFile(new URL("../game-clans.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../index.js", import.meta.url), "utf8");
 const room = await readFile(new URL("../game-room.js", import.meta.url), "utf8");
+
+test("clan lobby mining credits shared resources with cooldown and daily limits", async () => {
+  assert.equal(CLAN_CONFIG.miningCooldownMs, 30 * 60 * 1000);
+  assert.equal(CLAN_CONFIG.dailyMiningLimit, 8);
+  const statements = [];
+  const db = {
+    prepare(sql) { return { sql, bind(...args) { this.args = args; return this; }, async first() {
+      return sql.includes("SELECT c.clan_id") ? { clan_id: "clan-1", role: "member" } : null;
+    } }; },
+    async batch(items) { statements.push(...items); return items.map(() => ({ meta: { changes: 1 } })); }
+  };
+  const result = await mineClanResource(db, "pilot-1", "core_shard", 1_800_000);
+  assert.equal(result.success, true);
+  assert.equal(result.quantity, 1);
+  assert.equal(statements.length, 3);
+  assert.match(statements[0].sql, /VoidClanMiningClaims/);
+  assert.match(statements[0].sql, /dailyMiningLimit|< \?/);
+  assert.match(statements[1].sql, /INSERT INTO VoidClanResources/);
+  assert.match(statements[2].sql, /lobby_mining/);
+  const deniedDb = {
+    prepare(sql) { return { sql, bind() { return this; }, async first() {
+      return sql.includes("SELECT c.clan_id") ? { clan_id: "clan-1", role: "member" } : null;
+    } }; },
+    async batch(items) { return items.map((_, index) => ({ meta: { changes: index === 0 ? 0 : 0 } })); }
+  };
+  const denied = await mineClanResource(deniedDb, "pilot-1", "core_shard", 1_800_000);
+  assert.equal(denied.success, false);
+  assert.match(denied.error, /30 хвилин/);
+  assert.equal((await mineClanResource(db, "pilot-1", "unknown", 1_800_000)).success, false);
+});
 
 test("clan founding has a controlled gold cost and modest starter treasury", () => {
   assert.equal(CLAN_CONFIG.creationCost, 500);
@@ -64,6 +94,12 @@ test("clan treasury purchase and claim both use guarded D1 batches", () => {
   assert.match(source, /UPDATE VoidClanInventory SET quantity = quantity - 1/);
   assert.match(worker, /case "treasury_buy"/);
   assert.match(worker, /case "treasury_claim"/);
+});
+
+test("clan mining is exposed through the authenticated clan API and lobby UI", () => {
+  assert.match(worker, /case "mine_resource":/);
+  assert.match(worker, /mineClanResource/);
+  assert.match(worker, /mine_resource/);
 });
 
 test("clan development defines six shared resources, balanced perks, facilities and research", () => {

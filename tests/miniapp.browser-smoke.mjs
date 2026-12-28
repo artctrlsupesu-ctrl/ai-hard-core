@@ -98,7 +98,7 @@ try {
         const game = document.querySelector("#game");
         const arc = game?.querySelector(".ability-arc");
         const buttons = [...(arc?.querySelectorAll("[data-equipped-booster-slot]") || [])];
-        const skills = [...(game?.querySelectorAll("[data-hero-ability]") || [])];
+        const skills = [...(game?.querySelectorAll("[data-hero-ability], [data-hero-passive]") || [])];
         const skillRects = skills.map(button => { const rect=button.getBoundingClientRect(); return {x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height}; });
         const deck=game?.querySelector(".gamebuttons")?.getBoundingClientRect();
         const massActions=game?.querySelector(".mass-action-circle")?.getBoundingClientRect();

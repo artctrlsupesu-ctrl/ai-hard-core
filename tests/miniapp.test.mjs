@@ -363,7 +363,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.8.1: six booster slots, cosmic art, clan AI tactics and gameplay audio"));
+  assert.ok(html.includes("Release v1.8.2: six booster slots, cosmic art, clan AI tactics and gameplay audio"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-ability]')"));
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.ok(html.includes(id));
   assert.equal((html.match(/data-ability="/g)||[]).length,6);

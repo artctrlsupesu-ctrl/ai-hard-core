@@ -363,14 +363,14 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.8.2: six booster slots, cosmic art, clan AI tactics and gameplay audio"));
+  assert.ok(html.includes("Release v1.8.3: visible hero workshop, pilot cosmetics and twelve interface themes"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-ability]')"));
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.ok(html.includes(id));
   assert.equal((html.match(/data-ability="/g)||[]).length,6);
 });
 
 test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
-  assert.match(html, /Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+  assert.match(html, /Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/data-ability="boost_5m,warp_drive"/);
   assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
@@ -840,7 +840,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+ assert.match(html,/Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
  assert.ok(!html.includes("ASTERION · v1.0.012"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
@@ -859,7 +859,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+ assert.match(html,/Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
  assert.equal((html.match(/data-ability="/g)||[]).length,6);
  for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/data-stars/);
@@ -1336,4 +1336,27 @@ test("pilot profile exposes five free hybrid heroes and persists the selected he
   assert.match(html, /data-select-hero=/);
   assert.match(html, /hero_id:button\.dataset\.selectHero/);
   assert.match(html, /hero_id:button\.dataset\.selectHero/);
+});
+
+test("Home screen exposes a visible hero and appearance workshop",()=>{
+ assert.match(html,/class="home-customize" data-go="heroes"/);
+ assert.match(html,/<section id="heroes" class="screen hero-workshop-screen">/);
+ assert.match(html,/id="heroWorkshopCatalog"/);
+ assert.match(html,/id="heroWorkshopCosmetics"/);
+ assert.match(html,/id="heroThemeChoices"/);
+ assert.match(html,/data-go="heroes" data-group="development"/);
+});
+test("Hero workshop persists server-selected heroes and equips owned cosmetics",()=>{
+ assert.match(html,/data-workshop-select-hero=/);
+ assert.match(html,/hero_id:button\.dataset\.workshopSelectHero/);
+ assert.match(html,/data-workshop-equip=/);
+ assert.match(html,/equipItem\(button\.dataset\.workshopEquip\)/);
+ assert.match(html,/function renderHeroWorkshop\(p\)/);
+ assert.match(html,/function renderHeroCosmetics\(items=\[\],catalog=\[\]\)/);
+});
+test("Hero workshop exposes all twelve interface themes as working controls",()=>{
+ assert.match(html,/function renderHeroThemeChoices\(\)/);
+ assert.match(html,/data-theme-choice=/);
+ assert.match(html,/applyInterfaceTheme\(button\.dataset\.themeChoice\)/);
+ for(const theme of ["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"])assert.match(html,new RegExp("'" + theme + "'"));
 });

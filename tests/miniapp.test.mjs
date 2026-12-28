@@ -1127,8 +1127,8 @@ test("mobile renderer adapts internal resolution when sustained FPS drops", () =
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
   assert.match(source, /mobile\?\(quality==='low'\?\.78:\.9\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.08\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.12\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.06\)/);
   assert.match(source, /adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);

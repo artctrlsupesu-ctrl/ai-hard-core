@@ -412,22 +412,23 @@ test("each Asterion interface theme has its own typography and navigation treatm
 });
 
 
-test("mobile joystick is anchored to the initial touch point and tracks finger displacement", () => {
+test("mobile touch control follows the finger with a lightweight energy trail and no visible joystick", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
-  assert.ok(!source.includes("e.clientX>innerWidth*.55"));
-  assert.ok(!source.includes("orientation:portrait"));
+  assert.ok(source.includes("joy.style.display='none'"));
   assert.ok(source.includes("joystick.originX=e.clientX"));
   assert.ok(source.includes("joystick.originY=e.clientY"));
-  assert.ok(source.includes("let x=e.clientX-joystick.originX,y=e.clientY-joystick.originY"));
-  assert.ok(source.includes("joystick.dx=x/limit;joystick.dy=y/limit"));
+  assert.ok(source.includes("const x=e.clientX-joystick.originX,y=e.clientY-joystick.originY"));
+  assert.ok(source.includes("joystick.dx=len>dead?x/len:0"));
+  assert.ok(source.includes("joystick.dy=len>dead?y/len:0"));
+  assert.ok(source.includes("aimTrailPoint={x:e.clientX,y:e.clientY}"));
   assert.ok(source.includes("gc.setPointerCapture(e.pointerId)"));
-  assert.ok(source.includes("joy.classList.add('visible')"));
-  assert.ok(source.includes("joy.classList.remove('visible')"));
   assert.ok(source.includes("joystick.originX=null;joystick.originY=null"));
   assert.ok(source.includes("joystick.dx=0;joystick.dy=0"));
-  assert.ok(html.includes(".joystick.visible"));
-  assert.ok(html.includes("touch-action:none"));
+  assert.ok(source.includes("aimTrailOrigin=null;aimTrailPoint=null"));
+  assert.ok(source.includes("function drawAimTrail()"));
+  assert.ok(source.includes("createLinearGradient("));
+  assert.ok(source.includes("playUiSound('touch')"));
 });
 
 

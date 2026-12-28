@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMEPLAY_CONFIG } from "../game-simulation.js";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, getAvatarStats, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaBoosterTargetCount, getArenaClanResourceTargetCount, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, getAvatarStats, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaBoosterTargetCount, getArenaClanResourceTargetCount, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, isSpawnPointInsideWorld, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -62,6 +62,14 @@ test("private live presence endpoint counts connected humans and rejects public 
   assert.equal(data.players[0].player_id, "123456789");
   assert.equal(data.players[0].name, "Pilot One");
   room.stopSimulationLoop();
+});
+
+test("recovery spawn validation rejects positions and split cells beyond the current map", () => {
+  const world = { width: 500, height: 500 };
+  assert.equal(isSpawnPointInsideWorld({ x: 250, y: 250 }, world), true);
+  assert.equal(isSpawnPointInsideWorld({ x: 510, y: 250 }, world), false);
+  assert.equal(isSpawnPointInsideWorld({ x: 250, y: -12 }, world), false);
+  assert.equal(isSpawnPointInsideWorld({ x: 492, y: 250 }, world, 16), false);
 });
 
 test("new pilot spawn points always stay inside the current compact or expanded arena", () => {

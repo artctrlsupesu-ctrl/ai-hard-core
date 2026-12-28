@@ -1600,7 +1600,7 @@ function drawArenaCoins(now){
  for(const coin of arenaCoins){
   if(!coin||Number(coin.collected_at)>0||now<Number(coin.spawn_at)||!isArenaPointVisible(coin.x,coin.y,coin.r||15))continue;
   const pulse=isMobileGame?1:.9+Math.sin(now/240)*.1,r=(coin.r||15)*pulse;
-  if(sprite){ctx.drawImage(sprite,coin.x-r,coin.y-r,r*2,r*2);continue;}
+  if(sprite){ctx.drawImage(sprite,coin.x-r,coin.y-r,r*2,r*2);ctx.save();ctx.font='900 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#07101c';ctx.strokeText('+'+Math.max(1,Number(coin.amount)||1),coin.x,coin.y-r-7);ctx.fillStyle='#ffe7a1';ctx.fillText('+'+Math.max(1,Number(coin.amount)||1),coin.x,coin.y-r-7);ctx.restore();continue;}
   ctx.save();ctx.globalAlpha=.96;ctx.shadowColor='#ffd66b';ctx.shadowBlur=16;ctx.fillStyle='rgba(255,198,65,.2)';ctx.strokeStyle='#ffda78';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(coin.x,coin.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff4bd';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',coin.x,coin.y);ctx.font='900 10px system-ui';ctx.fillStyle='#ffe7a1';ctx.fillText('+'+Math.max(1,Number(coin.amount)||1),coin.x,coin.y-r-7);ctx.restore();
  }
 }

@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           url='https://ai-hard-core.artctrlsupesu.workers.dev/play'
           html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$url")"
-          version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | head -n 1 | cut -d' ' -f2 | tr -d ':')"
+          version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | tail -n 1 | cut -d' ' -f2 | tr -d ':')"
           if [[ -z "$version" ]]; then
             echo "::error::Could not read a valid ASTERION release version from miniapp/index.html."
             exit 1
@@ -71,18 +71,18 @@ jobs:
             echo "::error::Worker Mini App does not serve the current $version release marker."
             exit 1
           fi
-          for id in abilityImpulseBtn abilityMagnetBtn abilityEjectBtn abilityMassBtn abilityShieldBtn abilityAbsorbBtn; do
-            if [[ "$html" != *"id=\"$id\""* ]]; then
-              echo "::error::Production Mini App is missing booster slot $id."
+          for ability in dash shield impulse absorb; do
+            if [[ "$html" != *"data-hero-ability=\"$ability\""* ]]; then
+              echo "::error::Production Mini App is missing hero ability $ability."
               exit 1
             fi
           done
-          slot_count="$(printf '%s' "$html" | grep -o 'data-ability=' | wc -l | tr -d ' ')"
-          if [[ "$slot_count" -ne 6 ]]; then
-            echo "::error::Expected six server-backed booster slots, found $slot_count."
+          slot_count="$(printf '%s' "$html" | grep -o 'data-equipped-booster-slot=' | wc -l | tr -d ' ')"
+          if [[ "$slot_count" -ne 3 ]]; then
+            echo "::error::Expected exactly three equipped booster slots, found $slot_count."
             exit 1
           fi
-          echo "Verified ASTERION $version and all six booster slots on Worker: $url"
+          echo "Verified ASTERION $version, four hero abilities and three booster slots on Worker: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

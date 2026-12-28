@@ -3217,9 +3217,10 @@ export class GameRoom {
         player.absorb_radius_multiplier = absorbRadiusBonus;
         if(hero.id==="lightning")player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+900);
       } else if (ability === "impulse") {
+        const impulseSpeed=getPassiveImpulseSpeed(player,ability,definition.impulseSpeed,now);
         for (const cell of ensurePlayerCells(player)) {
-          cell.vx = (Number(cell.vx) || 0) + directionX * definition.impulseSpeed;
-          cell.vy = (Number(cell.vy) || 0) + directionY * definition.impulseSpeed;
+          cell.vx = (Number(cell.vx) || 0) + directionX * impulseSpeed;
+          cell.vy = (Number(cell.vy) || 0) + directionY * impulseSpeed;
         }
         if(definition.pulse){
           for(const targetSocket of this.ctx.getWebSockets()){
@@ -3243,6 +3244,7 @@ export class GameRoom {
       }
       cooldowns[ability] = now + definition.cooldownMs;
       player.ability_cooldowns = cooldowns;
+      applyChronomancerCycle(player,ability,now);
       player.last_input_at = now;
       socket.serializeAttachment(player);
       this.broadcast({
@@ -3321,6 +3323,7 @@ export class GameRoom {
         affected++;
       }
       if (!affected) return;
+      armCatastropheResonance(player,now);
       if (bots.length) await this.ctx.storage.put("ai_bots", bots);
       primary.mass -= definition.massCost;
       syncPlayerTotals(player);

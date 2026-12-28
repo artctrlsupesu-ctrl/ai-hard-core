@@ -37,7 +37,7 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
   if((nx*aimX/aimLength+ny*aimY/aimLength)<0.05)return null;
   const cell=Array.isArray(target.cells)?target.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
   if(type==="physical"||type==="arcane"){
-    if(cell){const massResonance=getMassResonanceProfile(target.mass);const guardActive=Number(target.mass_guard_until)>now;const receivedDamage=clamp((Number(targetTuning.receivedDamage)||1)*massResonance.damageMultiplier*(guardActive?.78:1),.65,1.2);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
+    if(cell){const massResonance=getMassResonanceProfile(target.mass);const guardActive=Number(target.mass_guard_until)>now;const receivedDamage=clamp((Number(targetTuning.receivedDamage)||1)*massResonance.damageMultiplier*(guardActive ? .78 : 1),.65,1.2);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
   }else{
     const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
     if((type==="poison"&&statuses.burn)||(type==="fire"&&statuses.poison)||
@@ -58,7 +58,7 @@ export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
   for(const key of ["poison","burn"]){const effect=statuses[key];if(!effect)continue;
     if(now>=Number(effect.until)){delete statuses[key];changed=true;continue;}
     if(now>=Number(effect.nextTick)){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
-      if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now?.78:1);const loss=Math.min(Math.max(0.25,Number(cell.mass)*Number(effect.damage||0)*resilience),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:key,loss});}
+      if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now ? .78 : 1);const loss=Math.min(Math.max(0.25,Number(cell.mass)*Number(effect.damage||0)*resilience),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:key,loss});}
       effect.nextTick=now+ (key==="poison"?COMBAT_CONFIG.poison.tickMs:COMBAT_CONFIG.fire.tickMs);changed=true;
     }
   }
@@ -68,7 +68,7 @@ export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
     }
     if(now>=Number(effect.until)){
       if(key==="warp"){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
-        if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now?.78:1);const loss=Math.min(Number(cell.mass)*Number(effect.damage||0)*resilience,Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}
+        if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now ? .78 : 1);const loss=Math.min(Number(cell.mass)*Number(effect.damage||0)*resilience,Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}
       delete statuses[key];changed=true;
     }else slowMultiplier=Math.min(slowMultiplier,clamp(Number(effect.slow)||1,.3,1));
   }

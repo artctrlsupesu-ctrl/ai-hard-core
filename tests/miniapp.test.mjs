@@ -877,14 +877,18 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("Portrait controls keep a compact right-side action arc while the joystick follows gameplay touch points",()=>{
-  assert.ok(html.includes("@media(orientation:portrait) and (max-width:700px)"));
-  assert.ok(html.includes("#game .joystick{opacity:1!important;visibility:visible!important;pointer-events:auto!important;width:112px!important"));
-  assert.ok(!html.includes("left:14px!important"));
-  assert.ok(html.includes("#game .gamebuttons{display:block!important;right:8px!important"));
-  assert.ok(html.includes("asterion-six-booster-slots"));
-  assert.ok(html.includes("grid-template-columns:repeat(3,46px)"));
-  assert.ok(html.includes("#game .gamebuttons #boostBtn"));
+test("Dota-inspired HUD separates PC command groups and keeps touch joystick dynamic on mobile",()=>{
+  assert.ok(html.includes('id="asterion-dota-hud-v1"'));
+  assert.ok(html.includes('@media(hover:hover) and (pointer:fine) and (min-width:900px)'));
+  assert.ok(html.includes('#game .gamebuttons .combat-actions{grid-column:1;'));
+  assert.ok(html.includes('#game .gamebuttons .hero-abilities{grid-column:2;'));
+  assert.ok(html.includes('#game .gamebuttons .ability-arc{grid-column:3;'));
+  assert.ok(html.includes('#game .gamebuttons .mass-action-circle{grid-column:4;'));
+  assert.ok(html.includes('grid-template-columns:minmax(150px,.9fr) minmax(190px,1.1fr)'));
+  assert.ok(html.includes('@media(max-width:899px)'));
+  assert.ok(html.includes('#game .gamebuttons{width:min(72vw,360px)!important'));
+  assert.ok(html.includes('asterion-six-booster-slots'));
+  assert.ok(html.includes('#game .gamebuttons #boostBtn'));
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
   assert.ok(!source.includes("orientation:portrait"));

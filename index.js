@@ -3604,6 +3604,7 @@ export default {
     if (path === "/game/guest-ticket" && method === "POST") {
       const body = await readBody(request);
       const requestedRoom = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
+      if (requestedRoom && !isAllowedGameRoom(requestedRoom)) return error("Unknown game room.", 404);
       const deviceKey = typeof body?.device_key === "string" ? body.device_key.toLowerCase() : "";
       if (!/^[a-f0-9]{64}$/.test(deviceKey)) return error("Invalid guest device key.", 400);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
@@ -3631,6 +3632,7 @@ export default {
     if (path === "/game/room-ticket" && method === "POST") {
       const body = await readBody(request);
       const requestedRoom = typeof body?.room === "string" ? body.room.trim().toLowerCase() : "";
+      if (requestedRoom && !isAllowedGameRoom(requestedRoom)) return error("Unknown game room.", 404);
       const auth = await validateTelegramWebApp(body?.initData || "", env);
       if (!auth.ok) return error(auth.reason, 401);
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);

@@ -3189,7 +3189,23 @@ export class GameRoom {
         targetSocket.serializeAttachment(target);
         affected++;
       }
+      const bots = await this.getBots(this.getAlivePlayers().length);
+      for (const target of bots) {
+        if (!target || target.eliminated === true) continue;
+        const offsetX = Number(target.x) - Number(player.x);
+        const offsetY = Number(target.y) - Number(player.y);
+        const distance = Math.hypot(offsetX, offsetY);
+        if (distance < 1 || distance > definition.radius) continue;
+        const nx = offsetX / distance;
+        const ny = offsetY / distance;
+        for (const targetCell of ensurePlayerCells(target)) {
+          targetCell.vx = (Number(targetCell.vx) || 0) + nx * definition.impulseSpeed;
+          targetCell.vy = (Number(targetCell.vy) || 0) + ny * definition.impulseSpeed;
+        }
+        affected++;
+      }
       if (!affected) return;
+      if (bots.length) await this.ctx.storage.put("ai_bots", bots);
       primary.mass -= definition.massCost;
       syncPlayerTotals(player);
       cooldowns.recoil = now + definition.cooldownMs;

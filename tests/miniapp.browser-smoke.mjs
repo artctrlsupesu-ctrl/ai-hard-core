@@ -133,10 +133,10 @@ try {
         };
       });
       console.log(`BROWSER_METRICS ${engineName} ${viewport.name} ${JSON.stringify(metrics)}`);
-      assert.equal(metrics.slotCount, 6, `${engineName} ${viewport.name}: all six selected booster slots render`);
+      assert.equal(metrics.slotCount, 3, `${engineName} ${viewport.name}: exactly three selected booster slots render`);
       assert.equal(metrics.skillCount, 4, `${engineName} ${viewport.name}: four hero skills`);
       assert.ok(metrics.deckRect && metrics.deckRect.x>=-1 && metrics.deckRect.y>=-1 && metrics.deckRect.right<=metrics.width+1 && metrics.deckRect.bottom<=metrics.height+1, `${engineName} ${viewport.name}: full hero and item deck stays on screen`);
-      assert.ok(metrics.rects.every(rect=>rect.width>=40&&rect.height>=40&&rect.x>=-1&&rect.y>=-1&&rect.right<=metrics.width+1&&rect.bottom<=metrics.height+1), `${engineName} ${viewport.name}: all six booster slots stay visible and tappable`);
+      assert.ok(metrics.rects.every(rect=>rect.width>=40&&rect.height>=40&&rect.x>=-1&&rect.y>=-1&&rect.right<=metrics.width+1&&rect.bottom<=metrics.height+1), `${engineName} ${viewport.name}: all three booster slots stay visible and tappable`);
       assert.ok(metrics.skillRects.every(rect => rect.width >= 44 && rect.height >= 44), `${engineName} ${viewport.name}: hero skills retain 44px touch targets`);
       assert.ok(Math.max(...metrics.skillRects.map(rect=>rect.width))-Math.min(...metrics.skillRects.map(rect=>rect.width))<=2, `${engineName} ${viewport.name}: all four hero slots have equal width`);
       assert.equal(metrics.skillOverlaps.length, 0, `${engineName} ${viewport.name}: hero skills do not overlap`);

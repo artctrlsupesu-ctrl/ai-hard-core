@@ -167,7 +167,8 @@ test("GET /play serves the ASTERION Mini App from Worker static assets", async (
   );
 
   assert.equal(response.status, 200);
-  assert.equal(requestedPath, "/");
+  assert.equal(requestedPath, "/index.html");
+  assert.match(response.headers.get("Cache-Control") || "", /no-store/);
   assert.match(await response.text(), /ASTERION/);
 });
 

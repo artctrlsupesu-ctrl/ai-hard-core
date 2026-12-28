@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMEPLAY_CONFIG } from "../game-simulation.js";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getArenaBoosterTargetCount, getArenaClanResourceTargetCount, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -36,6 +36,15 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 
   const room = new GameRoom(ctx, {});
   return { room, sockets, data, now };
 }
+
+test("arena pickup density stays sparse and scales within hard caps", () => {
+  assert.equal(getArenaBoosterTargetCount({ width: 500, height: 500 }), 2 === 1 ? 2 : 1);
+  assert.equal(getArenaClanResourceTargetCount({ width: 500, height: 500 }), 2);
+  assert.equal(getArenaBoosterTargetCount({ width: 1000, height: 1000 }), 3);
+  assert.equal(getArenaClanResourceTargetCount({ width: 1000, height: 1000 }), 3);
+  assert.equal(getArenaBoosterTargetCount({ width: 3600, height: 3600 }), 4);
+  assert.equal(getArenaClanResourceTargetCount({ width: 3600, height: 3600 }), 6);
+});
 
 test("private live presence endpoint counts connected humans and rejects public access", async () => {
   const player = { id: "123456789", name: "Pilot One", mass: 42, eliminated: false, removed: false, leaving: false };

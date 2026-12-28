@@ -1283,3 +1283,12 @@ test("ASTERION separates four universal hero abilities from the six-slot item in
   assert.match(html, /ІНВЕНТАР/);
   assert.match(html, /asterion-moba-hud/);
 });
+
+
+test("hero shield and absorption abilities render lightweight world-space auras", () => {
+  assert.match(html, /function drawHeroAbilityEffects\(p\)/);
+  assert.match(html, /Number\(p\.shield_until\)>now/);
+  assert.match(html, /Number\(p\.absorb_radius_until\)>now/);
+  assert.match(html, /drawHeroAbilityEffects\(p\)/);
+  assert.match(html, /drawHeroAbilityEffects\(player\)/);
+});

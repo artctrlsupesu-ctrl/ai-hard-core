@@ -412,15 +412,17 @@ test("each Asterion interface theme has its own typography and navigation treatm
 });
 
 
-test("mobile joystick floats on first lower-left touch and stops immediately on release", () => {
-  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+test("mobile joystick appears at the first touch anywhere on the gameplay canvas and stops on release", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\\\n");
   assert.match(source, /function spawnDynamicJoystick/);
-  assert.match(source, /e\.clientX>innerWidth\*\.55/);
-  assert.match(source, /e\.clientY>innerHeight/);
-  assert.match(source, /joy\.classList\.add\('visible'\)/);
-  assert.match(source, /joy\.classList\.remove\('visible'\)/);
-  assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
-  assert.match(html, /\.joystick\.visible/);
+  assert.doesNotMatch(source, /e\\.clientX>innerWidth\\*\\.55/);
+  assert.doesNotMatch(source, /orientation:portrait.*?return/);
+  assert.match(source, /const left=Math\\.max\\(8,Math\\.min\\(innerWidth-size-8,e\\.clientX-size\\/2\\)\\)/);
+  assert.match(source, /const top=Math\\.max\\(8,Math\\.min\\(innerHeight-size-8,e\\.clientY-size\\/2\\)\\)/);
+  assert.match(source, /joy\\.classList\\.add\\('visible'\\)/);
+  assert.match(source, /joy\\.classList\\.remove\\('visible'\\)/);
+  assert.match(source, /joystick\\.dx=0;joystick\\.dy=0/);
+  assert.match(html, /\\.joystick\\.visible/);
   assert.match(html, /touch-action:none/);
 });
 
@@ -864,16 +866,18 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(html.includes("ASTERION · v1.8.1"));
 });
 
-test("Portrait controls use a fixed left joystick and a compact right-side action arc without changing landscape rules",()=>{
-  assert.match(html, /@media\(orientation:portrait\) and \(max-width:700px\)/);
-  assert.match(html, /#game \.joystick\{opacity:1!important;visibility:visible!important;pointer-events:auto!important;left:14px!important/);
-  assert.match(html, /#game \.gamebuttons\{display:block!important;right:8px!important/);
+test("Portrait controls keep a compact right-side action arc while the joystick follows gameplay touch points",()=>{
+  assert.match(html, /@media\\(orientation:portrait\\) and \\(max-width:700px\\)/);
+  assert.match(html, /#game \\.joystick\\{opacity:1!important;visibility:visible!important;pointer-events:auto!important;width:112px!important/);
+  assert.doesNotMatch(html, /#game \\.joystick\\{[^}]*left:14px!important/);
+  assert.match(html, /#game \\.gamebuttons\\{display:block!important;right:8px!important/);
   assert.match(html, /asterion-six-booster-slots/);
-  assert.match(html, /grid-template-columns:repeat\(3,46px\)/);
-  assert.match(html, /#game \.gamebuttons #boostBtn/);
-  const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.match(source, /function spawnDynamicJoystick\(e\)\{if\(matchMedia\('\(orientation:portrait\)'\)\.matches\)return;/);
-  assert.match(source, /joystick\.dx=0;joystick\.dy=0/);
+  assert.match(html, /grid-template-columns:repeat\\(3,46px\\)/);
+  assert.match(html, /#game \\.gamebuttons #boostBtn/);
+  const source=scriptBlocks.map(([, ,block])=>block).join("\\\\n");
+  assert.match(source, /function spawnDynamicJoystick/);
+  assert.doesNotMatch(source, /orientation:portrait.*?return/);
+  assert.match(source, /joystick\\.dx=0;joystick\\.dy=0/);
 });
 
 test("Menus stay over the live arena during a match and have themed backgrounds plus a bottom back action",()=>{

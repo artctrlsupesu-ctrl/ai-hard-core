@@ -102,6 +102,18 @@ test("legacy stored pellet fields are trimmed to the current target without dupl
   assert.equal(new Set(ejectedHeavy.map(pellet => pellet.id)).size, 50);
 });
 
+test("loading a legacy Durable Object food field persists the reduced 50-pellet target", async () => {
+  const legacy = Array.from({ length: 180 }, (_, index) => ({
+    id: index + 1, x: (index * 29) % 500, y: (index * 53) % 500, r: 3, mass: 1
+  }));
+  const { room, data } = createRoom([], 10_000, legacy);
+  const loaded = await room.getPellets();
+  assert.equal(loaded.length, 50);
+  assert.equal(data.get("pellets").length, 50);
+  assert.equal(new Set(loaded.map(pellet => pellet.id)).size, 50);
+  room.stopSimulationLoop();
+});
+
 test("only the owner can add the temporary 100-mass test increment", async () => {
   const owner = makePlayer("owner-pilot", 10, 500, 500);
   owner.is_owner = true;

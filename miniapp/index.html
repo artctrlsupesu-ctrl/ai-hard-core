@@ -1080,7 +1080,7 @@ let gameAdminAccess=false,gameAdminPermissions=[];
    if(!details)return;
    details.innerHTML=(data.rooms||[]).map(room=>{
     const players=Array.isArray(room.players)?room.players:[];
-    const rows=players.map(player=>'<div class="gameitem"><b>'+escapeHtml(player.name||'Pilot')+'</b><p>Telegram ID · '+escapeHtml(player.telegram_id||'—')+'<br>Маса · '+escapeHtml(player.mass||0)+'<br>Статус · '+escapeHtml(player.status||'У грі')+'</p></div>').join('');
+    const rows=players.map(player=>'<div class="gameitem"><b>'+escapeHtml(player.name||'Pilot')+'</b><p>ID гравця · '+escapeHtml(player.player_id||'—')+'<br>Маса · '+escapeHtml(player.mass||0)+'<br>Статус · '+escapeHtml(player.status||'У грі')+'</p></div>').join('');
     return '<div class="gameitem"><b>'+escapeHtml(room.room||'Арена')+' · '+players.length+'</b>'+(rows||'<p>Поки немає підключених гравців.</p>')+'</div>';
    }).join('')||'<p class="muted">Немає активних ігрових кімнат.</p>';
   }catch(error){if(status)status.textContent='ПОМИЛКА · '+error.message;}

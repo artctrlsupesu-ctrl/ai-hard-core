@@ -971,7 +971,35 @@ document.addEventListener('keyup',e=>{gameKeys.delete(e.code);if(e.code==='Shift
 window.addEventListener('blur',clearGameKeys);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearGameKeys();});
 $('#imperatorSettingsToggle').onclick=()=>{$('#imperatorPrefs').hidden=!$('#imperatorPrefs').hidden;};
-setTimeout(()=>{show('home');},0);
+// Load and decode the complete local visual library before exposing the menu.
+const ASTERION_STARTUP_ASSETS=["./assets/menu-arena.svg","./assets/menu-clans.svg","./assets/menu-development.svg","./assets/menu-main.svg","./assets/menu-settings.svg","./assets/menu-shop.svg","./clan-art/development.svg","./clan-art/expeditions.svg","./clan-art/management.svg","./clan-art/members.svg","./clan-art/overview.svg","./clan-art/production.svg","./clan-art/resources.svg","./clan-art/tasks.svg","./clan-art/workshop.svg","./game-art/arena-bots.svg","./game-art/clan-keep.svg","./game-art/clan-wars-arena.svg","./game-art/forge-workshop.svg","./game-art/meteorite-achievements.svg","./game-art/meteorite-boosters.svg","./game-art/meteorite-clans.svg","./game-art/meteorite-economy.svg","./game-art/meteorite-inventory.svg","./game-art/meteorite-play.svg","./game-art/meteorite-profile.svg","./game-art/meteorite-quests.svg","./game-art/meteorite-rating.svg","./game-art/meteorite-rewards.svg","./game-art/meteorite-settings.svg","./game-art/meteorite-shop.svg","./game-art/mode-clan.svg","./game-art/mode-ranked.svg","./game-art/mode-standard.svg","./game-art/settings-controls.svg","./game-art/settings-graphics.svg","./game-art/settings-interface.svg","./game-art/settings-pilot.svg","./theme-art/theme-ancient.svg","./theme-art/theme-biomech.svg","./theme-art/theme-cosmos.svg","./theme-art/theme-cs.svg","./theme-art/theme-dota.svg","./theme-art/theme-frost.svg","./theme-art/theme-hearthstone.svg","./theme-art/theme-mlbb.svg","./theme-art/theme-neon.svg","./theme-art/theme-standard.svg","./theme-art/theme-void.svg","./theme-art/theme-warhammer.svg"];
+async function preloadAsterionAssets(){
+ const label=document.querySelector('#loading .tag');
+ const unique=[...new Set(ASTERION_STARTUP_ASSETS)];
+ let loaded=0;
+ const jobs=unique.map(src=>new Promise(resolve=>{
+  const img=new Image();
+  const done=()=>{loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
+  img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
+  img.onerror=done;
+  img.src=src;
+  if(img.complete)done();
+ }));
+ // Never trap the player on a weak connection; failed artwork falls back to CSS/background colors.
+ await Promise.race([Promise.all(jobs),new Promise(resolve=>setTimeout(resolve,12000))]);
+}
+(async()=>{
+ const started=performance.now();
+ try{await preloadAsterionAssets();}
+ finally{
+  // Give the browser one frame to commit decoded textures before the menu becomes interactive.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const elapsed=performance.now()-started;
+  document.documentElement.dataset.assetsReady='true';
+  window.dispatchEvent(new CustomEvent('asterion:assets-ready',{detail:{count:ASTERION_STARTUP_ASSETS.length,elapsed}}));
+  show('home');
+ }
+})();
 let gameAdminAccess=false,gameAdminPermissions=[];
  async function revealImperatorForOwner(){
   if(!tg?.initData)return;

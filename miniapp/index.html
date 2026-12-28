@@ -1552,7 +1552,7 @@ function updateMassResonanceHud(p=player){
  const attributes=HERO_ATTRIBUTE_UI[String(p.hero_id||'colossus')]||HERO_ATTRIBUTE_UI.colossus;
  const baseFlow=tier===0?1.06:tier===1?1:tier===2?.96:.9,baseCore=tier===0?1.04:tier===1?1:tier===2?.93:.86,baseSynapse=tier===0?.96:tier===1?1:tier===2?1.02:1.06;
  const flowPct=Math.round((baseFlow+(attributes.flow-60)*.0004-1)*100),corePct=Math.round((1-(baseCore-(attributes.core-60)*.0004))*100),synapsePct=Math.round((1-(baseSynapse-(attributes.synapse-60)*.0004))*100),signed=value=>(value>0?'+':'')+value;
- const effects=$('#massAttributeEffectHud');if(effects){effects.textContent='FLOW '+signed(flowPct)+'% · CORE '+signed(corePct)+'% · SYN '+signed(synapsePct)+'%';effects.style.color=color;}
+ const effects=$('#massAttributeEffectHud');if(effects){effects.textContent='ПОТІК '+signed(flowPct)+'% · ЯДРО '+signed(corePct)+'% · СИН '+signed(synapsePct)+'%';effects.style.color=color;}
  const box=$('#massHudBox');if(box)box.style.setProperty('--mass-accent',color);
 }
 function updateHeroAbilityButtons(){
@@ -2825,8 +2825,8 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 </style>
 
 <style id="asterion-mass-attribute-hud">
-#game .mass-resonance-box em{grid-column:1/-1!important;margin-top:3px!important;color:#a9bfd5!important;font:700 6px/1.2 system-ui!important;letter-spacing:.015em!important;white-space:nowrap!important}
-@media(max-width:899px){#game .mass-resonance-box em{font-size:5px!important}}
+#game .mass-resonance-box em{grid-column:1/-1!important;margin-top:3px!important;color:#a9bfd5!important;font:800 6.5px/1.25 system-ui!important;letter-spacing:.015em!important;white-space:normal!important;max-width:160px!important}
+@media(max-width:899px){#game .mass-resonance-box em{font-size:6px!important;max-width:138px!important}}
 </style>
 
 <style id="asterion-dota-hud-layout-v3">

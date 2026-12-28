@@ -36,6 +36,13 @@ const MAX_VIRUS_COUNT = 4;
 const MAX_ARENA_BOOSTERS = 4;
 const MAX_ARENA_CLAN_RESOURCES = 6;
 
+const HERO_ABILITY_CONFIG = Object.freeze({
+  dash: { cooldownMs: 7000, durationMs: 1400 },
+  shield: { cooldownMs: 14000, durationMs: 1800 },
+  impulse: { cooldownMs: 10000, impulseSpeed: 480 },
+  absorb: { cooldownMs: 12000, durationMs: 2200 }
+});
+
 function getArenaAreaScale(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
@@ -472,7 +479,7 @@ export function applyArenaBooster(player, type, now = Date.now()) {
 const CLIENT_PLAYER_FIELDS = [
   "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
-  "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until",
+  "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns",
   "equipped_trail", "clan_id", "clan_tag"
 ];
 
@@ -2952,7 +2959,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "split", "ability", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {
@@ -3093,6 +3100,50 @@ export class GameRoom {
       player.input_updated_at = now;
       player.last_input_at = now;
       socket.serializeAttachment(player);
+      this.startSimulationLoop();
+      return;
+    }
+
+    if (data.type === "ability") {
+      const ability = String(data.ability || "");
+      const definition = HERO_ABILITY_CONFIG[ability];
+      if (!definition) return;
+      const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
+        ? { ...player.ability_cooldowns }
+        : {};
+      if (Number(cooldowns[ability]) > now) return;
+      let directionX = magnitude > 0.001 ? dx / magnitude : Number(player.input_dx) || 0;
+      let directionY = magnitude > 0.001 ? dy / magnitude : Number(player.input_dy) || 0;
+      const directionLength = Math.hypot(directionX, directionY);
+      if (directionLength > 0.001) {
+        directionX /= directionLength;
+        directionY /= directionLength;
+      } else {
+        directionX = 1;
+        directionY = 0;
+      }
+      if (ability === "dash") {
+        player.speed_boost_until = Math.max(Number(player.speed_boost_until) || 0, now + definition.durationMs);
+      } else if (ability === "shield") {
+        player.shield_until = Math.max(Number(player.shield_until) || 0, now + definition.durationMs);
+      } else if (ability === "absorb") {
+        player.absorb_radius_until = Math.max(Number(player.absorb_radius_until) || 0, now + definition.durationMs);
+      } else if (ability === "impulse") {
+        for (const cell of ensurePlayerCells(player)) {
+          cell.vx = (Number(cell.vx) || 0) + directionX * definition.impulseSpeed;
+          cell.vy = (Number(cell.vy) || 0) + directionY * definition.impulseSpeed;
+        }
+      }
+      cooldowns[ability] = now + definition.cooldownMs;
+      player.ability_cooldowns = cooldowns;
+      player.last_input_at = now;
+      socket.serializeAttachment(player);
+      this.broadcast({
+        type: "state",
+        server_time: now,
+        players: this.getPlayers(),
+        ability_events: [{ player_id: player.id, ability }]
+      });
       this.startSimulationLoop();
       return;
     }

@@ -2829,4 +2829,36 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 @media(max-width:899px){#game .mass-resonance-box em{font-size:5px!important}}
 </style>
 
+<style id="asterion-dota-hud-layout-v3">
+@media(min-width:900px){
+ #game .gamebuttons{left:auto!important;right:16px!important;transform:none!important;width:min(820px,calc(100vw - 280px))!important;grid-template-columns:minmax(0,1fr) 220px!important}
+}
+@media(max-width:899px) and (orientation:portrait){
+ #game .gamebuttons{left:auto!important;right:8px!important;transform:none!important;width:min(152px,calc(100vw - 190px))!important;grid-template-columns:1fr!important;gap:7px!important;padding:9px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important}
+ #game .gamebuttons:before{left:9px!important;font-size:7px!important}
+ #game .hero-abilities{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+ #game .hero-ability{min-height:52px!important;aspect-ratio:1.08/1!important;padding:6px 2px 5px!important;border-radius:12px!important}
+ #game .hero-ability .skill-glyph{font-size:22px!important}
+ #game .hero-ability small{font-size:5.5px!important}
+ #game .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;padding-top:8px!important}
+ #game .ability-arc:before{right:7px!important;font-size:7px!important}
+ #game .booster-slot{min-height:42px!important;aspect-ratio:1/1!important;border-radius:10px!important}
+ #game .booster-slot .booster-glyph{font-size:18px!important}
+ #game .booster-slot small{font-size:5px!important}
+ #game .mass-action-circle{left:8px!important;right:auto!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:150px!important;height:46px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:46px!important;gap:4px!important}
+ #game .mass-action-circle button{width:100%!important;height:44px!important;min-width:0!important;border-radius:11px!important}
+ #game #boostBtn{left:8px!important;right:auto!important;bottom:calc(68px + env(safe-area-inset-bottom))!important;width:42px!important;height:42px!important}
+}
+@media(max-width:899px) and (orientation:landscape) and (max-height:520px){
+ #game .gamebuttons{left:auto!important;right:8px!important;transform:none!important;width:min(350px,calc(100vw - 220px))!important;grid-template-columns:minmax(0,1fr) 112px!important;gap:8px!important;padding:8px!important;bottom:8px!important;max-height:calc(100dvh - 20px)!important}
+ #game .hero-abilities{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important}
+ #game .hero-ability{min-height:48px!important;aspect-ratio:1/1!important}
+ #game .hero-ability .skill-glyph{font-size:20px!important}
+ #game .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:8px 0 0 7px!important}
+ #game .booster-slot{min-height:34px!important}
+ #game .mass-action-circle{left:8px!important;right:auto!important;bottom:8px!important;width:142px!important;height:44px!important;grid-template-columns:repeat(3,1fr)!important;grid-template-rows:44px!important;gap:4px!important}
+ #game .mass-action-circle button{height:42px!important}
+ #game #boostBtn{left:8px!important;bottom:60px!important;width:40px!important;height:40px!important}
+}
+</style>
 </body></html>

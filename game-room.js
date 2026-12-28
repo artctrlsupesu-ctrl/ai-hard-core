@@ -3223,6 +3223,11 @@ export class GameRoom {
           const targetResonance=getMassResonanceProfile(target.mass,target.hero_id),guard=Number(target.mass_guard_until)>now ? .78 : 1;
           const loss=Math.min(Math.max(1,Number(targetCell.mass)*damageFraction*targetResonance.damageMultiplier*guard),Math.max(0,Number(targetCell.mass)-2));
           targetCell.mass-=loss;for(const cell of targetCells){cell.vx=(Number(cell.vx)||0)+directionX*(definition.impulseSpeed*.52);cell.vy=(Number(cell.vy)||0)+directionY*(definition.impulseSpeed*.52);}
+          const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+          if(hero.id==="devourer"&&!statuses.burn&&!statuses.poison)statuses.poison={until:now+2600,nextTick:now+COMBAT_CONFIG.poison.tickMs,damage:.003};
+          if(hero.id==="catastrophe"&&!statuses.poison&&!statuses.burn)statuses.burn={until:now+2200,nextTick:now+COMBAT_CONFIG.fire.tickMs,damage:.004};
+          if(hero.id==="chronomancer"&&!statuses.warp&&!statuses.chill)statuses.chill={until:now+1500,slow:.72};
+          if(Object.keys(statuses).length)target.combat_statuses=statuses;
           syncPlayerTotals(target);hitEvents.push({type:"mass_eject",attacker_id:player.id,target_id:target.id,x:Number(target.x),y:Number(target.y),mass_lost:loss});return true;
         };
         for(const targetSocket of this.ctx.getWebSockets()){if(targetSocket===socket)continue;let target;try{target=targetSocket.deserializeAttachment();}catch{continue;}if(hitTarget(target))targetSocket.serializeAttachment(target);}
@@ -3231,6 +3236,7 @@ export class GameRoom {
         if(botsChanged)await this.ctx.storage.put("ai_bots",bots);
         syncPlayerTotals(player);await this.ctx.storage.put("pellets",pellets);this.lastBroadcastPellets=new Map(pellets.map(pellet=>[String(pellet.id),{...pellet}]));
         player.mass_action_cooldowns={...(player.mass_action_cooldowns||{}),eject:now+definition.cooldownMs};
+        if(hero.id==="catastrophe"&&hitEvents.length)armCatastropheResonance(player,now);
         if(hitEvents.length)this.broadcast({type:"state",server_time:now,players:this.getPlayers(),combat_events:hitEvents});
       } else if (ability === "split") {
         const splitCount=splitPlayerCells(player,directionX,directionY,now,undefined,this.world);
@@ -3245,7 +3251,9 @@ export class GameRoom {
         const cells=ensurePlayerCells(player),primary=cells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
         if(!primary||Number(primary.mass)<massCost+12)return;
         primary.mass-=massCost;
-        const power=1+tier*.14+((Number(attributes.core)||60)-60)*.0015,range=160+tier*14+(Number(attributes.flow)||60)*.4,knockback=250+tier*45+(Number(attributes.flow)||60)*1.5;
+        const catastropheResonance=hero.id==="catastrophe"&&Number(player.passive_resonance_until)>now;
+        const power=(1+tier*.14+((Number(attributes.core)||60)-60)*.0015)*(catastropheResonance?1.18:1),range=160+tier*14+(Number(attributes.flow)||60)*.4,knockback=250+tier*45+(Number(attributes.flow)||60)*1.5;
+        if(catastropheResonance)player.passive_resonance_until=0;
         const ultimateEvents=[];let stolen=0,targetsHit=0;
         const hitUltimateTarget=target=>{
           if(!target||target.id===player.id||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)return false;

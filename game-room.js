@@ -2229,6 +2229,7 @@ export class GameRoom {
     if (!bots.length) return;
     const pellets = await this.getPellets();
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
+    const opponents = [...clanAwareRealPlayers, ...bots];
     let pelletsChanged = false;
     for (const bot of bots) {
       // Keep an eliminated bot visible briefly, then respawn it as a small cell.
@@ -2260,8 +2261,8 @@ export class GameRoom {
       let allyDistance = Infinity;
       let nearestAllyThreat = null;
       let allyThreatDistance = Infinity;
-      const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
+        if (player.id === bot.id || player.eliminated === true) continue;
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells
           : [{ x: player.x, y: player.y, mass: player.mass }];
@@ -2291,7 +2292,8 @@ export class GameRoom {
       // whether an opponent is examined before the nearest clanmate is known.
       if (bot.ai_role === "guardian" && nearestAlly) {
         for (const player of opponents) {
-          if (bot.clan_id && String(player.clan_id || "") === String(bot.clan_id)) continue;
+          if (player.id === bot.id || player.eliminated === true ||
+              (bot.clan_id && String(player.clan_id || "") === String(bot.clan_id))) continue;
           const cells = Array.isArray(player.cells) && player.cells.length
             ? player.cells
             : [{ x: player.x, y: player.y, mass: player.mass }];

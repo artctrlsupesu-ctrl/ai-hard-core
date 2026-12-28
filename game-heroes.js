@@ -17,7 +17,7 @@ export const HERO_ABILITY_PROFILES = freeze({
   dash:freeze({label:"НЕЗЛАМНИЙ РИВОК",glyph:"⚡",color:"#ffb35c",duration:1.12,speed:1.14,guardMs:900}),
   shield:freeze({label:"БАСТІОН",glyph:"🛡",color:"#ffb35c",duration:1.3,guardMs:2400}),
   impulse:freeze({label:"ТАРАН",glyph:"💥",color:"#ffb35c",impulse:1.28,pulse:"knockback"}),
-  absorb:freeze({label:"ГРАВІТАЦІЯ",glyph:"◉",color:"#ffb35c",duration:1.18,radius:1.34})
+  absorb:freeze({label:"ГРАВІТАЦІЯ",glyph:"◉",color:"#ffb35c",duration:1.18,radius:1.34}),
   eject:freeze({label:"ЯДЕРНИЙ ПОСТРІЛ",glyph:"✦",color:"#ffb35c",cooldown:.94,impulse:1.18}),
   split:freeze({label:"СИЛОВИЙ РОЗЛОМ",glyph:"⫶",color:"#ffb35c",cooldown:1.02}),
   ultimate:freeze({label:"ТИТАНІЧНИЙ УДАР",glyph:"♜",color:"#ffb35c",cooldown:1.08,guardMs:4200})
@@ -26,7 +26,7 @@ export const HERO_ABILITY_PROFILES = freeze({
   dash:freeze({label:"ФАЗОВИЙ СТРИБОК",glyph:"ϟ",color:"#5fe8ff",duration:1.38,speed:1.28}),
   shield:freeze({label:"ІОННИЙ ЩИТ",glyph:"◈",color:"#5fe8ff",duration:.82,guardMs:650}),
   impulse:freeze({label:"ГРОМОВИЙ ІМПУЛЬС",glyph:"⚡",color:"#5fe8ff",impulse:1.42,pulse:"knockback"}),
-  absorb:freeze({label:"ПЕРЕЗАРЯД",glyph:"✧",color:"#5fe8ff",duration:.9,radius:1.08,speed:1.16})
+  absorb:freeze({label:"ПЕРЕЗАРЯД",glyph:"✧",color:"#5fe8ff",duration:.9,radius:1.08,speed:1.16}),
   eject:freeze({label:"ФАЗОВИЙ СНАРЯД",glyph:"ϟ",color:"#5fe8ff",cooldown:.88,impulse:1.22}),
   split:freeze({label:"ПОДВІЙНИЙ РОЗРИВ",glyph:"⫶",color:"#5fe8ff",cooldown:.92}),
   ultimate:freeze({label:"ГРОМОВИЙ ПРОРИВ",glyph:"⚡",color:"#5fe8ff",cooldown:.94})
@@ -35,7 +35,7 @@ export const HERO_ABILITY_PROFILES = freeze({
   dash:freeze({label:"ГОЛОДНИЙ РИВОК",glyph:"➶",color:"#9bf078",duration:1.12,speed:1.1,radius:1.08}),
   shield:freeze({label:"ХІТИНОВИЙ ПАНЦИР",glyph:"⬡",color:"#9bf078",duration:1.02,guardMs:900}),
   impulse:freeze({label:"СПОРОВИЙ ВИБУХ",glyph:"☣",color:"#9bf078",impulse:1.08,pulse:"poison"}),
-  absorb:freeze({label:"ПОЖИРАННЯ",glyph:"◉",color:"#9bf078",duration:1.35,radius:1.55})
+  absorb:freeze({label:"ПОЖИРАННЯ",glyph:"◉",color:"#9bf078",duration:1.35,radius:1.55}),
   eject:freeze({label:"СПОРОВИЙ ЗАРЯД",glyph:"☣",color:"#9bf078",cooldown:1.02,impulse:1.08}),
   split:freeze({label:"ПОЖИРАЛЬНИЙ ПОДІЛ",glyph:"⫶",color:"#9bf078",cooldown:.96}),
   ultimate:freeze({label:"БЕЗОДНЯ",glyph:"◉",color:"#9bf078",cooldown:1.04})
@@ -44,7 +44,7 @@ export const HERO_ABILITY_PROFILES = freeze({
   dash:freeze({label:"МЕТЕОРИТНИЙ РИВОК",glyph:"☄",color:"#ff765f",duration:1.08,speed:1.18}),
   shield:freeze({label:"МАГМОВА БРОНЯ",glyph:"♨",color:"#ff765f",duration:1.08,guardMs:1100}),
   impulse:freeze({label:"ВИВЕРЖЕННЯ",glyph:"🌋",color:"#ff765f",impulse:1.18,pulse:"burn"}),
-  absorb:freeze({label:"ПЛАЗМОВЕ ЯДРО",glyph:"✹",color:"#ff765f",duration:1.16,radius:1.3})
+  absorb:freeze({label:"ПЛАЗМОВЕ ЯДРО",glyph:"✹",color:"#ff765f",duration:1.16,radius:1.3}),
   eject:freeze({label:"МАГМОВИЙ СНАРЯД",glyph:"♨",color:"#ff765f",cooldown:1.02,impulse:1.18}),
   split:freeze({label:"РОЗЛОМ МАГМИ",glyph:"⫶",color:"#ff765f",cooldown:1.04}),
   ultimate:freeze({label:"СУПЕРНОВА",glyph:"☄",color:"#ff765f",cooldown:1.02})
@@ -53,7 +53,7 @@ export const HERO_ABILITY_PROFILES = freeze({
   dash:freeze({label:"ЧАСОВИЙ ЗСУВ",glyph:"⌛",color:"#bd9aff",duration:1.2,speed:1.12}),
   shield:freeze({label:"СТАЗИСНИЙ КУПОЛ",glyph:"◌",color:"#bd9aff",duration:1.18,guardMs:1300}),
   impulse:freeze({label:"ЧАСОВА ХВИЛЯ",glyph:"❄",color:"#bd9aff",impulse:1.02,pulse:"chill"}),
-  absorb:freeze({label:"ПЕТЛЯ МАСИ",glyph:"⟳",color:"#bd9aff",duration:1.2,radius:1.2})
+  absorb:freeze({label:"ПЕТЛЯ МАСИ",glyph:"⟳",color:"#bd9aff",duration:1.2,radius:1.2}),
   eject:freeze({label:"ХРОНОЗАРЯД",glyph:"⌛",color:"#bd9aff",cooldown:.9,impulse:1.12}),
   split:freeze({label:"ПЕТЛЯ ПОДІЛУ",glyph:"⫶",color:"#bd9aff",cooldown:.86}),
   ultimate:freeze({label:"ЗУПИНКА ЧАСУ",glyph:"◌",color:"#bd9aff",cooldown:1.12})

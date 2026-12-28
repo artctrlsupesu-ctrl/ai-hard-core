@@ -2279,3 +2279,12 @@ test("room player snapshots expose mass resonance color and tier",()=>{
  assert.equal(player.mass_tier,1);
  room.stopSimulationLoop();
 });
+
+test("Lightning and Devourer shields carry their hero-specific defensive synergies",async()=>{
+ for(const [heroId,check] of [["lightning",player=>assert.ok(player.speed_boost_until>Date.now(),"Ion shield grants a short phase-speed burst")],["devourer",player=>{assert.ok(player.absorb_radius_until>Date.now(),"Chitin shield opens a short devour radius");assert.ok(player.absorb_radius_multiplier>1);}]]) {
+  const {room,sockets}=createRoom([makePlayer("shield-"+heroId,100,500,500)]);
+  const socket=sockets[0],player=socket.attachment;player.hero_id=heroId;player.last_input_at=Date.now()-1000;socket.serializeAttachment(player);
+  await room.processWebSocketMessage(socket,JSON.stringify({type:"ability",ability:"shield",dx:1,dy:0}));
+  check(socket.attachment);room.stopSimulationLoop();
+ }
+});

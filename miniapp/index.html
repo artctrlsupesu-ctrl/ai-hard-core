@@ -1602,7 +1602,7 @@ async function connectMultiplayer(asGuest=false,isReconnect=false){
   const socket=new WebSocket(wsUrl);roomSocket=socket;
   if(connectionTimeout)clearTimeout(connectionTimeout);
   connectionTimeout=setTimeout(()=>{if(roomSocket===socket&&!multiplayer){try{socket.close(4000,'Room handshake timeout');}catch{}}},12000);
-  socket.onopen=()=>{if(userExit||roomSocket!==socket){try{socket.send(JSON.stringify({type:'leave'}));socket.close(1000,'Stale room socket');}catch{}return;}status.textContent=(isReconnect?'ВІДНОВЛЕННЯ ':'ПІДКЛЮЧЕННЯ ДО ')+room.toUpperCase()+'...';const heroId=String(window.__asterionSelectedHero||'colossus');socket.send(JSON.stringify({type:'select_hero',hero_id:heroId}));};
+  socket.onopen=()=>{if(userExit||roomSocket!==socket){try{socket.send(JSON.stringify({type:'leave'}));socket.close(1000,'Stale room socket');}catch{}return;}status.textContent=(isReconnect?'ВІДНОВЛЕННЯ ':'ПІДКЛЮЧЕННЯ ДО ')+room.toUpperCase()+'...';};
   socket.onmessage=event=>{
    if(userExit||roomSocket!==socket)return;
    if(typeof event.data==='string')networkRxWindowBytes+=new TextEncoder().encode(event.data).byteLength;else networkRxWindowBytes+=Number(event.data?.byteLength)||0;

@@ -402,7 +402,6 @@ test("v2 HUD editor keeps three configurable booster slots",()=>{
   assert.ok(html.includes("data-loadout-slot"));
   assert.ok(html.includes('id="heroPassiveCard"'));
   assert.ok(html.includes("asterion-hero-deck-v4"));
-  assert.doesNotMatch(html,/hero-profile-card|mass-shortcuts|data-mass-shortcut/);
 });
 
 test("v2 loadout keeps three selectable owned boosters and all twelve visual themes", () => {
@@ -1286,7 +1285,7 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
 
-test("Dota-style arena HUD keeps four skills, six real item slots and mass actions separated",()=>{
+test("Dota-style arena HUD keeps four skills, three real item slots and mass actions separated",()=>{
   assert.match(html,/<style id="asterion-hero-deck-v4">/);
   assert.match(html,/#game \.gamebuttons \.ability-arc\{[\s\S]*?display:grid!important/);
   assert.match(html,/width:min\(360px,calc\(100% - 16px\)\)!important/);

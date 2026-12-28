@@ -1320,3 +1320,13 @@ test("mass teleport snaps local and remote cells while recoil reports its confir
   assert.match(html, /cells:didTeleport\?\(p\.cells\|\|\[\]\)\.map/);
   assert.match(html, /ВІДДАЧА МАСИ · ВІДШТОВХНУТО/);
 });
+
+
+test("Azure, Nebula and Solar avatars render distinct low-cost ball model rings", () => {
+  assert.match(html, /function drawAvatarModelEffects\(p\)/);
+  for (const skin of ["skin_azure", "skin_nebula", "skin_solar"]) {
+    assert.ok(html.includes("'" + skin + "'"), "Missing visual avatar model " + skin);
+  }
+  assert.match(html, /drawAvatarModelEffects\(p\)/);
+  assert.match(html, /drawAvatarModelEffects\(player\)/);
+});

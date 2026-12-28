@@ -225,7 +225,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         cell,
         shielded,
         boosted,
-        radius: cellRadius(cell.mass) * avatarAbsorbMultiplier
+        radius: cellRadius(cell.mass) * avatarAbsorbMultiplier * Math.max(0.8, Math.min(1.25, Number(player.absorb_radius_multiplier) || 1))
       });
     }
   }

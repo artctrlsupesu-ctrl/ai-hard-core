@@ -106,6 +106,12 @@ test("ASTERION preloads and decodes local artwork before opening the menu; tutor
   assert.match(html, /id="tutorialStart"/);
 });
 
+test("ASTERION batches visible arena pellets by color before Canvas drawing", () => {
+  assert.match(html, /visiblePelletBatches=\[\]/);
+  assert.match(html, /visiblePelletBatches=Array\.from\(batches/);
+  assert.match(html, /for\(const batch of visiblePelletBatches\)/);
+});
+
 test("New-player academy includes a full menu tour, guided practice, controls and completion reward", () => {
   assert.match(html, /id="tutorialStart"/);
   assert.match(html, /id="tutorialGuide"/);

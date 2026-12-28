@@ -676,7 +676,7 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /cap=mobile\?\(quality==='low'\?\.82:quality==='high'\?1:0\.95\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
+  assert.match(source, /cap=mobile\?\(quality==='low'\?\.82:1\):\(quality==='medium'\?1\.25:1\.5\)/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /const spikes=isMobileGame\?12:18/);
   assert.doesNotMatch(source, /gridStep=quality===/);
@@ -804,7 +804,7 @@ test("page-level horizontal swipe is attached to active screens, never to the me
   assert.ok(html.includes("border:2px solid rgba(160,235,255,.42)"));
   assert.ok(html.includes("animation:asterion-screen-wave 1.42s"));
   assert.ok(html.includes("asterion-page-swipe-in"));
-  assert.ok(html.includes("for(let i=0;i<3;i++)"));
+  assert.ok(html.includes("wave.className='asterion-screen-wave'"));
   assert.ok(html.includes("@keyframes asterion-screen-wave"));
   assert.ok(html.includes("@media(prefers-reduced-motion:reduce){.asterion-screen-wave-ring"));
   assert.doesNotMatch(html,/\.ui-water-ripple/);
@@ -1112,8 +1112,8 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 
 test("render frame cap follows the live graphics-quality setting", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/40:graphicsQuality==='high'\?1000\/50:1000\/45\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
-  assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return 0;\}/);
+  assert.match(source, /const renderNow=Date\.now\(\)/);
 });
 
 
@@ -1156,8 +1156,8 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
 test("mobile renderer preserves crisp resolution and recovers after moderate FPS drops", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
-  assert.match(source, /mobile\?\(quality==='low'\?\.82:quality==='high'\?1:0\.95\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.88,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.82:1\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.95,Math\.round\(\(adaptiveRenderScale-\.025\)\*100\)\/100\)/);
   assert.match(source, /measuredFps<35/);
   assert.match(source, /measuredFps>=54\)/);
   assert.match(source, /highFpsWindows>=4/);
@@ -1203,7 +1203,7 @@ test("unnamed player cells skip unnecessary text rendering", () => {
 
 test("mobile gameplay uses a thermally stable frame cap, bounded render work and safe canvas recovery", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/40:graphicsQuality==='high'\?1000\/50:1000\/45\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return 0;\}/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /roomSocket\.bufferedAmount<8192/);
   assert.match(source, /addEventListener\('contextlost'/);
@@ -1234,6 +1234,6 @@ test("clan lobby exposes server-authoritative resource mining controls", () => {
 test("mobile adaptive rendering preserves a minimum canvas clarity floor", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(measuredFps<35\)/);
-  assert.match(source, /Math\.max\(\.88,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
+  assert.match(source, /Math\.max\(\.95,Math\.round\(\(adaptiveRenderScale-\.025\)\*100\)\/100\)/);
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });

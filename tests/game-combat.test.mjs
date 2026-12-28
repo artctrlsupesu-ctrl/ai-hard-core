@@ -11,7 +11,7 @@ test("physical and arcane attacks have separate cooldowns and bounded direct dam
 });
 test("poison and fire apply timed damage ticks, then expire",()=>{
  for(const kind of ["poison","fire"]){
-  const a=pilot("a",0,0),b=pilot("b",50,0);
+  const a=pilot("a",0,0),b=pilot("b",50,0);a.hero_id=kind==="poison"?"devourer":"catastrophe";
   assert.ok(applyCombatAttack(a,b,kind,1000,{x:1,y:0}));
   const first=tickCombatStatuses(b,.05,1800);
   assert.ok(first.events.length);assert.ok(b.mass<100);
@@ -19,7 +19,7 @@ test("poison and fire apply timed damage ticks, then expire",()=>{
  }
 });
 test("frost slows without direct mass damage and warp consumes mass after a visible windup",()=>{
- const a=pilot("a",0,0),frost=pilot("frost",50,0),warp=pilot("warp",50,0);
+ const a=pilot("a",0,0),frost=pilot("frost",50,0),warp=pilot("warp",50,0);a.hero_id="chronomancer";
  applyCombatAttack(a,frost,"frost",1000,{x:1,y:0});
  const slowed=tickCombatStatuses(frost,.05,1500);assert.equal(slowed.slowMultiplier,.58);assert.equal(frost.mass,100);
  applyCombatAttack(a,warp,"warp",1000,{x:1,y:0});

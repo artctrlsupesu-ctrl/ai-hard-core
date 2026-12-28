@@ -715,8 +715,8 @@ test("round deadline is restored after a Durable Object restart and the round fi
   restartedRoom.stopSimulationLoop();
 });
 
-test("multiplayer accepts only the two configured public rooms and rejects forged room tickets", async () => {
-  assert.deepEqual(GAME_ROOM_IDS, ["orbit-01", "nebula-02"]);
+test("multiplayer accepts only the configured matchmaking room pool and rejects forged room tickets", async () => {
+  assert.deepEqual(GAME_ROOM_IDS, ["orbit-01", "nebula-02", "orbit-03", "nebula-04", "orbit-05", "nebula-06", "orbit-07", "nebula-08"]);
   assert.equal(isAllowedGameRoom("orbit-01"), true);
   assert.equal(isAllowedGameRoom("nebula-02"), true);
   assert.equal(isAllowedGameRoom("attacker-created-room"), false);

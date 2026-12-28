@@ -362,7 +362,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
-  assert.ok(html.includes("Release v1.10.0: four-slot Dota HUD, mass-shot and split skills, passive hero traits, mass-fueled ultimates, six selected boosters"));
+  assert.ok(html.includes("Release v1.10.2: restore exactly three pre-match booster slots; four hero skills include a passive and unique mass-powered ultimate"));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.ok(html.includes('data-hero-passive="true"'));
   assert.ok(html.includes('data-hero-ability="eject"'));
@@ -390,22 +390,19 @@ test("mass resonance is visible on the arena ball and explains its Flow Core and
   assert.ok(html.includes("baseSynapse=tier===0?.96"));
   assert.ok(html.includes("ПОТІК '+signed(flowPct)+'% · ЯДРО '+signed(corePct)+'% · СИН '+signed(synapsePct)+'%"));
 });
-test("v2 HUD editor keeps six configurable booster slots",()=>{
+test("v2 HUD editor keeps three configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
   assert.ok(html.includes("#joystick,#boostBtn,[data-equipped-booster-slot]"));
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
   assert.ok(html.includes("function renderBoosterLoadout(items=[],catalog=[],active={})"));
   assert.ok(html.includes("function boosterLoadoutStorageKey()"));
   assert.ok(html.includes("data-loadout-slot"));
-  assert.ok(html.includes('id="heroHudAvatar"'));
-  assert.ok(html.includes('id="heroHudMassFill"'));
-  assert.ok(html.includes('id="heroHudEnergyFill"'));
-  assert.ok(html.includes("asterion-dota-hud-v5"));
-  assert.equal((html.match(/data-mass-shortcut="/g)||[]).length,2);
-  assert.ok(html.includes("data-mass-shortcut"));
+  assert.ok(html.includes('id="heroPassiveCard"'));
+  assert.ok(html.includes("asterion-hero-deck-v4"));
+  assert.doesNotMatch(html,/hero-profile-card|mass-shortcuts|data-mass-shortcut/);
 });
 
-test("v2 loadout keeps six selectable owned boosters and all twelve visual themes", () => {
+test("v2 loadout keeps three selectable owned boosters and all twelve visual themes", () => {
   assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.match(html,/function renderBoosterLoadout\(items=\[\],catalog=\[\],active=\{\}\)/);
@@ -905,7 +902,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("Dota-style HUD has four hero skills, six booster slots and mobile-safe groups",()=>{
+test("Dota-style HUD has four hero skills, three booster slots and mobile-safe groups",()=>{
   assert.ok(html.includes('id="asterion-hero-deck-v4"'));
   assert.ok(html.includes('#game .gamebuttons{'));
   assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 176px'));
@@ -1310,13 +1307,13 @@ test("touch movement draws a lightweight Asterion energy trail instead of a visi
 });
 
 
-test("ASTERION separates four unique hero abilities from six selected booster slots", () => {
+test("ASTERION separates four unique hero abilities from three selected booster slots", () => {
   for (const ability of ["eject", "split", "ultimate"]) {
     assert.match(html, new RegExp('data-hero-ability="' + ability + '"'));
   }
   assert.match(html, /class="hero-abilities" aria-label="Чотири слоти здібностей героя"/);
   assert.match(html, /data-hero-passive="true"/);
-  assert.match(html, /class="ability-arc" aria-label="Шість вибраних бустерів"/);
+  assert.match(html, /class="ability-arc" aria-label="Три вибрані бустери"/);
   assert.match(html, /const HERO_ABILITY_COOLDOWNS=/);
   assert.match(html, /function activateHeroAbility\(id\)/);
   assert.match(html, /type:'ability',ability:id/);

@@ -1101,7 +1101,7 @@ test("pellet visibility is cached between frames and invalidated by server updat
   assert.match(source, /pelletCullDirty=true;visiblePelletsCache=\[\]/);
   assert.match(source, /pelletCullDirty=true;bots=\[\]/);
   assert.match(source, /cameraShift=Math\.hypot\(cam\.x-pelletCullCamX,cam\.y-pelletCullCamY\)>60/);
-  assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=120/);
+  assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=180/);
   assert.match(source, /for\(const p of visiblePelletsCache\)/);
 });
 

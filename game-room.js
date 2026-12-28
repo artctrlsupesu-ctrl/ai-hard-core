@@ -1811,6 +1811,7 @@ export class GameRoom {
         const db = this.env?.Allcore_Baza_dannih;
         if (db) {
           const userId = String(player.id);
+          const coinClaimId = String(this.ctx.id?.toString?.() || "arena") + ":" + String(coin.id);
           if (!this.arenaCoinTablesReady) {
             await db.prepare(`CREATE TABLE IF NOT EXISTS VoidArenaCoinClaims (
               coin_id TEXT PRIMARY KEY,
@@ -1823,7 +1824,7 @@ export class GameRoom {
           await ensureNewPlayerEconomy(db, userId, player.name);
           const claim = await db.batch([
             db.prepare("INSERT OR IGNORE INTO VoidArenaCoinClaims (coin_id, user_id, amount) VALUES (?, ?, ?)")
-              .bind(String(coin.id), userId, amount),
+              .bind(coinClaimId, userId, amount),
             db.prepare("UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND changes() = 1")
               .bind(amount, userId)
           ]);

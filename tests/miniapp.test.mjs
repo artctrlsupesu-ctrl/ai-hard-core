@@ -191,7 +191,8 @@ test("server-synchronized arena coins are visible before pickup and render from 
 });
 
 test("arena gold coins display their actual +1 +2 and +5 values", () => {
-  for (const amount of [1, 2, 5]) assert.match(gameRoomSource, new RegExp("amount: " + amount + "\\b"));
+  assert.match(gameRoomSource, /const amounts = \\[1, 2, 5\\]/);
+  assert.match(gameRoomSource, /amount: amounts\\[index\\]/);
   assert.match(html, /\+'\+Math\.max\(1,Number\(coin\.amount\)\|\|1\)/);
 });
 

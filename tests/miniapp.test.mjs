@@ -1084,3 +1084,14 @@ test("render frame cap follows the live graphics-quality setting", () => {
   assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?1000\/45:1000\/60;\}/);
   assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
 });
+
+
+test("pellet visibility is cached between frames and invalidated by server updates or camera movement", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /visiblePelletsCache=\[\],pelletCullDirty=true/);
+  assert.match(source, /pelletCullDirty=true;visiblePelletsCache=\[\]/);
+  assert.match(source, /pelletCullDirty=true;bots=\[\]/);
+  assert.match(source, /cameraShift=Math\.hypot\(cam\.x-pelletCullCamX,cam\.y-pelletCullCamY\)>60/);
+  assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=120/);
+  assert.match(source, /for\(const p of visiblePelletsCache\)/);
+});

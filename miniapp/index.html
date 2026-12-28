@@ -1541,7 +1541,7 @@ function showPlayerProfile(p){
  const profile=$('#profileCard');if(profile)profile.innerHTML='<div class="gameitem"><b>'+safeName+'</b><p>Пілот ASTERION · Рівень '+level.level+'</p><p>Прогрес до наступного рівня · '+level.current+' / '+level.required+' XP</p><div class="questbar"><i style="width:'+Math.round(level.ratio*100)+'%"></i></div></div><div class="gameitem"><b>Золото · '+gold+'</b><p>Поточний баланс</p></div><div class="gameitem"><b>Зібрано частинок · '+pellets+'</b><p>Уся історія польотів</p></div><div class="gameitem"><b>Набрано маси · '+totalMass.toFixed(1)+'</b><p>Сумарний прогрес</p></div><div class="gameitem"><b>Досвід · '+xp+'</b><p>Поріг наступного рівня поступово зростає</p></div><div class="gameitem"><b>Раундів зіграно · '+(Number(roundStats.rounds_played)||0)+'</b><p>Перемог · '+(Number(roundStats.wins)||0)+' · Найкраща маса · '+Math.floor(Number(roundStats.best_score)||0)+'</p></div><div class="gameitem"><b>Поглинань · '+(Number(roundStats.total_absorptions)||0)+'</b><p>Пережитих подій · '+(Number(roundStats.total_events_survived)||0)+' · Перемог над мисливцем · '+(Number(roundStats.total_hunter_defeats)||0)+'</p></div>';
  if(profile){
   const heroes=Array.isArray(p.hero_catalog)?p.hero_catalog:[];
-  const selected=String(p.hero_id||'colossus');
+  const selected=String(p.hero_id||'colossus');window.__asterionSelectedHero=selected;
   const cards=heroes.map(hero=>'<div class="gameitem" style="border-color:'+(selected===hero.id?'#8cecff':'#ffffff22')+'"><b>'+escapeHtml(hero.name)+'</b><p>'+escapeHtml(hero.role)+' · '+escapeHtml(hero.passive)+'</p><p>ЯДРО '+Number(hero.attributes?.core||0)+' · ПОТІК '+Number(hero.attributes?.flow||0)+' · СИНАПС '+Number(hero.attributes?.synapse||0)+'</p><button type="button" data-select-hero="'+escapeHtml(hero.id)+'" '+(selected===hero.id?'disabled':'')+'>'+(selected===hero.id?'ОБРАНО ✓':'ОБРАТИ ГЕРОЯ')+'</button></div>').join('');
   profile.insertAdjacentHTML('beforeend','<div class="gameitem"><b>КОСМІЧНИЙ ГЕРОЙ · '+(heroes.find(h=>h.id===selected)?.name||'КОЛОС')+'</b><p>Вибір зберігається в профілі. Усі герої доступні без оплати.</p></div>'+cards);
   profile.querySelectorAll('[data-select-hero]').forEach(button=>button.addEventListener('click',async()=>{
@@ -1602,7 +1602,7 @@ async function connectMultiplayer(asGuest=false,isReconnect=false){
   const socket=new WebSocket(wsUrl);roomSocket=socket;
   if(connectionTimeout)clearTimeout(connectionTimeout);
   connectionTimeout=setTimeout(()=>{if(roomSocket===socket&&!multiplayer){try{socket.close(4000,'Room handshake timeout');}catch{}}},12000);
-  socket.onopen=()=>{if(userExit||roomSocket!==socket){try{socket.send(JSON.stringify({type:'leave'}));socket.close(1000,'Stale room socket');}catch{}return;}status.textContent=(isReconnect?'ВІДНОВЛЕННЯ ':'ПІДКЛЮЧЕННЯ ДО ')+room.toUpperCase()+'...';};
+  socket.onopen=()=>{if(userExit||roomSocket!==socket){try{socket.send(JSON.stringify({type:'leave'}));socket.close(1000,'Stale room socket');}catch{}return;}status.textContent=(isReconnect?'ВІДНОВЛЕННЯ ':'ПІДКЛЮЧЕННЯ ДО ')+room.toUpperCase()+'...';const heroId=String(window.__asterionSelectedHero||'colossus');socket.send(JSON.stringify({type:'select_hero',hero_id:heroId}));};
   socket.onmessage=event=>{
    if(userExit||roomSocket!==socket)return;
    if(typeof event.data==='string')networkRxWindowBytes+=new TextEncoder().encode(event.data).byteLength;else networkRxWindowBytes+=Number(event.data?.byteLength)||0;

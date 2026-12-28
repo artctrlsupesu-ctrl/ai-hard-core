@@ -414,16 +414,16 @@ test("each Asterion interface theme has its own typography and navigation treatm
 
 test("mobile joystick appears at the first touch anywhere on the gameplay canvas and stops on release", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function spawnDynamicJoystick/);
-  assert.doesNotMatch(source, /e\\.clientX>innerWidth\\*\\.55/);
-  assert.doesNotMatch(source, /orientation:portrait.*?return/);
+  assert.ok(source.includes("function spawnDynamicJoystick"));
+  assert.ok(!source.includes("e.clientX>innerWidth*.55"));
+  assert.ok(!source.includes("orientation:portrait"));
   assert.ok(source.includes("e.clientX-size/2"));
   assert.ok(source.includes("e.clientY-size/2"));
-  assert.match(source, /joy\\.classList\\.add\\('visible'\\)/);
-  assert.match(source, /joy\\.classList\\.remove\\('visible'\\)/);
-  assert.match(source, /joystick\\.dx=0;joystick\\.dy=0/);
-  assert.match(html, /\\.joystick\\.visible/);
-  assert.match(html, /touch-action:none/);
+  assert.ok(source.includes("joy.classList.add('visible')"));
+  assert.ok(source.includes("joy.classList.remove('visible')"));
+  assert.ok(source.includes("joystick.dx=0;joystick.dy=0"));
+  assert.ok(html.includes(".joystick.visible"));
+  assert.ok(html.includes("touch-action:none"));
 });
 
 
@@ -871,13 +871,13 @@ test("Portrait controls keep a compact right-side action arc while the joystick 
   assert.ok(html.includes("#game .joystick{opacity:1!important;visibility:visible!important;pointer-events:auto!important;width:112px!important"));
   assert.ok(!html.includes("left:14px!important"));
   assert.ok(html.includes("#game .gamebuttons{display:block!important;right:8px!important"));
-  assert.match(html, /asterion-six-booster-slots/);
-  assert.match(html, /grid-template-columns:repeat\\(3,46px\\)/);
-  assert.match(html, /#game \\.gamebuttons #boostBtn/);
+  assert.ok(html.includes("asterion-six-booster-slots"));
+  assert.ok(html.includes("grid-template-columns:repeat(3,46px)"));
+  assert.ok(html.includes("#game .gamebuttons #boostBtn"));
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
-  assert.match(source, /function spawnDynamicJoystick/);
-  assert.doesNotMatch(source, /orientation:portrait.*?return/);
-  assert.match(source, /joystick\\.dx=0;joystick\\.dy=0/);
+  assert.ok(source.includes("function spawnDynamicJoystick"));
+  assert.ok(!source.includes("orientation:portrait"));
+  assert.ok(source.includes("joystick.dx=0;joystick.dy=0"));
 });
 
 test("Menus stay over the live arena during a match and have themed backgrounds plus a bottom back action",()=>{

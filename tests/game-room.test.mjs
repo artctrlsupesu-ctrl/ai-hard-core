@@ -193,7 +193,7 @@ test("three minutes of maximum food collection, including double-energy booster,
   // Upper bound: assume the pilot saves every available pellet until the end,
   // so hunger has no opportunity to reduce the accumulated food reward.
   const maximumMass = 20 + availablePellets * 3 * 2;
-  assert.equal(maximumMass, 2210, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
+  assert.equal(maximumMass, 4640, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {

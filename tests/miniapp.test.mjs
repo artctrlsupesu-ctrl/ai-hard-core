@@ -1213,6 +1213,13 @@ test("same-color player cells are batched into one canvas path and render radii 
   assert.match(renderer,/ctx\.fill\(\);ctx\.stroke\(\)/);
 });
 
+test("clan lobby exposes server-authoritative resource mining controls", () => {
+  assert.match(html, /id="clanMining"/);
+  assert.match(html, /data-clan-mine/);
+  assert.match(html, /clanApi\('mine_resource'/);
+  assert.match(html, /раз на 30 хвилин/);
+});
+
 test("mobile adaptive rendering preserves a minimum canvas clarity floor", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(measuredFps<35\)/);

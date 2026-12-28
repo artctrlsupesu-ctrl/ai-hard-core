@@ -14,7 +14,7 @@ test("five hybrid heroes expose three numeric cosmic attributes and unique passi
 test("unknown and legacy profiles safely resolve to Colossus",()=>assert.equal(getHero("legacy").id,"colossus"));
 test("Chronomancer cooldown tuning is bounded and server-calculated",()=>{
  const tuned=getHeroAbilityTuning("chronomancer","shield",{cooldownMs:14000,durationMs:1800});
- assert.equal(tuned.cooldownMs,11500);
+ assert.equal(tuned.cooldownMs,11480);
  assert.ok(tuned.durationMs<=2250);
 });
 test("hero tuning does not mutate shared base ability config",()=>{

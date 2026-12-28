@@ -61,14 +61,22 @@ jobs:
         run: |
           set -euo pipefail
           url="https://ai-hard-core.artctrlsupesu.workers.dev/play?release_check=${GITHUB_SHA}"
-          html="$(curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 3 -H 'Cache-Control: no-cache, no-store' "$url")"
           version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | tail -n 1 | cut -d' ' -f2 | tr -d ':')"
           if [[ -z "$version" ]]; then
             echo "::error::Could not read a valid ASTERION release version from miniapp/index.html."
             exit 1
           fi
+          html=""
+          for attempt in {1..10}; do
+            html="$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 -H 'Cache-Control: no-cache, no-store' "$url")"
+            if [[ "$html" == *"Release $version"* ]]; then
+              break
+            fi
+            echo "Waiting for Worker asset propagation: attempt $attempt/10."
+            sleep 3
+          done
           if [[ "$html" != *"Release $version"* ]]; then
-            echo "::error::Worker Mini App does not serve the current $version release marker."
+            echo "::error::Worker Mini App does not serve the current $version release marker after propagation retries."
             exit 1
           fi
           for ability in eject split ultimate; do

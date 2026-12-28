@@ -3190,6 +3190,7 @@ export class GameRoom {
       player.hero_id = hero.id;
       const profile=getHeroAbilityProfile(hero.id,ability);
       const definition = getHeroAbilityTuning(hero.id, ability, baseDefinition, player.mass);
+      const resonance=getMassResonanceProfile(player.mass,hero.id);
       const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
         ? { ...player.ability_cooldowns }
         : {};
@@ -3219,7 +3220,7 @@ export class GameRoom {
           if(distance<1||distance>148||(ox/distance*directionX+oy/distance*directionY)<.28)return false;
           const targetCells=ensurePlayerCells(target),targetCell=targetCells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
           if(!targetCell)return false;
-          const targetResonance=getMassResonanceProfile(target.mass,target.hero_id),guard=Number(target.mass_guard_until)>now?.78:1;
+          const targetResonance=getMassResonanceProfile(target.mass,target.hero_id),guard=Number(target.mass_guard_until)>now ? .78 : 1;
           const loss=Math.min(Math.max(1,Number(targetCell.mass)*damageFraction*targetResonance.damageMultiplier*guard),Math.max(0,Number(targetCell.mass)-2));
           targetCell.mass-=loss;for(const cell of targetCells){cell.vx=(Number(cell.vx)||0)+directionX*(definition.impulseSpeed*.52);cell.vy=(Number(cell.vy)||0)+directionY*(definition.impulseSpeed*.52);}
           syncPlayerTotals(target);hitEvents.push({type:"mass_eject",attacker_id:player.id,target_id:target.id,x:Number(target.x),y:Number(target.y),mass_lost:loss});return true;

@@ -4,6 +4,28 @@ import { readFile } from "node:fs/promises";
 const workerModule = await import(new URL("../index.js", import.meta.url));
 const worker = workerModule.default;
 
+test("public live count aggregates real connected players without exposing identities", async () => {
+  const calls = [];
+  const env = {
+    CORE_ACCESS_KEY: "internal-secret",
+    GAME_ROOMS: {
+      idFromName(name) { return name; },
+      get(name) { return { async fetch(request) {
+        calls.push({ room: name, key: request.headers.get("X-Asterion-Internal-Key") });
+        return new Response(JSON.stringify({ success: true, online_count: name === "orbit-01" ? 2 : 1, players: [{ player_id: "private-id" }] }), { status: 200 });
+      } }; }
+    }
+  };
+  const response = await worker.fetch(new Request("https://worker.test/game/online"), env);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.online_count, 3);
+  assert.equal(data.rooms.length, 2);
+  assert.deepEqual(calls.map(call => call.room).sort(), ["nebula-02", "orbit-01"]);
+  assert.ok(calls.every(call => call.key === "internal-secret"));
+  assert.equal(JSON.stringify(data).includes("private-id"), false);
+});
+
 test("Worker exports the existing GameRoom Durable Object class", () => {
   assert.equal(typeof workerModule.GameRoom, "function");
 });

@@ -657,8 +657,8 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /cap=mobile\?\(quality==='low'\?\.9:quality==='high'\?1\.15:1\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
-  assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?300:420\):Infinity/);
+  assert.match(source, /cap=mobile\?\(quality==='low'\?\.78:quality==='high'\?1:0\.9\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
+  assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /const spikes=isMobileGame\?12:18/);
   assert.doesNotMatch(source, /gridStep=quality===/);
   assert.match(source, /ctx\.shadowBlur=0/);
@@ -1134,11 +1134,11 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
 test("mobile renderer preserves crisp resolution and recovers after moderate FPS drops", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
-  assert.match(source, /mobile\?\(quality==='low'\?\.9:quality==='high'\?1\.15:1\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.76,Math\.round\(\(adaptiveRenderScale-\.04\)\*100\)\/100\)/);
-  assert.match(source, /measuredFps>=56\)/);
-  assert.match(source, /highFpsWindows>=3/);
-  assert.match(source, /lowFpsWindows>=2/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.78:quality==='high'\?1:0\.9\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.58,Math\.round\(\(adaptiveRenderScale-\.06\)\*100\)\/100\)/);
+  assert.match(source, /measuredFps>=54\)/);
+  assert.match(source, /highFpsWindows>=4/);
+  assert.match(source, /lowFpsWindows>=1/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);
 });
@@ -1181,7 +1181,7 @@ test("unnamed player cells skip unnecessary text rendering", () => {
 test("mobile gameplay uses a thermally stable frame cap, bounded render work and safe canvas recovery", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/45:1000\/50\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
-  assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?300:420\):Infinity/);
+  assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /roomSocket\.bufferedAmount<8192/);
   assert.match(source, /addEventListener\('contextlost'/);
   assert.match(source, /addEventListener\('contextrestored'/);

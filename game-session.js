@@ -82,6 +82,10 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
       impulse: Number(player.ability_cooldowns?.impulse) || 0,
       absorb: Number(player.ability_cooldowns?.absorb) || 0
     },
+    mass_action_cooldowns: {
+      teleport: Number(player.mass_action_cooldowns?.teleport) || 0,
+      recoil: Number(player.mass_action_cooldowns?.recoil) || 0
+    },
     cells: Array.isArray(player.cells) ? player.cells.map(cell => ({
       ...cell,
       vx: 0,

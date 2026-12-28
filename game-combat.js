@@ -18,6 +18,8 @@ export const HERO_COMBAT_TUNING=Object.freeze({
 export function applyCombatAttack(attacker,target,type,now=Date.now(),direction={x:1,y:0}) {
   const baseConfig=COMBAT_CONFIG[type];
   if(!baseConfig||!attacker||!target||attacker.id===target.id||target.eliminated===true||Number(target.shield_until)>now)return null;
+  const requiredHero={poison:"devourer",fire:"catastrophe",frost:"chronomancer"}[type];
+  if(requiredHero&&String(attacker.hero_id||"colossus")!==requiredHero)return null;
   const attackerTuning=HERO_COMBAT_TUNING[String(attacker.hero_id||"colossus")]||{};
   const targetTuning=HERO_COMBAT_TUNING[String(target.hero_id||"colossus")]||{};
   const config={...baseConfig};
@@ -37,6 +39,8 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
     if(cell){const receivedDamage=clamp(Number(targetTuning.receivedDamage)||1,.85,1.12);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
   }else{
     const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+    if((type==="poison"&&statuses.burn)||(type==="fire"&&statuses.poison)||
+      (type==="frost"&&statuses.warp)||(type==="warp"&&statuses.chill))return null;
     if(type==="poison")statuses.poison={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
     if(type==="fire")statuses.burn={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
     if(type==="frost")statuses.chill={until:now+config.durationMs,slow:config.slowMultiplier};

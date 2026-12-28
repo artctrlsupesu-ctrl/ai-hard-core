@@ -36,12 +36,8 @@ const MAX_VIRUS_COUNT = 4;
 const MAX_ARENA_BOOSTERS = 24;
 
 export function getPelletTargetCount(world = WORLD) {
-  const width = Math.max(1, Number(world?.width) || WORLD.width);
-  const height = Math.max(1, Number(world?.height) || WORLD.height);
-  const baseArea = WORLD.width * WORLD.height;
-  // Keep the live arena readable and mobile-friendly: 50 pellets maximum,
-  // independent of arena expansion. Replenishment restores this shared cap gradually.
-  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * Math.sqrt((width * height) / baseArea) / Math.max(1, Math.sqrt((width * height) / baseArea)))));
+    // Keep a fixed, readable 50-pellet field even as the world expands.
+  return PELLET_COUNT;
 }
 
 export function getPelletRespawnRate(world = WORLD) {

@@ -1117,3 +1117,28 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
     assert.ok(match[1].includes(property), "cell renderer must set its own " + property);
   }
 });
+
+
+test("mobile renderer adapts internal resolution when sustained FPS drops", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.78:\.9\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.08\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
+  assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
+  assert.match(source, /arenaBackdropCanvas=null/);
+});
+
+test("virus geometry is cached instead of rebuilt on every mobile frame", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /const virusSpriteCache=new Map\(\)/);
+  assert.match(source, /function getVirusSprite\(radius\)/);
+  assert.match(source, /virusSpriteCache\.get\(key\)/);
+  assert.match(source, /ctx\.drawImage\(sprite,x-size\/2,y-size\/2,size,size\)/);
+});
+
+test("unnamed player cells skip unnecessary text rendering", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /if\(name\)\{ctx\.fillStyle='#071322';ctx\.font=/);
+});

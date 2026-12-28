@@ -1077,3 +1077,10 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
   for(const selector of ["#shop","#inventory","#clans","#dev","#rating","#settings"]){assert.ok(html.includes("body[data-theme] "+selector),"Missing themed room mapping for "+selector)}
   assert.match(html,/background-size:cover,200% 300%/);
 });
+
+
+test("render frame cap follows the live graphics-quality setting", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?1000\/45:1000\/60;\}/);
+  assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
+});

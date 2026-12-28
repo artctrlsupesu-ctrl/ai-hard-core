@@ -1077,3 +1077,14 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
   for(const selector of ["#shop","#inventory","#clans","#dev","#rating","#settings"]){assert.ok(html.includes("body[data-theme] "+selector),"Missing themed room mapping for "+selector)}
   assert.match(html,/background-size:cover,200% 300%/);
 });
+
+test("mobile arena rendering targets 60 FPS by default and adapts resolution when frames drop", () => {
+  assert.match(html, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):1000\/60;\}/);
+  assert.match(html, /let adaptiveRenderScale=1,measuredGameFps=60/);
+  assert.match(html, /measuredGameFps=frames\*1000\/sampleMs/);
+  assert.match(html, /measuredGameFps<36/);
+  assert.match(html, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.12\)/);
+  assert.match(html, /if\(Math\.abs\(previousScale-adaptiveRenderScale\)>=\.02\)fitGame\(\)/);
+  assert.match(html, /FPS '\+Math\.round\(measuredGameFps\)/);
+});
+

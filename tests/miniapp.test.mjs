@@ -1140,6 +1140,17 @@ test("player cell rendering avoids per-frame fallback arrays and reduce allocati
   assert.doesNotMatch(draw,/\.reduce\(/);
 });
 
+test("arena render assets are prepared before the player enters a match", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
+  assert.match(source, /function prepareArenaAssets\(\)/);
+  assert.match(source, /for\(const radius of \[24,28,30,32,34,36,38,40,44,48,52,60\]\)getVirusSprite\(radius\)/);
+  assert.match(source, /warmArenaItemSprites\(\)/);
+  assert.match(source, /prepareArenaAssets\(\);window\.addEventListener\('resize'/);
+  assert.match(source, /arenaItemSpriteCache\.get\('booster:'\+booster\.type\)/);
+  assert.match(source, /arenaItemSpriteCache\.get\('resource:'\+item\.resource_id\)/);
+  assert.match(source, /arenaItemSpriteCache\.get\('coin'\)/);
+});
+
 test("virus geometry is cached instead of rebuilt on every mobile frame", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /const virusSpriteCache=new Map\(\)/);

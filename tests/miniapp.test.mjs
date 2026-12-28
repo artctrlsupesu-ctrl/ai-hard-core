@@ -392,7 +392,7 @@ test("mass resonance is visible on the arena ball and explains its Flow Core and
 });
 test("v2 HUD editor keeps exactly three configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
-  assert.ok(html.includes("#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-equipped-booster-slot]"));
+  assert.ok(html.includes("#joystick,#boostBtn,[data-equipped-booster-slot]"));
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
   assert.ok(html.includes("function renderBoosterLoadout(items=[],catalog=[],active={})"));
   assert.ok(html.includes("function boosterLoadoutStorageKey()"));
@@ -627,10 +627,10 @@ test("Asterion escapes dynamic economy and quest strings before HTML interpolati
 });
 
 
-test("desktop keyboard controls support WASD, arrows, split, eject, and boost without stealing form input", () => {
+test("desktop keyboard controls support movement and boost without stealing form input", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function keyboardVector\(\)/);
-  for (const code of ["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyE","ShiftLeft"]) {
+  for (const code of ["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft"]) {
     assert.ok(source.includes("'" + code + "'"), "Missing keyboard binding " + code);
   }
   assert.match(source, /function isTypingTarget/);

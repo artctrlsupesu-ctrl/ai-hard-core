@@ -317,10 +317,10 @@ test("arena pickup is server-authoritative, removed from the field, and respawns
   assert.equal(visible.length, 0);
   assert.equal(livePlayer.shield_until, 15_000);
   assert.equal(room.arenaBoosters[0].collected_at, 10_000);
-  assert.equal(data.get("arena_boosters")[0].respawn_at, 70_000);
+  assert.equal(data.get("arena_boosters")[0].respawn_at, 100_000);
   const beforeCooldown = await room.getArenaBoosters([], 25_001);
   assert.equal(beforeCooldown.length, 0);
-  const respawned = await room.getArenaBoosters([], 70_001);
+  const respawned = await room.getArenaBoosters([], 100_001);
   assert.equal(respawned.length, 1);
   assert.equal(respawned[0].type, "shield");
   room.stopSimulationLoop();

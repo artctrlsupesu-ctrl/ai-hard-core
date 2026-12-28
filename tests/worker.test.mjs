@@ -58,6 +58,7 @@ test("guest and Telegram room-ticket routes reject arbitrary room allocation", a
 
 test("guest matchmaking sends separate pilots to the same active shared room", async () => {
   const reservations = new Map();
+  const roomQueues = new Map();
   const env = {
     CORE_ACCESS_KEY: "matchmaking-test-secret",
     GAME_ROOMS: {
@@ -65,25 +66,30 @@ test("guest matchmaking sends separate pilots to the same active shared room", a
       get(room) {
         return {
           async fetch(request) {
-            const path = new URL(request.url).pathname;
-            const state = reservations.get(room) || [];
-            if (path === "/__matchmaking/status") {
-              return Response.json({
-                player_count: 0,
-                active_player_count: 0,
-                reservation_count: state.length,
-                capacity: 32,
-                available: 32 - state.length
-              });
-            }
-            if (path === "/__matchmaking/reserve") {
-              const body = await request.json();
-              if (state.length >= 32) return Response.json({ success: false }, { status: 409 });
-              state.push(body);
-              reservations.set(room, state);
-              return Response.json({ success: true });
-            }
-            return new Response("Not found", { status: 404 });
+            const previous = roomQueues.get(room) || Promise.resolve();
+            const result = previous.then(async () => {
+              const path = new URL(request.url).pathname;
+              const state = reservations.get(room) || [];
+              if (path === "/__matchmaking/status") {
+                return Response.json({
+                  player_count: 0,
+                  active_player_count: 0,
+                  reservation_count: state.length,
+                  capacity: 32,
+                  available: 32 - state.length
+                });
+              }
+              if (path === "/__matchmaking/reserve") {
+                const body = await request.json();
+                if (state.length >= 32) return Response.json({ success: false }, { status: 409 });
+                state.push(body);
+                reservations.set(room, state);
+                return Response.json({ success: true });
+              }
+              return new Response("Not found", { status: 404 });
+            });
+            roomQueues.set(room, result.catch(() => {}));
+            return result;
           }
         };
       }

@@ -905,10 +905,10 @@ test("Dota-style HUD has four hero skills, exactly three booster slots and mobil
   assert.ok(html.includes('#game .gamebuttons{'));
   assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 166px'));
   assert.ok(html.includes('ПРЕДМЕТИ'));
-  assert.ok(html.includes('#game .hero-ability .skill-glyph'));
+  assert.ok(html.includes('#game .gamebuttons .hero-ability .skill-glyph'));
   assert.ok(html.includes('#game .booster-slot'));
   assert.ok(html.includes('@media(max-width:899px)'));
-  assert.ok(html.includes('#game .gamebuttons{left:50%!important;right:auto!important'));
+  assert.ok(html.includes('left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important'));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.equal((html.match(/data-hero-passive="/g)||[]).length,1);
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
@@ -1318,7 +1318,7 @@ test("ASTERION separates four unique hero abilities from exactly three selected 
   assert.match(html, /function updateHeroAbilityButtons\(\)/);
   assert.match(html, /ПРЕДМЕТИ/);
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
-  assert.match(html, /asterion-hero-loadout-v2/);
+  assert.match(html, /asterion-hero-deck-v4/);
   assert.match(html, /HERO_SKILL_UI/);
 });
 

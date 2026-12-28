@@ -1111,6 +1111,17 @@ test("static arena backdrop is rendered once per size and device-pixel-ratio ins
   assert.match(source, /drawCachedArenaBackdrop\(w,h,dpr\)/);
 });
 
+
+test("cell rendering avoids per-entity Canvas save and restore calls", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  const match = source.match(/function cell\(x,y,r,color,name\)\{([^}]+)\}/);
+  assert.ok(match, "cell renderer must exist");
+  assert.doesNotMatch(match[1], /ctx\.save\(|ctx\.restore\(/);
+  for (const property of ["shadowBlur=0", "fillStyle=color", "strokeStyle='#ffffff77'", "textAlign='center'", "textBaseline='middle'"]) {
+    assert.ok(match[1].includes(property), "cell renderer must set its own " + property);
+  }
+});
+
 test("mobile arena rendering targets 60 FPS by default and adapts resolution using 1% low and p95 frame time", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);

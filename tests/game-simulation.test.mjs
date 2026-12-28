@@ -424,3 +424,26 @@ test("human players can still absorb weaker AI bots", () => {
   assert.equal(bot.eliminated, true);
   assert.equal(bot.cells.length, 0);
 });
+
+
+test("Nebula avatar passive adds a small authoritative absorption reach bonus", () => {
+  const makeCells = (id, mass, x, avatar_absorb_multiplier = 1) => ({
+    ...player(id, mass, x, 500),
+    avatar_absorb_multiplier,
+    cells: [{ id: id + ":0", x, y: 500, mass, color: "#73dfff", vx: 0, vy: 0 }]
+  });
+  const plainEater = makeCells("plain-eater", 50, 500);
+  const plainVictim = makeCells("plain-victim", 10, 528);
+  const plainEvents = resolvePlayerAbsorption([plainEater, plainVictim], {
+    ...GAMEPLAY_CONFIG, now: 1000
+  });
+  assert.equal(plainEvents.length, 0, "base avatar should not reach this distance");
+
+  const nebulaEater = makeCells("nebula-eater", 50, 500, 1.04);
+  const nebulaVictim = makeCells("nebula-victim", 10, 528);
+  const nebulaEvents = resolvePlayerAbsorption([nebulaEater, nebulaVictim], {
+    ...GAMEPLAY_CONFIG, now: 1000
+  });
+  assert.equal(nebulaEvents.length, 1);
+  assert.equal(nebulaEvents[0].eater_id, "nebula-eater");
+});

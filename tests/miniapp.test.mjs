@@ -195,7 +195,7 @@ test("Startup failures and stalled initialization show a retry screen", () => {
 test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
   assert.ok(html.includes("starCanvas?.getContext?.('2d',{alpha:true,desynchronized:true})"));
   assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
-  assert.match(html, /Math\.max\(\.68,Math\.min\(window\.devicePixelRatio\|\|1,cap,base\*adaptiveRenderScale\)\)/);
+  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,cap\)\*adaptiveRenderScale/);
   assert.match(html, /if\(!ctx\)return/);
 });
 
@@ -652,7 +652,7 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /cap=mobile\?1\.25:\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
+  assert.match(source, /cap=mobile\?\(quality==='low'\?\.78:\.9\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?420:720\):Infinity/);
   assert.match(source, /const spikes=isMobileGame\?12:18/);
   assert.doesNotMatch(source, /gridStep=quality===/);
@@ -1122,10 +1122,35 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
   }
 });
 
-test("mobile arena rendering targets 60 FPS by default and adapts resolution using 1% low and p95 frame time", () => {
+
+test("mobile renderer adapts internal resolution when sustained FPS drops", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.78:\.9\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.08\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
+  assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
+  assert.match(source, /arenaBackdropCanvas=null/);
+});
+
+test("virus geometry is cached instead of rebuilt on every mobile frame", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /const virusSpriteCache=new Map\(\)/);
+  assert.match(source, /function getVirusSprite\(radius\)/);
+  assert.match(source, /virusSpriteCache\.get\(key\)/);
+  assert.match(source, /ctx\.drawImage\(sprite,x-size\/2,y-size\/2,size,size\)/);
+});
+
+test("unnamed player cells skip unnecessary text rendering", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /if\(name\)\{ctx\.fillStyle='#071322';ctx\.font=/);
+});
+
+test("mobile arena rendering targets 60 FPS by default and reports 1% low and p95 frame time", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
-  assert.match(source, /let adaptiveRenderScale=1,measuredGameFps=60,frameTimeSamples=\[\]/);
+  assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0,measuredGameFps=60,frameTimeSamples=\[\]/);
   assert.match(source, /measuredGameFps=frames\*1000\/sampleMs/);
   assert.match(source, /p95FrameMs=sortedFrameTimes\[Math\.floor\(Math\.max\(0,sortedFrameTimes\.length-1\)\*\.95\)\]/);
   assert.match(source, /onePercentLow=Math\.floor\(1000\/Math\.max\(1,p99FrameMs\)\)/);

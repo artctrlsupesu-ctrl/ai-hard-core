@@ -1246,10 +1246,14 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
 
-test("touch control is anchored to the finger and renders the Asterion star sigil with a quiet chime",()=>{
-  assert.ok(html.includes('#game .joystick{width:132px!important;height:132px!important;background:transparent!important'));
-  assert.ok(html.includes('#game .joystick:after,#game .joystick-label{display:none!important'));
-  assert.ok(html.includes('clip-path:polygon(50% 0%,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0% 50%,37% 37%)'));
-  assert.match(html,/function spawnDynamicJoystick\(e\)[\s\S]*?joystick\.originX=e\.clientX;joystick\.originY=e\.clientY/);
+test("touch movement draws a lightweight Asterion energy trail instead of a visible joystick",()=>{
+  assert.match(html,/joy\.style\.display='none'/);
+  assert.match(html,/function ensureAimTrail\(\)/);
+  assert.match(html,/id='asterionAimTrail'/);
+  assert.match(html,/function drawAimTrail\(\)/);
+  assert.match(html,/createLinearGradient\(/);
+  assert.match(html,/function spawnDynamicJoystick\(e\)[\s\S]*?aimTrailOrigin=\{x:e\.clientX,y:e\.clientY\}/);
+  assert.match(html,/function moveJoystick\(e\)[\s\S]*?aimTrailPoint=\{x:e\.clientX,y:e\.clientY\}/);
+  assert.match(html,/function releaseJoystick\(e\)[\s\S]*?aimTrailOrigin=null/);
   assert.match(html,/playUiSound\('touch'\)/);
 });

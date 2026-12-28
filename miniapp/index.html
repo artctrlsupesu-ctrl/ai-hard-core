@@ -1903,8 +1903,9 @@ function drawAvatarModelEffects(p){
  if(!p||!ctx)return;
  const skin=String(p.equipped_skin||'');
  if(!['skin_azure','skin_nebula','skin_solar'].includes(skin))return;
- const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.x,y:p.y,mass:p.mass}];
- const primary=cells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+ const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:null;
+ let primary=cells?cells[0]:p;
+ if(cells){for(let i=1;i<cells.length;i++)if(Number(cells[i].mass)>Number(primary.mass))primary=cells[i];}
  if(!primary)return;
  const x=primary.renderX??primary.x,y=primary.renderY??primary.y,r=clientCellRadius(Number(primary.mass)||Number(p.mass)||10);
  if(!isArenaPointVisible(x,y,r+16))return;

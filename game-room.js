@@ -1,5 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
-import { getHero, getHeroAbilityTuning, getHeroModifiers, HERO_DEFAULT, HEROES } from "./game-heroes.js";
+import { getHero, getHeroAbilityTuning, getHeroModifiers, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed, HERO_DEFAULT, HEROES } from "./game-heroes.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";

@@ -35,6 +35,15 @@ test("hero profiles trade attack power for survivability",()=>{
  applyCombatAttack(c,d,"arcane",1000,{x:1,y:0});
  assert.ok(d.mass<100&&d.mass>95,"Colossus resists incoming direct damage");
 });
+test("a trapped pilot can escape the warp before the demon consume resolves",()=>{
+ const a=pilot("a",0,0),b=pilot("b",50,0);
+ applyCombatAttack(a,b,"warp",1000,{x:1,y:0});
+ b.x=100;
+ const result=tickCombatStatuses(b,.05,1500);
+ assert.ok(result.events.some(event=>event.type==="warp_escape"));
+ assert.equal(b.mass,100);
+ assert.equal(b.combat_statuses.warp,undefined);
+});
 test("combat respects range, facing, shields, and attack cooldown caps",()=>{
  const a=pilot("a",0,0),far=pilot("far",500,0),behind=pilot("behind",-40,0),shielded=pilot("shield",40,0);
  shielded.shield_until=5000;

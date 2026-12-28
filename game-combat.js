@@ -9,11 +9,11 @@ export const COMBAT_CONFIG = Object.freeze({
 });
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export const HERO_COMBAT_TUNING=Object.freeze({
-  colossus:{physical:1.12,arcane:.88,receivedStatus:.88},
-  lightning:{physical:.94,arcane:1.1,receivedStatus:.96},
-  devourer:{poison:1.16,fire:.92,receivedStatus:1},
-  catastrophe:{physical:1.04,fire:1.16,receivedStatus:.96},
-  chronomancer:{physical:.9,frost:1.16,warp:1.08,receivedStatus:.92}
+  colossus:{physical:1.12,arcane:.88,receivedStatus:.88,receivedDamage:.88},
+  lightning:{physical:.94,arcane:1.1,receivedStatus:.96,receivedDamage:1.04},
+  devourer:{poison:1.16,fire:.92,receivedStatus:1,receivedDamage:.98},
+  catastrophe:{physical:1.04,fire:1.16,receivedStatus:.96,receivedDamage:1.03},
+  chronomancer:{physical:.9,frost:1.16,warp:1.08,receivedStatus:.92,receivedDamage:.96}
 });
 export function applyCombatAttack(attacker,target,type,now=Date.now(),direction={x:1,y:0}) {
   const config=COMBAT_CONFIG[type];
@@ -27,7 +27,7 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
   if((nx*aimX/aimLength+ny*aimY/aimLength)<0.05)return null;
   const cell=Array.isArray(target.cells)?target.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
   if(type==="physical"||type==="arcane"){
-    if(cell){const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
+    if(cell){const receivedDamage=clamp(Number(targetTuning.receivedDamage)||1,.85,1.12);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
   }else{
     const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
     if(type==="poison")statuses.poison={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};

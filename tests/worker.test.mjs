@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { verifyGameTicket } from "../game-room.js";
 const workerModule = await import(new URL("../index.js", import.meta.url));
 const worker = workerModule.default;
 
@@ -53,6 +54,63 @@ test("guest and Telegram room-ticket routes reject arbitrary room allocation", a
     body: JSON.stringify({ room: "attacker-created-room", initData: "" })
   }), {});
   assert.equal(telegram.status, 404);
+});
+
+test("guest matchmaking sends separate pilots to the same active shared room", async () => {
+  const reservations = new Map();
+  const env = {
+    CORE_ACCESS_KEY: "matchmaking-test-secret",
+    GAME_ROOMS: {
+      idFromName(room) { return room; },
+      get(room) {
+        return {
+          async fetch(request) {
+            const path = new URL(request.url).pathname;
+            const state = reservations.get(room) || [];
+            if (path === "/__matchmaking/status") {
+              return Response.json({
+                player_count: 0,
+                active_player_count: 0,
+                reservation_count: state.length,
+                capacity: 32,
+                available: 32 - state.length
+              });
+            }
+            if (path === "/__matchmaking/reserve") {
+              const body = await request.json();
+              if (state.length >= 32) return Response.json({ success: false }, { status: 409 });
+              state.push(body);
+              reservations.set(room, state);
+              return Response.json({ success: true });
+            }
+            return new Response("Not found", { status: 404 });
+          }
+        };
+      }
+    }
+  };
+  const requestTicket = deviceKey => worker.fetch(new Request("https://worker.test/game/guest-ticket", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: "orbit-01", device_key: deviceKey })
+  }), env);
+  const [firstResponse, secondResponse] = await Promise.all([
+    requestTicket("a".repeat(64)),
+    requestTicket("b".repeat(64))
+  ]);
+  assert.equal(firstResponse.status, 200);
+  assert.equal(secondResponse.status, 200);
+  const [first, second] = await Promise.all([firstResponse.json(), secondResponse.json()]);
+  const [firstIdentity, secondIdentity] = await Promise.all([
+    verifyGameTicket(first.ticket, env.CORE_ACCESS_KEY),
+    verifyGameTicket(second.ticket, env.CORE_ACCESS_KEY)
+  ]);
+  assert.ok(firstIdentity?.room);
+  assert.equal(first.room, firstIdentity.room);
+  assert.equal(second.room, secondIdentity.room);
+  assert.equal(firstIdentity.room, secondIdentity.room);
+  assert.equal(reservations.get(firstIdentity.room).length, 2);
+  assert.notEqual(firstIdentity.user_id, secondIdentity.user_id);
 });
 
 test("GET /play serves the ASTERION Mini App from Worker static assets", async () => {

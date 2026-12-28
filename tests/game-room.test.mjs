@@ -2101,16 +2101,16 @@ test("live clan members receive server-tagged AI allies with bounded database re
 test("arena pickup density is intentionally sparse and scales with arena size", async () => {
   const { room } = createRoom([]);
   const boosters = await room.getArenaBoosters([], 10_000);
-  assert.equal(boosters.length, 2, "starter arena should expose only two live boosters");
+  assert.equal(boosters.length, 1, "starter arena should expose only one live booster");
   room.roundStartedAt = 9_000;
   const resources = await room.getArenaClanResources([], 10_000);
-  assert.equal(resources.length, 3, "starter arena should expose only three clan resources");
+  assert.equal(resources.length, 2, "starter arena should expose only two clan resources");
   room.world = { width: 3600, height: 3600 };
   room.arenaBoosters = null;
   const expandedBoosters = await room.getArenaBoosters([], 10_000);
-  assert.ok(expandedBoosters.length <= 8);
+  assert.ok(expandedBoosters.length <= 4);
   room.arenaClanResources = null;
   const expandedResources = await room.getArenaClanResources([], 10_000);
-  assert.ok(expandedResources.length <= 12);
+  assert.ok(expandedResources.length <= 6);
   room.stopSimulationLoop();
 });

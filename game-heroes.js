@@ -48,15 +48,21 @@ export function getHeroAbilityProfile(heroId, ability) {
   return HERO_ABILITY_PROFILES[String(heroId||HERO_DEFAULT)]?.[String(ability||"")] ||
     HERO_ABILITY_PROFILES[HERO_DEFAULT][String(ability||"")] || freeze({label:String(ability||"").toUpperCase(),glyph:"✦",color:"#7ceaff"});
 }
-export function getMassResonanceProfile(mass) {
-  const value=Math.max(0,Number(mass)||0);
-  if(value<100)return freeze({tier:0,name:"ПОТІК",color:"#62eaff",flowMultiplier:1.06,damageMultiplier:1.04,cooldownMultiplier:.96});
-  if(value<500)return freeze({tier:1,name:"БАЛАНС",color:"#78baff",flowMultiplier:1,damageMultiplier:1,cooldownMultiplier:1});
-  if(value<2000)return freeze({tier:2,name:"ЯДРО",color:"#ffc36b",flowMultiplier:.96,damageMultiplier:.93,cooldownMultiplier:1.02});
-  return freeze({tier:3,name:"СИНГУЛЯРНІСТЬ",color:"#ff6c87",flowMultiplier:.9,damageMultiplier:.86,cooldownMultiplier:1.06});
+export function getMassResonanceProfile(mass, heroId=HERO_DEFAULT) {
+  const value=Math.max(0,Number(mass)||0),hero=getHero(heroId),attributes=hero.attributes||{};
+  const base=value<100?{tier:0,name:"ПОТІК",color:"#62eaff",flowMultiplier:1.06,damageMultiplier:1.04,cooldownMultiplier:.96}:
+    value<500?{tier:1,name:"БАЛАНС",color:"#78baff",flowMultiplier:1,damageMultiplier:1,cooldownMultiplier:1}:
+    value<2000?{tier:2,name:"ЯДРО",color:"#ffc36b",flowMultiplier:.96,damageMultiplier:.93,cooldownMultiplier:1.02}:
+    {tier:3,name:"СИНГУЛЯРНІСТЬ",color:"#ff6c87",flowMultiplier:.9,damageMultiplier:.86,cooldownMultiplier:1.06};
+  const affinity=key=>(Number(attributes[key])||60)-60,clamp=(number,min,max)=>Math.max(min,Math.min(max,number));
+  return freeze({...base,
+    flowMultiplier:clamp(base.flowMultiplier+affinity("flow")*.0004,.86,1.12),
+    damageMultiplier:clamp(base.damageMultiplier-affinity("core")*.0004,.8,1.1),
+    cooldownMultiplier:clamp(base.cooldownMultiplier-affinity("synapse")*.0004,.9,1.15)
+  });
 }
 export function getHeroAbilityTuning(heroId, ability, base, mass=100) {
-  const m=getHeroModifiers(heroId), profile=getHeroAbilityProfile(heroId,ability), resonance=getMassResonanceProfile(mass), result={...base};
+  const m=getHeroModifiers(heroId), profile=getHeroAbilityProfile(heroId,ability), resonance=getMassResonanceProfile(mass,heroId), result={...base};
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   result.cooldownMs=Math.round(base.cooldownMs*clamp((m.cooldown||1)*(profile.cooldown||1)*resonance.cooldownMultiplier,HERO_LIMITS.cooldownMin,1.25));
   if(Number.isFinite(base.durationMs))result.durationMs=Math.round(base.durationMs*clamp((m.effectDuration||1)*(ability==="dash"?(m.dashDuration||1):1)*(ability==="shield"?(m.shield||1):1)*(profile.duration||1),HERO_LIMITS.effectMin,1.6));

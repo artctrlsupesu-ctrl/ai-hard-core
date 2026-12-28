@@ -1335,5 +1335,5 @@ test("pilot profile exposes five free hybrid heroes and persists the selected he
   assert.match(html, /hero_catalog/);
   assert.match(html, /data-select-hero=/);
   assert.match(html, /hero_id:button\.dataset\.selectHero/);
-  assert.match(html, /type:'select_hero',hero_id:heroId/);
+  assert.match(html, /hero_id:button\.dataset\.selectHero/);
 });

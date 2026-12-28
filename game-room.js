@@ -70,6 +70,17 @@ const AVATAR_MOVEMENT_CONFIGS = Object.freeze({
     boostEnergyRegenPerSecond: GAMEPLAY_CONFIG.boostEnergyRegenPerSecond * AVATAR_STATS.skin_solar.boostRegenMultiplier
   })
 });
+const HERO_MOVEMENT_CONFIGS = Object.freeze(Object.fromEntries(
+  Object.entries({ default: GAMEPLAY_CONFIG, ...AVATAR_MOVEMENT_CONFIGS }).flatMap(([skinId, avatarConfig]) =>
+    Object.values(HEROES).map(hero => {
+      const speedMultiplier = Math.max(.85, Math.min(1.18, Number(hero.mods.speed) || 1));
+      return [skinId + ":" + hero.id, Object.freeze({
+        ...avatarConfig,
+        baseSpeed: GAMEPLAY_CONFIG.baseSpeed * (Number(avatarConfig.baseSpeed) / GAMEPLAY_CONFIG.baseSpeed || 1) * speedMultiplier
+      })];
+    })
+  )
+));
 
 function getArenaAreaScale(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -1334,12 +1345,13 @@ export class GameRoom {
           updated_at: player.input_updated_at
         };
         const avatarMovementConfig = AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] || GAMEPLAY_CONFIG;
-        const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now, avatarMovementConfig);
+        const movementConfig = HERO_MOVEMENT_CONFIGS[(AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] ? player.equipped_skin : "default") + ":" + (player.hero_id || HERO_DEFAULT)] || avatarMovementConfig;
+        const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now, movementConfig);
         movePlayerCells(player, {
           ...movementInput,
           boost: dashActive,
           speed_boost: Number(player.speed_boost_until) > now
-        }, deltaSeconds, now, this.world, avatarMovementConfig);
+        }, deltaSeconds, now, this.world, movementConfig);
         mergePlayerCells(player, now);
         activePlayers.push(player);
       }

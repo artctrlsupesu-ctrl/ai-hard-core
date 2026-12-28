@@ -208,11 +208,11 @@ test("absorption-radius booster extends only the boosted player's eating reach",
 
 test("Devourer hybrid hero receives a capped server-side absorption reach bonus", () => {
   const normal = player("normal-hero", 100, 500, 500);
-  const preyA = player("normal-prey", 50, 522, 500);
+  const preyA = player("normal-prey", 50, 537, 500);
   assert.equal(resolvePlayerAbsorption([normal, preyA], { ...GAMEPLAY_CONFIG, now: 1000 }).length, 0);
   const devourer = player("devourer-hero", 100, 500, 500);
   devourer.absorb_radius_multiplier = 1.25;
-  const preyB = player("devourer-prey", 50, 522, 500);
+  const preyB = player("devourer-prey", 50, 537, 500);
   const events = resolvePlayerAbsorption([devourer, preyB], { ...GAMEPLAY_CONFIG, now: 1000 });
   assert.equal(events.length, 1);
   assert.equal(events[0].eater_id, "devourer-hero");

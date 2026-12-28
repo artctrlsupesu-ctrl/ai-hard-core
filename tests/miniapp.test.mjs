@@ -1349,7 +1349,9 @@ test("Home screen exposes a visible hero and appearance workshop",()=>{
 test("Hero workshop persists server-selected heroes and equips owned cosmetics",()=>{
  assert.match(html,/data-workshop-select-hero=/);
  assert.match(html,/hero_id:button\.dataset\.workshopSelectHero/);
- assert.match(html,/data-workshop-equip=/);\n assert.match(html,/data-workshop-buy=/);\n assert.match(html,/purchaseItem\(button\.dataset\.workshopBuy\)/);
+ assert.match(html,/data-workshop-equip=/);
+ assert.match(html,/data-workshop-buy=/);
+ assert.match(html,/purchaseItem\(button\.dataset\.workshopBuy\)/);
  assert.match(html,/equipItem\(button\.dataset\.workshopEquip\)/);
  assert.match(html,/function renderHeroWorkshop\(p\)/);
  assert.match(html,/function renderHeroCosmetics\(items=\[\],catalog=\[\]\)/);

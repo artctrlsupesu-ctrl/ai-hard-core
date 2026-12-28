@@ -2007,7 +2007,9 @@ function drawPlayerCells(p,isSelf){
   }
   ctx.fill();ctx.stroke();
   const primary=cells[primaryIndex],x=primary.renderX??primary.x,y=primary.renderY??primary.y,r=primary._asterionRenderRadius;
-  if(isArenaPointVisible(x,y,r)){
+  if(isArenaPointVisible(x,y)){
+   const effects=p.combat_statuses||{},now=Date.now(),statusColor=Number(effects.warp?.until)>now?'#b77aff':Number(effects.burn?.until)>now?'#ff713d':Number(effects.poison?.until)>now?'#8bff63':Number(effects.chill?.until)>now?'#72dfff':null;
+   if(statusColor){ctx.save();ctx.strokeStyle=statusColor;ctx.lineWidth=4;ctx.shadowColor=statusColor;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(x,y,r+5,0,Math.PI*2);ctx.stroke();ctx.restore();}
    ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y);
   }
   return;

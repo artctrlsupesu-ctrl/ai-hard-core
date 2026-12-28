@@ -1245,3 +1245,9 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
   assert.match(source, /Math\.max\(\.95,Math\.round\(\(adaptiveRenderScale-\.025\)\*100\)\/100\)/);
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
+
+test("touch control hides the joystick ring and renders only a small fingertip dot",()=>{
+  assert.ok(html.includes('#game .joystick{width:132px!important;height:132px!important;background:transparent!important'));
+  assert.ok(html.includes('#game .joystick:after,#game .joystick-label{display:none!important'));
+  assert.ok(html.includes('#game .joystick-knob{width:12px!important;height:12px!important'));
+});

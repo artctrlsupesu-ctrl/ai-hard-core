@@ -42,7 +42,10 @@ const HERO_ABILITY_CONFIG = Object.freeze({
   dash: { cooldownMs: 7000, durationMs: 1400 },
   shield: { cooldownMs: 14000, durationMs: 1800 },
   impulse: { cooldownMs: 10000, impulseSpeed: 480 },
-  absorb: { cooldownMs: 12000, durationMs: 2200 }
+  absorb: { cooldownMs: 12000, durationMs: 2200 },
+  eject: { cooldownMs: 5600, impulseSpeed: 360 },
+  split: { cooldownMs: 9000 },
+  ultimate: { cooldownMs: 30000 }
 });
 const MASS_ACTION_CONFIG = Object.freeze({
   teleport: { cooldownMs: 8000, massCost: 5, distance: 88 },
@@ -3201,7 +3204,88 @@ export class GameRoom {
         directionX = 1;
         directionY = 0;
       }
-      if (ability === "dash") {
+      if (ability === "eject") {
+        const cells=ensurePlayerCells(player),primary=cells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+        const resonance=getMassResonanceProfile(player.mass,hero.id),attributes=hero.attributes||{};
+        const ejectCost=Math.max(5,Math.min(30,Math.round(Number(player.mass)*.018)));
+        if(!primary||Number(primary.mass)<ejectCost+12)return;
+        const pellets=await this.getPellets(),nextId=pellets.reduce((max,pellet)=>Math.max(max,Number(pellet.id)||0),0)+1;
+        pellets.push({id:nextId,x:clamp(primary.x+directionX*(cellRadius(primary.mass)+14),3,this.world.width-3),y:clamp(primary.y+directionY*(cellRadius(primary.mass)+14),3,this.world.height-3),r:6,mass:ejectCost,color:player.mass_color||player.color,kind:"ejected",vx:directionX*GAMEPLAY_CONFIG.ejectedMassSpeed*1.15,vy:directionY*GAMEPLAY_CONFIG.ejectedMassSpeed*1.15});
+        primary.mass-=ejectCost;
+        const hitEvents=[],damageFraction=Math.max(.025,Math.min(.075,.028+resonance.tier*.006+((Number(attributes.core)||60)-60)*.00012));
+        const hitTarget=target=>{
+          if(!target||target.id===player.id||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)return false;
+          const ox=Number(target.x)-Number(player.x),oy=Number(target.y)-Number(player.y),distance=Math.hypot(ox,oy);
+          if(distance<1||distance>148||(ox/distance*directionX+oy/distance*directionY)<.28)return false;
+          const targetCells=ensurePlayerCells(target),targetCell=targetCells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+          if(!targetCell)return false;
+          const targetResonance=getMassResonanceProfile(target.mass,target.hero_id),guard=Number(target.mass_guard_until)>now?.78:1;
+          const loss=Math.min(Math.max(1,Number(targetCell.mass)*damageFraction*targetResonance.damageMultiplier*guard),Math.max(0,Number(targetCell.mass)-2));
+          targetCell.mass-=loss;for(const cell of targetCells){cell.vx=(Number(cell.vx)||0)+directionX*(definition.impulseSpeed*.52);cell.vy=(Number(cell.vy)||0)+directionY*(definition.impulseSpeed*.52);}
+          syncPlayerTotals(target);hitEvents.push({type:"mass_eject",attacker_id:player.id,target_id:target.id,x:Number(target.x),y:Number(target.y),mass_lost:loss});return true;
+        };
+        for(const targetSocket of this.ctx.getWebSockets()){if(targetSocket===socket)continue;let target;try{target=targetSocket.deserializeAttachment();}catch{continue;}if(hitTarget(target))targetSocket.serializeAttachment(target);}
+        const bots=await this.getBots(this.getAlivePlayers().length);let botsChanged=false;
+        for(const target of bots)if(hitTarget(target))botsChanged=true;
+        if(botsChanged)await this.ctx.storage.put("ai_bots",bots);
+        syncPlayerTotals(player);await this.ctx.storage.put("pellets",pellets);this.lastBroadcastPellets=new Map(pellets.map(pellet=>[String(pellet.id),{...pellet}]));
+        player.mass_action_cooldowns={...(player.mass_action_cooldowns||{}),eject:now+definition.cooldownMs};
+        if(hitEvents.length)this.broadcast({type:"state",server_time:now,players:this.getPlayers(),combat_events:hitEvents});
+      } else if (ability === "split") {
+        const splitCount=splitPlayerCells(player,directionX,directionY,now,undefined,this.world);
+        if(!splitCount)return;
+        const attributes=hero.attributes||{},core=Number(attributes.core)||60,flow=Number(attributes.flow)||60;
+        player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+Math.round(300+core*3));
+        player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+Math.round(500+flow*6));
+        player.hero_dash_multiplier=Math.max(Number(player.hero_dash_multiplier)||1,1+Math.min(.16,flow*.0011));
+      } else if (ability === "ultimate") {
+        const attributes=hero.attributes||{},massNow=Math.max(0,Number(player.mass)||0),tier=resonance.tier;
+        const massCost=Math.min(120,Math.max(4,Math.round(massNow*(.035+tier*.002))));
+        const cells=ensurePlayerCells(player),primary=cells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+        if(!primary||Number(primary.mass)<massCost+12)return;
+        primary.mass-=massCost;
+        const power=1+tier*.14+((Number(attributes.core)||60)-60)*.0015,range=160+tier*14+(Number(attributes.flow)||60)*.4,knockback=250+tier*45+(Number(attributes.flow)||60)*1.5;
+        const ultimateEvents=[];let stolen=0,targetsHit=0;
+        const hitUltimateTarget=target=>{
+          if(!target||target.id===player.id||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)return false;
+          const ox=Number(target.x)-Number(player.x),oy=Number(target.y)-Number(player.y),distance=Math.hypot(ox,oy);
+          if(distance<1||distance>range)return false;
+          if(hero.id==="lightning"&&(ox/distance*directionX+oy/distance*directionY)<-.12)return false;
+          const targetCells=ensurePlayerCells(target),targetCell=targetCells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+          if(!targetCell)return false;
+          const fraction=({colossus:.058,lightning:.062,devourer:.066,catastrophe:.052,chronomancer:.042})[hero.id]||.05;
+          const guard=Number(target.mass_guard_until)>now?.78:1,targetResonance=getMassResonanceProfile(target.mass,target.hero_id);
+          const loss=Math.min(Math.max(1,Number(targetCell.mass)*fraction*power*targetResonance.damageMultiplier*guard),Math.max(0,Number(targetCell.mass)-2));
+          targetCell.mass-=loss;
+          const nx=ox/distance,ny=oy/distance;
+          if(hero.id!=="chronomancer")for(const cell of targetCells){cell.vx=(Number(cell.vx)||0)+nx*knockback;cell.vy=(Number(cell.vy)||0)+ny*knockback;}
+          if(hero.id==="devourer")stolen+=loss*.62;
+          if(hero.id==="catastrophe"){
+            const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+            if(!statuses.poison&&!statuses.burn)statuses.burn={until:now+Math.round(2200+tier*180),nextTick:now+COMBAT_CONFIG.fire.tickMs,damage:.008+tier*.001};
+            target.combat_statuses=statuses;
+          }
+          if(hero.id==="chronomancer"){
+            const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+            if(!statuses.warp&&!statuses.chill)statuses.chill={until:now+Math.round(1800+tier*180),slow:.48};
+            target.combat_statuses=statuses;
+          }
+          syncPlayerTotals(target);ultimateEvents.push({type:"hero_ultimate",hero_id:hero.id,attacker_id:player.id,target_id:target.id,x:Number(target.x),y:Number(target.y),mass_lost:loss});targetsHit++;return true;
+        };
+        for(const targetSocket of this.ctx.getWebSockets()){if(targetSocket===socket)continue;let target;try{target=targetSocket.deserializeAttachment();}catch{continue;}if(hitUltimateTarget(target))targetSocket.serializeAttachment(target);}
+        const bots=await this.getBots(this.getAlivePlayers().length);let botsChanged=false;
+        for(const target of bots){if(targetsHit>=(hero.id==="devourer"?2:8))break;if(hitUltimateTarget(target))botsChanged=true;}
+        if(botsChanged)await this.ctx.storage.put("ai_bots",bots);
+        if(hero.id==="colossus"){player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+4200);player.shield_until=Math.max(Number(player.shield_until)||0,now+2200);}
+        if(hero.id==="lightning"){player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+2200);for(const cell of cells){cell.x=clamp(cell.x+directionX*115,0,this.world.width);cell.y=clamp(cell.y+directionY*115,0,this.world.height);cell.vx=(Number(cell.vx)||0)+directionX*240;cell.vy=(Number(cell.vy)||0)+directionY*240;}}
+        if(hero.id==="devourer"){player.absorb_radius_until=Math.max(Number(player.absorb_radius_until)||0,now+3000);player.absorb_radius_multiplier=1.45;}
+        if(hero.id==="catastrophe"){player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+1100);}
+        if(hero.id==="chronomancer"){player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+1600);}
+        if(stolen>0&&primary)primary.mass+=Math.min(stolen,massCost*.85);
+        syncPlayerTotals(player);
+        if(ultimateEvents.length)this.broadcast({type:"state",server_time:now,players:this.getPlayers(),combat_events:ultimateEvents});
+        player.last_ultimate_hit_count=targetsHit;
+      } else if (ability === "dash") {
         player.hero_dash_until = now + definition.durationMs;
         player.speed_boost_until = Math.max(Number(player.speed_boost_until)||0,now+definition.durationMs);
         player.hero_dash_multiplier = definition.speedMultiplier;

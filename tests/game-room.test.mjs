@@ -2281,3 +2281,29 @@ test("room player snapshots expose mass resonance color and tier",()=>{
 });
 
 
+
+test("Chronomancer chains different skills to refund cooldown and Catastrophe converts recoil into a stronger next impulse",async()=>{
+ const now=Date.now();
+ const chrono=makePlayer("chrono-cycle",100,500,500);chrono.hero_id="chronomancer";
+ const chronoRoom=createRoom([chrono],now),chronoSocket=chronoRoom.sockets[0];
+ const activateChrono=async ability=>{const current=chronoSocket.attachment;current.last_input_at=Date.now()-1000;chronoSocket.serializeAttachment(current);await chronoRoom.room.processWebSocketMessage(chronoSocket,JSON.stringify({type:"ability",ability,dx:1,dy:0}));return chronoSocket.attachment;};
+ let chronoAfter=await activateChrono("dash");const dashBefore=chronoAfter.ability_cooldowns.dash;
+ chronoAfter=await activateChrono("shield");
+ assert.ok(chronoAfter.ability_cooldowns.dash<dashBefore,"Chronomancer skill cycling refunds part of the previous cooldown");
+ assert.ok(chronoAfter.passive_cycle_ready_at>Date.now(),"The cooldown refund is rate-limited");
+ chronoRoom.room.stopSimulationLoop();
+
+ const cat=makePlayer("cat-resonance",100,500,500);cat.hero_id="catastrophe";
+ const target=makePlayer("cat-target",30,600,500);
+ const catRoom=createRoom([cat,target],now),catSocket=catRoom.sockets[0];
+ let current=catSocket.attachment;current.last_input_at=Date.now()-1000;catSocket.serializeAttachment(current);
+ await catRoom.room.processWebSocketMessage(catSocket,JSON.stringify({type:"mass_recoil",dx:1,dy:0}));
+ const primed=catSocket.attachment;
+ assert.ok(primed.passive_resonance_until>Date.now(),"A successful mass recoil arms Catastrophe resonance");
+ current=catSocket.attachment;current.last_input_at=Date.now()-1000;catSocket.serializeAttachment(current);
+ await catRoom.room.processWebSocketMessage(catSocket,JSON.stringify({type:"ability",ability:"impulse",dx:1,dy:0}));
+ const boosted=catSocket.attachment;
+ assert.equal(boosted.passive_resonance_until,0,"The next impulse consumes the stored resonance");
+ assert.ok(boosted.cells.some(cell=>Number(cell.vx)>0),"The empowered impulse moves the hero forward");
+ catRoom.room.stopSimulationLoop();
+});

@@ -201,10 +201,13 @@ export function normalizePelletField(pellets, world = WORLD) {
   const before = pellets.length;
   const ejected = pellets.filter(pellet => pellet?.kind === "ejected")
     .sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0));
-  const ejectedBudget = Math.min(ejected.length, Math.floor(target * 0.2));
-  const keepEjected = ejected.slice(0, ejectedBudget);
   const regular = pellets.filter(pellet => pellet?.kind !== "ejected")
     .sort((a, b) => (Number(a?.id) || 0) - (Number(b?.id) || 0));
+  // Keep a small recent ejected-mass reserve, increasing it only when the
+  // regular-food field is too sparse to fill the target.
+  const ejectedBudget = Math.min(ejected.length,
+    Math.max(Math.floor(target * 0.2), target - regular.length));
+  const keepEjected = ejected.slice(0, ejectedBudget);
   const regularBudget = Math.max(0, target - keepEjected.length);
   const selected = [];
   if (regularBudget > 0 && regular.length) {
@@ -212,16 +215,6 @@ export function normalizePelletField(pellets, world = WORLD) {
       const sourceIndex = Math.min(regular.length - 1,
         Math.floor((index + 0.5) * regular.length / regularBudget));
       selected.push(regular[sourceIndex]);
-    }
-  }
-  const selectedIds = new Set(selected);
-  if (selected.length < regularBudget) {
-    for (const pellet of regular) {
-      if (selected.length >= regularBudget) break;
-      if (!selectedIds.has(pellet)) {
-        selected.push(pellet);
-        selectedIds.add(pellet);
-      }
     }
   }
   const kept = [...selected, ...keepEjected].sort((a, b) =>

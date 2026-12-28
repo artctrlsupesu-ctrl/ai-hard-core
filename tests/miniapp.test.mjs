@@ -1312,3 +1312,11 @@ test("mass eject performs a short authoritative blink and mass recoil has its ow
   assert.match(html, /JSON\.stringify\(\{type:\x27eject\x27,dx,dy\}\)/);
   assert.match(html, /function updateMassActionButtons\(\)/);
 });
+
+
+test("mass teleport snaps local and remote cells while recoil reports its confirmed impact", () => {
+  assert.match(html, /const teleportedIds=new Set\(\(data\.mass_teleport_events\|\|\[\]\)\.map/);
+  assert.match(html, /if\(didTeleport\)\{player\.x=mine\.x;player\.y=mine\.y/);
+  assert.match(html, /cells:didTeleport\?\(p\.cells\|\|\[\]\)\.map/);
+  assert.match(html, /ВІДДАЧА МАСИ · ВІДШТОВХНУТО/);
+});

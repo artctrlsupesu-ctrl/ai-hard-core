@@ -362,8 +362,8 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
-  assert.ok(html.includes("Release v1.10.2: restore exactly three pre-match booster slots; four hero skills include a passive and unique mass-powered ultimate"));
-  assert.equal((html.match(/data-hero-ability="/g)||[]).length,6);
+  assert.ok(html.includes("Release v1.10.3: six equipped booster slots with single-tap activation; four hero skills include a passive and unique mass-powered ultimate"));
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.ok(html.includes('data-hero-passive="true"'));
   assert.ok(html.includes('data-hero-ability="eject"'));
   assert.ok(html.includes('data-hero-ability="split"'));
@@ -913,7 +913,7 @@ test("Dota-style HUD has four hero skills, six booster slots and mobile-safe gro
   assert.ok(html.includes('#game .booster-slot'));
   assert.ok(html.includes('@media(max-width:899px)'));
   assert.ok(html.includes('left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important'));
-  assert.equal((html.match(/data-hero-ability="/g)||[]).length,6);
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.equal((html.match(/data-hero-passive="/g)||[]).length,1);
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.ok(html.includes('#game .mass-resonance-box'));

@@ -263,12 +263,15 @@ export function runSimulationBatch({ matches = 1000, seed = 1, ...options } = {}
  * The default matrix executes 1,000 matches across five distinct configurations.
  */
 export function runSimulationMatrix({ matchesPerScenario = 200, seed = 1, durationSeconds = 30, tickSeconds = 0.5 } = {}) {
+  // Production currently targets 50 pellets on every map size. Keep that
+  // exact field in baseline/crowded/expanded scenarios; sparse and dense runs
+  // are deliberate sensitivity tests around the production value.
   const scenarios = [
-    { id: "baseline", worldSize: 1200, botCount: 8, pelletCount: 24 },
-    { id: "sparse-food", worldSize: 1200, botCount: 8, pelletCount: 12 },
-    { id: "dense-food", worldSize: 1200, botCount: 8, pelletCount: 48 },
-    { id: "crowded-arena", worldSize: 1200, botCount: 16, pelletCount: 48 },
-    { id: "large-arena", worldSize: 2200, botCount: 8, pelletCount: 48 }
+    { id: "baseline", worldSize: 500, botCount: 8, pelletCount: 50 },
+    { id: "sparse-food", worldSize: 500, botCount: 8, pelletCount: 25 },
+    { id: "dense-food", worldSize: 500, botCount: 8, pelletCount: 75 },
+    { id: "crowded-arena", worldSize: 500, botCount: 16, pelletCount: 50 },
+    { id: "expanded-fixed-food", worldSize: 1200, botCount: 8, pelletCount: 50 }
   ];
   const matches = Math.max(0, Math.floor(Number(matchesPerScenario) || 0));
   const results = scenarios.map((scenario, index) => ({

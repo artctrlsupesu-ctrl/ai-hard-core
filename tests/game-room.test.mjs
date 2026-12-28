@@ -2258,3 +2258,24 @@ test("three equipped ball avatars expose small distinct passive bonuses", () => 
   });
   assert.equal(getAvatarStats("unknown_skin").speedMultiplier, 1);
 });
+
+test("hero impulse skills apply distinct server-side poison, burn, frost and knockback pulses",async()=>{
+ for(const [heroId,expected] of [["devourer","poison"],["catastrophe","burn"],["chronomancer","chill"],["colossus","knockback"]]){
+  const now=Date.now(),attacker=makePlayer("pulse-"+heroId,100,500,500),target=makePlayer("target-"+heroId,100,560,500);
+  attacker.hero_id=heroId;
+  const {room,sockets}=createRoom([attacker,target],now),source=sockets[0],victim=sockets[1];
+  const current=source.attachment;current.last_input_at=now-1000;source.serializeAttachment(current);
+  await room.processWebSocketMessage(source,JSON.stringify({type:"ability",ability:"impulse",dx:1,dy:0}));
+  if(expected==="knockback")assert.ok(victim.attachment.cells.some(cell=>Number(cell.vx)>0),"Colossus sends nearby cells flying");
+  else assert.ok(victim.attachment.combat_statuses?.[expected],"Hero pulse status is authoritative for "+heroId);
+  room.stopSimulationLoop();
+ }
+});
+test("room player snapshots expose mass resonance color and tier",()=>{
+ const {room}=createRoom([makePlayer("resonance-pilot",250,200,200)]);
+ const player=room.getPlayers()[0];
+ assert.equal(player.mass_resonance,"БАЛАНС");
+ assert.equal(player.mass_color,"#78baff");
+ assert.equal(player.mass_tier,1);
+ room.stopSimulationLoop();
+});

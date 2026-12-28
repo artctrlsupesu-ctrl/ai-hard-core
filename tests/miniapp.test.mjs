@@ -1292,3 +1292,12 @@ test("hero shield and absorption abilities render lightweight world-space auras"
   assert.match(html, /drawHeroAbilityEffects\(p\)/);
   assert.match(html, /drawHeroAbilityEffects\(player\)/);
 });
+
+
+test("desktop keyboard shortcuts activate the four hero abilities without replacing movement keys", () => {
+  for (const [key, ability] of [["Digit1","dash"],["Digit2","shield"],["Digit3","impulse"],["Digit4","absorb"]]) {
+    assert.match(html, new RegExp("code==='"+key+"'\\)activateHeroAbility\\('"+ability+"'\\)"));
+  }
+  assert.match(html, /if\(code==='Space'\)splitCells\(\)/);
+  assert.match(html, /if\(code==='KeyE'\)ejectMass\(\)/);
+});

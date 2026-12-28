@@ -1497,15 +1497,25 @@ function updateMassResonanceHud(p=player){
 }
 function updateHeroAbilityButtons(){
  const heroId=String(player?.hero_id||'colossus'),heroUI=HERO_SKILL_UI[heroId]||HERO_SKILL_UI.colossus;
+ const mass=Math.max(0,Number(player?.mass)||0),tier=Number.isFinite(Number(player?.mass_tier))?Number(player.mass_tier):(mass<100?0:mass<500?1:mass<2000?2:3);
+ const attributes=HERO_ATTRIBUTE_UI[heroId]||HERO_ATTRIBUTE_UI.colossus,core=attributes.core;
+ const ejectCost=Math.max(5,Math.min(30,Math.round(mass*.018))),ultimateCost=Math.min(120,Math.max(4,Math.round(mass*(.035+tier*.002))));
+ const ultimateDamage={colossus:5.8,lightning:6.2,devourer:6.6,catastrophe:5.2,chronomancer:4.2}[heroId]||5;
+ const power=1+tier*.14+(core-60)*.0015;
  document.querySelectorAll('[data-hero-ability]').forEach(button=>{
   const id=button.dataset.heroAbility||'',skill=heroUI[id]||[id.toUpperCase(),'✦'],serverReadyAt=Number(player?.ability_cooldowns?.[id])||0;
   const readyAt=Math.max(serverReadyAt,Number(heroAbilityLocalReadyAt[id])||0),left=Math.max(0,Math.ceil((readyAt-Date.now())/1000));
-  button.style.setProperty('--skill-accent',heroUI.accent);button.dataset.heroAbilityLabel=skill[0];button.title=skill[0];
+  const enoughMass=id==='eject'?mass>=ejectCost+12:id==='ultimate'?mass>=ultimateCost+12:id==='split'?(player?.cells||[]).some(cell=>Number(cell.mass)>=30):true;
+  let detail=skill[2]||'ГОТОВО';
+  if(id==='eject')detail='−'+ejectCost+' МАСИ · УДАР '+Math.round((2.8+tier*.6+(core-60)*.012))+'%';
+  if(id==='split')detail='50 / 50 · ЗАХИСТ '+Math.round(300+core*3)+' МС';
+  if(id==='ultimate')detail='−'+ultimateCost+' МАСИ · ШКОДА ~'+(ultimateDamage*power).toFixed(1)+'%';
+  button.style.setProperty('--skill-accent',heroUI.accent);button.dataset.heroAbilityLabel=skill[0];button.title=skill[0]+' · '+detail;
   const glyph=button.querySelector('.skill-glyph');if(glyph)glyph.textContent=skill[1];
   const title=button.querySelector('strong');if(title)title.textContent=skill[0];
-  const small=button.querySelector('small');if(small)small.textContent=left>0?'ВІДНОВЛЕННЯ · '+left+'С':(skill[2]||'ГОТОВО');
-  button.disabled=left>0||!gameOn||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN;
-  button.classList.toggle('is-ready',left===0&&gameOn&&multiplayer&&roomSocket?.readyState===WebSocket.OPEN);
+  const small=button.querySelector('small');if(small)small.textContent=left>0?'ВІДНОВЛЕННЯ · '+left+'С':enoughMass?detail:'ПОТРІБНО БІЛЬШЕ МАСИ';
+  button.disabled=left>0||!enoughMass||!gameOn||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN;
+  button.classList.toggle('is-ready',left===0&&enoughMass&&gameOn&&multiplayer&&roomSocket?.readyState===WebSocket.OPEN);
   const cooldown=button.querySelector('.skill-cooldown');if(cooldown){cooldown.hidden=left<=0;}
  });
  const passiveCard=$('#heroPassiveCard'),passive=HERO_PASSIVE_UI[heroId]||HERO_PASSIVE_UI.colossus;

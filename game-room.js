@@ -28,19 +28,21 @@ const SIMULATION_TICK_MS = 50;
 const BOOSTER_SYNC_MIN_INTERVAL_MS = 1000;
 const WORLD = { width: 500, height: 500 };
 
-const PELLET_COUNT = 160;
-const MAX_PELLET_COUNT = 18000;
+const PELLET_COUNT = 50;
+const MAX_PELLET_COUNT = 360;
 const PELLET_RESPAWN_PER_SECOND = 4;
 const MAX_PELLET_RESPAWN_PER_SECOND = 7.5;
-const MAX_VIRUS_COUNT = 8;
+const MAX_VIRUS_COUNT = 4;
 const MAX_ARENA_BOOSTERS = 24;
 
 export function getPelletTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const baseArea = WORLD.width * WORLD.height;
-  // Preserve food density as the arena expands; cap entity count for mobile performance.
-  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * (width * height) / baseArea)));
+  // Scale food with arena linear size, not area: large worlds stay playable
+  // without multiplying thousands of decorative entities on mobile devices.
+  const linearScale = Math.sqrt((width * height) / baseArea);
+  return Math.min(MAX_PELLET_COUNT, Math.max(PELLET_COUNT, Math.ceil(PELLET_COUNT * linearScale)));
 }
 
 export function getPelletRespawnRate(world = WORLD) {
@@ -54,9 +56,8 @@ export function getVirusTargetCount(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
   const height = Math.max(1, Number(world?.height) || WORLD.height);
   const areaScale = (width * height) / (WORLD.width * WORLD.height);
-  // Keep the arena readable: two hazards on the starter map, then grow
-  // with the square root of area and stop at eight across the largest arena.
-  return Math.min(MAX_VIRUS_COUNT, Math.max(2, Math.ceil(2 * Math.sqrt(areaScale))));
+  // Halve the previous hazard population at every arena size.
+  return Math.min(MAX_VIRUS_COUNT, Math.max(1, Math.ceil(Math.sqrt(areaScale))));
 }
 
 export function getVirusMinimumSpacing(world = WORLD, target = getVirusTargetCount(world)) {

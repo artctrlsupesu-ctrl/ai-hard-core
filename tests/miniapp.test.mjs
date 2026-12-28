@@ -362,8 +362,14 @@ test("ASTERION settings open as a category list and preserve existing control ID
   assert.match(html, /settingsRoot\.querySelectorAll\('\[data-settings-panel\]'\)\.forEach\(panel=>panel\.hidden=true\)/);
 });
 
+test("v1.8.4 exposes compact physical, arcane, elemental and warp combat controls",()=>{
+  for(const attack of ["physical","arcane","signature","warp"])assert.ok(html.includes('data-combat-attack="'+attack+'"'));
+  assert.ok(html.includes("function heroSignatureAttack()"));
+  assert.ok(html.includes("function activateCombatAttack(requested)"));
+  assert.ok(html.includes("statusColor"));
+});
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.8.3: visible hero workshop, pilot cosmetics and twelve interface themes"));
+  assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-ability]')"));
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.ok(html.includes(id));
   assert.equal((html.match(/data-ability="/g)||[]).length,6);

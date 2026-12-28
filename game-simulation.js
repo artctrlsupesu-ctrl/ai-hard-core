@@ -238,17 +238,36 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     if (consumed.has(a.cell)) continue;
     const bucketX = Math.floor(a.cell.x / bucketSize);
     const bucketY = Math.floor(a.cell.y / bucketSize);
-    const candidates = [];
-    for (let ox = -1; ox <= 1; ox++) {
-      for (let oy = -1; oy <= 1; oy++) {
-        const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
-        if (nearby) {
-          for (const index of nearby) if (index > i) candidates.push(index);
+    let candidates = [];
+    const seenCandidates = new Set();
+    let candidateRange = 0;
+    let processedThrough = i;
+    const appendReachableCandidates = () => {
+      const reach = cellRadius(a.cell.mass) *
+        (Number(a.player.absorb_radius_until) > now ? 1.35 : 1);
+      const range = Math.max(1, Math.ceil(reach / bucketSize));
+      if (range <= candidateRange) return false;
+      for (let ox = -range; ox <= range; ox++) {
+        for (let oy = -range; oy <= range; oy++) {
+          const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
+          if (!nearby) continue;
+          for (const index of nearby) {
+            if (index > processedThrough && !seenCandidates.has(index)) {
+              seenCandidates.add(index);
+              candidates.push(index);
+            }
+          }
         }
       }
-    }
-    candidates.sort((left, right) => left - right);
-    for (const j of candidates) {
+      candidateRange = range;
+      candidates.sort((left, right) => left - right);
+      return true;
+    };
+    appendReachableCandidates();
+    let cursor = 0;
+    while (cursor < candidates.length) {
+      const j = candidates[cursor++];
+      processedThrough = j;
       const b = cells[j];
       if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
@@ -266,6 +285,12 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         a.cell.mass += b.cell.mass;
         consumed.add(b.cell);
         events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
+        const previousLength = candidates.length;
+        if (appendReachableCandidates() && candidates.length > previousLength) {
+          const processed = candidates.slice(0, cursor);
+          const future = candidates.slice(cursor).sort((left, right) => left - right);
+          candidates = processed.concat(future);
+        }
       } else if (bCanEat && !aCanEat) {
         b.cell.mass += a.cell.mass;
         consumed.add(a.cell);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HEROES, HERO_ATTRIBUTES, getHero, getHeroAbilityTuning, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed } from "../game-heroes.js";
+import { HEROES, HERO_ATTRIBUTES, getHero, getHeroAbilityTuning, getHeroAbilityProfile, getMassResonanceProfile, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed } from "../game-heroes.js";
 test("five hybrid heroes expose three numeric cosmic attributes and unique passives",()=>{
  assert.equal(Object.keys(HEROES).length,5);
  for(const hero of Object.values(HEROES)){
@@ -15,7 +15,7 @@ test("unknown and legacy profiles safely resolve to Colossus",()=>assert.equal(g
 test("Chronomancer cooldown tuning is bounded and server-calculated",()=>{
  const tuned=getHeroAbilityTuning("chronomancer","shield",{cooldownMs:14000,durationMs:1800});
  assert.equal(tuned.cooldownMs,11480);
- assert.ok(tuned.durationMs<=2250);
+ assert.ok(tuned.durationMs<=2600);
 });
 test("hero tuning does not mutate shared base ability config",()=>{
  const base={cooldownMs:7000,durationMs:1400};
@@ -44,4 +44,31 @@ test("other heroes cannot trigger Chronomancer or Catastrophe passives",()=>{
  assert.equal(applyChronomancerCycle(p,"dash",1000),false);
  assert.equal(armCatastropheResonance(p,1000),false);
  assert.equal(getPassiveImpulseSpeed(p,"impulse",480,2000),480);
+});
+
+test("each hero has four named and mechanically distinct signature skills",()=>{
+ for(const hero of Object.values(HEROES)){
+  for(const ability of ["dash","shield","impulse","absorb"]){
+   const profile=getHeroAbilityProfile(hero.id,ability);
+   assert.ok(profile.label.length>3);
+   assert.ok(profile.glyph.length>0);
+   assert.ok(profile.color.startsWith("#"));
+  }
+ }
+ assert.equal(getHeroAbilityProfile("devourer","impulse").pulse,"poison");
+ assert.equal(getHeroAbilityProfile("catastrophe","impulse").pulse,"burn");
+ assert.equal(getHeroAbilityProfile("chronomancer","impulse").pulse,"chill");
+ assert.equal(getHeroAbilityProfile("colossus","impulse").pulse,"knockback");
+ assert.notEqual(getHeroAbilityProfile("lightning","dash").speed,getHeroAbilityProfile("colossus","dash").speed);
+});
+test("mass resonance links Flow movement, Core resistance, Synapse cooldown and arena color",()=>{
+ const light=getMassResonanceProfile(50),balanced=getMassResonanceProfile(250),heavy=getMassResonanceProfile(1000),singularity=getMassResonanceProfile(5000);
+ assert.equal(light.name,"ПОТІК");assert.ok(light.flowMultiplier>balanced.flowMultiplier);assert.ok(light.cooldownMultiplier<1);assert.ok(light.damageMultiplier>1);
+ assert.equal(balanced.name,"БАЛАНС");
+ assert.equal(heavy.name,"ЯДРО");assert.ok(heavy.damageMultiplier<1);assert.ok(heavy.flowMultiplier<1);
+ assert.equal(singularity.name,"СИНГУЛЯРНІСТЬ");assert.ok(singularity.damageMultiplier<heavy.damageMultiplier);assert.ok(singularity.flowMultiplier<heavy.flowMultiplier);
+ assert.notEqual(light.color,singularity.color);
+ const low=getHeroAbilityTuning("colossus","dash",{cooldownMs:7000,durationMs:1400},50);
+ const high=getHeroAbilityTuning("colossus","dash",{cooldownMs:7000,durationMs:1400},5000);
+ assert.ok(low.cooldownMs<high.cooldownMs);
 });

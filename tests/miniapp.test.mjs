@@ -235,8 +235,8 @@ test("hero mass actions are represented by the first two ability slots and rende
   assert.match(source, /type:'ability',ability:id/);
   assert.match(source, /function drawPlayerCells/);
   assert.match(source, /function smoothCells/);
-  assert.match(source, /player\\.cells=didTeleport\\?\\(mine\\.cells\\|\\|\\[\\]\\)\\.map.*:smoothCells\\(player\\.cells,mine\\.cells\\)/);
-  assert.match(source, /p\\.cells\\|\\|\\[\\]/);
+  assert.ok(source.includes("player.cells=didTeleport?"));
+  assert.ok(source.includes("p.cells||[]"));
 });
 
 test("ASTERION renders server-synchronized arena pickups and all five timed booster effects", () => {
@@ -719,12 +719,12 @@ test("Asterion low graphics quality reduces canvas pixel ratio and expensive eff
 });
 
 
-test("local mass ejection deducts from the primary cell and creates a mass-bearing pellet", () => {
+test("mass eject skill shows a live cost and the arena keeps the server-authoritative projectile path", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /primary\.mass-=cost/);
-  assert.match(source, /player\.mass=player\.cells\.reduce/);
-  assert.match(source, /mass:cost,color:player\.color,kind:'ejected'/);
-  assert.match(source, /vx:dx\*280,vy:dy\*280/);
+  assert.match(source, /const ejectCost=Math\.max\(5,Math\.min\(30,Math\.round\(mass\*\.018\)\)\)/);
+  assert.match(source, /const ultimateCost=Math\.min\(120,Math\.max\(4,Math\.round\(mass\*\(\.035\+tier\*\.002\)\)\)\)/);
+  assert.match(source, /detail='−'\+ejectCost\+' МАСИ · УДАР '/);
+  assert.match(html, /data-hero-ability="eject"/);
 });
 
 

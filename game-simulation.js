@@ -213,17 +213,25 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
   const cells = [];
 
   for (const player of players) {
+    const playerId = player.id;
+    const shielded = Number(player.shield_until) > (Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now());
+    const boosted = Number(player.absorb_radius_until) > (Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now());
     for (const cell of ensurePlayerCells(player)) {
-      cells.push({ player, cell });
+      cells.push({
+        player,
+        playerId,
+        cell,
+        shielded,
+        boosted,
+        radius: cellRadius(cell.mass)
+      });
     }
   }
 
   // Broad-phase spatial buckets avoid comparing every cell pair in a full room.
-  // The largest possible absorption reach is bounded by the radius of total room mass.
-  const maxCellMass = cells.reduce((max, entry) => Math.max(max, Math.max(0, Number(entry.cell.mass) || 0)), 0);
-  // Use the largest individual eater radius, not total room mass: total mass
-  // creates oversized buckets and turns crowded rooms back into near O(n²) scans.
-  const bucketSize = Math.max(128, Math.ceil(cellRadius(maxCellMass) * 1.35));
+  // Cache collision radii and timed player effects for the hot pair-check loop.
+  const maxCellRadius = cells.reduce((max, entry) => Math.max(max, entry.radius), 0);
+  const bucketSize = Math.max(128, Math.ceil(maxCellRadius * 1.35));
   const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
   const buckets = new Map();
   const bucketKey = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
@@ -243,9 +251,8 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     let scannedRange = -1;
     let lastCandidateIndex = i;
     const extendCandidates = afterIndex => {
-      const nextRange = Math.max(1, Math.ceil(
-        cellRadius(a.cell.mass) * (Number(a.player.absorb_radius_until) > now ? 1.35 : 1) / bucketSize
-      ));
+      const aReach = a.radius * (a.boosted ? 1.35 : 1);
+      const nextRange = Math.max(1, Math.ceil(aReach / bucketSize));
       if (nextRange <= scannedRange) return;
       const added = [];
       for (let ox = -nextRange; ox <= nextRange; ox++) {
@@ -273,27 +280,29 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
       const j = candidates[candidateIndex];
       lastCandidateIndex = j;
       const b = cells[j];
-      if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
-      const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
-      const aShielded = Number(a.player.shield_until) > now;
-      const bShielded = Number(b.player.shield_until) > now;
-      const aReach = cellRadius(a.cell.mass) *
-        (Number(a.player.absorb_radius_until) > now ? 1.35 : 1);
-      const bReach = cellRadius(b.cell.mass) *
-        (Number(b.player.absorb_radius_until) > now ? 1.35 : 1);
-      const aCanEat = !bShielded && a.cell.mass >= b.cell.mass * config.eatMassRatio &&
-        distance <= aReach - cellRadius(b.cell.mass) * config.eatDistanceFactor;
-      const bCanEat = !aShielded && b.cell.mass >= a.cell.mass * config.eatMassRatio &&
-        distance <= bReach - cellRadius(a.cell.mass) * config.eatDistanceFactor;
+      if (consumed.has(b.cell) || a.playerId === b.playerId) continue;
+      const dx = a.cell.x - b.cell.x;
+      const dy = a.cell.y - b.cell.y;
+      const distanceSquared = dx * dx + dy * dy;
+      const aReach = a.radius * (a.boosted ? 1.35 : 1);
+      const bReach = b.radius * (b.boosted ? 1.35 : 1);
+      const aThreshold = aReach - b.radius * config.eatDistanceFactor;
+      const bThreshold = bReach - a.radius * config.eatDistanceFactor;
+      const aCanEat = !b.shielded && a.cell.mass >= b.cell.mass * config.eatMassRatio &&
+        aThreshold >= 0 && distanceSquared <= aThreshold * aThreshold;
+      const bCanEat = !a.shielded && b.cell.mass >= a.cell.mass * config.eatMassRatio &&
+        bThreshold >= 0 && distanceSquared <= bThreshold * bThreshold;
       if (aCanEat && !bCanEat) {
         a.cell.mass += b.cell.mass;
+        a.radius = cellRadius(a.cell.mass);
         consumed.add(b.cell);
-        events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
+        events.push({ eater_id: a.playerId, eaten_id: b.playerId, mass_gained: b.cell.mass });
         extendCandidates(lastCandidateIndex);
       } else if (bCanEat && !aCanEat) {
         b.cell.mass += a.cell.mass;
+        b.radius = cellRadius(b.cell.mass);
         consumed.add(a.cell);
-        events.push({ eater_id: b.player.id, eaten_id: a.player.id, mass_gained: a.cell.mass });
+        events.push({ eater_id: b.playerId, eaten_id: a.playerId, mass_gained: a.cell.mass });
         break;
       }
     }
@@ -308,7 +317,6 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
   }
   return events;
 }
-
 
 export function splitCellByVirus(player, cellId, virus, now = Date.now(), config = GAMEPLAY_CONFIG, world = { width: 2600, height: 1800 }) {
   const cells = ensurePlayerCells(player);

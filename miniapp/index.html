@@ -1511,6 +1511,9 @@ function syncAbilitySlots(items=[],active={}){const counts=new Map((Array.isArra
 const HERO_ABILITY_COOLDOWNS={dash:7000,shield:14000,impulse:10000,absorb:12000};
 const heroAbilityLocalReadyAt={};
 function updateHeroAbilityButtons(){
+ const signature=document.querySelector('[data-combat-attack="signature"]');
+ if(signature){const heroId=String(player?.hero_id||'colossus'),labels={colossus:'УДАР',lightning:'РОЗРЯД',devourer:'ОТРУТА',catastrophe:'ВОГОНЬ',chronomancer:'ХОЛОД'},label=labels[heroId]||'СТИХІЯ';const small=signature.querySelector('small');if(small)small.textContent=label;signature.setAttribute('aria-label','Стихійна атака: '+label.toLowerCase());}
+
  document.querySelectorAll('[data-hero-ability]').forEach(button=>{
   const id=button.dataset.heroAbility||'',serverReadyAt=Number(player?.ability_cooldowns?.[id])||0;
   const readyAt=Math.max(serverReadyAt,Number(heroAbilityLocalReadyAt[id])||0),left=Math.max(0,Math.ceil((readyAt-Date.now())/1000));

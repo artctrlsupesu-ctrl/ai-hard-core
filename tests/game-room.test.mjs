@@ -341,6 +341,29 @@ test("arena gold coins are limited to two per round, collected once, and saved i
   room.stopSimulationLoop();
 });
 
+test("arena gold pickups credit the exact denomination to the persistent player balance", async () => {
+  const pilot = makePlayer("gold-pilot", 40, 500, 500);
+  const { room } = createRoom([pilot], 10_000);
+  const batches = [];
+  room.env = { Allcore_Baza_dannih: {
+    prepare(sql) { return { sql, bind(...args) { this.args = args; return this; }, async run() { return { meta: { changes: 1 } }; } }; },
+    async batch(items) { batches.push(items); return items.map(() => ({ meta: { changes: 1 } })); }
+  } };
+  room.arenaCoins = { round_id: 9_000, items: [
+    { id: "coin-five", x: 500, y: 500, amount: 5, r: 17, spawn_at: 9_500, collected_at: 0 }
+  ] };
+  const visible = await room.getArenaCoins([room.getPlayers()[0]], 10_000);
+  assert.equal(visible.length, 0);
+  assert.equal(batches.length, 1);
+  assert.match(batches[0][0].sql, /VoidArenaCoinClaims/);
+  assert.deepEqual(batches[0][0].args, ["coin-five", "gold-pilot", 5]);
+  assert.match(batches[0][1].sql, /coins = coins \+ \?/);
+  assert.deepEqual(batches[0][1].args, [5, "gold-pilot"]);
+  assert.equal(room.arenaCoins.items[0].collected_at, 10_000);
+  assert.equal(room.arenaCoins.items[0].collected_by, "gold-pilot");
+  room.stopSimulationLoop();
+});
+
 test("clan resource pickups are server-authoritative, ledger-backed, and respawn on cooldown", async () => {
   const pilot = makePlayer("clan-pilot", 40, 500, 500);
   pilot.clan_id = "clan-alpha";

@@ -1,5 +1,5 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
-import { getHero, getHeroAbilityTuning, getHeroModifiers, HERO_DEFAULT } from "./game-heroes.js";
+import { getHero, getHeroAbilityTuning, getHeroModifiers, HERO_DEFAULT, HEROES } from "./game-heroes.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
@@ -3144,6 +3144,14 @@ export class GameRoom {
       player.last_input_at = now;
       socket.serializeAttachment(player);
       this.startSimulationLoop();
+      return;
+    }
+
+    if (data.type === "select_hero") {
+      const requestedHero = String(data.hero_id || "");
+      if (!Object.hasOwn(HEROES, requestedHero)) return;
+      player.hero_id = requestedHero;
+      socket.serializeAttachment(player);
       return;
     }
 

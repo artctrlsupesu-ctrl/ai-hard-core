@@ -3582,9 +3582,10 @@ export default {
           }));
           if (!response.ok) throw new Error("Live count unavailable for " + room);
           const data = await response.json();
-          return { room, online_count: Math.max(0, Number(data.online_count) || 0) };
+          return { room, online_count: Math.max(0, Number(data.online_count) || 0), player_ids: Array.isArray(data.players) ? data.players.map(player => String(player.player_id || "")).filter(Boolean) : [] };
         }));
-        return json({ success: true, online_count: rooms.reduce((sum, room) => sum + room.online_count, 0), rooms, counted_at: new Date().toISOString() }, 200);
+        const onlineCount = new Set(rooms.flatMap(room => room.player_ids)).size;
+        return json({ success: true, online_count: onlineCount, rooms: rooms.map(({ room, online_count }) => ({ room, online_count })), counted_at: new Date().toISOString() }, 200);
       } catch (e) {
         console.error("ASTERION live count failed:", e);
         return error("Live player count is temporarily unavailable.", 503);
@@ -4609,7 +4610,8 @@ export default {
               const data = await response.json();
               return { room, online_count: Math.max(0, Number(data.online_count) || 0), players: Array.isArray(data.players) ? data.players : [] };
             }));
-            return json({ success: true, online_count: rooms.reduce((sum, room) => sum + room.online_count, 0), rooms, counted_at: new Date().toISOString() });
+            const uniquePlayers = new Set(rooms.flatMap(room => room.players.map(player => String(player.player_id || "")).filter(Boolean)));
+            return json({ success: true, online_count: uniquePlayers.size, rooms, counted_at: new Date().toISOString() });
           } catch (onlineError) {
             console.error("Game admin online overview failed:", onlineError);
             return error("Could not load live player details.", 503);

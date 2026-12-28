@@ -76,6 +76,12 @@ export function createRecoverablePlayerState(player, roundStartedAt, savedAt = D
     boost_energy: Math.max(0, Math.min(100, Number.isFinite(Number(player.boost_energy)) ? Number(player.boost_energy) : 100)),
     pellet_magnet_until: Number(player.pellet_magnet_until) || 0,
     eject_efficiency_until: Number(player.eject_efficiency_until) || 0,
+    ability_cooldowns: {
+      dash: Number(player.ability_cooldowns?.dash) || 0,
+      shield: Number(player.ability_cooldowns?.shield) || 0,
+      impulse: Number(player.ability_cooldowns?.impulse) || 0,
+      absorb: Number(player.ability_cooldowns?.absorb) || 0
+    },
     cells: Array.isArray(player.cells) ? player.cells.map(cell => ({
       ...cell,
       vx: 0,

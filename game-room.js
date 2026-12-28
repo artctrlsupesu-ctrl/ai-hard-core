@@ -2254,13 +2254,13 @@ export class GameRoom {
       const preyRange = bot.ai_style === "aggressive" ? 440 : 320;
 
       let nearestThreat = null;
-      let threatDistance = Infinity;
+      let threatDistanceSquared = Infinity;
       let nearestPrey = null;
-      let preyDistance = Infinity;
+      let preyDistanceSquared = Infinity;
       let nearestAlly = null;
-      let allyDistance = Infinity;
+      let allyDistanceSquared = Infinity;
       let nearestAllyThreat = null;
-      let allyThreatDistance = Infinity;
+      let allyThreatDistanceSquared = Infinity;
       for (const player of opponents) {
         if (player.id === bot.id || player.eliminated === true) continue;
         const cells = Array.isArray(player.cells) && player.cells.length
@@ -2269,21 +2269,27 @@ export class GameRoom {
         const sameClan = !!bot.clan_id && String(player.clan_id || "") === String(bot.clan_id);
         for (const cell of cells) {
           const cellMass = Number(cell.mass) || 0;
-          const distance = Math.hypot(Number(cell.x) - bot.x, Number(cell.y) - bot.y);
+          const offsetX = Number(cell.x) - bot.x;
+          const offsetY = Number(cell.y) - bot.y;
+          const distanceSquared = offsetX * offsetX + offsetY * offsetY;
           if (sameClan) {
-            if (distance < allyDistance) { nearestAlly = cell; allyDistance = distance; }
+            if (distanceSquared < allyDistanceSquared) {
+              nearestAlly = cell;
+              allyDistanceSquared = distanceSquared;
+            }
             continue;
           }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
             const dangerRange = botRadius + cellRadius(cellMass) + 80;
-            if (distance < dangerRange && distance < threatDistance) {
+            if (distanceSquared < dangerRange * dangerRange && distanceSquared < threatDistanceSquared) {
               nearestThreat = cell;
-              threatDistance = distance;
+              threatDistanceSquared = distanceSquared;
             }
           } else if (Number(bot.mass) >= cellMass * GAMEPLAY_CONFIG.eatMassRatio &&
-                     huntingEnabled && distance < preyRange && distance < preyDistance) {
+                     huntingEnabled && distanceSquared < preyRange * preyRange &&
+                     distanceSquared < preyDistanceSquared) {
             nearestPrey = cell;
-            preyDistance = distance;
+            preyDistanceSquared = distanceSquared;
           }
         }
       }
@@ -2301,10 +2307,13 @@ export class GameRoom {
             const cellMass = Number(cell.mass) || 0;
             if (cellMass < Number(nearestAlly.mass || 0) * GAMEPLAY_CONFIG.eatMassRatio) continue;
             const dangerRange = cellRadius(cellMass) + cellRadius(Number(nearestAlly.mass) || 10) + 180;
-            const distanceToAlly = Math.hypot(Number(cell.x) - Number(nearestAlly.x), Number(cell.y) - Number(nearestAlly.y));
-            if (distanceToAlly < dangerRange && distanceToAlly < allyThreatDistance) {
+            const allyDx = Number(cell.x) - Number(nearestAlly.x);
+            const allyDy = Number(cell.y) - Number(nearestAlly.y);
+            const distanceToAllySquared = allyDx * allyDx + allyDy * allyDy;
+            if (distanceToAllySquared < dangerRange * dangerRange &&
+                distanceToAllySquared < allyThreatDistanceSquared) {
               nearestAllyThreat = cell;
-              allyThreatDistance = distanceToAlly;
+              allyThreatDistanceSquared = distanceToAllySquared;
             }
           }
         }
@@ -2321,7 +2330,7 @@ export class GameRoom {
         // A guardian only engages a threat when it can win the same server-side mass check.
         dx = Number(nearestAllyThreat.x) - bot.x;
         dy = Number(nearestAllyThreat.y) - bot.y;
-      } else if (bot.ai_role === "guardian" && nearestAlly && allyDistance > 150) {
+      } else if (bot.ai_role === "guardian" && nearestAlly && allyDistanceSquared > 22500) {
         // Stay close enough to a clanmate to provide cover instead of abandoning them to forage.
         dx = Number(nearestAlly.x) - bot.x;
         dy = Number(nearestAlly.y) - bot.y;
@@ -2361,12 +2370,12 @@ export class GameRoom {
       const distance = Math.hypot(dx, dy) || 1;
       const boostAvailable = Number(bot.boost_energy ?? GAMEPLAY_CONFIG.boostEnergyMax) > 0;
       const wantsBoost = boostAvailable && (
-        (!!nearestPrey && bot.ai_style === "aggressive" && preyDistance < 260) ||
-        (!!nearestPrey && bot.ai_style === "balanced" && preyDistance < 160) ||
-        (!!nearestThreat && threatDistance < 140) ||
+        (!!nearestPrey && bot.ai_style === "aggressive" && preyDistanceSquared < 67600) ||
+        (!!nearestPrey && bot.ai_style === "balanced" && preyDistanceSquared < 25600) ||
+        (!!nearestThreat && threatDistanceSquared < 19600) ||
         (bot.ai_role === "guardian" && !!nearestAllyThreat &&
           Number(bot.mass) >= Number(nearestAllyThreat.mass) * GAMEPLAY_CONFIG.eatMassRatio &&
-          allyThreatDistance < 200)
+          allyThreatDistanceSquared < 40000)
       );
       const boostActive = updateBoostEnergy(bot, {
         dx: dx / distance,

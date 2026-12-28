@@ -217,6 +217,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     const playerId = player.id;
     const shielded = Number(player.shield_until) > now;
     const boosted = Number(player.absorb_radius_until) > now;
+    const avatarAbsorbMultiplier = Math.max(1, Math.min(1.08, Number(player.avatar_absorb_multiplier) || 1));
     for (const cell of ensurePlayerCells(player)) {
       cells.push({
         player,
@@ -224,7 +225,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         cell,
         shielded,
         boosted,
-        radius: cellRadius(cell.mass)
+        radius: cellRadius(cell.mass) * avatarAbsorbMultiplier
       });
     }
   }

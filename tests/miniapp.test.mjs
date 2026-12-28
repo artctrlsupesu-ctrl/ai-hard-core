@@ -362,7 +362,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
-  assert.ok(html.includes("Release v1.10.3: four equipped booster slots with transparent illustrated controls; four hero skills include a passive and unique mass-powered ultimate"));
+  assert.ok(html.includes("Release v1.10.4: four equipped booster slots with transparent illustrated controls; four hero skills include a passive and unique mass-powered ultimate"));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.ok(html.includes('data-hero-passive="true"'));
   assert.ok(html.includes('data-hero-ability="eject"'));
@@ -1328,7 +1328,7 @@ test("ASTERION separates four unique hero abilities from four selected booster s
   }
   assert.match(html, /class="hero-abilities" aria-label="Чотири слоти здібностей героя"/);
   assert.match(html, /data-hero-passive="true"/);
-  assert.match(html, /class="ability-arc" aria-label="Шість вибраних бустерів"/);
+  assert.match(html, /class="ability-arc" aria-label="Чотири вибрані бустери"/);
   assert.match(html, /const HERO_ABILITY_COOLDOWNS=/);
   assert.match(html, /function activateHeroAbility\(id\)/);
   assert.match(html, /type:'ability',ability:id/);

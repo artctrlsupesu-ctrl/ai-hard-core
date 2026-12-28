@@ -414,12 +414,12 @@ export function randomPellet(id, random = Math.random, world = WORLD) {
 }
 
 export const ARENA_CLAN_RESOURCE_DEFINITIONS = Object.freeze({
-  core_shard: { label: "ОСКОЛОК ЯДРА", color: "#72e5ff", glyph: "✦", quantity: 1, radius: 14, respawnMs: 30000 },
-  plasma_alloy: { label: "ПЛАЗМОВИЙ СПЛАВ", color: "#ff9b65", glyph: "⬡", quantity: 1, radius: 14, respawnMs: 45000 },
-  quantum_dust: { label: "КВАНТОВИЙ ПИЛ", color: "#c59cff", glyph: "✧", quantity: 1, radius: 13, respawnMs: 60000 },
-  energy_crystal: { label: "ЕНЕРГОКРИСТАЛ", color: "#ffe27a", glyph: "◇", quantity: 1, radius: 15, respawnMs: 50000 },
-  metal_scrap: { label: "МЕТАЛЕВІ УЛАМКИ", color: "#aebdcb", glyph: "▧", quantity: 2, radius: 13, respawnMs: 25000 },
-  neutron_core: { label: "НЕЙТРОННЕ ЯДРО", color: "#ff7bbd", glyph: "◉", quantity: 1, radius: 17, respawnMs: 120000 }
+  core_shard: { label: "ОСКОЛОК ЯДРА", color: "#72e5ff", glyph: "✦", quantity: 1, radius: 14, respawnMs: 60000 },
+  plasma_alloy: { label: "ПЛАЗМОВИЙ СПЛАВ", color: "#ff9b65", glyph: "⬡", quantity: 1, radius: 14, respawnMs: 90000 },
+  quantum_dust: { label: "КВАНТОВИЙ ПИЛ", color: "#c59cff", glyph: "✧", quantity: 1, radius: 13, respawnMs: 120000 },
+  energy_crystal: { label: "ЕНЕРГОКРИСТАЛ", color: "#ffe27a", glyph: "◇", quantity: 1, radius: 15, respawnMs: 100000 },
+  metal_scrap: { label: "МЕТАЛЕВІ УЛАМКИ", color: "#aebdcb", glyph: "▧", quantity: 2, radius: 13, respawnMs: 50000 },
+  neutron_core: { label: "НЕЙТРОННЕ ЯДРО", color: "#ff7bbd", glyph: "◉", quantity: 1, radius: 17, respawnMs: 240000 }
 });
 
 export function createArenaClanResource(id, resourceId, random = Math.random, world = WORLD, now = Date.now()) {
@@ -1771,7 +1771,7 @@ export class GameRoom {
         if (!hit) continue;
         applyArenaBooster(player, booster.type, now);
         booster.collected_at = now;
-        booster.respawn_at = now + 60000;
+        booster.respawn_at = now + 90000;
         this.broadcast({
           type: "booster_pickup",
           player_id: String(player.id),

@@ -716,7 +716,7 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /cap=mobile\\?\\(quality==='low'\\?\\.62:quality==='high'\\?\\.88:\\.76\\):\\(quality==='medium'\\?1\\.1:1\\.35\\)/);
+  assert.match(source, /cap=mobile\?\(quality==='low'\?\.62:quality==='high'\?\.88:\.76\):\(quality==='medium'\?1\.1:1\.35\)/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /const spikes=isMobileGame\?12:18/);
   assert.doesNotMatch(source, /gridStep=quality===/);
@@ -1203,7 +1203,7 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
 test("mobile renderer preserves crisp resolution and recovers after moderate FPS drops", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
-  assert.match(source, /mobile\\?\\(quality==='low'\\?\\.62:quality==='high'\\?\\.88:\\.76\\)/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.62:quality==='high'\?\.88:\.76\)/);
   assert.match(source, /adaptiveRenderScale=Math\\.max\\(\\.72,Math\\.round\\(\\(adaptiveRenderScale-\\.05\\)\\*100\\)\\/100\\)/);
   assert.match(source, /measuredFps<35/);
   assert.match(source, /measuredFps>=54\)/);

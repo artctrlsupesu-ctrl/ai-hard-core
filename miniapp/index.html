@@ -2367,4 +2367,11 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 }
 </style>
 
+
+<style id="asterion-touch-dot-only">
+/* Keep the touch-relative movement math, but show only a tiny fingertip marker. */
+#game .joystick{width:132px!important;height:132px!important;background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;pointer-events:none!important}
+#game .joystick:after,#game .joystick-label{display:none!important;content:none!important}
+#game .joystick-knob{width:12px!important;height:12px!important;min-width:12px!important;min-height:12px!important;border:1px solid rgba(230,250,255,.95)!important;border-radius:50%!important;background:rgba(105,225,255,.72)!important;box-shadow:0 0 8px rgba(85,215,255,.85),0 0 2px #fff!important}
+</style>
 </body></html>

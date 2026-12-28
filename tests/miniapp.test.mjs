@@ -1268,3 +1268,18 @@ test("touch movement draws a lightweight Asterion energy trail instead of a visi
   assert.match(html,/function releaseJoystick\(e\)[\s\S]*?aimTrailOrigin=null/);
   assert.match(html,/playUiSound\('touch'\)/);
 });
+
+
+test("ASTERION separates four universal hero abilities from the six-slot item inventory", () => {
+  for (const ability of ["dash", "shield", "impulse", "absorb"]) {
+    assert.match(html, new RegExp('data-hero-ability="' + ability + '"'));
+  }
+  assert.match(html, /class="hero-abilities" aria-label="Чотири універсальні здібності"/);
+  assert.match(html, /class="ability-arc" aria-label="Інвентар предметів"/);
+  assert.match(html, /const HERO_ABILITY_COOLDOWNS=/);
+  assert.match(html, /function activateHeroAbility\(id\)/);
+  assert.match(html, /type:'ability',ability:id/);
+  assert.match(html, /function updateHeroAbilityButtons\(\)/);
+  assert.match(html, /ІНВЕНТАР/);
+  assert.match(html, /asterion-moba-hud/);
+});

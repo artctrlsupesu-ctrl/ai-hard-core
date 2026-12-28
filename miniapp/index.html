@@ -1493,15 +1493,12 @@ function drawGame(){
  drawPlayerCells(player,true);ctx.restore();drawArenaEventDarkness(w,h,scale);drawActiveBoosterHud(w);
 }
 function drawArenaCoins(){
- const now=Date.now();
+ const now=Date.now(),sprite=isMobileGame?arenaItemSpriteCache.get('coin'):null;
  for(const coin of arenaCoins){
   if(!coin||Number(coin.collected_at)>0||now<Number(coin.spawn_at)||!isArenaPointVisible(coin.x,coin.y,coin.r||15))continue;
-  const pulse=isMobileGame?1:.9+Math.sin(now/240)*.1;
-  ctx.save();ctx.globalAlpha=.96;ctx.shadowColor='#ffd66b';ctx.shadowBlur=isMobileGame?0:16;
-  ctx.fillStyle='rgba(255,198,65,.2)';ctx.strokeStyle='#ffda78';ctx.lineWidth=2.5;
-  ctx.beginPath();ctx.arc(coin.x,coin.y,(coin.r||15)*pulse,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.shadowBlur=0;ctx.fillStyle='#fff4bd';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('✦',coin.x,coin.y);ctx.restore();
+  const pulse=isMobileGame?1:.9+Math.sin(now/240)*.1,r=(coin.r||15)*pulse;
+  if(sprite){ctx.drawImage(sprite,coin.x-r,coin.y-r,r*2,r*2);continue;}
+  ctx.save();ctx.globalAlpha=.96;ctx.shadowColor='#ffd66b';ctx.shadowBlur=16;ctx.fillStyle='rgba(255,198,65,.2)';ctx.strokeStyle='#ffda78';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(coin.x,coin.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff4bd';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',coin.x,coin.y);ctx.restore();
  }
 }
 function drawArenaBoosters(){
@@ -1510,32 +1507,18 @@ function drawArenaBoosters(){
  const glyph={speed:'S',double_mass:'2×',magnet:'M',shield:'◆',absorb_radius:'◎'};
  for(const booster of arenaBoosters){
   if(!booster||!isArenaPointVisible(booster.x,booster.y,booster.r||17))continue;
-  const color=palette[booster.type]||'#fff',pulse=isMobileGame?1:.86+Math.sin(now/180)*.12;
-  ctx.save();ctx.globalAlpha=.92;ctx.shadowColor=color;ctx.shadowBlur=isMobileGame?0:18;
-  ctx.fillStyle=color+'33';ctx.strokeStyle=color;ctx.lineWidth=3;
-  ctx.beginPath();ctx.arc(booster.x,booster.y,(booster.r||17)*pulse,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(glyph[booster.type]||'?',booster.x,booster.y);ctx.restore();
+  const color=palette[booster.type]||'#fff',pulse=isMobileGame?1:.86+Math.sin(now/180)*.12,r=(booster.r||17)*pulse,sprite=isMobileGame?arenaItemSpriteCache.get('booster:'+booster.type):null;
+  if(sprite){ctx.drawImage(sprite,booster.x-r,booster.y-r,r*2,r*2);continue;}
+  ctx.save();ctx.globalAlpha=.92;ctx.shadowColor=color;ctx.shadowBlur=18;ctx.fillStyle=color+'33';ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(booster.x,booster.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(glyph[booster.type]||'?',booster.x,booster.y);ctx.restore();
  }
 }
 function drawArenaClanResources(){
- const now=Date.now();
- const palette={
-  core_shard:{color:'#72e5ff',glyph:'✦'},
-  plasma_alloy:{color:'#ff9b65',glyph:'⬡'},
-  quantum_dust:{color:'#c59cff',glyph:'✧'},
-  energy_crystal:{color:'#ffe27a',glyph:'◇'},
-  metal_scrap:{color:'#aebdcb',glyph:'▧'},
-  neutron_core:{color:'#ff7bbd',glyph:'◉'}
- };
+ const now=Date.now(),palette={core_shard:{color:'#72e5ff',glyph:'✦'},plasma_alloy:{color:'#ff9b65',glyph:'⬡'},quantum_dust:{color:'#c59cff',glyph:'✧'},energy_crystal:{color:'#ffe27a',glyph:'◇'},metal_scrap:{color:'#aebdcb',glyph:'▧'},neutron_core:{color:'#ff7bbd',glyph:'◉'}};
  for(const item of arenaClanResources){
   if(!item||!isArenaPointVisible(item.x,item.y,item.r||14)||now<Number(item.spawn_at))continue;
-  const style=palette[item.resource_id]||palette.core_shard,pulse=isMobileGame?1:.9+Math.sin(now/210)*.1,r=Number(item.r)||14;
-  ctx.save();ctx.globalAlpha=.96;ctx.shadowColor=style.color;ctx.shadowBlur=isMobileGame?0:14;
-  ctx.fillStyle=style.color+'2b';ctx.strokeStyle=style.color;ctx.lineWidth=2.5;
-  ctx.beginPath();ctx.arc(item.x,item.y,r*pulse,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(style.glyph,item.x,item.y);ctx.restore();
+  const style=palette[item.resource_id]||palette.core_shard,pulse=isMobileGame?1:.9+Math.sin(now/210)*.1,r=(Number(item.r)||14)*pulse,sprite=isMobileGame?arenaItemSpriteCache.get('resource:'+item.resource_id):null;
+  if(sprite){ctx.drawImage(sprite,item.x-r,item.y-r,r*2,r*2);continue;}
+  ctx.save();ctx.globalAlpha=.96;ctx.shadowColor=style.color;ctx.shadowBlur=14;ctx.fillStyle=style.color+'2b';ctx.strokeStyle=style.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(item.x,item.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(style.glyph,item.x,item.y);ctx.restore();
  }
 }
 function drawActiveBoosterHud(width){
@@ -1560,6 +1543,36 @@ function drawArenaEventDarkness(w,h,scale){if(arenaEvent?.type!=='space_darkness
 const virusSpriteCache=new Map();
 function getVirusSprite(radius){const r=Math.max(8,Math.round(Number(radius)||34)),key=(isMobileGame?'m':'d')+':'+r;let sprite=virusSpriteCache.get(key);if(sprite)return sprite;const size=r*2+8,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const target=canvas.getContext('2d');if(!target)return null;target.translate(size/2,size/2);target.fillStyle='#148c68';target.strokeStyle='#79ffc1';target.lineWidth=3;target.beginPath();const spikes=isMobileGame?12:18;for(let i=0;i<spikes*2;i++){const angle=i*Math.PI/spikes,rad=i%2===0?r:r*.78,px=Math.cos(angle)*rad,py=Math.sin(angle)*rad;if(i===0)target.moveTo(px,py);else target.lineTo(px,py);}target.closePath();target.fill();target.stroke();target.fillStyle='#42d99a';target.beginPath();target.arc(0,0,r*.46,0,Math.PI*2);target.fill();sprite=canvas;if(virusSpriteCache.size>=12)virusSpriteCache.clear();virusSpriteCache.set(key,sprite);return sprite;}
 function drawVirus(x,y,r=34){const sprite=getVirusSprite(r);if(!sprite){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#148c68';ctx.fill();return;}const size=sprite.width;ctx.drawImage(sprite,x-size/2,y-size/2,size,size);}
+const arenaItemSpriteCache=new Map();
+function makeArenaItemSprite(key,draw,size=40){
+ let sprite=arenaItemSpriteCache.get(key);if(sprite)return sprite;
+ const scale=2,canvas=document.createElement('canvas');canvas.width=canvas.height=size*scale;
+ const target=canvas.getContext('2d');if(!target)return null;
+ target.scale(scale,scale);target.translate(size/2,size/2);draw(target);
+ sprite=canvas;arenaItemSpriteCache.set(key,sprite);return sprite;
+}
+function warmArenaItemSprites(){
+ const coin=makeArenaItemSprite('coin',t=>{t.fillStyle='rgba(255,198,65,.2)';t.strokeStyle='#ffda78';t.lineWidth=2.5;t.beginPath();t.arc(0,0,15,0,Math.PI*2);t.fill();t.stroke();t.fillStyle='#fff4bd';t.font='900 13px system-ui';t.textAlign='center';t.textBaseline='middle';t.fillText('✦',0,0);},40);
+ const palette={speed:'#64d9ff',double_mass:'#ffc857',magnet:'#78ffbd',shield:'#a98bff',absorb_radius:'#ff83c8'},glyph={speed:'S',double_mass:'2×',magnet:'M',shield:'◆',absorb_radius:'◎'};
+ for(const [type,color] of Object.entries(palette))makeArenaItemSprite('booster:'+type,t=>{t.fillStyle=color+'33';t.strokeStyle=color;t.lineWidth=3;t.beginPath();t.arc(0,0,17,0,Math.PI*2);t.fill();t.stroke();t.fillStyle='#fff';t.font='900 13px system-ui';t.textAlign='center';t.textBaseline='middle';t.fillText(glyph[type],0,0);},44);
+ const resources={core_shard:{color:'#72e5ff',glyph:'✦'},plasma_alloy:{color:'#ff9b65',glyph:'⬡'},quantum_dust:{color:'#c59cff',glyph:'✧'},energy_crystal:{color:'#ffe27a',glyph:'◇'},metal_scrap:{color:'#aebdcb',glyph:'▧'},neutron_core:{color:'#ff7bbd',glyph:'◉'}};
+ for(const [id,style] of Object.entries(resources))makeArenaItemSprite('resource:'+id,t=>{t.fillStyle=style.color+'2b';t.strokeStyle=style.color;t.lineWidth=2.5;t.beginPath();t.arc(0,0,14,0,Math.PI*2);t.fill();t.stroke();t.fillStyle='#fff';t.font='900 12px system-ui';t.textAlign='center';t.textBaseline='middle';t.fillText(style.glyph,0,0);},38);
+ return !!coin;
+}
+function prepareArenaAssets(){
+ if(!ctx||gameOn)return false;
+ const w=innerWidth,h=innerHeight,dpr=getRenderDpr();
+ const pixelWidth=Math.max(1,Math.round(w*dpr)),pixelHeight=Math.max(1,Math.round(h*dpr));
+ if(!arenaBackdropCanvas||arenaBackdropWidth!==pixelWidth||arenaBackdropHeight!==pixelHeight||arenaBackdropDpr!==dpr){
+  const canvas=document.createElement('canvas');canvas.width=pixelWidth;canvas.height=pixelHeight;
+  const target=canvas.getContext('2d');
+  if(target){target.setTransform(dpr,0,0,dpr,0,0);drawArenaBackdrop(w,h,target);arenaBackdropCanvas=canvas;arenaBackdropWidth=pixelWidth;arenaBackdropHeight=pixelHeight;arenaBackdropDpr=dpr;}
+ }
+ for(const radius of [24,28,30,32,34,36,38,40,44,48,52,60])getVirusSprite(radius);
+ warmArenaItemSprites();
+ return !!arenaBackdropCanvas;
+}
+
 function drawCosmeticTrails(){if(isMobileGame||$('#graphicsQuality')?.value==='low')return;const palette={trail_comet:'#6fe7ff',trail_nebula:'#bd78ff'};const draw=p=>{const history=Array.isArray(p?.trailHistory)?p.trailHistory:[],color=palette[String(p?.equipped_trail||'')];if(!color||history.length<2)return;ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;ctx.globalAlpha=.36;ctx.lineCap='round';ctx.beginPath();for(let i=0;i<history.length;i++){const point=history[i];if(i===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y);}ctx.stroke();ctx.restore();};draw(player);for(const p of remotePlayers)draw(p);}
 function drawAbsorbBursts(){const now=Date.now();absorbBursts=absorbBursts.filter(burst=>now-burst.started<650);if(isMobileGame)return;for(const burst of absorbBursts){const progress=(now-burst.started)/650;ctx.save();ctx.globalAlpha=1-progress;ctx.strokeStyle=burst.color;ctx.lineWidth=5*(1-progress)+1;ctx.beginPath();ctx.arc(burst.x,burst.y,18+progress*62,0,Math.PI*2);ctx.stroke();if(Number(burst.massGain)>0){ctx.fillStyle=burst.color;ctx.font='800 15px system-ui';ctx.textAlign='center';ctx.fillText('+'+Number(burst.massGain).toFixed(2),burst.x,burst.y-24-progress*28);}ctx.restore();}}
 function drawPlayerCells(p,isSelf){if(!p)return;const cells=p.cells;if(!Array.isArray(cells)||!cells.length){const x=p.renderX??p.x,y=p.renderY??p.y,r=clientCellRadius(p.mass);if(isArenaPointVisible(x,y,r))cell(x,y,r,p.color,isSelf?'YOU':p.name||'PILOT');return;}let primaryIndex=0,largestMass=-Infinity;for(let i=0;i<cells.length;i++){const mass=Number(cells[i].mass)||0;if(mass>largestMass){largestMass=mass;primaryIndex=i;}}for(let i=0;i<cells.length;i++){const c=cells[i],x=c.renderX??c.x,y=c.renderY??c.y,r=clientCellRadius(c.mass);if(!isArenaPointVisible(x,y,r))continue;cell(x,y,r,c.color||p.color,i===primaryIndex?(isSelf?'YOU':p.name||'PILOT'):'');}}
@@ -1574,6 +1587,9 @@ document.addEventListener('contextmenu',event=>{if(gameOn)event.preventDefault()
 document.addEventListener('visibilitychange',()=>{if(document.hidden){boost=false;if(joystick.active)releaseJoystick({pointerId:joystick.pointerId});if(gameOn)cancelAnimationFrame(raf);return;}if(gameOn&&!roundEnded){last=0;raf=requestAnimationFrame(loop);}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&gameOn){/* User/OS exit is respected; never force fullscreen repeatedly. */}});
 updateGlobalNav();
+// Prepare static arena rendering resources before the home screen becomes interactive.
+prepareArenaAssets();
+window.addEventListener('resize',()=>{if(!gameOn)prepareArenaAssets();},{passive:true});
 })();
 </script>
 <style>

@@ -60,3 +60,16 @@ test("combat respects range, facing, shields, and attack cooldown caps",()=>{
  assert.equal(applyCombatAttack(a,shielded,"physical",1000,{x:1,y:0}),null);
  assert.ok(COMBAT_CONFIG.warp.cooldownMs>=15000);
 });
+
+test("mass resonance and temporary Bastion guard reduce incoming combat damage",()=>{
+ const attacker=pilot("attacker",0,0,100);
+ const light=pilot("light",50,0,50);
+ const heavy=pilot("heavy",50,0,3000);
+ const guarded=pilot("guarded",50,0,3000);guarded.mass_guard_until=5000;
+ applyCombatAttack(attacker,light,"physical",1000,{x:1,y:0});
+ applyCombatAttack(attacker,heavy,"physical",1000,{x:1,y:0});
+ applyCombatAttack(attacker,guarded,"physical",1000,{x:1,y:0});
+ const lightLoss=50-light.mass,heavyLoss=3000-heavy.mass,guardedLoss=3000-guarded.mass;
+ assert.ok(heavyLoss/3000<lightLoss/50,"high Core resonance mitigates proportional damage");
+ assert.ok(guardedLoss<heavyLoss,"Bastion guard further reduces damage");
+});

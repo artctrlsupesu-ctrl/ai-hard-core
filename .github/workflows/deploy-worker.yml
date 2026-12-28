@@ -60,8 +60,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          url='https://ai-hard-core.artctrlsupesu.workers.dev/play'
-          html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$url")"
+          url="https://ai-hard-core.artctrlsupesu.workers.dev/play?release_check=${GITHUB_SHA}"
+          html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 -H 'Cache-Control: no-cache' "$url")"
           version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | tail -n 1 | cut -d' ' -f2 | tr -d ':')"
           if [[ -z "$version" ]]; then
             echo "::error::Could not read a valid ASTERION release version from miniapp/index.html."

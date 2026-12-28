@@ -1187,3 +1187,17 @@ test("mobile gameplay uses a thermally stable frame cap, bounded render work and
   assert.match(source, /addEventListener\('contextlost'/);
   assert.match(source, /addEventListener\('contextrestored'/);
 });
+
+
+test("same-color player cells are batched into one canvas path and render radii are cached",()=>{
+  const source=scriptBlocks.map(([, , block])=>block).join("\\n");
+  const start=source.indexOf("function drawPlayerCells(p,isSelf){");
+  const end=source.indexOf("function drawMinimap()",start);
+  assert.ok(start>=0&&end>start,"player cell renderer must exist");
+  const renderer=source.slice(start,end);
+  assert.match(renderer,/if\(sameColor\)/);
+  assert.match(renderer,/ctx\.beginPath\(\)/);
+  assert.match(renderer,/ctx\.moveTo\(x\+r,y\);ctx\.arc\(x,y,r,0,Math\.PI\*2\)/);
+  assert.match(renderer,/_asterionRenderMass!==mass/);
+  assert.match(renderer,/ctx\.fill\(\);ctx\.stroke\(\)/);
+});

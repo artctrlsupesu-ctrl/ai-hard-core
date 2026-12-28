@@ -1,0 +1,55 @@
+// ASTERION elemental combat: server-authoritative, capped status effects.
+export const COMBAT_CONFIG = Object.freeze({
+  physical:{cooldownMs:4200,range:118,damage:0.035,knockback:210},
+  arcane:{cooldownMs:5600,range:158,damage:0.045,knockback:70},
+  poison:{cooldownMs:9000,range:142,durationMs:4200,tickMs:700,tickDamage:0.006},
+  fire:{cooldownMs:8500,range:132,durationMs:3000,tickMs:600,tickDamage:0.009},
+  frost:{cooldownMs:9500,range:138,durationMs:2600,slowMultiplier:0.58},
+  warp:{cooldownMs:18000,range:124,windupMs:1200,damage:0.085,slowMultiplier:0.35}
+});
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+export function applyCombatAttack(attacker,target,type,now=Date.now(),direction={x:1,y:0}) {
+  const config=COMBAT_CONFIG[type];
+  if(!config||!attacker||!target||attacker.id===target.id||target.eliminated===true||Number(target.shield_until)>now)return null;
+  const cooldowns=attacker.combat_cooldowns&&typeof attacker.combat_cooldowns==="object"?{...attacker.combat_cooldowns}:{};
+  if(Number(cooldowns[type])>now)return null;
+  const dx=Number(target.x)-Number(attacker.x),dy=Number(target.y)-Number(attacker.y),distance=Math.hypot(dx,dy);
+  if(!Number.isFinite(distance)||distance>config.range||distance<1)return null;
+  const nx=dx/distance,ny=dy/distance,aimX=Number(direction.x)||0,aimY=Number(direction.y)||0;
+  const aimLength=Math.hypot(aimX,aimY)||1;
+  if((nx*aimX/aimLength+ny*aimY/aimLength)<0.05)return null;
+  const cell=Array.isArray(target.cells)?target.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
+  if(type==="physical"||type==="arcane"){
+    if(cell){const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
+  }else{
+    const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
+    if(type==="poison")statuses.poison={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
+    if(type==="fire")statuses.burn={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
+    if(type==="frost")statuses.chill={until:now+config.durationMs,slow:config.slowMultiplier};
+    if(type==="warp")statuses.warp={until:now+config.windupMs,damage:config.damage,slow:config.slowMultiplier,started:now};
+    target.combat_statuses=statuses;
+  }
+  cooldowns[type]=now+config.cooldownMs;attacker.combat_cooldowns=cooldowns;
+  return {type,attacker_id:attacker.id,target_id:target.id,x:Number(target.x),y:Number(target.y),status:type==="poison"?"poison":type==="fire"?"burn":type==="frost"?"chill":type==="warp"?"warp":null};
+}
+export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
+  const statuses=player?.combat_statuses&&typeof player.combat_statuses==="object"?{...player.combat_statuses}:null;
+  if(!statuses)return {changed:false,events:[],slowMultiplier:1};
+  let changed=false,events=[],slowMultiplier=1;
+  for(const key of ["poison","burn"]){const effect=statuses[key];if(!effect)continue;
+    if(now>=Number(effect.until)){delete statuses[key];changed=true;continue;}
+    if(now>=Number(effect.nextTick)){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
+      if(cell){const loss=Math.min(Math.max(0.25,Number(cell.mass)*Number(effect.damage||0)),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:key,loss});}
+      effect.nextTick=now+ (key==="poison"?COMBAT_CONFIG.poison.tickMs:COMBAT_CONFIG.fire.tickMs);changed=true;
+    }
+  }
+  for(const key of ["chill","warp"]){const effect=statuses[key];if(!effect)continue;
+    if(now>=Number(effect.until)){
+      if(key==="warp"){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
+        if(cell){const loss=Math.min(Number(cell.mass)*Number(effect.damage||0),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}
+      delete statuses[key];changed=true;
+    }else slowMultiplier=Math.min(slowMultiplier,clamp(Number(effect.slow)||1,.3,1));
+  }
+  player.combat_statuses=statuses;
+  return {changed,events,slowMultiplier};
+}

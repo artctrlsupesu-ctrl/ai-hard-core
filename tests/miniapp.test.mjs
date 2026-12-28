@@ -376,7 +376,7 @@ test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
 });
 
 test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
-  assert.match(html, /Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
+  assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/data-ability="boost_5m,warp_drive"/);
   assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
@@ -846,7 +846,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
+ assert.match(html,/Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
  assert.ok(!html.includes("ASTERION · v1.0.012"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
@@ -865,7 +865,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.8\.3: visible hero workshop, pilot cosmetics and twelve interface themes/);
+ assert.match(html,/Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
  assert.equal((html.match(/data-ability="/g)||[]).length,6);
  for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/data-stars/);

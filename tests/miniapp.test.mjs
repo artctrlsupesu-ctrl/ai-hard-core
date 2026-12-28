@@ -400,7 +400,7 @@ test("v2 HUD editor keeps six configurable booster slots",()=>{
   assert.ok(html.includes("id=\\"heroHudAvatar\\""));
   assert.ok(html.includes("id=\\"heroHudMassFill\\""));
   assert.ok(html.includes("id=\\"heroHudEnergyFill\\""));
-  assert.ok(html.includes("asterion-dota-hud-v5"));
+  assert.ok(html.includes("asterion-dota-hud-v5"));\n  assert.equal((html.match(/data-mass-shortcut="/g)||[]).length,2);\n  assert.ok(html.includes("data-mass-shortcut"));
 });
 
 test("v2 loadout keeps six selectable owned boosters and all twelve visual themes", () => {

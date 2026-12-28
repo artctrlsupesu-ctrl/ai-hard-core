@@ -1247,6 +1247,16 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
 
+test("mobile combat controls use a thumb-friendly booster grid and distinct split/eject/boost actions",()=>{
+  assert.match(html,/<style id="asterion-mobile-combat-controls">/);
+  assert.match(html,/grid-template-columns:repeat\(4,46px\)/);
+  assert.match(html,/grid-template-rows:repeat\(2,46px\)/);
+  assert.match(html,/#game \.gamebuttons #boostBtn[\s\S]*?width:58px;height:58px/);
+  assert.match(html,/#game \.gamebuttons \.mass-action-circle button#splitBtn/);
+  assert.match(html,/#game \.gamebuttons \.mass-action-circle button#ejectBtn/);
+  assert.match(html,/@media \(max-width:380px\)/);
+});
+
 test("touch movement draws a lightweight Asterion energy trail instead of a visible joystick",()=>{
   assert.match(html,/joy\.style\.display='none'/);
   assert.match(html,/function ensureAimTrail\(\)/);

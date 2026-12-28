@@ -2231,6 +2231,9 @@ export class GameRoom {
     const bots = await this.getBots(realPlayers.length);
     const clanAwareRealPlayers = this.getAlivePlayers();
     if (!bots.length) return;
+    // Build the opponent list once per bot update instead of allocating/filtering
+    // the same population again for every individual bot.
+    const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.eliminated !== true)];
     const pellets = await this.getPellets();
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     let pelletsChanged = false;
@@ -2264,8 +2267,8 @@ export class GameRoom {
       let allyDistance = Infinity;
       let nearestAllyThreat = null;
       let allyThreatDistance = Infinity;
-      const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
+        if (player.id === bot.id || player.eliminated === true) continue;
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells
           : [{ x: player.x, y: player.y, mass: player.mass }];
@@ -2278,7 +2281,7 @@ export class GameRoom {
             continue;
           }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
-            const dangerRange = botRadius + cellRadius(cellMass) + 80;
+            const dangerRange = botRadius + cellRadius(cellMass) + (bot.ai_style === "cautious" ? 220 : 150);
             if (distance < dangerRange && distance < threatDistance) {
               nearestThreat = cell;
               threatDistance = distance;

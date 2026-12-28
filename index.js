@@ -3505,8 +3505,15 @@ export default {
         version TEXT PRIMARY KEY, title TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         delivered_count INTEGER NOT NULL DEFAULT 0
       )`).run();
-      const existing = await db.prepare("SELECT version FROM TelegramReleaseAnnouncements WHERE version = ?").bind(version).first();
-      if (existing) return json({ success: true, duplicate: true, delivered: 0, version });
+      const existing = await db.prepare("SELECT version, delivered_count FROM TelegramReleaseAnnouncements WHERE version = ?").bind(version).first();
+      if (existing && Number(existing.delivered_count || 0) > 0) {
+        return json({
+          success: true,
+          duplicate: true,
+          delivered: Number(existing.delivered_count || 0),
+          version
+        });
+      }
       await db.prepare(`CREATE TABLE IF NOT EXISTS TelegramReleaseSubscribers (
         chat_id TEXT PRIMARY KEY, telegram_user_id TEXT, first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -3534,9 +3541,21 @@ export default {
         });
         if (sent.success) delivered++; else failed++;
       }
-      await db.prepare("INSERT INTO TelegramReleaseAnnouncements (version, title, delivered_count) VALUES (?, ?, ?)")
-        .bind(version, "Оновлення ASTERION", delivered).run();
-      return json({ success: true, version, recipients: chatIds.length, delivered, failed });
+      if (existing) {
+        await db.prepare("UPDATE TelegramReleaseAnnouncements SET delivered_count = ?, title = ? WHERE version = ?")
+          .bind(delivered, "Оновлення ASTERION", version).run();
+      } else {
+        await db.prepare("INSERT INTO TelegramReleaseAnnouncements (version, title, delivered_count) VALUES (?, ?, ?)")
+          .bind(version, "Оновлення ASTERION", delivered).run();
+      }
+      return json({
+        success: true,
+        pending: delivered === 0,
+        version,
+        recipients: chatIds.length,
+        delivered,
+        failed
+      });
     }
 
     // Telegram Bot API status and webhook lifecycle.

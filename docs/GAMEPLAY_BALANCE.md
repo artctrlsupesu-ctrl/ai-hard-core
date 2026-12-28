@@ -10,9 +10,10 @@ Updated: 2026-12-28. This document describes the current source code on `feat/as
 | Dynamic arena | Expands with mass/population pressure, up to 3,600 × 3,600; coordinates are scaled together and resize is rate-limited |
 | New player | 20 mass |
 | Manual respawn | 10 mass (current code; consistency review required; no design rationale is confirmed) |
-| Food | 50 initial pellets; each pellet gives 1–3 mass (43% fewer initial pellets than the previous build) |
+| Food | 50 initial pellets; each pellet gives 1–3 mass (69% fewer initial pellets than the previous build) |
 | Food field | Target count scales with arena linear size, capped at 360 pellets; 50 on the 500 × 500 starter arena |
 | Food replenishment | 4 pellets/s on 500 × 500, scaling with the square root of area up to 7.5 pellets/s |
+| Mobile rendering | Medium targets 60 FPS; High targets up to 120 FPS on supported displays; adaptive render resolution lowers GPU load when measured FPS drops |
 | Cell radius | `8 + 3.2 × sqrt(mass)` world units |
 | Movement | `110 × (10 / mass)^0.18` world units/s before temporary boosts |
 | PvP | A cell must have at least 1.12× the opponent's mass and satisfy the radius-based overlap test |

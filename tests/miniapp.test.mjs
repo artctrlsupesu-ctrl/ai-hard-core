@@ -120,11 +120,15 @@ test("New-player academy includes a full menu tour, guided practice, controls an
   assert.match(html, /500 золота · \+100 XP/);
 });
 
-test("VOID game is multiplayer-only and offers exactly two named rooms", () => {
+test("ASTERION Standard uses automatic shared matchmaking while Ranked and Clan remain separate", () => {
   assert.doesNotMatch(html, /id="soloStart"/);
   assert.doesNotMatch(html, /СОЛО\s*[·-]\s*ГРАТИ/iu);
-  assert.match(html, /value="orbit-01"/);
-  assert.match(html, /value="nebula-02"/);
+  assert.match(html, /id="roomName" type="hidden" value="orbit-01"/);
+  assert.match(html, /Автоматично приєднуємо до активної спільної арени Standard/);
+  assert.match(html, /id="modeRanked"/);
+  assert.match(html, /id="modeClan"/);
+  assert.match(html, /reconnect:isReconnect/);
+  assert.match(html, /ticketData\.room\|\|room/);
   assert.match(html, /id="multiStart"/);
   assert.match(html, /id="roundClock"/);
   assert.match(html, /id="gameSettingsPanel"/);

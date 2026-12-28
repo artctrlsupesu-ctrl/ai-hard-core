@@ -27,12 +27,12 @@ test("VOID inline JavaScript parses without syntax errors", () => {
   }
 });
 
-test("profile mass is normalized before formatting and arena backdrop uses soft dark fantasy",()=>{
+test("profile mass is normalized before formatting and arena backdrop uses neutral top-down art",()=>{
  const source=html;
  assert.match(source,/const totalMass=Number\(p\.mass\?\?p\.total_mass\?\?p\.mass_collected\?\?0\)\|\|0/);
  assert.match(source,/totalMass\.toFixed\(1\)/);
  assert.doesNotMatch(source,/mass\.toFixed\(1\)/);
- assert.match(source,/Distant, deliberately soft silhouettes/);
+ assert.match(source,/Neutral out-of-bounds space/);
  assert.match(source,/home-screen:before/);
 });
 
@@ -554,12 +554,14 @@ test("Asterion Mini App uses Telegram openInvoice and supports server-side Stars
   assert.match(html, /КУПИТИ ЗА ЗОЛОТО/);
 });
 
-test("Asterion uses a layered dark-fantasy arena backdrop", () => {
+test("Asterion uses a neutral top-down arena backdrop", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("function drawArenaBackdrop(w,h,target=ctx)"));
-  assert.ok(source.includes("target.createLinearGradient(0,0,0,h)"));
-  assert.ok(source.includes("target.createRadialGradient("));
-  assert.ok(source.includes("Distant, deliberately soft silhouettes"));
+  assert.ok(source.includes("Neutral out-of-bounds space"));
+  assert.ok(source.includes("function drawArenaWorldSurface(scale)"));
+  assert.ok(source.includes("getArenaGroundPattern()"));
+  assert.ok(source.includes("drawArenaWorldSurface(scale)"));
+  assert.ok(source.includes("strokeRect(0,0,width,height)"));
   assert.ok(source.includes("drawArenaBackdrop(w,h)"));
 });
 test("Asterion refreshes player profile after delayed round and event rewards settle", () => {
@@ -652,12 +654,12 @@ test("Asterion retries a failed initial multiplayer handshake and clears pending
 });
 
 
-test("Asterion keeps the layered fantasy arena and removes minimap rendering", () => {
+test("Asterion renders a defined top-down arena and removes minimap rendering", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("function drawArenaBackdrop(w,h,target=ctx){"));
-  assert.ok(source.includes("const sky=target.createLinearGradient"));
-  assert.ok(source.includes("const haze=target.createRadialGradient"));
-  assert.ok(source.includes("Distant, deliberately soft silhouettes"));
+  assert.ok(source.includes("function drawArenaWorldSurface(scale)"));
+  assert.ok(source.includes("const width=Math.max(1,Number(world?.w)||2600)"));
+  assert.ok(source.includes("strokeRect(0,0,width,height)"));
   assert.ok(source.includes("function starFrame(t){if(!sc||document.hidden||gameOn||!starOn){starLoopActive=false;starRaf=0;return;}"));
   assert.ok(!source.includes("minimapCanvas"));
   assert.ok(!source.includes("minimapCtx"));
@@ -1036,15 +1038,16 @@ test("The play-mode selector participates in page swipes without blocking vertic
   assert.ok(html.includes("const pageSwipeGroups=[{group:'play',screen:'home'},{group:'shop',screen:'shop'}"));
 });
 
-test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()=>{
+test("Arena uses a cached neutral terrain pattern and disables expensive mobile booster glow",()=>{
   const start=html.indexOf("function drawArenaBackdrop(w,h,target=ctx){");
   const end=html.indexOf("let arenaViewBounds=null;",start);
   assert.ok(start>=0&&end>start);
   const backdrop=html.slice(start,end);
-  assert.ok(backdrop.includes("if(isMobileGame){"));
-  assert.ok(backdrop.includes("target.fillRect(i*step,base-blockHeight,step+1,h-base+blockHeight)"));
-  assert.ok(backdrop.includes("return;"));
-  assert.ok(backdrop.indexOf("return;")<backdrop.indexOf("const sky=target.createLinearGradient"));
+  assert.ok(backdrop.includes("Neutral out-of-bounds space"));
+  assert.ok(backdrop.includes("function getArenaGroundPattern()"));
+  assert.ok(backdrop.includes("function drawArenaWorldSurface(scale)"));
+  assert.ok(backdrop.includes("ctx.createPattern(tile,'repeat')"));
+  assert.ok(backdrop.includes("strokeRect(0,0,width,height)"));
   assert.ok(html.includes("pulse=isMobileGame?1:.86+Math.sin(now/180)*.12"));
   assert.ok(html.includes("arenaItemSpriteCache.get('booster:'"));
 });

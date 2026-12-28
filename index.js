@@ -1,4 +1,5 @@
 import { createGameTicket, isAllowedGameRoom } from "./game-room.js";
+import { HEROES, HERO_DEFAULT } from "./game-heroes.js";
 import { isFallbackConfigured, runAI } from "./ai-orchestrator.js";
 import { createRequestScopedGitHubEnv } from "./request-auth.js";
 import { processImperatorInbox } from "./imperator-bridge.js";
@@ -4109,6 +4110,21 @@ export default {
         const userId = String(auth.user.id);
         const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(" ") || "Pilot";
         await ensureNewPlayerEconomy(db, userId, displayName);
+        await db.prepare(`CREATE TABLE IF NOT EXISTS VoidPlayerHeroSelections (
+          user_id TEXT PRIMARY KEY,
+          hero_id TEXT NOT NULL DEFAULT 'colossus',
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`).run();
+        const requestedHero = String(body?.hero_id || "");
+        if (requestedHero && Object.hasOwn(HEROES, requestedHero)) {
+          await db.prepare(`INSERT INTO VoidPlayerHeroSelections (user_id, hero_id, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id) DO UPDATE SET hero_id = excluded.hero_id, updated_at = CURRENT_TIMESTAMP`)
+            .bind(userId, requestedHero).run();
+        }
+        await db.prepare(`INSERT OR IGNORE INTO VoidPlayerHeroSelections (user_id, hero_id)
+          VALUES (?, ?)`).bind(userId, HERO_DEFAULT).run();
+        const selectedHero = await db.prepare("SELECT hero_id FROM VoidPlayerHeroSelections WHERE user_id = ?").bind(userId).first();
         const [profile, loadedRoundStats] = await Promise.all([
           db.prepare(`
             SELECT display_name, xp, coins, pellets_collected
@@ -4155,7 +4171,7 @@ export default {
         }));
         return json({
           success: true,
-          profile: { ...withGoldAlias(profile), round_stats: roundStats, achievements },
+          profile: { ...withGoldAlias(profile), hero_id: Object.hasOwn(HEROES, selectedHero?.hero_id) ? selectedHero.hero_id : HERO_DEFAULT, hero_catalog: Object.values(HEROES), round_stats: roundStats, achievements },
         });
       } catch (e) {
         console.error("Game profile error:", e);

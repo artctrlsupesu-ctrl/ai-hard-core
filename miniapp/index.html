@@ -1009,7 +1009,20 @@ async function preloadAsterionAssets(){
   opened=true;
   document.documentElement.dataset.assetsReady='true';
   window.dispatchEvent(new CustomEvent('asterion:assets-ready',{detail:{count:ASTERION_STARTUP_ASSETS.length,elapsed:performance.now()-started}}));
-  show('home');
+  // The loading screen must never be able to cover a usable menu.
+  try{if(typeof show==='function')show('home');}catch(error){console.warn('ASTERION menu transition fallback:',error);}
+  const revealHome=()=>{
+   const home=document.getElementById('home');
+   const loading=document.getElementById('loading');
+   if(home){home.classList.add('active');home.classList.remove('menu-overlay');}
+   if(loading){loading.classList.remove('active');loading.style.setProperty('display','none','important');}
+   document.body.classList.remove('asterion-menu-active');
+   if(home&&!home.classList.contains('active'))home.style.setProperty('display','flex','important');
+  };
+  revealHome();
+  // Re-assert visibility after any late startup callback or style update.
+  setTimeout(revealHome,250);
+  setTimeout(revealHome,1000);
  };
  // Independent watchdog covers suspended animation frames and stalled image decoders.
  const startupWatchdog=setTimeout(openMenu,11000);

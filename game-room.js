@@ -2587,7 +2587,7 @@ export class GameRoom {
       const room = requestUrl.searchParams.get("room") || "unknown";
       this.roomName = room;
       const players = this.getPlayers().map(player => ({
-        telegram_id: String(player.id),
+        player_id: String(player.id),
         name: safeName(player.name) || "Pilot",
         mass: Math.max(0, Math.round(Number(player.mass) || 0)),
         status: player.eliminated === true ? "Відродження" : "У грі",

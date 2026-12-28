@@ -8,6 +8,7 @@
 <!-- Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp -->
 <!-- Release v1.9.0: five unique four-skill hero kits, three pre-match boosters and mass resonance attributes -->
 <!-- Room atlas layout: shop, inventory, clan hall, research lab, leaderboard and control room; optimized for mobile -->
+<!-- Release v1.10.2: restore exactly three pre-match booster slots; four hero skills include a passive and unique mass-powered ultimate -->
 <!-- Release v1.10.1: Dota HUD hero profile, four skills, six usable booster slots, mass and energy meters -->
 <!-- Release validation: menu -> match preparation -> arena, layered neurofunk build and short final sequence -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
@@ -854,20 +855,17 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  </div>
  <div id="matchSetup" class="glass modecard" hidden><div class="tag">ASTERION / STANDARD ARENA</div><h2>ПІДГОТОВКА ГРИ</h2><p class="muted">Обери сектор і спосіб входу. Твій стандартний прогрес зберігається, рейтинговий MMR не змінюється.</p><select id="roomName" class="field"><option value="orbit-01">ОРБІТА · 01</option><option value="nebula-02">ТУМАННІСТЬ · 02</option></select><button class="action" id="multiStart">УВІЙТИ В МУЛЬТИПЛЕЄР</button><button class="back" id="guestStart" type="button">УВІЙТИ ЯК ГІСТЬ · ЦЕЙ ПРИСТРІЙ</button><p class="muted">Гостьовий профіль зберігається локально в цьому браузері.</p><div id="gameStatus" class="tag" style="padding-top:12px">ОБЕРИ КІМНАТУ</div><button class="back" id="modeSelectBack">← ДО ВИБОРУ РЕЖИМУ</button></div>
 </div><canvas id="gameCanvas"></canvas><div id="arenaCountdown" hidden aria-live="assertive">5<small>NEUROFUNK SEQUENCE · READY</small></div><div class="gamehud"><div class="hudbox mass-resonance-box" id="massHudBox"><span>MASS</span><b id="mass">10</b><small id="massResonanceHud">ПОТІК</small><em id="massAttributeEffectHud">FLOW +6% · SYNAPSE −4%</em></div><div class="hudbox" id="rewardHud">XP 0 · ◈ 0</div><div class="hudbox" id="roomHud">ROOM · --</div><div class="hudbox" id="fps">FPS --</div><div class="hudbox" id="networkHud" hidden>RX PAYLOAD · -- KB/s</div><div id="boostEnergyHud" class="boostmeter" aria-label="Енергія ривка"><div class="boostmeter-head"><span>ЕНЕРГІЯ РИВКА</span><b id="boostEnergyValue">100%</b></div><div class="boostmeter-track"><div id="boostEnergyFill" class="boostmeter-fill"></div></div></div></div><div id="roundClock" class="roundclock">РАУНД 05:00</div><div id="tutorialBattleTip" class="tutorial-battle-tip" hidden>РУХ · WASD / СТРІЛКИ / ДЖОЙСТИК<br>РОЗДІЛ · SPACE &nbsp; ВИКИД · E<br>РИВОК · SHIFT &nbsp; БУСТЕР · Q / ⚡</div><div class="desktop-controls-hint" aria-hidden="true">РУХ · WASD / ↑ ↓ ← → &nbsp; РОЗДІЛ · SPACE &nbsp; ВИКИД · E &nbsp; РИВОК · SHIFT</div><div id="arenaEventBanner" class="arena-event-banner" role="status" aria-live="polite" hidden></div><button class="gameback" id="exitGame">← ПОВЕРНУТИСЯ</button><button id="gameSettingsToggle" class="game-settings-toggle" hidden>⚙ НАЛАШТ.</button><div id="gameSettingsPanel" class="round-end"><div class="glass game-settings-card"><div class="tag">ASTERION / ADMIN CONTROLS</div><h2>НАЛАШТУВАННЯ РАУНДУ</h2><p class="muted">Керування доступне адміністратору під час активного матчу.</p><button id="adminBotsToggle" class="action" hidden>ДОДАТИ AI-БОТІВ</button><button id="gameSettingsClose" class="back">ЗАКРИТИ</button></div></div><div id="roundEnd" class="round-end"><div class="glass modecard"><div class="tag">ROUND COMPLETE</div><h2>РАУНД ЗАВЕРШЕНО</h2><p class="muted">П'ять хвилин минули. Результат і нагороди цього раунду.</p><div id="roundResult" class="itemlist" aria-live="polite"></div><button class="action" id="roundAgain">ДО КІМНАТ</button></div></div><div id="playerEliminated" class="round-end"><div class="glass modecard"><div class="tag">PILOT ELIMINATED</div><h2>ТЕБЕ ПОГЛИНУЛИ</h2><p class="muted">Матч не завершено. Переглянь статистику та виріши, що робити далі.</p><div id="eliminationStats" class="itemlist" aria-live="polite"></div><button class="action" id="eliminatedAgain">ГРАТИ ДАЛІ</button><button class="back" id="eliminatedExit" type="button">ВИЙТИ ДО МЕНЮ</button></div></div><div id="joystick" class="joystick" aria-label="Віртуальний джойстик"><div id="joystickKnob" class="joystick-knob"></div><span class="joystick-label">MOVE</span></div><div class="gamebuttons" aria-label="Бойова панель ASTERION">
-<div class="hero-profile-card" aria-label="Профіль героя"><div class="hero-orb" id="heroHudAvatar" aria-hidden="true"></div><b id="heroHudName">КОЛОС</b><span id="heroHudLevel">РЕЗОНАНС I</span><small id="heroHudStats">ЯДРО 90 · ПОТІК 35 · СИН 65</small></div><div class="hero-center"><div class="hero-abilities" aria-label="Чотири слоти здібностей героя">
+<div class="hero-abilities" aria-label="Чотири слоти здібностей героя">
 <button type="button" class="hero-ability" data-hero-ability="eject" aria-label="1. Постріл масою"><span class="skill-key">1</span><span class="skill-glyph">✦</span><strong>ЗАРЯД</strong><small>ВИКИД МАСИ</small><i class="skill-cooldown"></i></button>
 <button type="button" class="hero-ability" data-hero-ability="split" aria-label="2. Поділ маси"><span class="skill-key">2</span><span class="skill-glyph">⫶</span><strong>РОЗЛОМ</strong><small>ПОДІЛ НА 2</small><i class="skill-cooldown"></i></button>
 <div class="hero-passive" id="heroPassiveCard" data-hero-passive="true" aria-label="3. Пасивна здібність"><span class="skill-key">3 · PASSIVE</span><span class="skill-glyph">◈</span><strong>ПАСИВКА</strong><small>ПОСТІЙНО</small></div>
 <button type="button" class="hero-ability hero-ultimate" data-hero-ability="ultimate" aria-label="4. Ультимативна здібність"><span class="skill-key">4 · ULT</span><span class="skill-glyph">✹</span><strong>УЛЬТА</strong><small>ВИТРАТА МАСИ</small><i class="skill-cooldown"></i></button>
-</div><div class="hero-resource-bars" aria-label="Показники героя"><div class="hero-resource"><span>МАСА</span><b id="heroHudMassValue">10</b><i><em id="heroHudMassFill"></em></i></div><div class="hero-resource"><span>ЕНЕРГІЯ</span><b id="heroHudEnergyValue">100%</b><i><em id="heroHudEnergyFill"></em></i></div></div><div class="mass-shortcuts" aria-label="Окремі кнопки маси"><button type="button" data-mass-shortcut="eject"><span>✦</span><b>ВИКИД МАСИ</b></button><button type="button" data-mass-shortcut="split"><span>⫶</span><b>ПОДІЛ МАСИ</b></button></div></div>
-<div class="ability-arc" aria-label="Шість вибраних бустерів">
+</div>
+<div class="ability-arc" aria-label="Три вибрані бустери">
 <div class="booster-title">ПРЕДМЕТИ</div>
 <button type="button" class="booster-slot" data-equipped-booster-slot="0" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>1</b></button>
 <button type="button" class="booster-slot" data-equipped-booster-slot="1" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>2</b></button>
 <button type="button" class="booster-slot" data-equipped-booster-slot="2" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>3</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="3" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>4</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="4" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>5</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="5" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>6</b></button>
 </div></div>
 <button id="boostBtn" aria-label="Енергійний розгін"><span>💨</span><small>РОЗГІН</small></button>
 <div class="mass-action-circle" aria-label="Старі дії маси"></div>
@@ -1432,7 +1430,7 @@ async function restoreStarsPurchases(){
  catch(error){if(button)button.textContent=error.message.slice(0,50);}
  finally{if(button)button.disabled=false;}
 }
-const BOOSTER_SLOT_COUNT=6;
+const BOOSTER_SLOT_COUNT=3;
 const BOOSTER_SLOT_META={boost_5m:{name:'РОЗГІН',glyph:'⚡'},warp_drive:{name:'ВАРП',glyph:'🌀'},pellet_magnet:{name:'МАГНІТ',glyph:'🧲'},singularity_magnet:{name:'СИНГУЛЯРНІСТЬ',glyph:'✧'},eject_efficiency:{name:'ЕКО-ВИКИД',glyph:'⤴'},double_mass:{name:'МАСА ×2',glyph:'✦'},shield_pulse:{name:'ЩИТ',glyph:'⬡'},absorb_lens:{name:'ЛІНЗА',glyph:'◉'}};
 let equippedBoosterLoadout=[];
 function boosterLoadoutStorageKey(){return 'asterion_booster_loadout_v2_'+String(tg?.initDataUnsafe?.user?.id||'guest');}
@@ -2899,67 +2897,4 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
  #game .gamebuttons .ability-arc button.booster-slot{height:44px!important;min-height:44px!important}
 }
 </style>
-<style id="asterion-dota-hud-v5">
-#game .gamebuttons{left:50%!important;right:auto!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(820px,calc(100% - 24px))!important;height:auto!important;max-height:none!important;display:grid!important;grid-template-columns:112px minmax(0,1fr) 176px!important;align-items:center!important;gap:12px!important;padding:12px!important;border:1px solid #79cfff55!important;border-radius:22px!important;background:linear-gradient(145deg,rgba(5,17,36,.92),rgba(4,9,24,.86))!important;box-shadow:0 14px 36px #0009,inset 0 1px #ffffff20!important;backdrop-filter:blur(14px)!important;pointer-events:none!important}
-#game .hero-profile-card{grid-column:1;grid-row:1;min-width:0;min-height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 5px;border:1px solid #78dfff55;border-radius:16px;background:linear-gradient(155deg,#173b58dd,#081326f5);box-shadow:inset 0 1px #ffffff20,0 8px 18px #0007;text-align:center;pointer-events:none}
-#game .hero-orb{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 32% 27%,#fff 0 4%,var(--hero-orb-color,#ffb35c) 15%,#18324f 62%,#050b18 100%);border:2px solid color-mix(in srgb,var(--hero-orb-color,#ffb35c) 70%,white);box-shadow:0 0 18px color-mix(in srgb,var(--hero-orb-color,#ffb35c) 55%,transparent),inset -7px -8px 14px #0009}
-#game .hero-profile-card>b{font:900 9px/1.1 system-ui;letter-spacing:.1em;color:#f2f8ff}
-#game .hero-profile-card>span{font:800 7px/1 system-ui;letter-spacing:.1em;color:#9feaff}
-#game .hero-profile-card>small{font:700 6px/1.25 system-ui;color:#afc7df;line-height:1.4}
-#game .hero-center{grid-column:2;grid-row:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-#game .hero-center .hero-abilities{position:static!important;inset:auto!important;width:100%!important;height:auto!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:90px!important;gap:8px!important;pointer-events:none!important}
-#game .hero-center .hero-ability,#game .hero-center .hero-passive{height:90px!important;min-height:90px!important;width:100%!important;min-width:0!important}
-#game .hero-resource-bars{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#game .hero-resource{min-width:0;display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 7px;padding:5px 7px;border:1px solid #6bbfe744;border-radius:8px;background:#061426dd}
-#game .hero-resource>span{font:800 7px/1 system-ui;letter-spacing:.1em;color:#9fc7e8}
-#game .hero-resource>b{justify-self:end;font:800 8px/1 system-ui;color:#e9f8ff}
-#game .hero-resource>i{grid-column:1/-1;height:5px;overflow:hidden;border-radius:8px;background:#152b40}
-#game .hero-resource>i>em{display:block;width:0;height:100%;border-radius:8px;background:linear-gradient(90deg,#36bde8,#8ef4ff);box-shadow:0 0 9px #63dfff66;transition:width .12s linear}\n#game .mass-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:6px}\n#game .mass-shortcuts button{min-width:0;min-height:26px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #79dfff77;border-radius:8px;background:linear-gradient(145deg,#164666,#07182b);color:#e7f8ff;pointer-events:auto;touch-action:manipulation}\n#game .mass-shortcuts button+button{border-color:#ffc97788;background:linear-gradient(145deg,#67431d,#241a16)}\n#game .mass-shortcuts button span{font-size:12px}\n#game .mass-shortcuts button b{font:800 6px/1 system-ui;letter-spacing:.04em}
-#game .ability-arc{grid-column:3;grid-row:1;position:relative!important;inset:auto!important;width:100%!important;height:auto!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(2,46px)!important;gap:6px!important;padding-top:17px!important;pointer-events:none!important}
-#game .ability-arc:before{content:"ІНВЕНТАР · 6 СЛОТІВ"!important;position:absolute;top:0;left:2px;right:auto;font:800 7px/1 system-ui;letter-spacing:.13em;color:#9db8d7}
-#game .ability-arc .booster-title{display:none!important}
-#game .ability-arc button.booster-slot{width:100%!important;height:46px!important;min-height:46px!important;min-width:0!important;display:flex!important;pointer-events:auto!important;border-radius:11px!important}
-#game #boostBtn,#game .mass-action-circle{display:none!important;visibility:hidden!important;pointer-events:none!important}
-@media(max-width:899px){
- #game .gamebuttons{width:min(520px,calc(100% - 12px))!important;grid-template-columns:58px minmax(0,1fr) 112px!important;gap:6px!important;padding:8px!important;border-radius:16px!important}
- #game .hero-profile-card{min-height:136px;padding:5px 2px;gap:4px}
- #game .hero-orb{width:34px;height:34px}
- #game .hero-profile-card>b{font-size:7px}
- #game .hero-profile-card>span{font-size:6px}
- #game .hero-profile-card>small{font-size:5px;overflow-wrap:anywhere}
- #game .hero-center{gap:6px}
- #game .hero-center .hero-abilities{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,48px)!important;gap:5px!important}
- #game .hero-center .hero-ability,#game .hero-center .hero-passive{height:48px!important;min-height:48px!important;border-radius:10px!important;padding:4px 2px!important;gap:2px!important}
- #game .hero-center .hero-ability .skill-key,#game .hero-center .hero-passive .skill-key{top:3px;left:4px;font-size:5px}
- #game .hero-center .hero-ability .skill-glyph,#game .hero-center .hero-passive .skill-glyph{font-size:17px!important}
- #game .hero-center .hero-ability strong,#game .hero-center .hero-passive strong{font-size:6px!important}
- #game .hero-center .hero-ability small,#game .hero-center .hero-passive small{font-size:5px!important}
- #game .hero-resource-bars{gap:4px}
- #game .hero-resource{padding:4px 5px;gap:3px}
- #game .hero-resource>span{font-size:6px}
- #game .hero-resource>b{font-size:7px}
- #game .hero-resource>i{height:4px}\n #game .mass-shortcuts{gap:4px}\n #game .mass-shortcuts button{min-height:24px;gap:3px}\n #game .mass-shortcuts button b{font-size:5px}
- #game .ability-arc{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(3,38px)!important;gap:4px!important;padding-top:15px!important}
- #game .ability-arc:before{font-size:6px;letter-spacing:.08em}
- #game .ability-arc button.booster-slot{height:38px!important;min-height:38px!important;border-radius:8px!important}
- #game .ability-arc .booster-slot .booster-glyph{font-size:14px!important}
- #game .ability-arc .booster-slot small{font-size:5px!important}
-}
-@media(max-width:360px){
- #game .gamebuttons{grid-template-columns:52px minmax(0,1fr) 104px!important;gap:4px!important;padding:6px!important}
- #game .hero-profile-card{min-height:132px}
- #game .ability-arc{grid-template-rows:repeat(3,36px)!important}
- #game .ability-arc button.booster-slot{height:36px!important;min-height:36px!important}
-}
-@media(orientation:landscape) and (max-height:520px){
- #game .gamebuttons{width:min(760px,calc(100% - 20px))!important;bottom:5px!important;padding:6px!important;grid-template-columns:90px minmax(0,1fr) 150px!important;gap:8px!important}
- #game .hero-profile-card{min-height:88px}
- #game .hero-orb{width:30px;height:30px}
- #game .hero-center .hero-abilities{grid-template-rows:58px!important;gap:5px!important}
- #game .hero-center .hero-ability,#game .hero-center .hero-passive{height:58px!important;min-height:58px!important}
- #game .ability-arc{grid-template-rows:repeat(2,34px)!important;padding-top:13px!important}
- #game .ability-arc button.booster-slot{height:34px!important;min-height:34px!important}
- #game .hero-resource-bars{gap:5px}
-}
-@media(prefers-reduced-motion:reduce){#game .hero-resource>i>em{transition:none}}
-</style></body></html>
+</body></html>

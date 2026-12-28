@@ -1095,3 +1095,14 @@ test("pellet visibility is cached between frames and invalidated by server updat
   assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=120/);
   assert.match(source, /for\(const p of visiblePelletsCache\)/);
 });
+
+
+test("static arena backdrop is rendered once per size and device-pixel-ratio instead of every frame", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  assert.match(source, /function drawArenaBackdrop\(w,h,target=ctx\)/);
+  assert.match(source, /function drawCachedArenaBackdrop\(w,h,dpr\)/);
+  assert.match(source, /arenaBackdropWidth!==pixelWidth\|\|arenaBackdropHeight!==pixelHeight\|\|arenaBackdropDpr!==dpr/);
+  assert.match(source, /drawArenaBackdrop\(w,h,backdropContext\)/);
+  assert.match(source, /ctx\.drawImage\(arenaBackdropCanvas,0,0,w,h\)/);
+  assert.match(source, /drawCachedArenaBackdrop\(w,h,dpr\)/);
+});

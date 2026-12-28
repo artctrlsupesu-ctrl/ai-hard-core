@@ -191,7 +191,7 @@ test("Startup failures and stalled initialization show a retry screen", () => {
 test("Mobile canvas initialization is guarded and device pixel ratio is capped", () => {
   assert.ok(html.includes("starCanvas?.getContext?.('2d',{alpha:true,desynchronized:true})"));
   assert.match(html, /gc\?\.getContext\?\.\('2d'\)/);
-  assert.match(html, /Math\.min\(window\.devicePixelRatio\|\|1,mobile\?1:1\.25\)/);
+  assert.match(html, /Math\.max\(\.68,Math\.min\(window\.devicePixelRatio\|\|1,cap,base\*adaptiveRenderScale\)\)/);
   assert.match(html, /if\(!ctx\)return/);
 });
 

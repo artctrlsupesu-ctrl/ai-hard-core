@@ -33,7 +33,22 @@ const MAX_PELLET_COUNT = 50;
 const PELLET_RESPAWN_PER_SECOND = 2;
 const MAX_PELLET_RESPAWN_PER_SECOND = 4;
 const MAX_VIRUS_COUNT = 4;
-const MAX_ARENA_BOOSTERS = 8;
+const MAX_ARENA_BOOSTERS = 4;
+const MAX_ARENA_CLAN_RESOURCES = 6;
+
+function getArenaAreaScale(world = WORLD) {
+  const width = Math.max(1, Number(world?.width) || WORLD.width);
+  const height = Math.max(1, Number(world?.height) || WORLD.height);
+  return (width * height) / (WORLD.width * WORLD.height);
+}
+
+export function getArenaBoosterTargetCount(world = WORLD) {
+  return Math.min(MAX_ARENA_BOOSTERS, Math.max(1, Math.ceil(1.25 * Math.sqrt(getArenaAreaScale(world)))));
+}
+
+export function getArenaClanResourceTargetCount(world = WORLD) {
+  return Math.min(MAX_ARENA_CLAN_RESOURCES, Math.max(2, Math.ceil(1.5 * Math.sqrt(getArenaAreaScale(world)))));
+}
 
 export function getPelletTargetCount(world = WORLD) {
     // Keep a fixed, readable 50-pellet field even as the world expands.
@@ -1715,8 +1730,7 @@ export class GameRoom {
       this.arenaBoosters = Array.isArray(stored) ? stored : [];
     }
     let changed = false;
-    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-    const targetBoosters = Math.min(MAX_ARENA_BOOSTERS, Math.max(2, Math.ceil(2 * Math.sqrt(areaScale))));
+    const targetBoosters = getArenaBoosterTargetCount(this.world);
     if (!this.arenaBoosters.length) {
       const initialTypes = Object.keys(ARENA_BOOSTER_DEFINITIONS).slice(0, targetBoosters);
       this.arenaBoosters = initialTypes.map((type, index) =>
@@ -1858,8 +1872,7 @@ export class GameRoom {
     if (!this.arenaClanResources || Number(this.arenaClanResources.round_id) !== roundId) {
       const ids = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
       this.arenaClanResources = { round_id: roundId, items: [] };
-      const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-      const targetCount = Math.min(12, Math.max(3, Math.ceil(3 * Math.sqrt(areaScale))));
+      const targetCount = getArenaClanResourceTargetCount(this.world);
       for (let index = 0; index < targetCount; index++) {
         const resourceId = ids[index % ids.length];
         this.arenaClanResources.items.push(createArenaClanResource(
@@ -1871,8 +1884,7 @@ export class GameRoom {
     }
     let changed = false;
     const resourceIds = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
-    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-    const targetResourceCount = Math.min(12, Math.max(3, Math.ceil(3 * Math.sqrt(areaScale))));
+    const targetResourceCount = getArenaClanResourceTargetCount(this.world);
     while (areaScale > 1.01 && this.arenaClanResources.items.length < targetResourceCount) {
       const index = this.arenaClanResources.items.length;
       const resourceId = resourceIds[index % resourceIds.length];

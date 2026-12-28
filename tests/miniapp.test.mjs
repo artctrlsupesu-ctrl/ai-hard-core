@@ -1271,14 +1271,15 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
   assert.doesNotMatch(source, /Math\.max\(\.58,/);
 });
 
-test("mobile combat controls use a thumb-friendly booster grid and distinct split/eject/boost actions",()=>{
-  assert.match(html,/<style id="asterion-mobile-combat-controls">/);
-  assert.match(html,/grid-template-columns:repeat\(4,46px\)/);
-  assert.match(html,/grid-template-rows:repeat\(2,46px\)/);
-  assert.match(html,/#game #boostBtn[\s\S]*?width:58px!important;height:58px!important/);
+test("Dota-style arena HUD keeps four skills, three real item slots and mass actions separated",()=>{
+  assert.match(html,/<style id="asterion-dota-hud-layout-v3">/);
+  assert.match(html,/#game \.gamebuttons \.ability-arc\{position:static!important;inset:auto!important;display:grid!important/);
+  assert.match(html,/width:min\(160px,calc\(100vw - 160px\)\)!important/);
+  assert.match(html,/min-height:42px!important/);
+  assert.match(html,/#game #boostBtn[\s\S]*?width:42px!important;height:42px!important/);
   assert.match(html,/#game \.gamebuttons \.mass-action-circle button#splitBtn/);
   assert.match(html,/#game \.gamebuttons \.mass-action-circle button#ejectBtn/);
-  assert.match(html,/@media \(max-width:380px\)/);
+  assert.doesNotMatch(html,/asterion-mobile-combat-controls|abilityWarpBtn|abilityMagnetBtn|abilitySpeedBtn/);
 });
 
 test("touch movement draws a lightweight Asterion energy trail instead of a visible joystick",()=>{

@@ -366,7 +366,7 @@ test("arena gold pickups credit the exact denomination to the persistent player 
   assert.equal(visible.length, 0);
   assert.equal(batches.length, 1);
   assert.match(batches[0][0].sql, /VoidArenaCoinClaims/);
-  assert.deepEqual(batches[0][0].args, ["coin-five", "gold-pilot", 5]);
+  assert.deepEqual(batches[0][0].args, ["arena:coin-five", "gold-pilot", 5]);
   assert.match(batches[0][1].sql, /coins = coins \+ \?/);
   assert.deepEqual(batches[0][1].args, [5, "gold-pilot"]);
   assert.equal(room.arenaCoins.items[0].collected_at, 10_000);

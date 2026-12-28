@@ -65,9 +65,9 @@ test("pellet synchronization sends a full snapshot once and compact deltas after
 test("depleted food fields refill back to their target instead of remaining permanently empty",()=>{
  const pellets=Array.from({length:12},(_,index)=>({id:index+1,x:10+index,y:10,r:3,mass:1}));
  const added=replenishPellets(pellets,{width:500,height:500},()=>0.5);
- assert.equal(added,148);
- assert.equal(pellets.length,160);
- assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,160);
+ assert.equal(added,38);
+ assert.equal(pellets.length,50);
+ assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,50);
 });
 test("pellet target density scales with the compact arena without growing linearly", () => {
   assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 50);

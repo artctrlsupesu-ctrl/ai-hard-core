@@ -161,13 +161,13 @@ async function revealImperatorForOwner(){
 
 const starCanvas=$('#space'),sc=starCanvas?.getContext?.('2d')||null;let stars=[],shooters=[],starOn=true,graphicsQuality='high',lastStarFrame=0;
 function resizeStars(){if(!starCanvas||!sc)return;const dpr=Math.min(window.devicePixelRatio||1,1.5);starCanvas.width=Math.max(1,Math.floor(innerWidth*dpr));starCanvas.height=Math.max(1,Math.floor(innerHeight*dpr));starCanvas.style.width=innerWidth+'px';starCanvas.style.height=innerHeight+'px';sc.setTransform(dpr,0,0,dpr,0,0);const qualityFactor=graphicsQuality==='low'?.25:graphicsQuality==='medium'?.55:1;const mobile=matchMedia('(max-width: 700px)').matches;const cap=mobile?140:260;stars=Array.from({length:Math.min(cap,Math.floor(innerWidth*innerHeight/4200*qualityFactor))},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.35+.2,a:Math.random()*.7+.15,v:Math.random()*.22+.04,p:Math.random()*6.28}));}
-function starFrame(t){if(!sc)return;if(document.hidden){requestAnimationFrame(starFrame);return;}if(t-lastStarFrame<33){requestAnimationFrame(starFrame);return;}lastStarFrame=t;sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
+function starFrame(t){if(!sc)return;if(document.hidden||gameOn){setTimeout(()=>requestAnimationFrame(starFrame),250);return;}if(t-lastStarFrame<33){requestAnimationFrame(starFrame);return;}lastStarFrame=t;sc.clearRect(0,0,innerWidth,innerHeight);if(starOn){const g=sc.createRadialGradient(innerWidth*.5,innerHeight*.5,0,innerWidth*.5,innerHeight*.5,Math.max(innerWidth,innerHeight)*.75);g.addColorStop(0,'rgba(20,47,91,.22)');g.addColorStop(.55,'rgba(10,22,48,.12)');g.addColorStop(1,'rgba(1,3,9,.7)');sc.fillStyle=g;sc.fillRect(0,0,innerWidth,innerHeight);for(const s of stars){s.y+=s.v;if(s.y>innerHeight)s.y=0;const a=s.a*(.65+.35*Math.sin(t*.001+s.p));sc.fillStyle='rgba(202,231,255,'+a+')';sc.beginPath();sc.arc(s.x,s.y,s.r,0,Math.PI*2);sc.fill();}if(Math.random()<.006)shooters.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight*.55,v:8+Math.random()*8,l:70+Math.random()*70});shooters=shooters.filter(o=>o.x<innerWidth+200&&o.y<innerHeight+200);for(const o of shooters){o.x+=o.v;o.y+=o.v*.48;sc.strokeStyle='rgba(139,211,255,.65)';sc.lineWidth=1.2;sc.beginPath();sc.moveTo(o.x,o.y);sc.lineTo(o.x-o.l,o.y-o.l*.48);sc.stroke();}}requestAnimationFrame(starFrame);}
 try{starOn=localStorage.getItem('void_stars')!=='0';$('#starsToggle').checked=starOn;$('#soundToggle').checked=localStorage.getItem('void_sound')==='1';$('#fpsToggle').checked=localStorage.getItem('void_fps')==='1';graphicsQuality=localStorage.getItem('void_quality')||'high';$('#graphicsQuality').value=graphicsQuality;}catch{}
 if(sc){resizeStars();addEventListener('resize',resizeStars);addEventListener('orientationchange',resizeStars);requestAnimationFrame(starFrame);}
 $('#starsToggle').onchange=e=>{starOn=e.target.checked;try{localStorage.setItem('void_stars',starOn?'1':'0');}catch{}};
 $('#soundToggle').onchange=e=>{try{localStorage.setItem('void_sound',e.target.checked?'1':'0');}catch{}};
 $('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
-$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
+$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();fitGame();};
 $('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
 async function loadLeaderboard(){
  const target=$('#leaders');target.textContent='Завантаження рейтингу...';
@@ -232,7 +232,7 @@ function renderMarkdown(target,source){
 function addMsg(who,text){const d=document.createElement('div');d.className='msg '+(who==='YOU'?'user':'ai');if(who!=='YOU'){const a=document.createElement('div');a.className='agent';a.textContent=who;d.append(a);}renderMarkdown(d,text);log.append(d);log.scrollTop=log.scrollHeight;}
 $('#chatform').onsubmit=async e=>{e.preventDefault();const input=$('#chatinput'),message=input.value.trim();if(!message)return;input.value='';addMsg('YOU',message);status.textContent='IMPERATOR IS THINKING...';const initData=tg?.initData||'';const proposalMode=!approvalPending&&/(додай|додат|зміни|онови|реаліз|покращ|поліпш|дороб|допрацюй|перероби|виправ|створи|зроби|розроби|підготуй)/iu.test(message);approvalPending=false;try{if(!initData)throw new Error('Відкрий Mini App через Telegram, щоб пройти авторизацію.');const r=await fetch(API_BASE+'/telegram/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({message,preferences:getImperatorPreferences(),proposal_mode:proposalMode})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Помилка зв’язку з ядром.');if(d.launch_game===true){addMsg('IMPERATOR',d.answer||'Запускаю VOID.');show('game');if(!player)resetGame();launchGame();status.textContent='VOID IS RUNNING';return;}const answer=String(d.answer||'Порожня відповідь.');const proposalReady=answer.includes('[[VOID_PROPOSAL_READY]]');addMsg('IMPERATOR',answer.replace('[[VOID_PROPOSAL_READY]]','').trim());if(proposalReady)showProposalApproval();else $('#proposalActions').replaceChildren();const toolState=d.tool_execution_status||'unknown';status.textContent=toolState==='partial_or_failed'?'CORE ONLINE · '+(d.tool_calls_made||0)+' TOOL CALLS · CHECK ERRORS':toolState==='not_verified'?'CORE ONLINE · TOOLS NOT VERIFIED':toolState==='limit_reached'?'CORE ONLINE · TOOL LIMIT REACHED':'CORE ONLINE · '+(d.tool_calls_made||0)+' TOOL CALLS'+((d.agent_runs_made||0)>0?' · '+d.agent_runs_made+' AGENT RUNS':'');}catch(err){const msg=String(err?.message||err||'Невідома помилка');const networkFailure=err instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(msg);const detail=networkFailure?'Не вдалося з’єднатися з Worker. Це мережева/CORS-помилка або Worker не відповідає. Наявність Telegram-токена цим повідомленням не підтверджується.':msg;addMsg('SYSTEM',detail);status.textContent='CONNECTION NOT READY';}};
 const mouseAimEnabled=window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches===true;
-let gameFrame=0,gameOn=false,raf=0,last=0,frames=0,fpsAt=0,player,pellets=[],bots=[],viruses=[],remotePlayers=[],multiplayer=false,roomSocket=null,lastMoveSent=0,mouse={x:0,y:0},lastAim={dx:1,dy:0},joystick={active:false,pointerId:null,dx:0,dy:0},touchAim={active:false,pointerId:null,dx:0,dy:0},keyboardAim={active:false,dx:0,dy:0},heldKeys=new Set(),world={w:2600,h:1800},cam={x:1300,y:900},boost=false,roundEndsAt=0,roundEnded=false,reconnectAttempts=0,reconnectTimer=null,connectionTimeout=null,reconnectInProgress=false,userExit=false,currentGuestMode=false,currentRoom='',boostEnergy=100,arenaEvent=null,boosterSyncTimer=null,lastRoundResult=null;
+let gameFrame=0,gameOn=false,raf=0,last=0,frames=0,fpsAt=0,adaptiveRenderScale=1,renderDpr=1,lastMinimapDrawAt=0,measuredGameFps=60,renderView=null,player,pellets=[],bots=[],viruses=[],remotePlayers=[],multiplayer=false,roomSocket=null,lastMoveSent=0,mouse={x:0,y:0},lastAim={dx:1,dy:0},joystick={active:false,pointerId:null,dx:0,dy:0},touchAim={active:false,pointerId:null,dx:0,dy:0},keyboardAim={active:false,dx:0,dy:0},heldKeys=new Set(),world={w:2600,h:1800},cam={x:1300,y:900},boost=false,roundEndsAt=0,roundEnded=false,reconnectAttempts=0,reconnectTimer=null,connectionTimeout=null,reconnectInProgress=false,userExit=false,currentGuestMode=false,currentRoom='',boostEnergy=100,arenaEvent=null,boosterSyncTimer=null,lastRoundResult=null;
 function updateBoostHud(value){boostEnergy=Math.max(0,Math.min(100,Number.isFinite(Number(value))?Number(value):100));const percent=Math.round(boostEnergy);const hud=$('#boostHud');if(hud)hud.textContent='РИВОК '+percent+'%';const button=$('#boostBtn');if(button){button.classList.toggle('depleted',percent<=0);button.setAttribute('aria-valuenow',String(percent));}}
 function updateLiveStandings(players=[]){
  const box=$('#liveStandings');if(!box)return;
@@ -290,8 +290,32 @@ function updateActiveEffectsHud(source={}){
  hud.hidden=effects.length===0&&queuedMass===0;
 }
 function renderAdminBotButton(data){adminBotsEnabled=!!data.manual_bots_enabled;const automatic=Number(data.bot_count)>0&&!adminBotsEnabled;$('#adminBotsToggle').textContent=adminBotsEnabled?'AI БОТИ · РУЧНИЙ РЕЖИМ':automatic?'AI БОТИ · АВТО':'ДОДАТИ AI-БОТІВ';}
-const gc=$('#gameCanvas'),ctx=gc?.getContext?.('2d')||null;
-function fitGame(){if(!gc||!ctx)return;const dpr=Math.min(window.devicePixelRatio||1,1.5);gc.width=Math.max(1,Math.floor(innerWidth*dpr));gc.height=Math.max(1,Math.floor(innerHeight*dpr));gc.style.width=innerWidth+'px';gc.style.height=innerHeight+'px';}
+const gc=$('#gameCanvas'),ctx=gc?.getContext?.('2d',{alpha:false,desynchronized:true})||null;
+function getGameDpr(){
+ const mobile=window.matchMedia?.('(max-width: 700px)')?.matches===true;
+ const qualityBase=graphicsQuality==='low'?.78:graphicsQuality==='medium'?.96:1.15;
+ return Math.max(.7,Math.min(window.devicePixelRatio||1,mobile?1.25:1.5,qualityBase*adaptiveRenderScale));
+}
+function fitGame(){
+ if(!gc||!ctx)return;
+ const dpr=getGameDpr(),width=Math.max(1,Math.floor(innerWidth*dpr)),height=Math.max(1,Math.floor(innerHeight*dpr));
+ renderDpr=dpr;
+ if(gc.width!==width||gc.height!==height){gc.width=width;gc.height=height;}
+ gc.style.width=innerWidth+'px';gc.style.height=innerHeight+'px';
+}
+function updateAdaptiveRender(now){
+ const elapsed=now-fpsAt;
+ if(elapsed<1000)return;
+ measuredGameFps=frames*1000/Math.max(1,elapsed);
+ const previous=adaptiveRenderScale;
+ if(measuredGameFps<35)adaptiveRenderScale=Math.max(.68,adaptiveRenderScale-.12);
+ else if(measuredGameFps<48)adaptiveRenderScale=Math.max(.72,adaptiveRenderScale-.06);
+ else if(measuredGameFps>58)adaptiveRenderScale=Math.min(1,adaptiveRenderScale+.025);
+ if(Math.abs(previous-adaptiveRenderScale)>=.02)fitGame();
+ if($('#fpsToggle').checked)$('#fps').textContent='FPS '+Math.round(measuredGameFps)+' · '+(adaptiveRenderScale<.99?'AUTO':'MAX');
+ else $('#fps').textContent='VOID / SECTOR 01';
+ frames=0;fpsAt=now;
+}
 function resetGame(){player={x:1300,y:900,r:18,color:'#6be7ff',mass:10};pellets=[];bots=[];viruses=[];remotePlayers=[];roundEndsAt=0;roundEnded=false;$('#roundEnd').classList.remove('active');$('#roundClock').textContent='РАУНД 05:00';cam={x:player.x,y:player.y};}
 function startGame(){if(gameOn)return;fitGame();if(!player)resetGame();$('#gameMode').hidden=false;$('#gameStatus').textContent='ОБЕРИ КІМНАТУ';}
 function launchGame(){if(gameOn)return;if(!ctx){$('#gameStatus').textContent='ГРАФІЧНИЙ РУШІЙ НЕДОСТУПНИЙ НА ЦЬОМУ ПРИСТРОЇ';window.__voidShowStartupError?.('Браузер не зміг створити 2D Canvas-контекст. Закрий зайві вкладки та повтори запуск.');return;}$('#gameMode').hidden=true;$('#gameSettingsToggle').hidden=false;$('#gameBoosterToggle').hidden=!tg?.initData;$('#gameBoosterPanel').hidden=true;if(tg?.initData)loadEconomy();gameOn=true;updateGlobalNav();last=0;fpsAt=0;frames=0;fitGame();raf=requestAnimationFrame(loop);}
@@ -545,7 +569,7 @@ $('#gameSettingsClose').onclick=()=>$('#gameSettingsPanel').classList.remove('ac
 $('#adminBotsToggle').onclick=()=>{if(!isGameOwner||roomSocket?.readyState!==WebSocket.OPEN)return;adminBotsEnabled=!adminBotsEnabled;roomSocket.send(JSON.stringify({type:'admin_bots',enabled:adminBotsEnabled}));$('#adminBotsToggle').textContent=adminBotsEnabled?'AI БОТИ · РУЧНИЙ РЕЖИМ':'AI БОТИ · АВТО';};
 function largestCellMass(cells,fallback=10){return Array.isArray(cells)&&cells.length?cells.reduce((max,c)=>Math.max(max,Number(c.mass)||0),0):Number(fallback)||10;}
 function smoothCells(previous,next){if(!Array.isArray(next))return [];const old=new Map((Array.isArray(previous)?previous:[]).map(c=>[c.id,c]));return next.map(c=>{const prior=old.get(c.id);return {...c,renderX:prior?.renderX??c.x,renderY:prior?.renderY??c.y,targetX:c.x,targetY:c.y};});}
-function loop(now){if(!gameOn)return;const dt=Math.min((now-last)/16.67||1,2);last=now;frames++;if(now-fpsAt>1000){$('#fps').textContent=$('#fpsToggle').checked?'FPS '+frames:'VOID / SECTOR 01';frames=0;fpsAt=now;}if(roundEndsAt){const remaining=Math.max(0,roundEndsAt-Date.now());$('#roundClock').textContent='РАУНД '+String(Math.floor(remaining/60000)).padStart(2,'0')+':'+String(Math.floor((remaining%60000)/1000)).padStart(2,'0');if(remaining<=0&&!roundEnded){roundEnded=true;gameOn=false;cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#gameSettingsPanel').classList.remove('active');$('#roundEnd').classList.add('active');updateGlobalNav();return;}}
+function loop(now){if(!gameOn)return;const dt=Math.min((now-last)/16.67||1,2);last=now;frames++;updateAdaptiveRender(now);if(roundEndsAt){const remaining=Math.max(0,roundEndsAt-Date.now());$('#roundClock').textContent='РАУНД '+String(Math.floor(remaining/60000)).padStart(2,'0')+':'+String(Math.floor((remaining%60000)/1000)).padStart(2,'0');if(remaining<=0&&!roundEnded){roundEnded=true;gameOn=false;cancelAnimationFrame(raf);$('#gameSettingsToggle').hidden=true;$('#gameSettingsPanel').classList.remove('active');$('#roundEnd').classList.add('active');updateGlobalNav();return;}}
 const dx=joystick.active?joystick.dx*100:(touchAim.active?touchAim.dx*100:(keyboardAim.active?keyboardAim.dx*100:(mouseAimEnabled?mouse.x:0))),dy=joystick.active?joystick.dy*100:(touchAim.active?touchAim.dy*100:(keyboardAim.active?keyboardAim.dy*100:(mouseAimEnabled?mouse.y:0))),len=Math.hypot(dx,dy)||1;if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){if(now-lastMoveSent>=50){roomSocket.send(JSON.stringify({type:'move',dx:len?dx/len:0,dy:len?dy/len:0,boost}));lastMoveSent=now;}}else{const speed=(boost?3.5:2.35)*Math.max(.45,25/player.r);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(player.r,Math.min(world.w-player.r,player.x));player.y=Math.max(player.r,Math.min(world.h-player.r,player.y));}
 
 if(multiplayer){player.x+=(player.targetX-player.x)*.28;player.y+=(player.targetY-player.y)*.28;for(const c of player.cells||[]){c.renderX+=(c.x-c.renderX)*.28;c.renderY+=(c.y-c.renderY)*.28;}for(const p of remotePlayers){p.renderX+=(p.targetX-p.renderX)*.24;p.renderY+=(p.targetY-p.renderY)*.24;for(const c of p.cells||[]){c.renderX+=(c.x-c.renderX)*.24;c.renderY+=(c.y-c.renderY)*.24;}}}cam.x+=(player.x-cam.x)*.08;cam.y+=(player.y-cam.y)*.08;$('#mass').textContent=Math.floor(player.mass);
@@ -574,18 +598,41 @@ function drawArenaEventMarkers(){
 function drawDarknessOverlay(){
  if(arenaEvent?.type!=='space_darkness'||!player)return;
  const radius=Math.max(120,Number(arenaEvent.visibility_radius)||285);
- ctx.save();ctx.fillStyle='rgba(1,4,16,.88)';ctx.fillRect(0,0,world.w,world.h);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(player.x,player.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.save();ctx.fillStyle='rgba(1,4,16,.88)';const view=renderView||{left:0,top:0,right:world.w,bottom:world.h};ctx.fillRect(view.left,view.top,view.right-view.left,view.bottom-view.top);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(player.x,player.y,radius,0,Math.PI*2);ctx.fill();ctx.restore();
  ctx.save();ctx.strokeStyle='rgba(121,209,255,.5)';ctx.lineWidth=5;ctx.setLineDash([16,14]);ctx.beginPath();ctx.arc(player.x,player.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore();
 }
-function drawGame(){if(!ctx)return;const w=innerWidth,h=innerHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#050d1d';ctx.fillRect(0,0,w,h);const scale=Math.max(.55,Math.min(1.1,30/player.r));ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
-ctx.strokeStyle='rgba(92,157,214,.1)';ctx.lineWidth=1;for(let x=0;x<=world.w;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke();}for(let y=0;y<=world.h;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke();}
-drawArenaEventMarkers();
-for(const p of pellets){ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.shadowBlur=0;
-if(!multiplayer)for(const b of bots){cell(b.x,b.y,b.r,b.color,b.name);}for(const v of viruses){drawVirus(v.x,v.y,v.r,v.feed_count);}for(const p of remotePlayers){drawPlayerCells(p,false);}drawPlayerCells(player,true);drawDarknessOverlay();ctx.restore();drawMinimap();}
+function drawGame(){
+ if(!ctx)return;
+ const w=innerWidth,h=innerHeight,dpr=renderDpr||getGameDpr();
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle='#050d1d';ctx.fillRect(0,0,w,h);
+ const scale=Math.max(.55,Math.min(1.1,30/player.r));
+ const halfW=w/(2*scale),halfH=h/(2*scale),pad=90;
+ const left=Math.max(0,cam.x-halfW-pad),right=Math.min(world.w,cam.x+halfW+pad);
+ const top=Math.max(0,cam.y-halfH-pad),bottom=Math.min(world.h,cam.y+halfH+pad);
+ renderView={left,right,top,bottom};
+ const visible=(x,y,r=0)=>x+r>=left&&x-r<=right&&y+r>=top&&y-r<=bottom;
+ ctx.save();ctx.translate(w/2-cam.x*scale,h/2-cam.y*scale);ctx.scale(scale,scale);
+ // Draw only grid lines intersecting the viewport instead of traversing the full world.
+ ctx.strokeStyle='rgba(92,157,214,.1)';ctx.lineWidth=1;ctx.beginPath();
+ for(let x=Math.floor(left/200)*200;x<=right;x+=200){ctx.moveTo(x,top);ctx.lineTo(x,bottom);}
+ for(let y=Math.floor(top/200)*200;y<=bottom;y+=200){ctx.moveTo(left,y);ctx.lineTo(right,y);}
+ ctx.stroke();
+ drawArenaEventMarkers();
+ // Per-pellet shadows are expensive on mobile GPUs; clean flat particles batch far better.
+ ctx.shadowBlur=0;
+ for(const p of pellets){if(!visible(p.x,p.y,p.r))continue;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();}
+ if(!multiplayer)for(const b of bots)if(visible(b.x,b.y,b.r||18))cell(b.x,b.y,b.r,b.color,b.name);
+ for(const v of viruses)if(visible(v.x,v.y,v.r||34))drawVirus(v.x,v.y,v.r,v.feed_count);
+ for(const p of remotePlayers)drawPlayerCells(p,false,renderView);
+ drawPlayerCells(player,true,renderView);
+ drawDarknessOverlay();ctx.restore();
+ if(nowForMinimap())drawMinimap();
+}
+function nowForMinimap(){const now=performance.now();if(now-lastMinimapDrawAt<100)return false;lastMinimapDrawAt=now;return true;}
 function drawVirus(x,y,r=34,feedCount=0){ctx.save();ctx.translate(x,y);ctx.fillStyle='#148c68';ctx.strokeStyle='#79ffc1';ctx.lineWidth=3;ctx.beginPath();const spikes=18;for(let i=0;i<spikes*2;i++){const angle=i*Math.PI/spikes,rad=i%2===0?r:r*.78;const px=Math.cos(angle)*rad,py=Math.sin(angle)*rad;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#42d99a';ctx.beginPath();ctx.arc(0,0,r*.46,0,Math.PI*2);ctx.fill();const fed=Math.max(0,Math.min(7,Number(feedCount)||0));ctx.strokeStyle='#ffd778';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,r+7,-Math.PI/2,-Math.PI/2+Math.PI*2*fed/7);ctx.stroke();ctx.fillStyle='#06251c';ctx.font='bold '+Math.max(9,r*.34)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(fed+'/7',0,0);ctx.restore();}
-function drawPlayerCells(p,isSelf){if(!p)return;const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.renderX??p.x,y:p.renderY??p.y,mass:p.mass,color:p.color}];const primary=cells.reduce((largest,c)=>!largest||c.mass>largest.mass?c:largest,null);for(const c of cells){const x=c.renderX??c.x,y=c.renderY??c.y,r=Math.sqrt(Math.max(1,Number(c.mass)||1))*5.7;cell(x,y,r,c.color||p.color,c===primary?(isSelf?'YOU':p.name||'PILOT'):'');}}
+function drawPlayerCells(p,isSelf,bounds){if(!p)return;const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.renderX??p.x,y:p.renderY??p.y,mass:p.mass,color:p.color}];const primary=cells.reduce((largest,c)=>!largest||c.mass>largest.mass?c:largest,null);for(const c of cells){const x=c.renderX??c.x,y=c.renderY??c.y,r=Math.sqrt(Math.max(1,Number(c.mass)||1))*5.7;if(bounds&&(x+r<bounds.left||x-r>bounds.right||y+r<bounds.top||y-r>bounds.bottom))continue;cell(x,y,r,c.color||p.color,c===primary?(isSelf?'YOU':p.name||'PILOT'):'');}}
 function drawMinimap(){const map=$('#minimap');if(!map)return;const m=map.getContext('2d');if(!m)return;const w=map.width,h=map.height;m.clearRect(0,0,w,h);m.fillStyle='rgba(4,12,28,.88)';m.fillRect(0,0,w,h);m.strokeStyle='rgba(112,190,255,.25)';m.strokeRect(.5,.5,w-1,h-1);const dot=(x,y,color,r=2.5)=>{m.fillStyle=color;m.beginPath();m.arc(x/world.w*w,y/world.h*h,r,0,Math.PI*2);m.fill();};const darkness=arenaEvent?.type==='space_darkness',visibility=Number(arenaEvent?.visibility_radius)||285;for(const v of viruses)if(!darkness||!player||Math.hypot(v.x-player.x,v.y-player.y)<=visibility)dot(v.x,v.y,'#48e5a4',2.5);for(const p of remotePlayers)if(!darkness||!player||Math.hypot((p.renderX??p.x)-player.x,(p.renderY??p.y)-player.y)<=visibility)dot(p.renderX??p.x,p.renderY??p.y,p.color||'#ff91bd',2.2);if(player)dot(player.x,player.y,'#ffffff',3.2);}
-function cell(x,y,r,color,name){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=24;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,x,y);ctx.restore();}
+function cell(x,y,r,color,name){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=adaptiveRenderScale<.82?0:10;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,x,y);ctx.restore();}
 
 // Keep pull-to-refresh and page gestures from stealing active gameplay controls.
 // Edge gestures are deliberately left to the operating system/browser.

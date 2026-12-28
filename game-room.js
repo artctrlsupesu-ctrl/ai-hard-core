@@ -2862,6 +2862,7 @@ export class GameRoom {
       mass: initialMass,
       color: playerColor,
       equipped_skin: equippedSkinId,
+      hero_id: Object.hasOwn(HEROES, identity.hero_id) ? identity.hero_id : HERO_DEFAULT,
       avatar_speed_multiplier: getAvatarStats(equippedSkinId).speedMultiplier,
       avatar_absorb_multiplier: getAvatarStats(equippedSkinId).absorbMultiplier,
       avatar_boost_regen_multiplier: getAvatarStats(equippedSkinId).boostRegenMultiplier,

@@ -2784,12 +2784,12 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
  #game #boostBtn{left:8px!important;right:auto!important;bottom:calc(68px + env(safe-area-inset-bottom))!important;width:42px!important;height:42px!important}
 }
 @media(max-width:899px) and (orientation:landscape) and (max-height:520px){
- #game .gamebuttons{left:auto!important;right:8px!important;transform:none!important;width:min(350px,calc(100vw - 220px))!important;grid-template-columns:minmax(0,1fr) 112px!important;gap:8px!important;padding:8px!important;bottom:8px!important;max-height:calc(100dvh - 20px)!important}
+ #game .gamebuttons{left:auto!important;right:8px!important;transform:none!important;width:min(400px,calc(100vw - 220px))!important;grid-template-columns:minmax(0,1fr) 156px!important;gap:8px!important;padding:8px!important;bottom:8px!important;max-height:calc(100dvh - 20px)!important}
  #game .hero-abilities{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important}
  #game .hero-ability{min-height:48px!important;aspect-ratio:1/1!important}
  #game .hero-ability .skill-glyph{font-size:20px!important}
  #game .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:8px 0 0 7px!important}
- #game .booster-slot{min-height:34px!important}
+ #game .booster-slot{min-height:44px!important}
  #game .mass-action-circle{left:8px!important;right:auto!important;bottom:8px!important;width:142px!important;height:44px!important;grid-template-columns:repeat(3,1fr)!important;grid-template-rows:44px!important;gap:4px!important}
  #game .mass-action-circle button{height:42px!important}
  #game #boostBtn{left:8px!important;bottom:60px!important;width:40px!important;height:40px!important}
@@ -2804,7 +2804,15 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 }
 @media(max-width:899px) and (orientation:landscape) and (max-height:520px){
  #game .gamebuttons .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:8px 0 0 7px!important}
- #game .gamebuttons .ability-arc button.booster-slot{min-height:34px!important}
+ #game .gamebuttons .ability-arc button.booster-slot{min-height:44px!important}
+}
+@media(max-width:620px) and (orientation:landscape) and (max-height:520px){
+ #game .gamebuttons{width:min(160px,calc(100vw - 160px))!important;grid-template-columns:1fr!important}
+ #game .hero-abilities{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(48px,auto))!important;gap:6px!important}
+ #game .hero-ability{min-height:48px!important}
+ #game .ability-arc{padding:8px 0 0!important}
+ #game .mass-action-circle{width:140px!important}
+ #game .gamebuttons .ability-arc{padding:8px 0 0!important}
 }
 </style>
 </body></html>

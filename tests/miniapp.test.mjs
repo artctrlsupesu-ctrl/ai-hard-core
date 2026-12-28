@@ -1428,6 +1428,8 @@ test("hero ability and six booster HUD buttons have single, live activation hand
  assert.match(source,/roomSocket\.send\(JSON\.stringify\(\{type:'ability',ability:id/);
  assert.ok(source.includes("async function activateBooster(itemId){const id=String(itemId||'')"));
  assert.ok(source.includes("API_BASE+'/game/activate'"));
+ assert.match(source,/\(gameOn&&!gameReady\)\|\|\(multiplayer&&roomSocket\?\.readyState!==WebSocket\.OPEN\)/);
+ assert.match(source,/if\(roomSocket\?\.readyState===WebSocket\.OPEN\)\{roomSocket\.send\(JSON\.stringify\(\{type:'sync_boosters'\}\)\)/);
  assert.match(source,/button\.disabled=!id\|\|count<1\|\|!gameOn/);
 });
 

@@ -112,6 +112,9 @@ function playUiSound(kind='tap'){
   osc(520,780,.16,'sine',.07);osc(780,1040,.2,'sine',.055,.09);
  }else if(kind==='purchase'){
   osc(430,860,.18,'triangle',.07);osc(650,1300,.3,'sine',.07,.1);osc(980,1480,.24,'sine',.035,.18);
+ }else if(kind==='touch'){
+  // Quiet, glassy star-sigil chime on touch-down; intentionally softer than UI clicks.
+  osc(1180,1680,.095,'sine',.018);osc(1760,2240,.12,'sine',.009,.018);
  }else{
   osc(560,720,.105,'sine',.045);
  }

@@ -93,7 +93,7 @@ export function getHeroAbilityTuning(heroId, ability, base, mass=100) {
 
 const PASSIVE_LIMITS = Object.freeze({ chronomancerRefundMs: 900, chronomancerLockMs: 4500, chronomancerWindowMs: 7000, catastropheResonanceMs: 8000, catastropheImpulseMultiplier: 1.18 });
 export function applyChronomancerCycle(player, ability, now = Date.now()) {
-  if (!player || player.hero_id !== "chronomancer" || !["dash", "shield", "impulse", "absorb"].includes(ability)) return false;
+  if (!player || player.hero_id !== "chronomancer" || !["eject", "split", "ultimate", "dash", "shield", "impulse", "absorb"].includes(ability)) return false;
   const previous = String(player.passive_last_ability || "");
   const previousAt = Number(player.passive_last_ability_at) || 0;
   const readyAt = Number(player.passive_cycle_ready_at) || 0;
@@ -102,7 +102,7 @@ export function applyChronomancerCycle(player, ability, now = Date.now()) {
   if (!previous || previous === ability || now - previousAt > PASSIVE_LIMITS.chronomancerWindowMs || now < readyAt) return false;
   const cooldowns = player.ability_cooldowns && typeof player.ability_cooldowns === "object"
     ? { ...player.ability_cooldowns } : {};
-  for (const key of ["dash", "shield", "impulse", "absorb"]) {
+  for (const key of ["eject", "split", "ultimate", "dash", "shield", "impulse", "absorb"]) {
     if (key === ability) continue;
     const until = Number(cooldowns[key]) || 0;
     if (until > now) cooldowns[key] = Math.max(now, until - PASSIVE_LIMITS.chronomancerRefundMs);

@@ -33,7 +33,7 @@ const MAX_PELLET_COUNT = 50;
 const PELLET_RESPAWN_PER_SECOND = 2;
 const MAX_PELLET_RESPAWN_PER_SECOND = 4;
 const MAX_VIRUS_COUNT = 4;
-const MAX_ARENA_BOOSTERS = 24;
+const MAX_ARENA_BOOSTERS = 8;
 
 export function getPelletTargetCount(world = WORLD) {
     // Keep a fixed, readable 50-pellet field even as the world expands.
@@ -1714,15 +1714,20 @@ export class GameRoom {
       this.arenaBoosters = Array.isArray(stored) ? stored : [];
     }
     let changed = false;
+    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
+    const targetBoosters = Math.min(MAX_ARENA_BOOSTERS, Math.max(2, Math.ceil(2 * Math.sqrt(areaScale))));
     if (!this.arenaBoosters.length) {
-      this.arenaBoosters = Object.keys(ARENA_BOOSTER_DEFINITIONS).map((type, index) =>
+      const initialTypes = Object.keys(ARENA_BOOSTER_DEFINITIONS).slice(0, targetBoosters);
+      this.arenaBoosters = initialTypes.map((type, index) =>
         createArenaBooster("arena-" + type + "-" + now + "-" + index, type, Math.random, this.world));
       changed = true;
     }
-    const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-    const targetBoosters = Math.min(MAX_ARENA_BOOSTERS, Math.max(Object.keys(ARENA_BOOSTER_DEFINITIONS).length, Math.ceil(5 * areaScale)));
-    // The starter field is intentionally left untouched; add extra pickups only
-    // after the arena actually expands beyond its original footprint.
+    // Trim old oversized persisted fields after the balance update; retain the
+    // first live pickups so an update never creates a sudden bonus flood.
+    if (this.arenaBoosters.length > targetBoosters) {
+      this.arenaBoosters = this.arenaBoosters.slice(0, targetBoosters);
+      changed = true;
+    }
     while (areaScale > 1.01 && this.arenaBoosters.length < targetBoosters) {
       const type = Object.keys(ARENA_BOOSTER_DEFINITIONS)[this.arenaBoosters.length % Object.keys(ARENA_BOOSTER_DEFINITIONS).length];
       this.arenaBoosters.push(createArenaBooster("arena-" + type + "-" + now + "-" + this.arenaBoosters.length, type, Math.random, this.world));
@@ -1750,7 +1755,7 @@ export class GameRoom {
         if (!hit) continue;
         applyArenaBooster(player, booster.type, now);
         booster.collected_at = now;
-        booster.respawn_at = now + 15000;
+        booster.respawn_at = now + 60000;
         this.broadcast({
           type: "booster_pickup",
           player_id: String(player.id),
@@ -1825,7 +1830,7 @@ export class GameRoom {
       const ids = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
       this.arenaClanResources = { round_id: roundId, items: [] };
       const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-      const targetCount = Math.min(40, Math.max(ids.length, Math.ceil(ids.length * areaScale)));
+      const targetCount = Math.min(12, Math.max(3, Math.ceil(3 * Math.sqrt(areaScale))));
       for (let index = 0; index < targetCount; index++) {
         const resourceId = ids[index % ids.length];
         this.arenaClanResources.items.push(createArenaClanResource(
@@ -1838,7 +1843,7 @@ export class GameRoom {
     let changed = false;
     const resourceIds = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
     const areaScale = (this.world.width * this.world.height) / (WORLD.width * WORLD.height);
-    const targetResourceCount = Math.min(40, Math.max(resourceIds.length, Math.ceil(resourceIds.length * areaScale)));
+    const targetResourceCount = Math.min(12, Math.max(3, Math.ceil(3 * Math.sqrt(areaScale))));
     while (areaScale > 1.01 && this.arenaClanResources.items.length < targetResourceCount) {
       const index = this.arenaClanResources.items.length;
       const resourceId = resourceIds[index % resourceIds.length];
@@ -1846,6 +1851,10 @@ export class GameRoom {
         "clan-resource-" + roundId + "-" + resourceId + "-" + index,
         resourceId, Math.random, this.world, now + (resourceId === "neutron_core" ? 90000 : 0)
       ));
+      changed = true;
+    }
+    if (this.arenaClanResources.items.length > targetResourceCount) {
+      this.arenaClanResources.items = this.arenaClanResources.items.slice(0, targetResourceCount);
       changed = true;
     }
     if (changed) await this.ctx.storage.put("arena_clan_resources", this.arenaClanResources);

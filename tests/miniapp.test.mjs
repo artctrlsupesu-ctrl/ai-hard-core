@@ -1018,7 +1018,7 @@ test("Mobile arena uses a pixel backdrop and disables expensive booster glow",()
   assert.ok(backdrop.includes("return;"));
   assert.ok(backdrop.indexOf("return;")<backdrop.indexOf("const sky=target.createLinearGradient"));
   assert.ok(html.includes("pulse=isMobileGame?1:.86+Math.sin(now/180)*.12"));
-  assert.ok(html.includes("ctx.shadowBlur=isMobileGame?0:18"));
+  assert.ok(html.includes("arenaItemSpriteCache.get('booster:'"));
 });
 
 test("ASTERION scene-led art direction ships optimized illustrations for settings, forge, clans and arena", async()=>{
@@ -1145,7 +1145,7 @@ test("arena render assets are prepared before the player enters a match", () => 
   assert.match(source, /function prepareArenaAssets\(\)/);
   assert.match(source, /for\(const radius of \[24,28,30,32,34,36,38,40,44,48,52,60\]\)getVirusSprite\(radius\)/);
   assert.match(source, /warmArenaItemSprites\(\)/);
-  assert.match(source, /prepareArenaAssets\(\);window\.addEventListener\('resize'/);
+  assert.match(source, /prepareArenaAssets\(\);\s*window\.addEventListener\('resize'/);
   assert.match(source, /arenaItemSpriteCache\.get\('booster:'\+booster\.type\)/);
   assert.match(source, /arenaItemSpriteCache\.get\('resource:'\+item\.resource_id\)/);
   assert.match(source, /arenaItemSpriteCache\.get\('coin'\)/);

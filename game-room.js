@@ -18,7 +18,7 @@ import {
   updateBoostEnergy
 } from "./game-simulation.js";
 
-export const GAME_ROOM_IDS = Object.freeze(["orbit-01", "nebula-02"]);
+export const GAME_ROOM_IDS = Object.freeze(["orbit-01", "nebula-02", "orbit-03", "nebula-04", "orbit-05", "nebula-06", "orbit-07", "nebula-08"]);
 export function isAllowedGameRoom(room) {
   return typeof room === "string" && GAME_ROOM_IDS.includes(room);
 }
@@ -188,6 +188,35 @@ export function getSpawnPoint(world = WORLD, random = Math.random, obstacles = [
     if (clearance >= 110) return point;
   }
   return safest || candidate();
+}
+
+export function normalizePelletField(pellets, world = WORLD) {
+  if (!Array.isArray(pellets)) return 0;
+  const target = getPelletTargetCount(world);
+  if (pellets.length <= target) return 0;
+  const before = pellets.length;
+  const ejected = pellets.filter(pellet => pellet?.kind === "ejected")
+    .sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0));
+  const regular = pellets.filter(pellet => pellet?.kind !== "ejected")
+    .sort((a, b) => (Number(a?.id) || 0) - (Number(b?.id) || 0));
+  // Preserve a small recent ejected-mass reserve; increase it only when
+  // regular food is too sparse to fill the 50-object target.
+  const ejectedBudget = Math.min(ejected.length,
+    Math.max(Math.floor(target * 0.2), target - regular.length));
+  const keepEjected = ejected.slice(0, ejectedBudget);
+  const regularBudget = Math.max(0, target - keepEjected.length);
+  const selected = [];
+  if (regularBudget > 0 && regular.length) {
+    for (let index = 0; index < regularBudget; index++) {
+      const sourceIndex = Math.min(regular.length - 1,
+        Math.floor((index + 0.5) * regular.length / regularBudget));
+      selected.push(regular[sourceIndex]);
+    }
+  }
+  const kept = [...selected, ...keepEjected].sort((a, b) =>
+    (Number(a?.id) || 0) - (Number(b?.id) || 0));
+  pellets.splice(0, pellets.length, ...kept);
+  return before - pellets.length;
 }
 
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
@@ -1971,7 +2000,7 @@ export class GameRoom {
           this.pellets = Array.from({ length: getPelletTargetCount(this.world) }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
         } else {
-          let migrated = false;
+          let migrated = normalizePelletField(this.pellets, this.world) > 0;
           for (const pellet of this.pellets) {
             const mass = Number(pellet?.mass);
             const invalidMass = !Number.isFinite(mass) || mass <= 0;
@@ -2227,6 +2256,8 @@ export class GameRoom {
     const bots = await this.getBots(realPlayers.length);
     const clanAwareRealPlayers = this.getAlivePlayers();
     if (!bots.length) return;
+    // Reuse one opponent snapshot for every bot in this 150 ms AI update.
+    const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.eliminated !== true)];
     const pellets = await this.getPellets();
     const pelletSpatialIndex = createPelletSpatialIndex(pellets);
     let pelletsChanged = false;
@@ -2260,8 +2291,8 @@ export class GameRoom {
       let allyDistance = Infinity;
       let nearestAllyThreat = null;
       let allyThreatDistance = Infinity;
-      const opponents = [...clanAwareRealPlayers, ...bots.filter(other => other.id !== bot.id && other.eliminated !== true)];
       for (const player of opponents) {
+        if (player.id === bot.id || player.eliminated === true) continue;
         const cells = Array.isArray(player.cells) && player.cells.length
           ? player.cells
           : [{ x: player.x, y: player.y, mass: player.mass }];
@@ -2274,7 +2305,7 @@ export class GameRoom {
             continue;
           }
           if (cellMass >= Number(bot.mass) * GAMEPLAY_CONFIG.eatMassRatio) {
-            const dangerRange = botRadius + cellRadius(cellMass) + 80;
+            const dangerRange = botRadius + cellRadius(cellMass) + (bot.ai_style === "cautious" ? 220 : 150);
             if (distance < dangerRange && distance < threatDistance) {
               nearestThreat = cell;
               threatDistance = distance;
@@ -2565,11 +2596,52 @@ export class GameRoom {
   }
 
   async handleFetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/__matchmaking/")) {
+      const suppliedKey = request.headers.get("X-Game-Room-Status-Key");
+      if (!this.env.CORE_ACCESS_KEY || suppliedKey !== this.env.CORE_ACCESS_KEY) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      const now = Date.now();
+      const saved = await this.ctx.storage.get("matchmaking_reservations");
+      const reservations = (Array.isArray(saved) ? saved : [])
+        .filter(item => item && typeof item.id === "string" && Number(item.expires_at) > now);
+      if (reservations.length !== (Array.isArray(saved) ? saved.length : 0)) {
+        await this.ctx.storage.put("matchmaking_reservations", reservations);
+      }
+      if (url.pathname === "/__matchmaking/status" && request.method === "GET") {
+        const players = this.getPlayers();
+        return Response.json({
+          player_count: players.length,
+          active_player_count: players.filter(player => player.eliminated !== true).length,
+          reservation_count: reservations.length,
+          capacity: MAX_PLAYERS,
+          available: Math.max(0, MAX_PLAYERS - players.length - reservations.length)
+        });
+      }
+      if (url.pathname === "/__matchmaking/reserve" && request.method === "POST") {
+        let body;
+        try { body = await request.json(); } catch { return new Response("Invalid reservation payload", { status: 400 }); }
+        const reservationId = typeof body?.reservation_id === "string" ? body.reservation_id : "";
+        const userId = typeof body?.user_id === "string" ? body.user_id : "";
+        if (!/^[a-f0-9-]{16,64}$/i.test(reservationId) || !userId || userId.length > 128) {
+          return new Response("Invalid reservation identity", { status: 400 });
+        }
+        const players = this.getPlayers().filter(player => String(player.id) !== userId);
+        const otherReservations = reservations.filter(item => item.user_id !== userId);
+        if (players.length + otherReservations.length >= MAX_PLAYERS) {
+          return Response.json({ success: false, available: 0 }, { status: 409 });
+        }
+        const next = [...otherReservations, { id: reservationId, user_id: userId, expires_at: now + 90_000 }];
+        await this.ctx.storage.put("matchmaking_reservations", next);
+        return Response.json({ success: true, available: Math.max(0, MAX_PLAYERS - players.length - next.length) });
+      }
+      return new Response("Not found", { status: 404 });
+    }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }
 
-    const url = new URL(request.url);
     const room = url.searchParams.get("room") || "";
     const identity = await verifyGameTicket(url.searchParams.get("ticket"), this.env.CORE_ACCESS_KEY);
     if (!isAllowedGameRoom(room)) {
@@ -2577,6 +2649,16 @@ export class GameRoom {
     }
     if (!identity || identity.room !== room) {
       return new Response("Invalid or expired game ticket", { status: 401 });
+    }
+    if (identity.reservation_id) {
+      const now = Date.now();
+      const saved = await this.ctx.storage.get("matchmaking_reservations");
+      const reservations = Array.isArray(saved) ? saved : [];
+      const reservation = reservations.find(item => item?.id === identity.reservation_id &&
+        item.user_id === String(identity.user_id) && Number(item.expires_at) > now);
+      if (!reservation) return new Response("Matchmaking reservation expired", { status: 409 });
+      await this.ctx.storage.put("matchmaking_reservations",
+        reservations.filter(item => item?.id !== identity.reservation_id));
     }
     const ticketAccepted = await consumeGameTicket(
       this.ctx.storage,

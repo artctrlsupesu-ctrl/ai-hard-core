@@ -9,6 +9,16 @@ const audioSource = await readFile(new URL("../miniapp/asterion-audio.js", impor
 const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attributes, source]) => !/\bsrc\s*=/.test(attributes) && source.trim());
 
+test("home screen shows live player count and admin-only panel can inspect online players", () => {
+  assert.match(html, /id="homeOnlineCount"[^>]*>У ГРІ · —/);
+  assert.match(html, /fetch\(API_BASE\+'\/game\/online'/);
+  assert.match(html, /setInterval\(refreshHomeOnline,20000\)/);
+  assert.match(html, /id="adminOnlineOpen"/);
+  assert.match(html, /id="adminOnlinePanel"/);
+  assert.match(html, /gameAdminApi\(\{action:'online'\}\)/);
+  assert.match(html, /data-admin-only/);
+});
+
 test("VOID inline JavaScript parses without syntax errors", () => {
   assert.ok(scriptBlocks.length > 0, "Expected at least one inline script.");
   for (const [, , source] of scriptBlocks) {

@@ -1,6 +1,6 @@
 # ASTERION gameplay balance — verified implementation snapshot
 
-Updated: 2026-12-26. This document describes the current source code on `feat/asterion-live-arena`; it is not a claim that these are Agar.io's proprietary values.
+Updated: 2026-12-28. This document describes the current source code on `feat/asterion-live-arena`; it is not a claim that these are Agar.io's proprietary values.
 
 ## Current server-authoritative rules
 
@@ -18,8 +18,8 @@ Updated: 2026-12-26. This document describes the current source code on `feat/as
 | PvP | A cell must have at least 1.12× the opponent's mass and satisfy the radius-based overlap test |
 | Manual split | Minimum cell mass 30; at most 16 cells; total mass is conserved |
 | Merge | 12-second delay; proximity-based merge |
-| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 2 to 18 with arena area, with minimum spacing and legacy-field normalization |
-| Virus feeding | 7 ejected pellets can create a virus while feed-created count is below 20; separate ambient replenishment target scales to 144 |
+| Virus | Radius 34; mass threshold 180; splits a cell into up to 6 fragments, bounded by the 16-cell cap; ambient field target scales from 1 to 4 with arena linear size, with minimum spacing and legacy-field normalization |
+| Virus feeding | 7 ejected pellets can create a virus while feed-created count is below 20; ambient replenishment follows the 1–4 target |
 | Ejection | Costs 5 mass (4 with the efficiency effect); ejected pellet carries that mass |
 | Passive mass drain | Nonlinear, server-side, proportional across all of a player's fragments; minimum total mass 10 |
 | Hunger anchors | 500 mass → 2 mass/s; 1,000 → 8 mass/s; 10,000 → 100 mass/s; capped at 300 mass/s |

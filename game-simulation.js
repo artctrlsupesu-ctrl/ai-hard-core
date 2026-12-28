@@ -295,13 +295,13 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         bThreshold >= 0 && distanceSquared <= bThreshold * bThreshold;
       if (aCanEat && !bCanEat) {
         a.cell.mass += b.cell.mass;
-        a.radius = cellRadius(a.cell.mass);
+        a.radius = cellRadius(a.cell.mass) * Math.max(1, Math.min(1.08, Number(a.player.avatar_absorb_multiplier) || 1));
         consumed.add(b.cell);
         events.push({ eater_id: a.playerId, eaten_id: b.playerId, mass_gained: b.cell.mass });
         extendCandidates(lastCandidateIndex);
       } else if (bCanEat && !aCanEat) {
         b.cell.mass += a.cell.mass;
-        b.radius = cellRadius(b.cell.mass);
+        b.radius = cellRadius(b.cell.mass) * Math.max(1, Math.min(1.08, Number(b.player.avatar_absorb_multiplier) || 1));
         consumed.add(a.cell);
         events.push({ eater_id: b.playerId, eaten_id: a.playerId, mass_gained: a.cell.mass });
         break;

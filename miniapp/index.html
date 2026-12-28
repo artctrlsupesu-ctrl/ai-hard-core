@@ -8,6 +8,7 @@
 <!-- Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp -->
 <!-- Release v1.9.0: five unique four-skill hero kits, three pre-match boosters and mass resonance attributes -->
 <!-- Room atlas layout: shop, inventory, clan hall, research lab, leaderboard and control room; optimized for mobile -->
+<!-- Release v1.10.0: four-slot Dota HUD, mass-shot and split skills, passive hero traits, mass-fueled ultimates, three selected boosters -->
 <!-- Release validation: menu -> match preparation -> arena, layered neurofunk build and short final sequence -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
 <style>
@@ -1092,12 +1093,9 @@ document.addEventListener('keydown',e=>{
  const code=e.code;
  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyE','ShiftLeft','ShiftRight'].includes(code)){e.preventDefault();gameKeys.add(code);}
  if(e.repeat)return;
- if(code==='Digit1')activateHeroAbility('dash');
- if(code==='Digit2')activateHeroAbility('shield');
- if(code==='Digit3')activateHeroAbility('impulse');
- if(code==='Digit4')activateHeroAbility('absorb');
- if(code==='Space')splitCells();
- if(code==='KeyE')ejectMass();
+ if(code==='Digit1')activateHeroAbility('eject');
+ if(code==='Digit2')activateHeroAbility('split');
+ if(code==='Digit4')activateHeroAbility('ultimate');
  if(code==='KeyQ'&&tutorialMode&&tg?.initData)activateBooster('boost_5m');
  if(code==='ShiftLeft'||code==='ShiftRight')boost=true;
 });

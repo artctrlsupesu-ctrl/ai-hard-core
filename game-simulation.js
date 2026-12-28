@@ -211,11 +211,12 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
   const events = [];
   const consumed = new Set();
   const cells = [];
+  const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
 
   for (const player of players) {
     const playerId = player.id;
-    const shielded = Number(player.shield_until) > (Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now());
-    const boosted = Number(player.absorb_radius_until) > (Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now());
+    const shielded = Number(player.shield_until) > now;
+    const boosted = Number(player.absorb_radius_until) > now;
     for (const cell of ensurePlayerCells(player)) {
       cells.push({
         player,
@@ -232,7 +233,6 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
   // Cache collision radii and timed player effects for the hot pair-check loop.
   const maxCellRadius = cells.reduce((max, entry) => Math.max(max, entry.radius), 0);
   const bucketSize = Math.max(128, Math.ceil(maxCellRadius * 1.35));
-  const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
   const buckets = new Map();
   const bucketKey = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
   for (let index = 0; index < cells.length; index++) {

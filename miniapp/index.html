@@ -1641,7 +1641,42 @@ function prepareArenaAssets(){
 
 function drawCosmeticTrails(){if(isMobileGame||$('#graphicsQuality')?.value==='low')return;const palette={trail_comet:'#6fe7ff',trail_nebula:'#bd78ff'};const draw=p=>{const history=Array.isArray(p?.trailHistory)?p.trailHistory:[],color=palette[String(p?.equipped_trail||'')];if(!color||history.length<2)return;ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;ctx.globalAlpha=.36;ctx.lineCap='round';ctx.beginPath();for(let i=0;i<history.length;i++){const point=history[i];if(i===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y);}ctx.stroke();ctx.restore();};draw(player);for(const p of remotePlayers)draw(p);}
 function drawAbsorbBursts(){const now=Date.now();absorbBursts=absorbBursts.filter(burst=>now-burst.started<650);if(isMobileGame)return;for(const burst of absorbBursts){const progress=(now-burst.started)/650;ctx.save();ctx.globalAlpha=1-progress;ctx.strokeStyle=burst.color;ctx.lineWidth=5*(1-progress)+1;ctx.beginPath();ctx.arc(burst.x,burst.y,18+progress*62,0,Math.PI*2);ctx.stroke();if(Number(burst.massGain)>0){ctx.fillStyle=burst.color;ctx.font='800 15px system-ui';ctx.textAlign='center';ctx.fillText('+'+Number(burst.massGain).toFixed(2),burst.x,burst.y-24-progress*28);}ctx.restore();}}
-function drawPlayerCells(p,isSelf){if(!p)return;const cells=p.cells;if(!Array.isArray(cells)||!cells.length){const x=p.renderX??p.x,y=p.renderY??p.y,r=clientCellRadius(p.mass);if(isArenaPointVisible(x,y,r))cell(x,y,r,p.color,isSelf?'YOU':p.name||'PILOT');return;}let primaryIndex=0,largestMass=-Infinity;for(let i=0;i<cells.length;i++){const mass=Number(cells[i].mass)||0;if(mass>largestMass){largestMass=mass;primaryIndex=i;}}for(let i=0;i<cells.length;i++){const c=cells[i],x=c.renderX??c.x,y=c.renderY??c.y,r=clientCellRadius(c.mass);if(!isArenaPointVisible(x,y,r))continue;cell(x,y,r,c.color||p.color,i===primaryIndex?(isSelf?'YOU':p.name||'PILOT'):'');}}
+function drawPlayerCells(p,isSelf){
+ if(!p)return;
+ const cells=p.cells,label=isSelf?'YOU':p.name||'PILOT';
+ if(!Array.isArray(cells)||!cells.length){
+  const mass=Number(p.mass)||1;
+  if(p._asterionRenderMass!==mass){p._asterionRenderMass=mass;p._asterionRenderRadius=clientCellRadius(mass);}
+  const x=p.renderX??p.x,y=p.renderY??p.y,r=p._asterionRenderRadius;
+  if(isArenaPointVisible(x,y,r))cell(x,y,r,p.color,label);
+  return;
+ }
+ let primaryIndex=0,largestMass=-Infinity,uniformColor=null,sameColor=true;
+ for(let i=0;i<cells.length;i++){
+  const c=cells[i],mass=Number(c.mass)||1,color=c.color||p.color||'#73dfff';
+  if(c._asterionRenderMass!==mass){c._asterionRenderMass=mass;c._asterionRenderRadius=clientCellRadius(mass);}
+  if(!uniformColor)uniformColor=color;else if(color!==uniformColor)sameColor=false;
+  if(mass>largestMass){largestMass=mass;primaryIndex=i;}
+ }
+ if(sameColor){
+  ctx.fillStyle=uniformColor;ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.shadowBlur=0;ctx.beginPath();
+  for(const c of cells){
+   const x=c.renderX??c.x,y=c.renderY??c.y,r=c._asterionRenderRadius;
+   if(!isArenaPointVisible(x,y,r))continue;
+   ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,Math.PI*2);
+  }
+  ctx.fill();ctx.stroke();
+  const primary=cells[primaryIndex],x=primary.renderX??primary.x,y=primary.renderY??primary.y,r=primary._asterionRenderRadius;
+  if(isArenaPointVisible(x,y,r)){
+   ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y);
+  }
+  return;
+ }
+ for(let i=0;i<cells.length;i++){
+  const c=cells[i],x=c.renderX??c.x,y=c.renderY??c.y,r=c._asterionRenderRadius;
+  if(isArenaPointVisible(x,y,r))cell(x,y,r,c.color||p.color,i===primaryIndex?label:'');
+ }
+}
 function drawMinimap(){/* Mini-map removed: no offscreen drawing or HUD canvas. */}
 function cell(x,y,r,color,name){ctx.shadowColor=color;ctx.shadowBlur=0;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffffff77';ctx.lineWidth=2;ctx.stroke();if(name){ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,x,y);}}
 

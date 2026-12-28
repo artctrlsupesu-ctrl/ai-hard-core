@@ -239,19 +239,39 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     const bucketX = Math.floor(a.cell.x / bucketSize);
     const bucketY = Math.floor(a.cell.y / bucketSize);
     const candidates = [];
-    // A cell can grow after each absorption, so expand its search radius from
-    // its current mass rather than assuming the initial maximum remains valid.
-    const bucketRange = Math.max(1, Math.ceil(cellRadius(a.cell.mass) * 1.35 / bucketSize));
-    for (let ox = -bucketRange; ox <= bucketRange; ox++) {
-      for (let oy = -bucketRange; oy <= bucketRange; oy++) {
-        const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
-        if (nearby) {
-          for (const index of nearby) if (index > i) candidates.push(index);
+    const candidateSet = new Set();
+    let scannedRange = -1;
+    let lastCandidateIndex = i;
+    const extendCandidates = afterIndex => {
+      const nextRange = Math.max(1, Math.ceil(
+        cellRadius(a.cell.mass) * (Number(a.player.absorb_radius_until) > now ? 1.35 : 1) / bucketSize
+      ));
+      if (nextRange <= scannedRange) return;
+      const added = [];
+      for (let ox = -nextRange; ox <= nextRange; ox++) {
+        for (let oy = -nextRange; oy <= nextRange; oy++) {
+          if (Math.abs(ox) <= scannedRange && Math.abs(oy) <= scannedRange) continue;
+          const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
+          if (nearby) {
+            for (const index of nearby) {
+              if (index > afterIndex && !candidateSet.has(index)) {
+                candidateSet.add(index);
+                added.push(index);
+              }
+            }
+          }
         }
       }
-    }
-    candidates.sort((left, right) => left - right);
-    for (const j of candidates) {
+      scannedRange = nextRange;
+      if (added.length) {
+        candidates.push(...added);
+        candidates.sort((left, right) => left - right);
+      }
+    };
+    extendCandidates(i);
+    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+      const j = candidates[candidateIndex];
+      lastCandidateIndex = j;
       const b = cells[j];
       if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
@@ -269,6 +289,7 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
         a.cell.mass += b.cell.mass;
         consumed.add(b.cell);
         events.push({ eater_id: a.player.id, eaten_id: b.player.id, mass_gained: b.cell.mass });
+        extendCandidates(lastCandidateIndex);
       } else if (bCanEat && !aCanEat) {
         b.cell.mass += a.cell.mass;
         consumed.add(a.cell);

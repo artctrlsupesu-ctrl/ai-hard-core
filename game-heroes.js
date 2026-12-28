@@ -21,7 +21,7 @@ export const HERO_ABILITY_PROFILES = freeze({
  }),
  lightning:freeze({
   dash:freeze({label:"ФАЗОВИЙ СТРИБОК",glyph:"ϟ",color:"#5fe8ff",duration:1.38,speed:1.28}),
-  shield:freeze({label:"ІОННИЙ ЩИТ",glyph:"◈",color:"#5fe8ff",duration:.82,speed:1.08}),
+  shield:freeze({label:"ІОННИЙ ЩИТ",glyph:"◈",color:"#5fe8ff",duration:.82,guardMs:650}),
   impulse:freeze({label:"ГРОМОВИЙ ІМПУЛЬС",glyph:"⚡",color:"#5fe8ff",impulse:1.42,pulse:"knockback"}),
   absorb:freeze({label:"ПЕРЕЗАРЯД",glyph:"✧",color:"#5fe8ff",duration:.9,radius:1.08,speed:1.16})
  }),

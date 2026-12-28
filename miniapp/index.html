@@ -2860,5 +2860,17 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
  #game .mass-action-circle button{height:42px!important}
  #game #boostBtn{left:8px!important;bottom:60px!important;width:40px!important;height:40px!important}
 }
+
+/* Override the older absolute-positioned inventory arc with a real three-column item row. */
+#game .gamebuttons .ability-arc{position:static!important;inset:auto!important;display:grid!important;transform:none!important;width:auto!important;height:auto!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:8px!important;pointer-events:auto!important}
+#game .gamebuttons .ability-arc button.booster-slot{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;min-height:42px!important;max-width:none!important;display:flex!important;pointer-events:auto!important}
+@media(max-width:899px) and (orientation:portrait){
+ #game .gamebuttons .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;padding:8px 0 0!important}
+ #game .gamebuttons .ability-arc button.booster-slot{min-height:42px!important;border-radius:10px!important}
+}
+@media(max-width:899px) and (orientation:landscape) and (max-height:520px){
+ #game .gamebuttons .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:8px 0 0 7px!important}
+ #game .gamebuttons .ability-arc button.booster-slot{min-height:34px!important}
+}
 </style>
 </body></html>

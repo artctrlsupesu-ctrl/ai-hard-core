@@ -407,7 +407,7 @@ test("v2 HUD editor keeps three configurable booster slots",()=>{
 
 test("v2 loadout keeps three selectable owned boosters and all twelve visual themes", () => {
   assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
   assert.match(html,/function renderBoosterLoadout\(items=\[\],catalog=\[\],active=\{\}\)/);
   assert.match(html,/function updateBoosterHudButtons/);
   assert.match(html,/boosterLoadoutStorageKey/);
@@ -894,7 +894,7 @@ test("shop opens category lists before products and uses separate product detail
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
- assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
+ assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
  assert.match(html,/id="boosterLoadout"/);
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
@@ -916,7 +916,7 @@ test("Dota-style HUD has four hero skills, three booster slots and mobile-safe g
   assert.ok(html.includes('left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important'));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.equal((html.match(/data-hero-passive="/g)||[]).length,1);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
   assert.ok(html.includes('#game .mass-resonance-box'));
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
@@ -1322,7 +1322,7 @@ test("ASTERION separates four unique hero abilities from three selected booster 
   assert.match(html, /type:'ability',ability:id/);
   assert.match(html, /function updateHeroAbilityButtons\(\)/);
   assert.match(html, /ПРЕДМЕТИ/);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
   assert.match(html, /asterion-hero-deck-v4/);
   assert.match(html, /HERO_SKILL_UI/);
 });

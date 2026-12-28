@@ -592,7 +592,7 @@ test("game and pixel starfield pause in hidden tabs and resume without duplicate
   assert.match(html,/function startStarLoop\(\)\{if\(starLoopActive\|\|!sc\|\|!starOn\|\|document\.hidden\|\|gameOn\)return;/);
   assert.match(html,/function stopStarLoop\(\)/);
   assert.match(html,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(!document\.hidden\)startStarLoop\(\);else stopStarLoop\(\);\}\)/);
-  assert.match(source,/if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;raf=requestAnimationFrame\(loop\);\}/);
+  assert.match(source,/if\(gameOn\)cancelAnimationFrame\(raf\);return;\}if\(gameOn&&!roundEnded\)\{last=0;lastRenderAt=0;fpsAt=performance\.now\(\);frames=0;frameTimeSamples\.length=0;raf=requestAnimationFrame\(loop\);\}/);
 });test("desktop users see keyboard control guidance while touch devices keep a clean HUD", () => {
   assert.match(html, /class="desktop-controls-hint"/);
   assert.match(html, /РУХ · WASD/);
@@ -1085,7 +1085,7 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 
 test("render frame cap follows the live graphics-quality setting", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?1000\/45:1000\/60;\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
   assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
 });
 
@@ -1127,7 +1127,7 @@ test("mobile arena rendering targets 60 FPS by default and adapts resolution usi
   assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
   assert.match(source, /let adaptiveRenderScale=1,measuredGameFps=60,frameTimeSamples=\[\]/);
   assert.match(source, /measuredGameFps=frames\*1000\/sampleMs/);
-  assert.match(source, /p95FrameMs=sortedFrameTimes\[.*\.95\]/);
+  assert.match(source, /p95FrameMs=sortedFrameTimes\[Math\.floor\(Math\.max\(0,sortedFrameTimes\.length-1\)\*\.95\)\]/);
   assert.match(source, /onePercentLow=Math\.floor\(1000\/Math\.max\(1,p99FrameMs\)\)/);
   assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.12\)/);
   assert.match(source, /FPS '\+Math\.round\(measuredGameFps\)\+' · 1% '\+onePercentLow/);

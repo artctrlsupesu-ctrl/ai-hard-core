@@ -229,7 +229,7 @@ test("VOID is a static HTML mini app and does not require a Vite build", () => {
 
 test("VOID exposes separate split and eject actions and renders authoritative cells", () => {
   assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>⫶<\/span><small>РОЗДІЛ<\/small>/);
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>📤<\/span><small>ВИКИД<\/small>/);
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу та телепортуватися"><span>⤴<\/span><small>ВИКИД<\/small>/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /type:'split'/);
   assert.match(source, /type:'eject'/);
@@ -1309,6 +1309,6 @@ test("mass eject performs a short authoritative blink and mass recoil has its ow
   assert.match(html, /function massRecoil\(\)/);
   assert.match(html, /type:'mass_recoil',dx,dy/);
   assert.match(html, /mass_action_cooldowns/);
-  assert.match(html, /cell\.x = clamp\(cell\.x \+ nx \* teleport\.distance/);
+  assert.match(html, /JSON\.stringify\(\{type:\x27eject\x27,dx,dy\}\)/);
   assert.match(html, /function updateMassActionButtons\(\)/);
 });

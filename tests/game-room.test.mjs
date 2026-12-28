@@ -341,6 +341,16 @@ test("arena gold coins are limited to two per round, collected once, and saved i
   room.stopSimulationLoop();
 });
 
+test("each arena round spawns sparse +1 +2 and +5 gold pickups", async () => {
+  const { room } = createRoom([]);
+  room.roundStartedAt = 9_000;
+  await room.getArenaCoins([], 10_000);
+  assert.deepEqual(room.arenaCoins.items.map(item => item.amount), [1, 2, 5]);
+  assert.ok(room.arenaCoins.items[0].spawn_at < room.arenaCoins.items[1].spawn_at);
+  assert.ok(room.arenaCoins.items[1].spawn_at < room.arenaCoins.items[2].spawn_at);
+  room.stopSimulationLoop();
+});
+
 test("arena gold pickups credit the exact denomination to the persistent player balance", async () => {
   const pilot = makePlayer("gold-pilot", 40, 500, 500);
   const { room } = createRoom([pilot], 10_000);

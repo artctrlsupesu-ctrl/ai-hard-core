@@ -194,6 +194,42 @@ export function getSpawnPoint(world = WORLD, random = Math.random, obstacles = [
   return safest || candidate();
 }
 
+export function normalizePelletField(pellets, world = WORLD) {
+  if (!Array.isArray(pellets)) return 0;
+  const target = getPelletTargetCount(world);
+  if (pellets.length <= target) return 0;
+  const before = pellets.length;
+  const ejected = pellets.filter(pellet => pellet?.kind === "ejected")
+    .sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0));
+  const ejectedBudget = Math.min(ejected.length, Math.floor(target * 0.2));
+  const keepEjected = ejected.slice(0, ejectedBudget);
+  const regular = pellets.filter(pellet => pellet?.kind !== "ejected")
+    .sort((a, b) => (Number(a?.id) || 0) - (Number(b?.id) || 0));
+  const regularBudget = Math.max(0, target - keepEjected.length);
+  const selected = [];
+  if (regularBudget > 0 && regular.length) {
+    for (let index = 0; index < regularBudget; index++) {
+      const sourceIndex = Math.min(regular.length - 1,
+        Math.floor((index + 0.5) * regular.length / regularBudget));
+      selected.push(regular[sourceIndex]);
+    }
+  }
+  const selectedIds = new Set(selected);
+  if (selected.length < regularBudget) {
+    for (const pellet of regular) {
+      if (selected.length >= regularBudget) break;
+      if (!selectedIds.has(pellet)) {
+        selected.push(pellet);
+        selectedIds.add(pellet);
+      }
+    }
+  }
+  const kept = [...selected, ...keepEjected].sort((a, b) =>
+    (Number(a?.id) || 0) - (Number(b?.id) || 0));
+  pellets.splice(0, pellets.length, ...kept);
+  return before - pellets.length;
+}
+
 export function replenishPellets(pellets, world = WORLD, random = Math.random, maxToAdd = Infinity) {
   if (!Array.isArray(pellets)) return 0;
   const target = getPelletTargetCount(world);
@@ -1975,7 +2011,7 @@ export class GameRoom {
           this.pellets = Array.from({ length: getPelletTargetCount(this.world) }, (_, i) => randomPellet(i + 1, Math.random, this.world));
           await this.ctx.storage.put("pellets", this.pellets);
         } else {
-          let migrated = false;
+          let migrated = normalizePelletField(this.pellets, this.world) > 0;
           for (const pellet of this.pellets) {
             const mass = Number(pellet?.mass);
             const invalidMass = !Number.isFinite(mass) || mass <= 0;

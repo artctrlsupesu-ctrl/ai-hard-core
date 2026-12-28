@@ -1336,19 +1336,20 @@ test("desktop keyboard shortcuts activate the four hero abilities without replac
   for (const [key, ability] of [["Digit1","eject"],["Digit2","split"],["Digit4","ultimate"]]) {
     assert.match(html, new RegExp("code==='"+key+"'\\)activateHeroAbility\\('"+ability+"'\\)"));
   }
-  assert.match(html, /if\(code==='Space'\)splitCells\(\)/);
-  assert.match(html, /if\(code==='KeyE'\)ejectMass\(\)/);
+  assert.doesNotMatch(html, /if\(code==='Space'\)splitCells\(\)/);
+  assert.doesNotMatch(html, /if\(code==='KeyE'\)ejectMass\(\)/);
 });
 
 
-test("mass eject performs a short authoritative blink and mass recoil has its own action button", () => {
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"/);
-  assert.match(html, /id="massRecoilBtn" aria-label="Віддача маси"/);
-  assert.match(html, /function massRecoil\(\)/);
-  assert.match(html, /type:'mass_recoil',dx,dy/);
-  assert.match(html, /mass_action_cooldowns/);
-  assert.match(html, /JSON\.stringify\(\{type:\x27eject\x27,dx,dy\}\)/);
-  assert.match(html, /function updateMassActionButtons\(\)/);
+test("mass actions are folded into the hero deck and no separate mass buttons remain on the arena", () => {
+  assert.match(html, /data-hero-ability="eject"/);
+  assert.match(html, /data-hero-ability="split"/);
+  assert.match(html, /data-hero-ability="ultimate"/);
+  assert.match(html, /function activateHeroAbility\(id\)/);
+  assert.match(html, /HERO_ABILITY_COOLDOWNS=\{eject:5600,split:9000,ultimate:30000\}/);
+  assert.match(html, /#game #boostBtn,#game \.mass-action-circle\{display:none!important/);
+  assert.doesNotMatch(html, /id="ejectBtn" aria-label="Викинути масу"/);
+  assert.doesNotMatch(html, /id="massRecoilBtn" aria-label="Віддача маси"/);
 });
 
 

@@ -1935,6 +1935,8 @@ test("GameRoom ejects mass from the largest cell and keeps the player total sync
   assert.equal(after.cells.find(cell => cell.id.endsWith(":b")).mass, 20);
   assert.equal(after.mass, 45);
   assert.equal(after.mass, after.cells.reduce((sum, cell) => sum + cell.mass, 0));
+  assert.ok(after.cells.every(cell => cell.x >= 588), "mass eject should also blink the player's cells forward");
+  assert.ok(after.mass_action_cooldowns.teleport > Date.now());
   room.stopSimulationLoop();
 });
 
@@ -2165,5 +2167,55 @@ test("GameRoom applies four authoritative hero abilities with independent server
     type: "ability", ability: "teleport_everywhere", dx: 1, dy: 0
   }));
   assert.equal(socket.attachment.ability_cooldowns.teleport_everywhere, undefined);
+  room.stopSimulationLoop();
+});
+
+
+test("GameRoom mass recoil spends mass and pushes nearby opponents away", async () => {
+  const now = Date.now();
+  const { room, sockets } = createRoom([
+    makePlayer("recoil-source", 40, 500, 500),
+    makePlayer("recoil-target", 30, 600, 500)
+  ], now);
+  const source = sockets[0], target = sockets[1];
+  const sourcePlayer = source.attachment;
+  sourcePlayer.last_input_at = now - 1000;
+  source.serializeAttachment(sourcePlayer);
+
+  await room.processWebSocketMessage(source, JSON.stringify({
+    type: "mass_recoil", dx: 1, dy: 0
+  }));
+
+  const afterSource = source.attachment;
+  const afterTarget = target.attachment;
+  assert.equal(afterSource.mass, 35);
+  assert.ok(afterSource.mass_action_cooldowns.recoil > Date.now());
+  assert.ok(afterTarget.cells.some(cell => Number(cell.vx) > 0), "nearby target should receive an outward impulse");
+
+  const cooldownAt = afterSource.mass_action_cooldowns.recoil;
+  afterSource.last_input_at = Date.now() - 1000;
+  source.serializeAttachment(afterSource);
+  await room.processWebSocketMessage(source, JSON.stringify({
+    type: "mass_recoil", dx: 1, dy: 0
+  }));
+  assert.equal(source.attachment.mass, 35, "cooldown must prevent repeated mass spending");
+  assert.equal(source.attachment.mass_action_cooldowns.recoil, cooldownAt);
+  room.stopSimulationLoop();
+});
+
+test("mass recoil does not consume mass when no opponent is inside its radius", async () => {
+  const now = Date.now();
+  const { room, sockets } = createRoom([
+    makePlayer("recoil-alone", 40, 500, 500),
+    makePlayer("recoil-far", 30, 950, 500)
+  ], now);
+  const source = sockets[0], player = source.attachment;
+  player.last_input_at = now - 1000;
+  source.serializeAttachment(player);
+  await room.processWebSocketMessage(source, JSON.stringify({
+    type: "mass_recoil", dx: 1, dy: 0
+  }));
+  assert.equal(source.attachment.mass, 40);
+  assert.equal(source.attachment.mass_action_cooldowns?.recoil, undefined);
   room.stopSimulationLoop();
 });

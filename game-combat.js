@@ -16,8 +16,15 @@ export const HERO_COMBAT_TUNING=Object.freeze({
   chronomancer:{physical:.9,frost:1.16,warp:1.08,receivedStatus:.92,receivedDamage:.96}
 });
 export function applyCombatAttack(attacker,target,type,now=Date.now(),direction={x:1,y:0}) {
-  const config=COMBAT_CONFIG[type];
-  if(!config||!attacker||!target||attacker.id===target.id||target.eliminated===true||Number(target.shield_until)>now)return null;
+  const baseConfig=COMBAT_CONFIG[type];
+  if(!baseConfig||!attacker||!target||attacker.id===target.id||target.eliminated===true||Number(target.shield_until)>now)return null;
+  const attackerTuning=HERO_COMBAT_TUNING[String(attacker.hero_id||"colossus")]||{};
+  const targetTuning=HERO_COMBAT_TUNING[String(target.hero_id||"colossus")]||{};
+  const config={...baseConfig};
+  const power=clamp(Number(attackerTuning[type])||1,.85,1.18);
+  if(Number.isFinite(config.damage))config.damage*=power;
+  if(Number.isFinite(config.tickDamage))config.tickDamage*=power;
+  if(Number.isFinite(config.durationMs))config.durationMs=Math.round(config.durationMs*clamp(Number(targetTuning.receivedStatus)||1,.85,1.05));
   const cooldowns=attacker.combat_cooldowns&&typeof attacker.combat_cooldowns==="object"?{...attacker.combat_cooldowns}:{};
   if(Number(cooldowns[type])>now)return null;
   const dx=Number(target.x)-Number(attacker.x),dy=Number(target.y)-Number(attacker.y),distance=Math.hypot(dx,dy);

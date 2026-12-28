@@ -2114,3 +2114,56 @@ test("arena pickup density is intentionally sparse and scales with arena size", 
   assert.ok(expandedResources.length <= 6);
   room.stopSimulationLoop();
 });
+
+
+test("GameRoom applies four authoritative hero abilities with independent server cooldowns", async () => {
+  const now = Date.now();
+  const { room, sockets } = createRoom([
+    makePlayer("hero-abilities", 40, 500, 500)
+  ], now);
+  const socket = sockets[0];
+  const activate = async (ability, dx = 1, dy = 0) => {
+    const current = socket.attachment;
+    current.last_input_at = Date.now() - 1000;
+    socket.serializeAttachment(current);
+    await room.processWebSocketMessage(socket, JSON.stringify({
+      type: "ability", ability, dx, dy
+    }));
+    return socket.attachment;
+  };
+
+  let player = await activate("dash");
+  assert.ok(player.speed_boost_until > Date.now());
+  assert.ok(player.ability_cooldowns.dash > Date.now());
+
+  player = await activate("shield");
+  assert.ok(player.shield_until > Date.now());
+  assert.ok(player.ability_cooldowns.shield > Date.now());
+
+  player = await activate("absorb");
+  assert.ok(player.absorb_radius_until > Date.now());
+  assert.ok(player.ability_cooldowns.absorb > Date.now());
+
+  player = await activate("impulse", 0, 1);
+  assert.ok(player.cells.some(cell => Number(cell.vy) > 0));
+  assert.ok(player.ability_cooldowns.impulse > Date.now());
+
+  const previousDashReadyAt = player.ability_cooldowns.dash;
+  const previousDashUntil = player.speed_boost_until;
+  player.last_input_at = Date.now() - 1000;
+  socket.serializeAttachment(player);
+  await room.processWebSocketMessage(socket, JSON.stringify({
+    type: "ability", ability: "dash", dx: 1, dy: 0
+  }));
+  assert.equal(socket.attachment.ability_cooldowns.dash, previousDashReadyAt);
+  assert.equal(socket.attachment.speed_boost_until, previousDashUntil);
+
+  const beforeInvalid = socket.attachment;
+  beforeInvalid.last_input_at = Date.now() - 1000;
+  socket.serializeAttachment(beforeInvalid);
+  await room.processWebSocketMessage(socket, JSON.stringify({
+    type: "ability", ability: "teleport_everywhere", dx: 1, dy: 0
+  }));
+  assert.equal(socket.attachment.ability_cooldowns.teleport_everywhere, undefined);
+  room.stopSimulationLoop();
+});

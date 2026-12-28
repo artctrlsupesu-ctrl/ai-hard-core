@@ -1916,6 +1916,7 @@ test("GameRoom ejects mass from the largest cell and keeps the player total sync
     { id: "multi-cell-ejector:b", x: 550, y: 500, mass: 20, color: "#fff", vx: 0, vy: 0 }
   ];
   const { room, sockets, data } = createRoom([player], now);
+  room.world = { width: 1000, height: 1000 };
   const socket = sockets[0];
   const before = socket.attachment;
   before.last_input_at = now - 1000;

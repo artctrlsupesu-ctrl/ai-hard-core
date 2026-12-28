@@ -868,8 +868,8 @@ test("shop opens category lists before products and uses separate product detail
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
- assert.equal((html.match(/data-ability="/g)||[]).length,6);
- for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
+ assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+ assert.match(html,/id="boosterLoadout"/);
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
  assert.match(html,/data-craft/);

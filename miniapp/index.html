@@ -1032,7 +1032,7 @@ $('#soundToggle').checked=localStorage.getItem('asterion_sfx_enabled')!=='0';win
 $('#musicToggle').onchange=e=>window.AsterionMusic?.setEnabled(e.target.checked);
 $('#musicVolume').oninput=e=>{window.AsterionMusic?.setVolume(e.target.value);$('#musicVolumeValue').textContent=e.target.value+'%';};
 $('#fpsToggle').onchange=e=>{try{localStorage.setItem('void_fps',e.target.checked?'1':'0');}catch{}};
-$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();};
+$('#graphicsQuality').onchange=e=>{graphicsQuality=e.target.value;adaptiveRenderScale=1;try{localStorage.setItem('void_quality',graphicsQuality);}catch{}resizeStars();fitGame();};
 $('#interfaceTheme').onchange=e=>applyInterfaceTheme(e.target.value);
 $('#leaders').innerHTML='<div class="muted">Завантаження рейтингу...</div>';
 $('#ratingGlobal').onclick=()=>loadLeaderboard('global');

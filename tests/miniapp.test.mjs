@@ -1081,7 +1081,7 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 
 test("render frame cap follows the live graphics-quality setting", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?1000\/45:1000\/60;\}/);
+  assert.match(source, /function getRenderFrameInterval\(\)\{return isMobileGame\?\(graphicsQuality==='low'\?1000\/40:1000\/45\):\(graphicsQuality==='low'\?1000\/45:1000\/60\);\}/);
   assert.match(source, /now-lastRenderAt<getRenderFrameInterval\(\)/);
 });
 

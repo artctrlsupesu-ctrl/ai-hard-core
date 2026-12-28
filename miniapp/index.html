@@ -384,7 +384,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 }
 </style><style>
 /* ASTERION mobile command UI refresh */
-#loading{display:none!important}
+#loading{display:flex!important;position:fixed!important;inset:0!important;z-index:10000!important}
 .screen.menu-overlay{z-index:5!important;background:linear-gradient(180deg,rgba(2,8,20,.62),rgba(2,6,16,.76))!important;backdrop-filter:blur(2px)}
 .screen.menu-overlay .glass{background:linear-gradient(145deg,rgba(5,18,36,.72),rgba(4,10,24,.68));border-color:rgba(110,220,255,.34);backdrop-filter:blur(16px);box-shadow:0 16px 50px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.08)}
 .screen:not(#game)>.header>.back{position:fixed;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);z-index:20;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important;padding:8px 14px!important;font-size:11px!important;font-weight:600;letter-spacing:.12em;color:#b9eaff!important;opacity:.88}
@@ -976,9 +976,12 @@ const ASTERION_STARTUP_ASSETS=["./assets/menu-arena.svg","./assets/menu-clans.sv
 async function preloadAsterionAssets(){
  const label=document.querySelector('#loading .tag');
  const unique=[...new Set(ASTERION_STARTUP_ASSETS)];
+ const retained=window.ASTERION_PRELOADED_IMAGES||(window.ASTERION_PRELOADED_IMAGES=Object.create(null));
  let loaded=0;
  const jobs=unique.map(src=>new Promise(resolve=>{
   const img=new Image();
+  retained[src]=img;
+  img.decoding='async';
   let finished=false;const done=()=>{if(finished)return;finished=true;loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
   img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
   img.onerror=done;

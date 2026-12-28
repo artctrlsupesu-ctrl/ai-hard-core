@@ -189,6 +189,13 @@ test("server-synchronized arena coins are visible before pickup and render from 
   assert.match(html, /coin\.spawn_at/);
 });
 
+test("arena gold coins display their actual +1 +2 and +5 values", () => {
+  assert.match(html, /amount: 1/);
+  assert.match(html, /amount: 2/);
+  assert.match(html, /amount: 5/);
+  assert.match(html, /\+'\+Math\.max\(1,Number\(coin\.amount\)\|\|1\)/);
+});
+
 test("Telegram SDK cannot block the app and optional methods are version-gated", () => {
   assert.match(html, /<script async src="https:\/\/telegram\.org\/js\/telegram-web-app\.js" onload=/);
   assert.match(html, /safeTelegramCall\('expand'\)/);

@@ -1298,6 +1298,8 @@ test("mobile adaptive rendering preserves a minimum canvas clarity floor", () =>
 
 test("Dota-style arena HUD keeps four skills, three real item slots and mass actions separated",()=>{
   assert.match(html,/<style id="asterion-hero-deck-v4">/);
+  assert.match(html,/#game \.gamebuttons\{[^}]*bottom:calc\(28px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(html,/@media\(max-width:899px\) and \(orientation:portrait\)\{[\s\S]*?#game \.gamebuttons\{[^}]*bottom:calc\(22px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(html,/#game \.gamebuttons \.ability-arc\{[\s\S]*?display:grid!important/);
   assert.match(html,/width:min\(360px,calc\(100% - 16px\)\)!important/);
   assert.match(html,/min-height:44px!important/);

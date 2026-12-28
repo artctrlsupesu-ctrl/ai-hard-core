@@ -56,11 +56,16 @@ jobs:
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
           command: deploy --config wrangler.jsonc
           wranglerVersion: "4"
-      - name: Verify ASTERION Mini App on the Worker hostname
+      - name: Verify Pages Mini App and Worker launch redirect
         shell: bash
         run: |
           set -euo pipefail
-          url="https://ai-hard-core.artctrlsupesu.workers.dev/play?release_check=${GITHUB_SHA}"
+          app_url="https://void-agario.pages.dev/?release_check=${GITHUB_SHA}"
+          worker_redirect="$(curl --fail --silent --show-error --output /dev/null --write-out '%{redirect_url}' 'https://ai-hard-core.artctrlsupesu.workers.dev/play')"
+          if [[ "$worker_redirect" != "https://void-agario.pages.dev/" ]]; then
+            echo "::error::Worker /play must redirect to the canonical Pages Mini App; got $worker_redirect."
+            exit 1
+          fi
           version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | tail -n 1 | cut -d' ' -f2 | tr -d ':')"
           if [[ -z "$version" ]]; then
             echo "::error::Could not read a valid ASTERION release version from miniapp/index.html."
@@ -68,15 +73,15 @@ jobs:
           fi
           html=""
           for attempt in {1..10}; do
-            html="$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 -H 'Cache-Control: no-cache, no-store' "$url")"
+            html="$(curl --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 -H 'Cache-Control: no-cache, no-store' "$app_url")"
             if [[ "$html" == *"Release $version"* ]]; then
               break
             fi
-            echo "Waiting for Worker asset propagation: attempt $attempt/10."
+            echo "Waiting for Pages asset propagation: attempt $attempt/10."
             sleep 3
           done
           if [[ "$html" != *"Release $version"* ]]; then
-            echo "::error::Worker Mini App does not serve the current $version release marker after propagation retries."
+            echo "::error::Pages Mini App does not serve the current $version release marker after propagation retries."
             exit 1
           fi
           for ability in eject split ultimate; do
@@ -94,7 +99,7 @@ jobs:
             echo "::error::Expected exactly six equipped booster slots, found $slot_count."
             exit 1
           fi
-          echo "Verified ASTERION $version, three active skills plus passive and exactly six booster slots on Worker: $url"
+          echo "Verified ASTERION $version, three active skills plus passive and exactly six booster slots on Pages: $app_url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

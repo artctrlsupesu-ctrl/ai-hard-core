@@ -95,11 +95,11 @@ jobs:
             exit 1
           fi
           slot_count="$(printf '%s' "$html" | grep -o 'data-equipped-booster-slot=' | wc -l | tr -d ' ')"
-          if [[ "$slot_count" -ne 6 ]]; then
-            echo "::error::Expected exactly six equipped booster slots, found $slot_count."
+          if [[ "$slot_count" -ne 4 ]]; then
+            echo "::error::Expected exactly four equipped booster slots, found $slot_count."
             exit 1
           fi
-          echo "Verified ASTERION $version, three active skills plus passive and exactly six booster slots on Pages: $app_url"
+          echo "Verified ASTERION $version, three active skills plus passive and exactly four booster slots on Pages: $app_url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

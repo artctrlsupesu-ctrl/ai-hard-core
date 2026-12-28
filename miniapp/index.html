@@ -9,7 +9,7 @@
 <!-- Release v1.9.0: five unique four-skill hero kits, six pre-match boosters and mass resonance attributes -->
 <!-- Room atlas layout: shop, inventory, clan hall, research lab, leaderboard and control room; optimized for mobile -->
 <!-- Release v1.10.1: experimental six-slot HUD prototype, superseded by the three-item loadout in v1.10.2 -->
-<!-- Release v1.10.3: six equipped booster slots with single-tap activation; four hero skills include a passive and unique mass-powered ultimate -->
+<!-- Release v1.10.4: four equipped booster slots with transparent illustrated controls; four hero skills include a passive and unique mass-powered ultimate -->
 <!-- Release validation: menu -> match preparation -> arena, layered neurofunk build and short final sequence -->
 <script async src="https://telegram.org/js/telegram-web-app.js" onload="window.dispatchEvent(new Event('telegram-webapp-ready'))"></script>
 <style>
@@ -861,14 +861,12 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 <div class="hero-passive" id="heroPassiveCard" data-hero-passive="true" aria-label="3. Пасивна здібність"><span class="skill-key">3 · PASSIVE</span><span class="skill-glyph">◈</span><strong>ПАСИВКА</strong><small>ПОСТІЙНО</small></div>
 <button type="button" class="hero-ability hero-ultimate" data-hero-ability="ultimate" aria-label="4. Ультимативна здібність"><span class="skill-key">4 · ULT</span><span class="skill-glyph">✹</span><strong>УЛЬТА</strong><small>ВИТРАТА МАСИ</small><i class="skill-cooldown"></i></button>
 </div>
-<div class="ability-arc" aria-label="Шість вибраних бустерів">
+<div class="ability-arc" aria-label="Чотири вибрані бустери">
 <div class="booster-title">ПРЕДМЕТИ</div>
-<button type="button" class="booster-slot" data-equipped-booster-slot="0" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>1</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="1" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>2</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="2" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>3</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="3" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>4</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="4" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>5</b></button>
-<button type="button" class="booster-slot" data-equipped-booster-slot="5" disabled><span class="booster-glyph">＋</span><small>ПУСТО</small><b>6</b></button>
+<button type="button" class="booster-slot booster-speed" data-equipped-booster-slot="0" disabled><span class="booster-glyph">⚡</span><small>РОЗГІН</small><b>1</b></button>
+<button type="button" class="booster-slot booster-shield" data-equipped-booster-slot="1" disabled><span class="booster-glyph">⬡</span><small>ЩИТ</small><b>2</b></button>
+<button type="button" class="booster-slot booster-magnet" data-equipped-booster-slot="2" disabled><span class="booster-glyph">✧</span><small>МАГНІТ</small><b>3</b></button>
+<button type="button" class="booster-slot booster-mass" data-equipped-booster-slot="3" disabled><span class="booster-glyph">✦</span><small>МАСА ×2</small><b>4</b></button>
 </div></div>
 <button id="boostBtn" aria-label="Енергійний розгін"><span>💨</span><small>РОЗГІН</small></button>
 <div class="mass-action-circle" aria-label="Старі дії маси"></div>
@@ -1433,7 +1431,7 @@ async function restoreStarsPurchases(){
  catch(error){if(button)button.textContent=error.message.slice(0,50);}
  finally{if(button)button.disabled=false;}
 }
-const BOOSTER_SLOT_COUNT=6;
+const BOOSTER_SLOT_COUNT=4;
 const BOOSTER_SLOT_META={boost_5m:{name:'РОЗГІН',glyph:'⚡'},warp_drive:{name:'ВАРП',glyph:'🌀'},pellet_magnet:{name:'МАГНІТ',glyph:'🧲'},singularity_magnet:{name:'СИНГУЛЯРНІСТЬ',glyph:'✧'},eject_efficiency:{name:'ЕКО-ВИКИД',glyph:'⤴'},double_mass:{name:'МАСА ×2',glyph:'✦'},shield_pulse:{name:'ЩИТ',glyph:'⬡'},absorb_lens:{name:'ЛІНЗА',glyph:'◉'}};
 let equippedBoosterLoadout=[];
 function boosterLoadoutStorageKey(){return 'asterion_booster_loadout_v2_'+String(tg?.initDataUnsafe?.user?.id||'guest');}
@@ -2711,7 +2709,7 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 
 <style id="asterion-hero-loadout-v2">
 #game .combat-actions{display:none!important}
-#game .gamebuttons{position:absolute!important;z-index:12!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(14px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(820px,calc(100vw - 270px))!important;height:auto!important;min-height:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) 220px!important;align-items:center!important;gap:16px!important;padding:13px 15px!important;border:1px solid rgba(123,205,255,.24)!important;border-radius:23px!important;background:linear-gradient(145deg,rgba(9,20,40,.97),rgba(3,9,22,.97))!important;box-shadow:0 18px 48px #000b,inset 0 1px #ffffff14,0 0 28px #42b9ff12!important;backdrop-filter:blur(14px)!important;pointer-events:auto!important}
+#game .gamebuttons{position:absolute!important;z-index:12!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(14px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(740px,calc(100vw - 270px))!important;height:auto!important;min-height:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) 156px!important;align-items:center!important;gap:12px!important;padding:10px 12px!important;border:1px solid rgba(123,205,255,.13)!important;border-radius:21px!important;background:rgba(5,14,29,.24)!important;box-shadow:0 8px 24px #0004,inset 0 1px #ffffff12!important;backdrop-filter:blur(7px) saturate(125%)!important;-webkit-backdrop-filter:blur(7px) saturate(125%)!important;pointer-events:auto!important}
 #game .gamebuttons:before{content:"HERO · SKILLS";position:absolute!important;left:16px!important;top:-17px!important;color:#8faecb!important;font:800 8px/1 system-ui!important;letter-spacing:.2em!important}
 #game .hero-abilities{position:static!important;inset:auto!important;transform:none!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:9px!important;width:auto!important;height:auto!important;min-width:0!important;pointer-events:auto!important}
 #game .hero-ability{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;max-width:82px!important;justify-self:center!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:7px 3px 6px!important;border:1px solid color-mix(in srgb,var(--skill-accent,#73dfff) 62%,transparent)!important;border-radius:17px!important;background:radial-gradient(circle at 50% 12%,color-mix(in srgb,var(--skill-accent,#73dfff) 30%,transparent),transparent 56%),linear-gradient(155deg,#1a2d48,#091323 76%)!important;box-shadow:inset 0 1px #ffffff20,0 5px 16px #0008,0 0 18px color-mix(in srgb,var(--skill-accent,#73dfff) 15%,transparent)!important;color:#f2f8ff!important;touch-action:manipulation!important}
@@ -2722,9 +2720,15 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
 #game .hero-ability:disabled{opacity:.68!important;filter:saturate(.65)!important}
 #game .hero-ability .skill-cooldown{position:absolute!important;inset:0!important;border-radius:inherit!important;background:linear-gradient(to top,rgba(1,5,14,.72),transparent)!important;pointer-events:none!important}
 #game .hero-ability .skill-cooldown[hidden]{display:none!important}
-#game .ability-arc{position:static!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;padding-top:13px!important;border-left:1px solid #8fb9dc25!important;padding-left:13px!important;pointer-events:auto!important}
-#game .ability-arc:before{content:"BATTLE ITEMS · 06";position:absolute!important;right:15px!important;top:-17px!important;color:#8faecb!important;font:800 8px/1 system-ui!important;letter-spacing:.16em!important}
-#game .booster-slot{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border:1px solid #d5b36c66!important;border-radius:13px!important;background:linear-gradient(145deg,#3b3020,#151625 75%)!important;box-shadow:inset 0 1px #ffffff18,0 5px 13px #0008!important;color:#fff3d8!important}
+#game .ability-arc{position:static!important;inset:auto!important;transform:none!important;width:auto!important;height:auto!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;padding-top:13px!important;border-left:1px solid #8fb9dc20!important;padding-left:10px!important;pointer-events:auto!important}
+#game .ability-arc:before{content:"BATTLE ITEMS · 04";position:absolute!important;right:15px!important;top:-17px!important;color:#8faecb!important;font:800 8px/1 system-ui!important;letter-spacing:.16em!important}
+#game .booster-slot{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border:1px solid rgba(164,211,255,.36)!important;border-radius:15px!important;background:radial-gradient(circle at 50% 30%,rgba(104,205,255,.22),rgba(9,24,45,.22) 68%)!important;box-shadow:inset 0 1px #ffffff30,0 4px 12px #0005!important;color:#f1f8ff!important;backdrop-filter:blur(5px)!important;-webkit-backdrop-filter:blur(5px)!important;overflow:hidden!important}
+#game .booster-slot:before{content:"";position:absolute!important;inset:3px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:12px!important;pointer-events:none!important}
+#game .booster-slot .booster-glyph{display:grid!important;place-items:center!important;width:34px!important;height:34px!important;border-radius:11px!important;font:900 23px/1 system-ui!important;color:#bcecff!important;background:radial-gradient(circle,rgba(135,220,255,.25),rgba(135,220,255,.03) 72%)!important;text-shadow:0 0 14px currentColor!important;filter:drop-shadow(0 2px 4px #0008)!important}
+#game .booster-slot.booster-speed .booster-glyph{color:#ffe18a!important;background:radial-gradient(circle,rgba(255,194,84,.3),transparent 72%)!important}
+#game .booster-slot.booster-shield .booster-glyph{color:#8df5d2!important;background:radial-gradient(circle,rgba(64,255,190,.24),transparent 72%)!important}
+#game .booster-slot.booster-magnet .booster-glyph{color:#d1a5ff!important;background:radial-gradient(circle,rgba(176,112,255,.27),transparent 72%)!important}
+#game .booster-slot.booster-mass .booster-glyph{color:#ff9a9a!important;background:radial-gradient(circle,rgba(255,96,110,.25),transparent 72%)!important}
 #game .booster-slot .booster-glyph{font:900 22px/1 system-ui!important;color:#ffd47a!important}
 #game .booster-slot small{max-width:95%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font:800 6px/1 system-ui!important;color:#e8d9b7!important}
 #game .booster-slot b{position:absolute!important;right:5px!important;top:4px!important;color:#ffe5a7!important;font:800 8px/1 system-ui!important}
@@ -2801,7 +2805,7 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
  #game .hero-ability{min-height:52px!important;aspect-ratio:1.08/1!important;padding:6px 2px 5px!important;border-radius:12px!important}
  #game .hero-ability .skill-glyph{font-size:22px!important}
  #game .hero-ability small{font-size:5.5px!important}
- #game .ability-arc{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;padding-top:8px!important}
+ #game .ability-arc{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;padding-top:8px!important}
  #game .ability-arc:before{right:7px!important;font-size:7px!important}
  #game .booster-slot{min-height:42px!important;aspect-ratio:1/1!important;border-radius:10px!important}
  #game .booster-slot .booster-glyph{font-size:18px!important}

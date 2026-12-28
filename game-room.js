@@ -3160,14 +3160,6 @@ export class GameRoom {
       return;
     }
 
-    if (data.type === "select_hero") {
-      const requestedHero = String(data.hero_id || "");
-      if (!Object.hasOwn(HEROES, requestedHero)) return;
-      player.hero_id = requestedHero;
-      socket.serializeAttachment(player);
-      return;
-    }
-
     if (data.type === "ability") {
       const ability = String(data.ability || "");
       const baseDefinition = HERO_ABILITY_CONFIG[ability];

@@ -16,7 +16,7 @@ export function getHeroAbilityTuning(heroId, ability, base) {
   const m=getHeroModifiers(heroId), result={...base};
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   result.cooldownMs=Math.round(base.cooldownMs*clamp(m.cooldown||1,HERO_LIMITS.cooldownMin,HERO_LIMITS.cooldownMax));
-  if (Number.isFinite(base.durationMs)) result.durationMs=Math.round(base.durationMs*clamp((m.effectDuration||1)*(ability==="dash"?(m.dashDuration||1):1),HERO_LIMITS.effectMin,HERO_LIMITS.effectMax));
+  if (Number.isFinite(base.durationMs)) result.durationMs=Math.round(base.durationMs*clamp((m.effectDuration||1)*(ability==="dash"?(m.dashDuration||1):1)*(ability==="shield"?(m.shield||1):1),HERO_LIMITS.effectMin,HERO_LIMITS.effectMax));
   if (Number.isFinite(base.impulseSpeed)) result.impulseSpeed=Math.round(base.impulseSpeed*clamp(m.impulse||1,.85,1.25));
   return result;
 }

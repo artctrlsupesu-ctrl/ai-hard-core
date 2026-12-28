@@ -222,23 +222,37 @@ jobs:
           CORE_ACCESS_KEY: ${{ secrets.CORE_ACCESS_KEY }}
         run: |
           set -euo pipefail
-          version="$(sed -n 's/.*Release \(v[0-9.]*\):.*/\1/p' miniapp/index.html | head -n 1)"
-          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          base_version="$(sed -n 's/.*Release \(v[0-9.]*\):.*/\1/p' miniapp/index.html | head -n 1)"
+          if [[ ! "$base_version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::A valid player-facing ASTERION version is missing from miniapp/index.html."
             exit 1
           fi
+          # A release is a deployed commit, not only a semantic game version.
+          # This guarantees a fresh announcement for every successful update.
+          version="${base_version}+${GITHUB_SHA:0:7}"
           payload="$(node -e '
             const [version,url]=process.argv.slice(1);
             const changes=[
-              "Покращили стабільність роботи арени та відновлення графіки після збоїв.",
-              "Зменшили зайве навантаження під час матчу на мобільних пристроях.",
-              "Виправили повторну доставку сповіщень, якщо попередня розсилка не дійшла до гравців.",
-              "Оновлення можна відкрити кнопкою прямо з повідомлення бота."
+              "Опубліковано нове оновлення ASTERION.",
+              "Оновлення містить актуальні виправлення та оптимізації.",
+              "Гру можна відкрити кнопкою прямо з повідомлення бота."
             ];
             console.log(JSON.stringify({version,changes,url}));
           ' "$version" 'https://ai-hard-core.artctrlsupesu.workers.dev/play')"
-          curl --fail --silent --show-error --retry 3 --retry-all-errors \
+          response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors \
             --request POST 'https://ai-hard-core.artctrlsupesu.workers.dev/telegram/release-announcement' \
             --header "Authorization: Bearer $CORE_ACCESS_KEY" \
             --header 'Content-Type: application/json' \
-            --data "$payload"
+            --data "$payload")"
+          echo "$response"
+          node -e '
+            const result=JSON.parse(process.argv[1]);
+            if (!result.success) throw new Error("Telegram announcement endpoint rejected the release.");
+            if (Number(result.delivered || 0) < 1) {
+              throw new Error("No Telegram recipients received the release notice: " + JSON.stringify(result));
+            }
+            if (Number(result.failed || 0) > 0) {
+              throw new Error("Some Telegram release notices failed: " + JSON.stringify(result));
+            }
+            console.log("Telegram release notice confirmed:", result.delivered, "recipient(s),", result.version);
+          ' "$response"

@@ -337,7 +337,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
-  assert.ok(html.includes("Release v1.8.0: six booster slots, cosmic art, clan AI tactics and gameplay audio"));
+  assert.ok(html.includes("Release v1.8.1: six booster slots, cosmic art, clan AI tactics and gameplay audio"));
   assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-ability]')"));
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.ok(html.includes(id));
   assert.equal((html.match(/data-ability="/g)||[]).length,6);
@@ -805,7 +805,7 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
  assert.match(html,/Release v1\.8\.0: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
- assert.ok(html.includes("ASTERION · v1.8.0"));
+ assert.ok(html.includes("ASTERION · v1.8.1"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
@@ -832,7 +832,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/МАЙСТЕРНЯ · КРАФТ/);
  assert.match(html,/id="clanDevelopment"/);
  assert.doesNotMatch(html,/resourceBalances|Біомаса|ВИРОБНИЦТВО БУСТЕРІВ/);
- assert.ok(html.includes("ASTERION · v1.8.0"));
+ assert.ok(html.includes("ASTERION · v1.8.1"));
 });
 
 test("Portrait controls use a fixed left joystick and a compact right-side action arc without changing landscape rules",()=>{
@@ -1056,14 +1056,14 @@ test("ASTERION requests fullscreen on the first user touch and offers one explic
 });
 
 
-test("v1.8.0 arena HUD uses non-card text and has separated portrait and landscape layouts",()=>{
+test("v1.8.1 arena HUD uses non-card text and has separated portrait and landscape layouts",()=>{
  assert.match(html,/id="asterion-clean-arena-hud-v1-4"/);
  assert.match(html,/#game \.gamehud\{[^}]*flex-wrap:wrap/);
  assert.match(html,/#game \.gamehud>\.hudbox,#game \.boostmeter\{[^}]*background:transparent/);
  assert.match(html,/@media\(max-width:700px\) and \(orientation:portrait\)/);
  assert.match(html,/@media\(max-height:520px\) and \(orientation:landscape\)/);
  assert.match(html,/#game \.roundclock\{[^}]*background:transparent/);
- assert.ok(html.includes("ASTERION · v1.8.0"));
+ assert.ok(html.includes("ASTERION · v1.8.1"));
 });
 
 test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION themes",async()=>{

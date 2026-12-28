@@ -1487,6 +1487,12 @@ export class GameRoom {
       .filter(bot => bot.eliminated !== true);
     const absorptionParticipants = [...activePlayers, ...botsForAbsorption];
     const pvpEvents = resolvePlayerAbsorption(absorptionParticipants, { ...GAMEPLAY_CONFIG, now });
+    // Reconcile authoritative mass/radius totals after each absorption pass before persisting sockets.
+    for (const participant of absorptionParticipants) {
+      if (participant.eliminated !== true && Array.isArray(participant.cells) && participant.cells.length) {
+        syncPlayerTotals(participant);
+      }
+    }
     for (const bot of botsForAbsorption) {
       if (bot.eliminated === true && !(Number(bot.respawn_at) > now)) bot.respawn_at = now + 2000;
     }

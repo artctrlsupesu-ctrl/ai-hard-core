@@ -363,7 +363,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
   assert.ok(html.includes("Release v1.10.2: restore exactly three pre-match booster slots; four hero skills include a passive and unique mass-powered ultimate"));
-  assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,6);
   assert.ok(html.includes('data-hero-passive="true"'));
   assert.ok(html.includes('data-hero-ability="eject"'));
   assert.ok(html.includes('data-hero-ability="split"'));
@@ -393,10 +393,10 @@ test("mass resonance is visible on the arena ball and explains its Flow Core and
   assert.ok(html.includes("baseSynapse=tier===0?.96"));
   assert.ok(html.includes("ПОТІК '+signed(flowPct)+'% · ЯДРО '+signed(corePct)+'% · СИН '+signed(synapsePct)+'%"));
 });
-test("v2 HUD editor keeps three configurable booster slots",()=>{
+test("v2 HUD editor keeps six configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
   assert.ok(html.includes("#joystick,#boostBtn,[data-equipped-booster-slot]"));
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.ok(html.includes("function renderBoosterLoadout(items=[],catalog=[],active={})"));
   assert.ok(html.includes("function boosterLoadoutStorageKey()"));
   assert.ok(html.includes("data-loadout-slot"));
@@ -404,9 +404,9 @@ test("v2 HUD editor keeps three configurable booster slots",()=>{
   assert.ok(html.includes("asterion-hero-deck-v4"));
 });
 
-test("v2 loadout keeps three selectable owned boosters and all twelve visual themes", () => {
+test("v2 loadout keeps six selectable owned boosters and all twelve visual themes", () => {
   assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.match(html,/function renderBoosterLoadout\(items=\[\],catalog=\[\],active=\{\}\)/);
   assert.match(html,/function updateBoosterHudButtons/);
   assert.match(html,/boosterLoadoutStorageKey/);
@@ -893,7 +893,7 @@ test("shop opens category lists before products and uses separate product detail
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
- assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+ assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
  assert.match(html,/id="boosterLoadout"/);
  assert.match(html,/data-stars/);
  assert.match(html,/КУПИТИ ЗА ЗОЛОТО/);
@@ -904,7 +904,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("Dota-style HUD has four hero skills, three booster slots and mobile-safe groups",()=>{
+test("Dota-style HUD has four hero skills, six booster slots and mobile-safe groups",()=>{
   assert.ok(html.includes('id="asterion-hero-deck-v4"'));
   assert.ok(html.includes('#game .gamebuttons{'));
   assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 176px'));
@@ -913,9 +913,9 @@ test("Dota-style HUD has four hero skills, three booster slots and mobile-safe g
   assert.ok(html.includes('#game .booster-slot'));
   assert.ok(html.includes('@media(max-width:899px)'));
   assert.ok(html.includes('left:50%!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important'));
-  assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,6);
   assert.equal((html.match(/data-hero-passive="/g)||[]).length,1);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.ok(html.includes('#game .mass-resonance-box'));
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
@@ -1322,19 +1322,19 @@ test("touch movement draws a lightweight Asterion energy trail instead of a visi
 });
 
 
-test("ASTERION separates four unique hero abilities from three selected booster slots", () => {
+test("ASTERION separates four unique hero abilities from six selected booster slots", () => {
   for (const ability of ["eject", "split", "ultimate"]) {
     assert.match(html, new RegExp('data-hero-ability="' + ability + '"'));
   }
   assert.match(html, /class="hero-abilities" aria-label="Чотири слоти здібностей героя"/);
   assert.match(html, /data-hero-passive="true"/);
-  assert.match(html, /class="ability-arc" aria-label="Три вибрані бустери"/);
+  assert.match(html, /class="ability-arc" aria-label="Шість вибраних бустерів"/);
   assert.match(html, /const HERO_ABILITY_COOLDOWNS=/);
   assert.match(html, /function activateHeroAbility\(id\)/);
   assert.match(html, /type:'ability',ability:id/);
   assert.match(html, /function updateHeroAbilityButtons\(\)/);
   assert.match(html, /ПРЕДМЕТИ/);
-  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.match(html, /asterion-hero-deck-v4/);
   assert.match(html, /HERO_SKILL_UI/);
 });

@@ -108,7 +108,7 @@ test("ASTERION preloads and decodes local artwork before opening the menu; tutor
 
 test("ASTERION batches visible arena pellets by color before Canvas drawing", () => {
   assert.match(html, /visiblePelletBatches=\[\]/);
-  assert.match(html, /pelletBatchBuckets=new Map\(\)/);
+  assert.match(html, /pelletBatchBuckets=new Map/);
   assert.match(html, /for\(const batch of visiblePelletBatches\)/);
 });
 

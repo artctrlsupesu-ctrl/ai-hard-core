@@ -517,7 +517,7 @@ export function applyArenaBooster(player, type, now = Date.now()) {
 
 const CLIENT_PLAYER_FIELDS = [
   "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
-  "equipped_skin", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
+  "equipped_skin", "hero_id", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
   "equipped_trail", "clan_id", "clan_tag"

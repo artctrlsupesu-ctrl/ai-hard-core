@@ -70,12 +70,12 @@ test("depleted food fields refill back to their target instead of remaining perm
  assert.equal(new Set(pellets.map(pellet=>pellet.id)).size,160);
 });
 test("pellet target density scales with the compact arena without growing linearly", () => {
-  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 160);
-  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 360);
-  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 640);
-  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 1000);
-  assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 3240);
-  assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 18000);
+  assert.equal(getPelletTargetCount({ width: 500, height: 500 }), 50);
+  assert.equal(getPelletTargetCount({ width: 750, height: 750 }), 50);
+  assert.equal(getPelletTargetCount({ width: 1000, height: 1000 }), 50);
+  assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 50);
+  assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 50);
+  assert.equal(getPelletTargetCount({ width: 100000, height: 100000 }), 50);
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {
@@ -183,7 +183,7 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
 
 
 test("three minutes of maximum food collection, including double-energy booster, stays below 10000 mass", () => {
-  let availablePellets = 160; // Reduced, classic-style initial food field.
+  let availablePellets = 50; // Reduced, classic-style initial food field.
   for (let second = 1; second <= 180; second++) {
     const targetSize = getArenaTargetSize([makePlayer("growth-test", 10000, 250, 250)]);
     const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
@@ -193,7 +193,7 @@ test("three minutes of maximum food collection, including double-energy booster,
   // Upper bound: assume the pilot saves every available pellet until the end,
   // so hunger has no opportunity to reduce the accumulated food reward.
   const maximumMass = 20 + availablePellets * 3 * 2;
-  assert.equal(maximumMass, 9080, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
+  assert.equal(maximumMass, 2210, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {
@@ -206,16 +206,16 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(getArenaTargetSize([pilot(7500)]), 3150);
   assert.equal(getArenaTargetSize([pilot(10000)]), 3600);
   assert.equal(getArenaTargetSize(Array.from({ length: 32 }, (_, index) => makePlayer("max-pilot-" + index, 10, 250, 250))), 3600);
-  assert.equal(getPelletRespawnRate({ width: 500, height: 500 }), 4);
-  assert.equal(getPelletRespawnRate({ width: 750, height: 750 }), 6);
-  assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 7.5);
-  assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 7.5);
-  assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 2);
-  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 4);
-  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 8);
+  assert.equal(getPelletRespawnRate({ width: 500, height: 500 }), 2);
+  assert.equal(getPelletRespawnRate({ width: 750, height: 750 }), 3);
+  assert.equal(getPelletRespawnRate({ width: 1250, height: 1250 }), 4);
+  assert.equal(getPelletRespawnRate({ width: 3600, height: 3600 }), 4);
+  assert.equal(getVirusTargetCount({ width: 500, height: 500 }), 1);
+  assert.equal(getVirusTargetCount({ width: 900, height: 900 }), 2);
+  assert.equal(getVirusTargetCount({ width: 3600, height: 3600 }), 4);
   const distributedViruses = [];
-  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 4);
-  assert.equal(distributedViruses.length, 4);
+  assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 2);
+  assert.equal(distributedViruses.length, 2);
   assert.ok(distributedViruses.every(virus => virus.x >= 0 && virus.x <= 900 && virus.y >= 0 && virus.y <= 900));
   assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 3);
   const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 4);

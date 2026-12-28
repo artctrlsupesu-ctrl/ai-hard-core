@@ -37,6 +37,24 @@ function createRoom(players, now = 10_000, initialPellets = [{ id: 1, x: 10, y: 
   return { room, sockets, data, now };
 }
 
+test("private live presence endpoint counts connected humans and rejects public access", async () => {
+  const player = { id: "123456789", name: "Pilot One", mass: 42, eliminated: false, removed: false, leaving: false };
+  const socket = createSocket(player);
+  const storage = { async get() {}, async put() {}, async delete() {} };
+  const room = new GameRoom({ storage, getWebSockets() { return [socket]; } }, { CORE_ACCESS_KEY: "internal-secret" });
+  const denied = await room.fetch(new Request("https://room.internal/online?room=orbit-01"));
+  assert.equal(denied.status, 403);
+  const response = await room.fetch(new Request("https://room.internal/online?room=orbit-01", {
+    headers: { "X-Asterion-Internal-Key": "internal-secret" }
+  }));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.online_count, 1);
+  assert.equal(data.players[0].player_id, "123456789");
+  assert.equal(data.players[0].name, "Pilot One");
+  room.stopSimulationLoop();
+});
+
 test("new pilot spawn points always stay inside the current compact or expanded arena", () => {
   const compact = getSpawnPoint({ width: 500, height: 500 }, () => 0.5);
   assert.deepEqual(compact, { x: 250, y: 250 });

@@ -5,7 +5,9 @@ export const CLAN_CONFIG = Object.freeze({
   maxMembers: 50,
   maxMessageLength: 240,
   maxTransferQuantity: 20,
-  historyLimit: 50
+  historyLimit: 50,
+  miningCooldownMs: 30 * 60 * 1000,
+  dailyMiningLimit: 8
 });
 
 export const CLAN_RESOURCES = Object.freeze([
@@ -105,6 +107,7 @@ export async function ensureClanSchema(db) {
     )`),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanDevelopment (clan_id TEXT PRIMARY KEY, level INTEGER NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 5), xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResources (clan_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, resource_id))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS VoidClanMiningClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, period_key TEXT NOT NULL, slot INTEGER NOT NULL, resource_id TEXT NOT NULL, claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, user_id, period_key, slot))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanRoundResourceClaims (clan_id TEXT NOT NULL, user_id TEXT NOT NULL, round_id TEXT NOT NULL, resource_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(user_id, round_id, resource_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanFacilities (clan_id TEXT NOT NULL, facility_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 3), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, facility_id))"),
     db.prepare("CREATE TABLE IF NOT EXISTS VoidClanResearch (clan_id TEXT NOT NULL, research_id TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level BETWEEN 0 AND 2), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(clan_id, research_id))"),
@@ -553,6 +556,45 @@ export async function transferClanLeadership(db, actorId, targetId) {
   return { success: true, new_leader_user_id: String(targetId) };
 }
 
+
+export async function mineClanResource(db, userId, resourceId, now = Date.now()) {
+  const resource = CLAN_RESOURCES.find(item => item.id === String(resourceId || ""));
+  if (!resource || !db?.batch || !userId || !Number.isFinite(Number(now)) || Number(now) < 0) {
+    return { success: false, error: "Некоректний запит на видобуток." };
+  }
+  const clan = await getPlayerClan(db, userId);
+  if (!clan) return { success: false, error: "Спочатку вступи до клану." };
+  const periodKey = getKyivPeriodKey();
+  const slot = Math.floor(Number(now) / CLAN_CONFIG.miningCooldownMs);
+  const results = await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO VoidClanMiningClaims
+      (clan_id, user_id, period_key, slot, resource_id)
+      SELECT ?, ?, ?, ?, ? WHERE EXISTS (
+        SELECT 1 FROM VoidClanMembers WHERE clan_id = ? AND user_id = ?
+      ) AND (SELECT COUNT(*) FROM VoidClanMiningClaims
+        WHERE clan_id = ? AND user_id = ? AND period_key = ?) < ?`)
+      .bind(clan.clan_id, String(userId), periodKey, slot, resource.id,
+        clan.clan_id, String(userId), clan.clan_id, String(userId), periodKey, CLAN_CONFIG.dailyMiningLimit),
+    db.prepare(`INSERT INTO VoidClanResources (clan_id, resource_id, quantity)
+      SELECT ?, ?, 1 WHERE changes() = 1
+      ON CONFLICT(clan_id, resource_id) DO UPDATE SET
+        quantity = MIN(1000 + COALESCE((SELECT level FROM VoidClanFacilities WHERE clan_id = excluded.clan_id AND facility_id = 'vault'), 0) * 500
+          + COALESCE((SELECT level FROM VoidClanResearch WHERE clan_id = excluded.clan_id AND research_id = 'expanded_storage'), 0) * 500,
+          VoidClanResources.quantity + 1),
+        updated_at = CURRENT_TIMESTAMP`).bind(clan.clan_id, resource.id),
+    db.prepare(`INSERT INTO VoidClanResourceLedger
+      (entry_id, clan_id, user_id, resource_id, delta, reason, period_key)
+      SELECT lower(hex(randomblob(16))), ?, ?, ?, 1, 'lobby_mining', ? WHERE changes() = 1`)
+      .bind(clan.clan_id, String(userId), resource.id, periodKey)
+  ]);
+  if (Number(results?.[0]?.meta?.changes) !== 1) {
+    return { success: false, error: "Видобуток доступний раз на 30 хвилин, максимум 8 разів на день." };
+  }
+  if (Number(results?.[1]?.meta?.changes) !== 1 || Number(results?.[2]?.meta?.changes) !== 1) {
+    throw new Error("Clan mining claim was recorded without crediting the shared resource.");
+  }
+  return { success: true, resource_id: resource.id, quantity: 1, cooldown_ms: CLAN_CONFIG.miningCooldownMs };
+}
 
 export async function claimClanTask(db, userId, taskId, periodKey = getKyivPeriodKey()) {
   const task = CLAN_TASKS.find(item => item.id === String(taskId || ""));

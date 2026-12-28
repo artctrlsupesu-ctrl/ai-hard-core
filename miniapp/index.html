@@ -1498,14 +1498,14 @@ function updateMassResonanceHud(p=player){
 function updateHeroAbilityButtons(){
  const heroId=String(player?.hero_id||'colossus'),heroUI=HERO_SKILL_UI[heroId]||HERO_SKILL_UI.colossus;
  const mass=Math.max(0,Number(player?.mass)||0),tier=Number.isFinite(Number(player?.mass_tier))?Number(player.mass_tier):(mass<100?0:mass<500?1:mass<2000?2:3);
- const attributes=HERO_ATTRIBUTE_UI[heroId]||HERO_ATTRIBUTE_UI.colossus,core=attributes.core;
+ const attributes=HERO_ATTRIBUTE_UI[heroId]||HERO_ATTRIBUTE_UI.colossus,core=attributes.core,primaryMass=(player?.cells||[]).reduce((largest,cell)=>Math.max(largest,Number(cell.mass)||0),0)||mass;
  const ejectCost=Math.max(5,Math.min(30,Math.round(mass*.018))),ultimateCost=Math.min(120,Math.max(4,Math.round(mass*(.035+tier*.002))));
  const ultimateDamage={colossus:5.8,lightning:6.2,devourer:6.6,catastrophe:5.2,chronomancer:4.2}[heroId]||5;
  const power=1+tier*.14+(core-60)*.0015;
  document.querySelectorAll('[data-hero-ability]').forEach(button=>{
   const id=button.dataset.heroAbility||'',skill=heroUI[id]||[id.toUpperCase(),'✦'],serverReadyAt=Number(player?.ability_cooldowns?.[id])||0;
   const readyAt=Math.max(serverReadyAt,Number(heroAbilityLocalReadyAt[id])||0),left=Math.max(0,Math.ceil((readyAt-Date.now())/1000));
-  const enoughMass=id==='eject'?mass>=ejectCost+12:id==='ultimate'?mass>=ultimateCost+12:id==='split'?(player?.cells||[]).some(cell=>Number(cell.mass)>=30):true;
+  const enoughMass=id==='eject'?primaryMass>=ejectCost+12:id==='ultimate'?primaryMass>=ultimateCost+12:id==='split'?(player?.cells||[]).some(cell=>Number(cell.mass)>=30):true;
   let detail=skill[2]||'ГОТОВО';
   if(id==='eject')detail='−'+ejectCost+' МАСИ · УДАР '+Math.round((2.8+tier*.6+(core-60)*.012))+'%';
   if(id==='split')detail='50 / 50 · ЗАХИСТ '+Math.round(300+core*3)+' МС';

@@ -16,7 +16,7 @@ export const GAMEPLAY_CONFIG = Object.freeze({
   virusFragments: 4,
   virusRadius: 34,
   virusFeedCount: 7,
-  maxViruses: 20,
+  maxViruses: 4,
   ejectedMassSpeed: 280,
   hungerAnchorMass: 500,
   hungerAnchorRate: 1,

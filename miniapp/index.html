@@ -1521,7 +1521,7 @@ function renderBoosterLoadout(items=[],catalog=[],active={}){
  const owned=(Array.isArray(items)?items:[]).filter(item=>item.item_type==='booster'&&Number(item.quantity)>0),available=owned.map(item=>String(item.item_id));
  let saved=[];try{saved=JSON.parse(readLocal(boosterLoadoutStorageKey())||'[]');}catch{}
  if(!Array.isArray(saved))saved=[];
- equippedBoosterLoadout=Array.from({length:BOOSTER_SLOT_COUNT},(_,index)=>{const candidate=String(saved[index]||'');return available.includes(candidate)&&!saved.slice(0,index).includes(candidate)?candidate:(index===0?available[0]||'':index===1?available.find(id=>id!==available[0])||'':available.find(id=>id!==available[0]&&id!==available[1])||'');});
+ const used=new Set();equippedBoosterLoadout=Array.from({length:BOOSTER_SLOT_COUNT},(_,index)=>{const candidate=String(saved[index]||''),chosen=available.includes(candidate)&&!used.has(candidate)?candidate:(available.find(id=>!used.has(id))||'');if(chosen)used.add(chosen);return chosen;});
  writeLocal(boosterLoadoutStorageKey(),JSON.stringify(equippedBoosterLoadout));
  window.__asterionBoosterItems=items;window.__asterionBoosterCatalog=catalog;window.__asterionBoosterActive=active;
  const panel=$('#boosterLoadout');

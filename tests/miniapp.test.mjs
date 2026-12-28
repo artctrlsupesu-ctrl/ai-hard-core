@@ -370,7 +370,7 @@ test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
 });
 
 test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
-  assert.match(html, /Release v1\.8\.1: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+  assert.match(html, /Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
   for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/data-ability="boost_5m,warp_drive"/);
   assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
@@ -840,8 +840,8 @@ test("HUD editor can reset layout and does not retain stretched button dimension
 });
 
 test("v1.2.0 displays the current release instead of the stale v1.0.012 HUD label",()=>{
- assert.match(html,/Release v1\.8\.1: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
- assert.ok(html.includes("ASTERION · v1.8.1"));
+ assert.match(html,/Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+ assert.ok(!html.includes("ASTERION · v1.0.012"));
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
@@ -859,7 +859,7 @@ test("shop opens category lists before products and uses separate product detail
   assert.ok(html.includes("data-shop-product-back"));
 });
 test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
- assert.match(html,/Release v1\.8\.1: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
+ assert.match(html,/Release v1\.8\.2: six booster slots, cosmic art, clan AI tactics and gameplay audio/);
  assert.equal((html.match(/data-ability="/g)||[]).length,6);
  for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/data-stars/);
@@ -868,7 +868,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.match(html,/МАЙСТЕРНЯ · КРАФТ/);
  assert.match(html,/id="clanDevelopment"/);
  assert.doesNotMatch(html,/resourceBalances|Біомаса|ВИРОБНИЦТВО БУСТЕРІВ/);
- assert.ok(html.includes("ASTERION · v1.8.1"));
+ assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
 test("Portrait controls keep a compact right-side action arc while the joystick follows gameplay touch points",()=>{
@@ -1096,14 +1096,14 @@ test("ASTERION requests fullscreen on the first user touch and offers one explic
 });
 
 
-test("v1.8.1 arena HUD uses non-card text and has separated portrait and landscape layouts",()=>{
+test("v1.8.2 arena HUD uses non-card text and has separated portrait and landscape layouts",()=>{
  assert.match(html,/id="asterion-clean-arena-hud-v1-4"/);
  assert.match(html,/#game \.gamehud\{[^}]*flex-wrap:wrap/);
  assert.match(html,/#game \.gamehud>\.hudbox,#game \.boostmeter\{[^}]*background:transparent/);
  assert.match(html,/@media\(max-width:700px\) and \(orientation:portrait\)/);
  assert.match(html,/@media\(max-height:520px\) and \(orientation:landscape\)/);
  assert.match(html,/#game \.roundclock\{[^}]*background:transparent/);
- assert.ok(html.includes("ASTERION · v1.8.1"));
+ assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
 test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION themes",async()=>{

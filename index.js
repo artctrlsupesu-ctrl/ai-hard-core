@@ -3438,8 +3438,17 @@ export default {
     if ((path === "/play" || path === "/play/") && method === "GET") {
       if (!env.ASSETS) return error("Mini App static assets are not configured.", 503);
       const assetUrl = new URL(request.url);
-      assetUrl.pathname = "/";
-      return env.ASSETS.fetch(new Request(assetUrl, request));
+      // Fetch the explicit asset path rather than the "/" directory alias.
+      // This avoids serving a stale root alias after an asset-only release.
+      assetUrl.pathname = "/index.html";
+      const assetResponse = await env.ASSETS.fetch(new Request(assetUrl, request));
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "no-store, max-age=0");
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
     }
 
     // Serve Mini App files requested by the HTML document (audio engine,

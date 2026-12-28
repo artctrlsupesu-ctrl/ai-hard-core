@@ -3206,6 +3206,7 @@ export class GameRoom {
       }
       if (ability === "dash") {
         player.hero_dash_until = now + definition.durationMs;
+        player.speed_boost_until = Math.max(Number(player.speed_boost_until)||0,now+definition.durationMs);
         player.hero_dash_multiplier = definition.speedMultiplier;
         if(definition.guardMs)player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+definition.guardMs);
       } else if (ability === "shield") {

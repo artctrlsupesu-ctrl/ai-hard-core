@@ -1429,3 +1429,13 @@ test("hero ability and six booster HUD buttons have single, live activation hand
  assert.match(source,/async function activateBooster\(itemId\).*?API_BASE\+'\\/game\\/activate'/s);
  assert.match(source,/button\.disabled=!id\|\|count<1\|\|!gameOn/);
 });
+
+test("Telegram match startup loads booster inventory before enabling combat item slots",()=>{
+ const source=scriptBlocks.map(([, , block])=>block).join("\\n");
+ assert.match(source,/if\(useTelegram\)\{loadPlayerProfile\(\);loadEconomy\(\);\}else/);
+ assert.match(source,/const boosterActivationsInFlight=new Set\(\)/);
+ assert.match(source,/boosterActivationsInFlight\.has\(id\)/);
+ assert.match(source,/!gameReady\|\|!multiplayer\|\|roomSocket\?\.readyState!==WebSocket\.OPEN/);
+ assert.match(source,/finally\{boosterActivationsInFlight\.delete\(id\);updateBoosterHudButtons\(\);\}/);
+ assert.match(source,/button\.disabled=left>0\|\|!enoughMass\|\|!gameOn\|\|!gameReady/);
+});

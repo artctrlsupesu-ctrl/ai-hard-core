@@ -1785,8 +1785,6 @@ export class GameRoom {
       });
       const first = randomPoint();
       const second = randomPoint();
-      this.arenaCoins = {
-        round_id: roundId,
       const third = randomPoint();
       this.arenaCoins = {
         round_id: roundId,

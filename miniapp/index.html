@@ -987,29 +987,43 @@ async function preloadAsterionAssets(){
    const img=new Image();
    retained[src]=img;
    img.decoding='async';
-   let finished=false;const done=()=>{if(finished)return;finished=true;loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
-   img.onload=async()=>{try{if(img.decode)await img.decode();}catch(_){}done();};
+   let finished=false;
+   const done=()=>{if(finished)return;finished=true;clearTimeout(imageTimeout);loaded++;if(label)label.textContent='ЗАВАНТАЖЕННЯ РЕСУРСІВ '+loaded+'/'+unique.length;resolve();};
+   const imageTimeout=setTimeout(done,2500);
+   img.onload=()=>{if(img.decode)Promise.race([img.decode().catch(()=>{}),new Promise(r=>setTimeout(r,700))]).then(done);else done();};
    img.onerror=done;
    img.src=src;
-   if(img.complete)done();
+   if(img.complete)queueMicrotask(done);
   });
  }};
- // Decode a small batch at a time to avoid a burst of network, CPU and GPU-memory pressure on phones.
+ // Four concurrent downloads limit peak memory and CPU use on mobile devices.
  const workers=Array.from({length:Math.min(4,unique.length)},()=>worker());
- // Never trap the player on a weak connection; failed artwork falls back to CSS/background colors.
- await Promise.race([Promise.all(workers),new Promise(resolve=>setTimeout(resolve,12000))]);
+ // A stalled image/decode must never hold the loading screen indefinitely.
+ await Promise.race([Promise.all(workers),new Promise(resolve=>setTimeout(resolve,9000))]);
 }
-(async()=>{
+(()=>{
  const started=performance.now();
- try{await preloadAsterionAssets();}
- finally{
-  // Give the browser one frame to commit decoded textures before the menu becomes interactive.
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  const elapsed=performance.now()-started;
+ let opened=false;
+ const openMenu=()=>{
+  if(opened)return;
+  opened=true;
   document.documentElement.dataset.assetsReady='true';
-  window.dispatchEvent(new CustomEvent('asterion:assets-ready',{detail:{count:ASTERION_STARTUP_ASSETS.length,elapsed}}));
+  window.dispatchEvent(new CustomEvent('asterion:assets-ready',{detail:{count:ASTERION_STARTUP_ASSETS.length,elapsed:performance.now()-started}}));
   show('home');
- }
+ };
+ // Independent watchdog covers suspended animation frames and stalled image decoders.
+ const startupWatchdog=setTimeout(openMenu,11000);
+ (async()=>{
+  try{await preloadAsterionAssets();}
+  catch(error){console.warn('ASTERION artwork preload fallback:',error);}
+  // Rendering is only a brief courtesy wait, never a prerequisite for opening the menu.
+  await Promise.race([
+   new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
+   new Promise(resolve=>setTimeout(resolve,350))
+  ]);
+  clearTimeout(startupWatchdog);
+  openMenu();
+ })();
 })();
 let gameAdminAccess=false,gameAdminPermissions=[];
  async function revealImperatorForOwner(){

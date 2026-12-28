@@ -2205,10 +2205,12 @@ test("GameRoom mass recoil spends mass and pushes nearby opponents away", async 
 
 test("mass recoil does not consume mass when no opponent is inside its radius", async () => {
   const now = Date.now();
-  const { room, sockets } = createRoom([
+  const { room, sockets, data } = createRoom([
     makePlayer("recoil-alone", 40, 500, 500),
     makePlayer("recoil-far", 30, 950, 500)
   ], now);
+  data.set("admin_bots_override", false);
+  room.adminBotsOverride = false;
   const source = sockets[0], player = source.attachment;
   player.last_input_at = now - 1000;
   source.serializeAttachment(player);

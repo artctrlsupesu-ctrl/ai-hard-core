@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyCombatAttack, tickCombatStatuses, COMBAT_CONFIG } from "../game-combat.js";
+const pilot=(id,x,y,mass=100)=>({id,x,y,mass,cells:[{id:id+"-cell",x,y,mass,vx:0,vy:0}],eliminated:false});
+test("physical and arcane attacks have separate cooldowns and bounded direct damage",()=>{
+ const a=pilot("a",100,100),b=pilot("b",150,100);
+ const physical=applyCombatAttack(a,b,"physical",1000,{x:1,y:0});
+ assert.equal(physical.type,"physical");assert.ok(b.mass<100&&b.mass>90);
+ assert.equal(applyCombatAttack(a,b,"physical",1100,{x:1,y:0}),null);
+ assert.ok(applyCombatAttack(a,b,"arcane",1100,{x:1,y:0}));
+});
+test("poison and fire apply timed damage ticks, then expire",()=>{
+ for(const kind of ["poison","fire"]){
+  const a=pilot("a",0,0),b=pilot("b",50,0);
+  assert.ok(applyCombatAttack(a,b,kind,1000,{x:1,y:0}));
+  const first=tickCombatStatuses(b,.05,1800);
+  assert.ok(first.events.length);assert.ok(b.mass<100);
+  tickCombatStatuses(b,.05,10000);assert.equal(b.combat_statuses[kind==="fire"?"burn":"poison"],undefined);
+ }
+});
+test("frost slows without direct mass damage and warp consumes mass after a visible windup",()=>{
+ const a=pilot("a",0,0),frost=pilot("frost",50,0),warp=pilot("warp",50,0);
+ applyCombatAttack(a,frost,"frost",1000,{x:1,y:0});
+ const slowed=tickCombatStatuses(frost,.05,1500);assert.equal(slowed.slowMultiplier,.58);assert.equal(frost.mass,100);
+ applyCombatAttack(a,warp,"warp",1000,{x:1,y:0});
+ assert.equal(warp.mass,100);
+ const consumed=tickCombatStatuses(warp,.05,2300);assert.ok(consumed.events.some(e=>e.type==="warp_consume"));assert.ok(warp.mass<100);
+});
+test("combat respects range, facing, shields, and attack cooldown caps",()=>{
+ const a=pilot("a",0,0),far=pilot("far",500,0),behind=pilot("behind",-40,0),shielded=pilot("shield",40,0);
+ shielded.shield_until=5000;
+ assert.equal(applyCombatAttack(a,far,"physical",1000,{x:1,y:0}),null);
+ assert.equal(applyCombatAttack(a,behind,"physical",1000,{x:1,y:0}),null);
+ assert.equal(applyCombatAttack(a,shielded,"physical",1000,{x:1,y:0}),null);
+ assert.ok(COMBAT_CONFIG.warp.cooldownMs>=15000);
+});

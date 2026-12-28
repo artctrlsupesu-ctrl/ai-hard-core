@@ -1468,14 +1468,21 @@ $('#boosterLoadout')?.addEventListener('change',event=>{
  if(next&&equippedBoosterLoadout.some((id,i)=>i!==index&&id===next)){select.value=equippedBoosterLoadout[index]||'';return;}
  equippedBoosterLoadout[index]=next;writeLocal(boosterLoadoutStorageKey(),JSON.stringify(equippedBoosterLoadout));updateBoosterHudButtons();
 });
-const HERO_ABILITY_COOLDOWNS={dash:7000,shield:14000,impulse:10000,absorb:12000};
+const HERO_ABILITY_COOLDOWNS={eject:5600,split:9000,ultimate:30000};
 const heroAbilityLocalReadyAt={};
 const HERO_SKILL_UI={
- colossus:{accent:'#ffb35c',dash:['НЕЗЛАМНИЙ РИВОК','⚡'],shield:['БАСТІОН','🛡'],impulse:['ТАРАН','💥'],absorb:['ГРАВІТАЦІЯ','◉']},
- lightning:{accent:'#5fe8ff',dash:['ФАЗОВИЙ СТРИБОК','ϟ'],shield:['ІОННИЙ ЩИТ','◈'],impulse:['ГРОМОВИЙ ІМПУЛЬС','⚡'],absorb:['ПЕРЕЗАРЯД','✧']},
- devourer:{accent:'#9bf078',dash:['ГОЛОДНИЙ РИВОК','➶'],shield:['ХІТИНОВИЙ ПАНЦИР','⬡'],impulse:['СПОРОВИЙ ВИБУХ','☣'],absorb:['ПОЖИРАННЯ','◉']},
- catastrophe:{accent:'#ff765f',dash:['МЕТЕОРИТНИЙ РИВОК','☄'],shield:['МАГМОВА БРОНЯ','♨'],impulse:['ВИВЕРЖЕННЯ','🌋'],absorb:['ПЛАЗМОВЕ ЯДРО','✹']},
- chronomancer:{accent:'#bd9aff',dash:['ЧАСОВИЙ ЗСУВ','⌛'],shield:['СТАЗИСНИЙ КУПОЛ','◌'],impulse:['ЧАСОВА ХВИЛЯ','❄'],absorb:['ПЕТЛЯ МАСИ','⟳']}
+ colossus:{accent:'#ffb35c',eject:['ЯДЕРНИЙ ПОСТРІЛ','✦','ШКОДА ВІД МАСИ'],split:['СИЛОВИЙ РОЗЛОМ','⫶','ПОДІЛ + ЗАХИСТ'],ultimate:['ТИТАНІЧНИЙ УДАР','♜','ЩИТ + УДАРНА ХВИЛЯ']},
+ lightning:{accent:'#5fe8ff',eject:['ФАЗОВИЙ СНАРЯД','ϟ','ШВИДКИЙ ПРОБИВНИЙ УДАР'],split:['ПОДВІЙНИЙ РОЗРИВ','⫶','РИВОК ПІСЛЯ ПОДІЛУ'],ultimate:['ГРОМОВИЙ ПРОРИВ','⚡','ПРОРИВ + ЕЛЕКТРОУДАР']},
+ devourer:{accent:'#9bf078',eject:['СПОРОВИЙ ЗАРЯД','☣','ОТРУЙНИЙ УДАР'],split:['ПОЖИРАЛЬНИЙ ПОДІЛ','⫶','ПІДСИЛЕНЕ ПОГЛИНАННЯ'],ultimate:['БЕЗОДНЯ','◉','КРАДЕ МАСУ ВОРОГІВ']},
+ catastrophe:{accent:'#ff765f',eject:['МАГМОВИЙ СНАРЯД','♨','ОПІК ВІД УДАРУ'],split:['РОЗЛОМ МАГМИ','⫶','ПОДІЛ + ІМПУЛЬС'],ultimate:['СУПЕРНОВА','☄','ВОГНЯНЕ КОЛО']},
+ chronomancer:{accent:'#bd9aff',eject:['ХРОНОЗАРЯД','⌛','УДАР ІЗ ЗАТРИМКОЮ'],split:['ПЕТЛЯ ПОДІЛУ','⫶','КОРОТШЕ ВІДНОВЛЕННЯ'],ultimate:['ЗУПИНКА ЧАСУ','◌','ЗАМOРОЖУЄ ВОРОГІВ']}
+};
+const HERO_PASSIVE_UI={
+ colossus:['НЕЗЛАМНІСТЬ','ЩИТ +20% · ЯДРО ЗМЕНШУЄ ШКОДУ'],
+ lightning:['ФАЗОВИЙ СЛІД','ПОТІК +18% · ШВИДШИЙ РУХ'],
+ devourer:['ГОЛОД','РАДІУС ПОГЛИНАННЯ +25%'],
+ catastrophe:['РЕЗОНАНС','ПІСЛЯ ВІДДАЧІ НАСТУПНИЙ ІМПУЛЬС +18%'],
+ chronomancer:['ЧАСОВА ПЕТЛЯ','ЧЕРГУЙ ЗДІБНОСТІ · CD −0,9 С']
 };
 const HERO_ATTRIBUTE_UI={colossus:{core:90,flow:35,synapse:65},lightning:{core:45,flow:95,synapse:70},devourer:{core:80,flow:75,synapse:40},catastrophe:{core:75,flow:80,synapse:45},chronomancer:{core:50,flow:75,synapse:95}};
 function updateMassResonanceHud(p=player){
@@ -1497,11 +1504,14 @@ function updateHeroAbilityButtons(){
   const readyAt=Math.max(serverReadyAt,Number(heroAbilityLocalReadyAt[id])||0),left=Math.max(0,Math.ceil((readyAt-Date.now())/1000));
   button.style.setProperty('--skill-accent',heroUI.accent);button.dataset.heroAbilityLabel=skill[0];button.title=skill[0];
   const glyph=button.querySelector('.skill-glyph');if(glyph)glyph.textContent=skill[1];
-  const small=button.querySelector('small');if(small)small.textContent=skill[0]+(left>0?' · '+left+'с':'');
+  const title=button.querySelector('strong');if(title)title.textContent=skill[0];
+  const small=button.querySelector('small');if(small)small.textContent=left>0?'ВІДНОВЛЕННЯ · '+left+'С':(skill[2]||'ГОТОВО');
   button.disabled=left>0||!gameOn||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN;
   button.classList.toggle('is-ready',left===0&&gameOn&&multiplayer&&roomSocket?.readyState===WebSocket.OPEN);
   const cooldown=button.querySelector('.skill-cooldown');if(cooldown){cooldown.hidden=left<=0;}
  });
+ const passiveCard=$('#heroPassiveCard'),passive=HERO_PASSIVE_UI[heroId]||HERO_PASSIVE_UI.colossus;
+ if(passiveCard){passiveCard.style.setProperty('--skill-accent',heroUI.accent);const title=passiveCard.querySelector('strong'),detail=passiveCard.querySelector('small');if(title)title.textContent=passive[0];if(detail)detail.textContent=passive[1];}
  updateMassResonanceHud(player);updateBoosterHudButtons();
 }
 const COMBAT_LOCAL_COOLDOWNS={physical:4200,arcane:5600,poison:9000,fire:8500,frost:9500,warp:18000};
@@ -1787,7 +1797,7 @@ function updateMassActionButtons(){
  if(recoil){recoil.disabled=recoilLeft>0||!gameOn||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN;const label=recoil.querySelector('small');if(label)label.textContent=recoilLeft>0?'ВІДДАЧА · '+recoilLeft+'с':'ВІДДАЧА';}
 }
 function splitCells(){if(!gameReady||hudEditing||!player)return;const eligible=(player.cells||[]).filter(c=>Number(c.mass)>=30).length;if(!eligible){showArenaEventNotice('ПОТРІБНО 30 МАСИ В ОДНІЙ КЛІТИНІ');return;}const {dx,dy}=currentAim();if(multiplayer&&roomSocket?.readyState===WebSocket.OPEN){roomSocket.send(JSON.stringify({type:'split',dx,dy}));window.AsterionMusic?.playGameSound('split');return;}if(!Array.isArray(player.cells))player.cells=[{id:'local:0',x:player.x,y:player.y,mass:player.mass,color:player.color}];const next=[];for(const c of player.cells){if(c.mass<30||next.length>=15){next.push(c);continue;}next.push({...c,mass:c.mass/2});next.push({...c,id:'local:'+Date.now()+':'+next.length,x:c.x+dx*18,y:c.y+dy*18,mass:c.mass/2});}player.cells=next;player.mass=player.cells.reduce((sum,c)=>sum+c.mass,0);player.r=clientCellRadius(largestCellMass(player.cells,player.mass));window.AsterionMusic?.playGameSound('split');}
-$('#splitBtn').onclick=splitCells;$('#ejectBtn').onclick=ejectMass;$('#massRecoilBtn').onclick=massRecoil;document.querySelectorAll('[data-hero-ability]').forEach(button=>button.addEventListener('click',()=>activateHeroAbility(button.dataset.heroAbility)));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));$('#tutorialBoosterBtn').onclick=()=>{if(tutorialMode&&tg?.initData)activateBooster('boost_5m');};
+document.querySelectorAll('[data-hero-ability]').forEach(button=>button.addEventListener('click',()=>activateHeroAbility(button.dataset.heroAbility)));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));document.querySelectorAll('[data-equipped-booster-slot]').forEach(button=>button.addEventListener('click',()=>{if(!button.disabled&&button.dataset.activeBooster)activateBooster(button.dataset.activeBooster);}));$('#tutorialBoosterBtn').onclick=()=>{if(tutorialMode&&tg?.initData)activateBooster('boost_5m');};
 $('#boostBtn').onpointerdown=e=>{if(!gameReady)return;if(!boost)window.AsterionMusic?.playGameSound('boost');boost=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}};
 $('#boostBtn').onpointerup=()=>boost=false;$('#boostBtn').onpointerleave=()=>boost=false;$('#boostBtn').onpointercancel=()=>boost=false;$('#boostBtn').onlostpointercapture=()=>boost=false;
 $('#exitGame').onclick=()=>{stopGame();show('home');};

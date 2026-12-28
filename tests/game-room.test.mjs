@@ -194,12 +194,12 @@ test("world pellets carry balanced mass rewards from one to three",()=>{
 
 test("pellet respawn is time-limited and scales gradually with arena area",()=>{
  const {room}=createRoom([]);
- room.pellets=Array.from({length:152},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
+ room.pellets=Array.from({length:50},(_,i)=>({id:i+1,x:10+i,y:10,r:3,mass:1}));
  assert.equal(room.replenishPelletsOverTime(room.pellets,10_000),0);
  assert.equal(room.replenishPelletsOverTime(room.pellets,11_000),4);
- assert.equal(room.pellets.length,156);
+ assert.equal(room.pellets.length,54);
  room.world={width:750,height:750};
- room.pellets.length=354;
+ room.pellets.length=69;
  room.lastPelletRefillAt=20_000;
  room.pelletRefillCredit=0;
  assert.equal(room.replenishPelletsOverTime(room.pellets,21_000),6);
@@ -207,7 +207,7 @@ test("pellet respawn is time-limited and scales gradually with arena area",()=>{
 
 
 test("three minutes of maximum food collection, including double-energy booster, stays below 10000 mass", () => {
-  let availablePellets = 160; // Reduced, classic-style initial food field.
+  let availablePellets = 50; // New bounded starter food field.
   for (let second = 1; second <= 180; second++) {
     const targetSize = getArenaTargetSize([makePlayer("growth-test", 10000, 250, 250)]);
     const refillRate = getPelletRespawnRate({ width: targetSize, height: targetSize });
@@ -217,7 +217,7 @@ test("three minutes of maximum food collection, including double-energy booster,
   // Upper bound: assume the pilot saves every available pellet until the end,
   // so hunger has no opportunity to reduce the accumulated food reward.
   const maximumMass = 20 + availablePellets * 3 * 2;
-  assert.equal(maximumMass, 9080, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
+  assert.equal(maximumMass, 8420, "initial food plus 180 seconds of maximum refill and double-energy stays within the tighter ceiling");
 });
 
 test("arena target interpolates between mass milestones and accounts for population", () => {

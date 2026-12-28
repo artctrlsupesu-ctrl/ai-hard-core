@@ -1730,6 +1730,7 @@ export class GameRoom {
       this.arenaBoosters = Array.isArray(stored) ? stored : [];
     }
     let changed = false;
+    const areaScale = getArenaAreaScale(this.world);
     const targetBoosters = getArenaBoosterTargetCount(this.world);
     if (!this.arenaBoosters.length) {
       const initialTypes = Object.keys(ARENA_BOOSTER_DEFINITIONS).slice(0, targetBoosters);
@@ -1884,6 +1885,7 @@ export class GameRoom {
     }
     let changed = false;
     const resourceIds = Object.keys(ARENA_CLAN_RESOURCE_DEFINITIONS);
+    const areaScale = getArenaAreaScale(this.world);
     const targetResourceCount = getArenaClanResourceTargetCount(this.world);
     while (areaScale > 1.01 && this.arenaClanResources.items.length < targetResourceCount) {
       const index = this.arenaClanResources.items.length;

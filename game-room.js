@@ -43,7 +43,7 @@ function getArenaAreaScale(world = WORLD) {
 }
 
 export function getArenaBoosterTargetCount(world = WORLD) {
-  return Math.min(MAX_ARENA_BOOSTERS, Math.max(1, Math.ceil(1.25 * Math.sqrt(getArenaAreaScale(world)))));
+  return Math.min(MAX_ARENA_BOOSTERS, Math.max(1, Math.ceil(Math.sqrt(getArenaAreaScale(world)))));
 }
 
 export function getArenaClanResourceTargetCount(world = WORLD) {

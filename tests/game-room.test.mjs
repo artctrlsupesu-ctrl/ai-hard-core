@@ -2053,3 +2053,20 @@ test("live clan members receive server-tagged AI allies with bounded database re
   assert.equal(clanQueries, 1, "D1 clan membership lookup must be cached for at least five seconds");
   room.stopSimulationLoop();
 });
+
+test("arena pickup density is intentionally sparse and scales with arena size", async () => {
+  const { room } = createRoom([]);
+  const boosters = await room.getArenaBoosters([], 10_000);
+  assert.equal(boosters.length, 2, "starter arena should expose only two live boosters");
+  room.roundStartedAt = 9_000;
+  const resources = await room.getArenaClanResources([], 10_000);
+  assert.equal(resources.length, 3, "starter arena should expose only three clan resources");
+  room.world = { width: 3600, height: 3600 };
+  room.arenaBoosters = null;
+  const expandedBoosters = await room.getArenaBoosters([], 10_000);
+  assert.ok(expandedBoosters.length <= 8);
+  room.arenaClanResources = null;
+  const expandedResources = await room.getArenaClanResources([], 10_000);
+  assert.ok(expandedResources.length <= 12);
+  room.stopSimulationLoop();
+});

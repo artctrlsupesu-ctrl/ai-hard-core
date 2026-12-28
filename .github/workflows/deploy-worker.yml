@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           url="https://ai-hard-core.artctrlsupesu.workers.dev/play?release_check=${GITHUB_SHA}"
-          html="$(curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 -H 'Cache-Control: no-cache' "$url")"
+          html="$(curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 3 -H 'Cache-Control: no-cache, no-store' "$url")"
           version="$(grep -o 'Release v[0-9.]*:' miniapp/index.html | tail -n 1 | cut -d' ' -f2 | tr -d ':')"
           if [[ -z "$version" ]]; then
             echo "::error::Could not read a valid ASTERION release version from miniapp/index.html."
@@ -82,11 +82,11 @@ jobs:
             exit 1
           fi
           slot_count="$(printf '%s' "$html" | grep -o 'data-equipped-booster-slot=' | wc -l | tr -d ' ')"
-          if [[ "$slot_count" -ne 3 ]]; then
-            echo "::error::Expected exactly three equipped booster slots, found $slot_count."
+          if [[ "$slot_count" -ne 6 ]]; then
+            echo "::error::Expected exactly six equipped booster slots, found $slot_count."
             exit 1
           fi
-          echo "Verified ASTERION $version, three active skills plus passive and exactly three booster slots on Worker: $url"
+          echo "Verified ASTERION $version, three active skills plus passive and exactly six booster slots on Worker: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

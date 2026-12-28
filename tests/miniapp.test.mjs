@@ -412,15 +412,19 @@ test("each Asterion interface theme has its own typography and navigation treatm
 });
 
 
-test("mobile joystick appears at the first touch anywhere on the gameplay canvas and stops on release", () => {
+test("mobile joystick is anchored to the initial touch point and tracks finger displacement", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
   assert.ok(!source.includes("e.clientX>innerWidth*.55"));
   assert.ok(!source.includes("orientation:portrait"));
-  assert.ok(source.includes("e.clientX-size/2"));
-  assert.ok(source.includes("e.clientY-size/2"));
+  assert.ok(source.includes("joystick.originX=e.clientX"));
+  assert.ok(source.includes("joystick.originY=e.clientY"));
+  assert.ok(source.includes("let x=e.clientX-joystick.originX,y=e.clientY-joystick.originY"));
+  assert.ok(source.includes("joystick.dx=x/limit;joystick.dy=y/limit"));
+  assert.ok(source.includes("gc.setPointerCapture(e.pointerId)"));
   assert.ok(source.includes("joy.classList.add('visible')"));
   assert.ok(source.includes("joy.classList.remove('visible')"));
+  assert.ok(source.includes("joystick.originX=null;joystick.originY=null"));
   assert.ok(source.includes("joystick.dx=0;joystick.dy=0"));
   assert.ok(html.includes(".joystick.visible"));
   assert.ok(html.includes("touch-action:none"));

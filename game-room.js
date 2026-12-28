@@ -489,6 +489,7 @@ export class GameRoom {
     this.viruses = null;
     this.arenaBoosters = null;
     this.arenaCoins = null;
+    this.arenaCoinTablesReady = false;
     this.arenaClanResources = null;
     this.clanArenaResourceTablesReady = false;
     this.bots = undefined;
@@ -1786,9 +1787,13 @@ export class GameRoom {
       const second = randomPoint();
       this.arenaCoins = {
         round_id: roundId,
+      const third = randomPoint();
+      this.arenaCoins = {
+        round_id: roundId,
         items: [
-          { id: "coin-" + roundId + "-1", ...first, r: 15, spawn_at: roundId + 60_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
-          { id: "coin-" + roundId + "-2", ...second, r: 15, spawn_at: roundId + 180_000 + Math.floor(Math.random() * 45_000), collected_at: 0 }
+          { id: "coin-" + roundId + "-1", ...first, amount: 1, r: 15, spawn_at: roundId + 60_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
+          { id: "coin-" + roundId + "-2", ...second, amount: 2, r: 15, spawn_at: roundId + 150_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
+          { id: "coin-" + roundId + "-3", ...third, amount: 5, r: 17, spawn_at: roundId + 240_000 + Math.floor(Math.random() * 30_000), collected_at: 0 }
         ]
       };
       await this.ctx.storage.put("arena_coins", this.arenaCoins);
@@ -1801,15 +1806,37 @@ export class GameRoom {
         const hit = ensurePlayerCells(player).some(cell =>
           Math.hypot(cell.x - coin.x, cell.y - coin.y) <= cellRadius(cell.mass) + coin.r);
         if (!hit) continue;
+        const amount = Math.max(1, Math.min(5, Math.floor(Number(coin.amount) || 1)));
+        const db = this.env?.Allcore_Baza_dannih;
+        if (db) {
+          const userId = String(player.id);
+          if (!this.arenaCoinTablesReady) {
+            await db.prepare(`CREATE TABLE IF NOT EXISTS VoidArenaCoinClaims (
+              coin_id TEXT PRIMARY KEY,
+              user_id TEXT NOT NULL,
+              amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 5),
+              claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )`).run();
+            this.arenaCoinTablesReady = true;
+          }
+          await ensureNewPlayerEconomy(db, userId, player.name);
+          const claim = await db.batch([
+            db.prepare("INSERT OR IGNORE INTO VoidArenaCoinClaims (coin_id, user_id, amount) VALUES (?, ?, ?)")
+              .bind(String(coin.id), userId, amount),
+            db.prepare("UPDATE VoidPlayerProfiles SET coins = coins + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND changes() = 1")
+              .bind(amount, userId)
+          ]);
+          if (Number(claim?.[0]?.meta?.changes) !== 1 || Number(claim?.[1]?.meta?.changes) !== 1) continue;
+        }
         coin.collected_at = now;
         coin.collected_by = String(player.id);
-        player.round_coins_collected = Math.min(2, (Number(player.round_coins_collected) || 0) + 1);
+        player.round_coins_collected = Math.min(8, (Number(player.round_coins_collected) || 0) + amount);
         await this.trackRoundParticipant(player, now, true);
         this.broadcast({
           type: "coin_pickup",
           player_id: String(player.id),
           coin_id: coin.id,
-          amount: 1,
+          amount,
           round_total: player.round_coins_collected
         });
         changed = true;

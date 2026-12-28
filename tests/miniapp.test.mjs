@@ -1418,3 +1418,14 @@ test("Hero workshop exposes all twelve interface themes as working controls",()=
  assert.match(html,/applyInterfaceTheme\(button\.dataset\.themeChoice\)/);
  for(const theme of ["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"])assert.match(html,new RegExp("'" + theme + "'"));
 });
+
+test("hero ability and six booster HUD buttons have single, live activation handlers",()=>{
+ const source=scriptBlocks.map(([, , block])=>block).join("\\n");
+ assert.equal((source.match(/document\.querySelectorAll\('\[data-equipped-booster-slot\]'\)\.forEach\(button=>button\.addEventListener\('click'/g)||[]).length,1,"each booster slot gets one click handler");
+ assert.match(html,/const BOOSTER_SLOT_COUNT=6;/);
+ for(let slot=0;slot<6;slot++)assert.match(html,new RegExp('data-equipped-booster-slot="'+slot+'"'));
+ assert.match(source,/document\.querySelectorAll\('\[data-hero-ability\]'\)\.forEach\(button=>button\.addEventListener\('click'/);
+ assert.match(source,/roomSocket\.send\(JSON\.stringify\(\{type:'ability',ability:id/);
+ assert.match(source,/async function activateBooster\(itemId\).*?API_BASE\+'\\/game\\/activate'/s);
+ assert.match(source,/button\.disabled=!id\|\|count<1\|\|!gameOn/);
+});

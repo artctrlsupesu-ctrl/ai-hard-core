@@ -3571,6 +3571,26 @@ export default {
       return await handleTelegramWebhook(request, env);
     }
 
+    // Public, aggregate-only live count. Player identities are never exposed here.
+    if (path === "/game/online" && method === "GET") {
+      if (!env.GAME_ROOMS || !env.CORE_ACCESS_KEY) return error("Live player count is not configured.", 503);
+      try {
+        const rooms = await Promise.all(["orbit-01", "nebula-02"].map(async room => {
+          const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(room));
+          const response = await stub.fetch(new Request("https://asterion.internal/online?room=" + encodeURIComponent(room), {
+            headers: { "X-Asterion-Internal-Key": env.CORE_ACCESS_KEY }
+          }));
+          if (!response.ok) throw new Error("Live count unavailable for " + room);
+          const data = await response.json();
+          return { room, online_count: Math.max(0, Number(data.online_count) || 0) };
+        }));
+        return json({ success: true, online_count: rooms.reduce((sum, room) => sum + room.online_count, 0), rooms, counted_at: new Date().toISOString() }, 200);
+      } catch (e) {
+        console.error("ASTERION live count failed:", e);
+        return error("Live player count is temporarily unavailable.", 503);
+      }
+    }
+
     // Guest multiplayer tickets are bound to a random browser-local secret.
     // They grant gameplay identity only; they do not authenticate Telegram or Imperator access.
     if (path === "/game/guest-ticket" && method === "POST") {
@@ -4575,6 +4595,26 @@ export default {
         if (!Array.isArray(permissions)) permissions = [];
         const can = permission => isOwner || permissions.includes(permission);
         const action = String(body.action || "status");
+
+        if (action === "online") {
+          if (!isOwner && permissions.length === 0) return error("Game-admin access denied.", 403);
+          if (!env.GAME_ROOMS || !env.CORE_ACCESS_KEY) return error("Live player monitoring is not configured.", 503);
+          try {
+            const rooms = await Promise.all(["orbit-01", "nebula-02"].map(async room => {
+              const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(room));
+              const response = await stub.fetch(new Request("https://asterion.internal/online?room=" + encodeURIComponent(room), {
+                headers: { "X-Asterion-Internal-Key": env.CORE_ACCESS_KEY }
+              }));
+              if (!response.ok) throw new Error("Could not read " + room);
+              const data = await response.json();
+              return { room, online_count: Math.max(0, Number(data.online_count) || 0), players: Array.isArray(data.players) ? data.players : [] };
+            }));
+            return json({ success: true, online_count: rooms.reduce((sum, room) => sum + room.online_count, 0), rooms, counted_at: new Date().toISOString() });
+          } catch (onlineError) {
+            console.error("Game admin online overview failed:", onlineError);
+            return error("Could not load live player details.", 503);
+          }
+        }
 
         if (action === "status") {
           if (!isOwner && permissions.length === 0) return error("Game-admin access denied.", 403);

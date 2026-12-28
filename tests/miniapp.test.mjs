@@ -1083,7 +1083,7 @@ test("v1.3.0 ships six illustrated room scenes for each of the twelve ASTERION t
 });
 
 test("mobile arena rendering targets 60 FPS by default and adapts resolution when frames drop", () => {
-  assert.match(html, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):1000\/60;\}/);
+  assert.match(html, /function getRenderFrameInterval\(\)\{return graphicsQuality==='low'\?\(isMobileGame\?1000\/30:1000\/45\):graphicsQuality==='high'\?1000\/120:1000\/60;\}/);
   assert.match(html, /let adaptiveRenderScale=1,measuredGameFps=60/);
   assert.match(html, /measuredGameFps=frames\*1000\/sampleMs/);
   assert.match(html, /measuredGameFps<36/);

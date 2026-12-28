@@ -47,15 +47,15 @@ export const GAME_SHOP_ITEMS = Object.freeze([
   }),
   Object.freeze({
     id: "skin_azure", name: "Azure", type: "skin",
-    description: "Космічний блакитний корпус.", price: 250
+    description: "Аватар швидкості: +2% до руху. Балансний пасивний бонус.", price: 250
   }),
   Object.freeze({
     id: "skin_nebula", name: "Nebula", type: "skin",
-    description: "Фіолетове сяйво туманності.", price: 400
+    description: "Аватар поглинання: +4% до радіуса поглинання. Балансний пасивний бонус.", price: 400
   }),
   Object.freeze({
     id: "skin_solar", name: "Solar", type: "skin",
-    description: "Золоте сонячне забарвлення.", price: 600
+    description: "Сонячне ядро: +5% до відновлення енергії ривка. Балансний пасивний бонус.", price: 600
   }),
   Object.freeze({ id: "trail_comet", name: "Comet Trail", type: "trail", description: "Блакитний слід за клітиною.", price: 280 }),
   Object.freeze({ id: "trail_nebula", name: "Nebula Trail", type: "trail", description: "Фіолетовий космічний слід.", price: 420 }),

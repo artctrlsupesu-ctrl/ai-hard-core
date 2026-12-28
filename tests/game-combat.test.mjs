@@ -26,6 +26,15 @@ test("frost slows without direct mass damage and warp consumes mass after a visi
  assert.equal(warp.mass,100);
  const consumed=tickCombatStatuses(warp,.05,2300);assert.ok(consumed.events.some(e=>e.type==="warp_consume"));assert.ok(warp.mass<100);
 });
+test("hero profiles trade attack power for survivability",()=>{
+ const a=pilot("colossus",0,0),b=pilot("target",50,0);
+ a.hero_id="colossus";b.hero_id="lightning";
+ applyCombatAttack(a,b,"physical",1000,{x:1,y:0});
+ assert.ok(b.mass<100&&b.mass>95,"Colossus physical strike is strong but capped");
+ const c=pilot("lightning",0,0),d=pilot("tank",50,0);c.hero_id="lightning";d.hero_id="colossus";
+ applyCombatAttack(c,d,"arcane",1000,{x:1,y:0});
+ assert.ok(d.mass<100&&d.mass>95,"Colossus resists incoming direct damage");
+});
 test("combat respects range, facing, shields, and attack cooldown caps",()=>{
  const a=pilot("a",0,0),far=pilot("far",500,0),behind=pilot("behind",-40,0),shielded=pilot("shield",40,0);
  shielded.shield_until=5000;

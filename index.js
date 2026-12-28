@@ -3627,6 +3627,15 @@ export default {
       if (!env.CORE_ACCESS_KEY) return error("Game ticket signing is not configured.", 503);
       if (!env.GAME_ROOMS) return error("Multiplayer room service is not configured.", 503);
       const user = auth.user || {};
+      let selectedHeroId = HERO_DEFAULT;
+      if (env.Allcore_Baza_dannih) {
+        try {
+          const selection = await env.Allcore_Baza_dannih.prepare("SELECT hero_id FROM VoidPlayerHeroSelections WHERE user_id = ?").bind(String(user.id)).first();
+          if (selection && Object.hasOwn(HEROES, selection.hero_id)) selectedHeroId = selection.hero_id;
+        } catch (heroError) {
+          console.warn("Hero selection lookup skipped; using legacy default:", heroError);
+        }
+      }
       const ownerId = env.IMPERATOR_OWNER_TELEGRAM_ID || env.TELEGRAM_ALLOWED_USER_ID;
       let clanPrefix = "";
       if (env.Allcore_Baza_dannih) {
@@ -3641,6 +3650,7 @@ export default {
       const pilotName = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.username || "Pilot";
       const ticket = await createGameTicket({
         user_id: String(user.id),
+        hero_id: selectedHeroId,
         name: (clanPrefix + pilotName).slice(0, 24),
         room,
         is_owner: !!ownerId && String(user.id) === String(ownerId),

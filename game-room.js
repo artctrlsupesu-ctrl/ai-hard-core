@@ -42,6 +42,10 @@ const HERO_ABILITY_CONFIG = Object.freeze({
   impulse: { cooldownMs: 10000, impulseSpeed: 480 },
   absorb: { cooldownMs: 12000, durationMs: 2200 }
 });
+const MASS_ACTION_CONFIG = Object.freeze({
+  teleport: { cooldownMs: 8000, massCost: 5, distance: 88 },
+  recoil: { cooldownMs: 14000, massCost: 5, radius: 220, impulseSpeed: 520 }
+});
 
 function getArenaAreaScale(world = WORLD) {
   const width = Math.max(1, Number(world?.width) || WORLD.width);
@@ -479,7 +483,7 @@ export function applyArenaBooster(player, type, now = Date.now()) {
 const CLIENT_PLAYER_FIELDS = [
   "id", "name", "x", "y", "mass", "color", "is_bot", "eliminated", "is_owner",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
-  "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns",
+  "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
   "equipped_trail", "clan_id", "clan_tag"
 ];
 
@@ -2846,6 +2850,10 @@ export class GameRoom {
         impulse: Number(savedState.ability_cooldowns?.impulse) || 0,
         absorb: Number(savedState.ability_cooldowns?.absorb) || 0
       } : {},
+      mass_action_cooldowns: restored && savedState.mass_action_cooldowns && typeof savedState.mass_action_cooldowns === "object" ? {
+        teleport: Number(savedState.mass_action_cooldowns.teleport) || 0,
+        recoil: Number(savedState.mass_action_cooldowns.recoil) || 0
+      } : {},
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,
@@ -2965,7 +2973,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "split", "ability", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "mass_recoil", "split", "ability", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {
@@ -3154,6 +3162,49 @@ export class GameRoom {
       return;
     }
 
+    if (data.type === "mass_recoil") {
+      const cooldowns = player.mass_action_cooldowns && typeof player.mass_action_cooldowns === "object"
+        ? { ...player.mass_action_cooldowns }
+        : {};
+      const definition = MASS_ACTION_CONFIG.recoil;
+      if (Number(cooldowns.recoil) > now) return;
+      const cells = ensurePlayerCells(player);
+      const primary = cells.reduce((largest, cell) => !largest || cell.mass > largest.mass ? cell : largest, null);
+      if (!primary || primary.mass < definition.massCost + 10) return;
+      let affected = 0;
+      for (const targetSocket of this.ctx.getWebSockets()) {
+        let target;
+        try { target = targetSocket.deserializeAttachment(); } catch { continue; }
+        if (!target || target.id === player.id || target.eliminated === true || target.leaving === true) continue;
+        const offsetX = Number(target.x) - Number(player.x);
+        const offsetY = Number(target.y) - Number(player.y);
+        const distance = Math.hypot(offsetX, offsetY);
+        if (distance < 1 || distance > definition.radius) continue;
+        const nx = offsetX / distance;
+        const ny = offsetY / distance;
+        for (const targetCell of ensurePlayerCells(target)) {
+          targetCell.vx = (Number(targetCell.vx) || 0) + nx * definition.impulseSpeed;
+          targetCell.vy = (Number(targetCell.vy) || 0) + ny * definition.impulseSpeed;
+        }
+        targetSocket.serializeAttachment(target);
+        affected++;
+      }
+      if (!affected) return;
+      primary.mass -= definition.massCost;
+      syncPlayerTotals(player);
+      cooldowns.recoil = now + definition.cooldownMs;
+      player.mass_action_cooldowns = cooldowns;
+      socket.serializeAttachment(player);
+      this.broadcast({
+        type: "state",
+        server_time: now,
+        players: this.getPlayers(),
+        mass_recoil_events: [{ player_id: player.id, affected_players: affected }]
+      });
+      this.startSimulationLoop();
+      return;
+    }
+
     if (data.type === "split") {
       const splitDx = magnitude > 0.001 ? dx : Number(player.input_dx) || 0;
       const splitDy = magnitude > 0.001 ? dy : Number(player.input_dy) || 0;
@@ -3173,10 +3224,15 @@ export class GameRoom {
     }
 
     if (data.type === "eject") {
+      const massCooldowns = player.mass_action_cooldowns && typeof player.mass_action_cooldowns === "object"
+        ? { ...player.mass_action_cooldowns }
+        : {};
+      const teleport = MASS_ACTION_CONFIG.teleport;
+      if (Number(massCooldowns.teleport) > now) return;
       const cells = ensurePlayerCells(player);
       const primary = cells.reduce((largest, cell) =>
         !largest || cell.mass > largest.mass ? cell : largest, null);
-      const ejectCost = Number(player.eject_efficiency_until) > now ? 4 : 5;
+      const ejectCost = Number(player.eject_efficiency_until) > now ? 4 : teleport.massCost;
       if (!primary || primary.mass < ejectCost + 10 || magnitude < 0.001) return;
       const pellets = await this.getPellets();
       const nextId = pellets.reduce((max, pellet) => Math.max(max, pellet.id), 0) + 1;
@@ -3195,6 +3251,12 @@ export class GameRoom {
         vy: ny * GAMEPLAY_CONFIG.ejectedMassSpeed
       });
       primary.mass -= ejectCost;
+      for (const cell of cells) {
+        cell.x = clamp(cell.x + nx * teleport.distance, 0, this.world.width);
+        cell.y = clamp(cell.y + ny * teleport.distance, 0, this.world.height);
+      }
+      massCooldowns.teleport = now + teleport.cooldownMs;
+      player.mass_action_cooldowns = massCooldowns;
       syncPlayerTotals(player);
       player.last_input_at = now;
       socket.serializeAttachment(player);

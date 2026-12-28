@@ -71,18 +71,22 @@ jobs:
             echo "::error::Worker Mini App does not serve the current $version release marker."
             exit 1
           fi
-          for ability in dash shield impulse absorb; do
+          for ability in eject split ultimate; do
             if [[ "$html" != *"data-hero-ability=\"$ability\""* ]]; then
-              echo "::error::Production Mini App is missing hero ability $ability."
+              echo "::error::Production Mini App is missing hero action $ability."
               exit 1
             fi
           done
+          if [[ "$html" != *'data-hero-passive="true"'* ]]; then
+            echo "::error::Production Mini App is missing the non-clickable third passive slot."
+            exit 1
+          fi
           slot_count="$(printf '%s' "$html" | grep -o 'data-equipped-booster-slot=' | wc -l | tr -d ' ')"
           if [[ "$slot_count" -ne 3 ]]; then
             echo "::error::Expected exactly three equipped booster slots, found $slot_count."
             exit 1
           fi
-          echo "Verified ASTERION $version, four hero abilities and three booster slots on Worker: $url"
+          echo "Verified ASTERION $version, three active skills plus passive and exactly three booster slots on Worker: $url"
       - name: Verify Telegram bot webhook and persistent launch menu
         shell: bash
         env:

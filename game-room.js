@@ -3243,6 +3243,7 @@ export class GameRoom {
         if(!splitCount)return;
         const attributes=hero.attributes||{},core=Number(attributes.core)||60,flow=Number(attributes.flow)||60;
         player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+Math.round(300+core*3));
+        player.hero_dash_until=Math.max(Number(player.hero_dash_until)||0,now+Math.round(500+flow*6));
         player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+Math.round(500+flow*6));
         player.hero_dash_multiplier=Math.max(Number(player.hero_dash_multiplier)||1,1+Math.min(.16,flow*.0011));
       } else if (ability === "ultimate") {
@@ -3254,9 +3255,9 @@ export class GameRoom {
         const catastropheResonance=hero.id==="catastrophe"&&Number(player.passive_resonance_until)>now;
         const power=(1+tier*.14+((Number(attributes.core)||60)-60)*.0015)*(catastropheResonance?1.18:1),range=160+tier*14+(Number(attributes.flow)||60)*.4,knockback=250+tier*45+(Number(attributes.flow)||60)*1.5;
         if(catastropheResonance)player.passive_resonance_until=0;
-        const ultimateEvents=[];let stolen=0,targetsHit=0;
+        const ultimateEvents=[];let stolen=0,targetsHit=0;const targetLimit=hero.id==="devourer"?2:8;
         const hitUltimateTarget=target=>{
-          if(!target||target.id===player.id||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)return false;
+          if(targetsHit>=targetLimit||!target||target.id===player.id||target.eliminated===true||target.leaving===true||Number(target.shield_until)>now)return false;
           const ox=Number(target.x)-Number(player.x),oy=Number(target.y)-Number(player.y),distance=Math.hypot(ox,oy);
           if(distance<1||distance>range)return false;
           if(hero.id==="lightning"&&(ox/distance*directionX+oy/distance*directionY)<-.12)return false;
@@ -3283,7 +3284,7 @@ export class GameRoom {
         };
         for(const targetSocket of this.ctx.getWebSockets()){if(targetSocket===socket)continue;let target;try{target=targetSocket.deserializeAttachment();}catch{continue;}if(hitUltimateTarget(target))targetSocket.serializeAttachment(target);}
         const bots=await this.getBots(this.getAlivePlayers().length);let botsChanged=false;
-        for(const target of bots){if(targetsHit>=(hero.id==="devourer"?2:8))break;if(hitUltimateTarget(target))botsChanged=true;}
+        for(const target of bots){if(targetsHit>=targetLimit)break;if(hitUltimateTarget(target))botsChanged=true;}
         if(botsChanged)await this.ctx.storage.put("ai_bots",bots);
         if(hero.id==="colossus"){player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+4200);player.shield_until=Math.max(Number(player.shield_until)||0,now+2200);}
         if(hero.id==="lightning"){player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+2200);for(const cell of cells){cell.x=clamp(cell.x+directionX*115,0,this.world.width);cell.y=clamp(cell.y+directionY*115,0,this.world.height);cell.vx=(Number(cell.vx)||0)+directionX*240;cell.vy=(Number(cell.vy)||0)+directionY*240;}}

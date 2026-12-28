@@ -12,14 +12,17 @@ test("public live count aggregates real connected players without exposing ident
       idFromName(name) { return name; },
       get(name) { return { async fetch(request) {
         calls.push({ room: name, key: request.headers.get("X-Asterion-Internal-Key") });
-        return new Response(JSON.stringify({ success: true, online_count: name === "orbit-01" ? 2 : 1, players: [{ player_id: "private-id" }] }), { status: 200 });
+        const players = name === "orbit-01"
+          ? [{ player_id: "shared-player" }, { player_id: "second-player" }]
+          : [{ player_id: "shared-player" }];
+        return new Response(JSON.stringify({ success: true, online_count: players.length, players }), { status: 200 });
       } }; }
     }
   };
   const response = await worker.fetch(new Request("https://worker.test/game/online"), env);
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.equal(data.online_count, 3);
+  assert.equal(data.online_count, 2, "the same account connected to two rooms is counted once");
   assert.equal(data.rooms.length, 2);
   assert.deepEqual(calls.map(call => call.room).sort(), ["nebula-02", "orbit-01"]);
   assert.ok(calls.every(call => call.key === "internal-secret"));

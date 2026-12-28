@@ -362,7 +362,7 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
-  assert.ok(html.includes("Release v1.10.3: six equipped booster slots with single-tap activation; four hero skills include a passive and unique mass-powered ultimate"));
+  assert.ok(html.includes("Release v1.10.3: four equipped booster slots with transparent illustrated controls; four hero skills include a passive and unique mass-powered ultimate"));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
   assert.ok(html.includes('data-hero-passive="true"'));
   assert.ok(html.includes('data-hero-ability="eject"'));
@@ -393,7 +393,7 @@ test("mass resonance is visible on the arena ball and explains its Flow Core and
   assert.ok(html.includes("baseSynapse=tier===0?.96"));
   assert.ok(html.includes("ПОТІК '+signed(flowPct)+'% · ЯДРО '+signed(corePct)+'% · СИН '+signed(synapsePct)+'%"));
 });
-test("v2 HUD editor keeps six configurable booster slots",()=>{
+test("v2 HUD editor keeps four configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
   assert.ok(html.includes("#joystick,#boostBtn,[data-equipped-booster-slot]"));
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
@@ -404,7 +404,7 @@ test("v2 HUD editor keeps six configurable booster slots",()=>{
   assert.ok(html.includes("asterion-hero-deck-v4"));
 });
 
-test("v2 loadout keeps six selectable owned boosters and all twelve visual themes", () => {
+test("v2 loadout keeps four selectable owned boosters and all twelve visual themes", () => {
   assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
   assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,6);
   assert.match(html,/function renderBoosterLoadout\(items=\[\],catalog=\[\],active=\{\}\)/);
@@ -904,7 +904,7 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("Dota-style HUD has four hero skills, six booster slots and mobile-safe groups",()=>{
+test("Dota-style HUD has four hero skills, four booster slots and mobile-safe groups",()=>{
   assert.ok(html.includes('id="asterion-hero-deck-v4"'));
   assert.ok(html.includes('#game .gamebuttons{'));
   assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 176px'));
@@ -1322,7 +1322,7 @@ test("touch movement draws a lightweight Asterion energy trail instead of a visi
 });
 
 
-test("ASTERION separates four unique hero abilities from six selected booster slots", () => {
+test("ASTERION separates four unique hero abilities from four selected booster slots", () => {
   for (const ability of ["eject", "split", "ultimate"]) {
     assert.match(html, new RegExp('data-hero-ability="' + ability + '"'));
   }
@@ -1419,11 +1419,11 @@ test("Hero workshop exposes all twelve interface themes as working controls",()=
  for(const theme of ["standard","neon","cosmos","warhammer","hearthstone","dota","cs","mlbb","void","ancient","biomech","frost"])assert.match(html,new RegExp("'" + theme + "'"));
 });
 
-test("hero ability and six booster HUD buttons have single, live activation handlers",()=>{
+test("hero ability and four booster HUD buttons have single, live activation handlers",()=>{
  const source=scriptBlocks.map(([, , block])=>block).join("\\n");
  assert.equal((source.match(/document\.querySelectorAll\('\[data-equipped-booster-slot\]'\)\.forEach\(button=>button\.addEventListener\('click'/g)||[]).length,1,"each booster slot gets one click handler");
- assert.match(html,/const BOOSTER_SLOT_COUNT=6;/);
- for(let slot=0;slot<6;slot++)assert.match(html,new RegExp('data-equipped-booster-slot="'+slot+'"'));
+ assert.match(html,/const BOOSTER_SLOT_COUNT=4;/);
+ for(let slot=0;slot<4;slot++)assert.match(html,new RegExp('data-equipped-booster-slot="'+slot+'"'));
  assert.match(source,/document\.querySelectorAll\('\[data-hero-ability\]'\)\.forEach\(button=>button\.addEventListener\('click'/);
  assert.match(source,/roomSocket\.send\(JSON\.stringify\(\{type:'ability',ability:id/);
  assert.ok(source.includes("async function activateBooster(itemId){const id=String(itemId||'')"));

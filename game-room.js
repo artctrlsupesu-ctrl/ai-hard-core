@@ -3282,7 +3282,8 @@ export class GameRoom {
         type: "state",
         server_time: now,
         players: this.getPlayers(),
-        pellets
+        pellets,
+        mass_teleport_events: [{ player_id: player.id, distance: teleport.distance }]
       });
       this.startSimulationLoop();
     }

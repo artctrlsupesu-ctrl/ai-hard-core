@@ -97,7 +97,7 @@ try {
       const metrics = await page.evaluate(() => {
         const game = document.querySelector("#game");
         const arc = game?.querySelector(".ability-arc");
-        const buttons = [...(arc?.querySelectorAll("[data-ability]") || [])];
+        const buttons = [...(arc?.querySelectorAll("[data-equipped-booster-slot]") || [])];
         const rects = buttons.map(button => {
           const rect = button.getBoundingClientRect();
           return { x: rect.x, y: rect.y, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
@@ -119,7 +119,7 @@ try {
         };
       });
       console.log(`BROWSER_METRICS ${engineName} ${viewport.name} ${JSON.stringify(metrics)}`);
-      assert.equal(metrics.slotCount, 6, `${engineName} ${viewport.name}: six booster slots`);
+      assert.equal(metrics.slotCount, 3, `${engineName} ${viewport.name}: exactly three selected booster slots`);
       assert.equal(metrics.gridDisplay, "grid", `${engineName} ${viewport.name}: booster grid layout`);
       assert.ok(metrics.rects.every(rect => rect.width > 0 && rect.height > 0), `${engineName} ${viewport.name}: all slots have dimensions`);
       assert.ok(metrics.rects.every(rect => rect.width >= 44 && rect.height >= 44), `${engineName} ${viewport.name}: slots retain 44px touch targets`);

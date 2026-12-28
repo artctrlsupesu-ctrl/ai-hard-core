@@ -2840,6 +2840,12 @@ export class GameRoom {
       double_mass_until: doubleMassUntil,
       shield_until: shieldUntil,
       absorb_radius_until: absorbRadiusUntil,
+      ability_cooldowns: restored ? {
+        dash: Number(savedState.ability_cooldowns?.dash) || 0,
+        shield: Number(savedState.ability_cooldowns?.shield) || 0,
+        impulse: Number(savedState.ability_cooldowns?.impulse) || 0,
+        absorb: Number(savedState.ability_cooldowns?.absorb) || 0
+      } : {},
       lastUpdate: Date.now(),
       last_input_at: Date.now(),
       input_dx: 0,

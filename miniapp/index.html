@@ -779,7 +779,7 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
 .hero-stat strong{text-align:right;color:#dce9ff;font-size:8px}
 .hero-workshop-card button{width:100%;min-height:34px;margin-top:8px;border:1px solid #7185aa88;border-radius:8px;background:#192b48;color:#dceeff;font-size:9px;font-weight:800;letter-spacing:.08em}
 .hero-workshop-card.is-selected button{border-color:#79e4ff;background:linear-gradient(100deg,#14536b,#25345c);color:#e9fbff}
-.hero-cosmetic-list{display:grid;gap:7px}
+.hero-cosmetic-list{display:grid;gap:7px}.hero-cosmetic-subhead{margin:10px 0 2px;color:#aebde0;font-size:9px;letter-spacing:.14em}
 .hero-cosmetic-item{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #455c7b88;border-radius:10px;background:#0a1427}
 .hero-cosmetic-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#1c2d49;color:#b9dfff;font-size:18px}
 .hero-cosmetic-item>div:nth-child(2){flex:1;min-width:0}
@@ -1438,7 +1438,7 @@ $('#ownerMassTestBtn')?.addEventListener('click',()=>{if(!isGameOwner||!roomSock
 async function loadEconomy(){
  const inventory=$('#inventoryList'),shop=$('#shopList'),shopCosmetics=$('#shopCosmeticsList'),starsOffers=$('#starsOffers'),restoreButton=$('#restoreStarsPurchases');
  if(restoreButton)restoreButton.hidden=!tg?.initData;
- if(!tg?.initData){for(const id of ['inventoryList','shopList','shopCosmeticsList','starsOffers','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent='Відкрий гру через Telegram.';}return;}
+ if(!tg?.initData){for(const id of ['inventoryList','shopList','shopCosmeticsList','starsOffers','boosterList','activeBoosters','economyOverview']){const el=$('#'+id);if(el)el.textContent='Відкрий гру через Telegram.';}renderHeroCosmetics([],[]);return;}
  try{
   const r=await fetch(API_BASE+'/game/economy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||'Не вдалося завантажити економіку.');
@@ -1580,10 +1580,14 @@ function renderHeroWorkshop(p){
 }
 function renderHeroCosmetics(items=[],catalog=[]){
  const root=$('#heroWorkshopCosmetics');if(!root)return;
- const kinds=['skin','trail','absorb_effect','profile_frame'],owned=(Array.isArray(items)?items:[]).filter(item=>kinds.includes(String(item.item_type)));
+ const kinds=['skin','trail','absorb_effect','profile_frame'],owned=(Array.isArray(items)?items:[]).filter(item=>kinds.includes(String(item.item_type))),ownedIds=new Set(owned.map(item=>String(item.item_id)));
  const names=new Map((Array.isArray(catalog)?catalog:[]).map(item=>[String(item.id),item]));
- root.innerHTML=owned.length?owned.map(item=>{const product=names.get(String(item.item_id))||{},equipped=!!item.equipped;return '<div class="hero-cosmetic-item"><div class="hero-cosmetic-icon">'+({skin:'◉',trail:'〰',absorb_effect:'✧',profile_frame:'▣'}[item.item_type]||'✦')+'</div><div><b>'+escapeHtml(product.name||item.item_id)+'</b><small>'+({skin:'МОДЕЛЬ ПІЛОТА',trail:'КОСМІЧНИЙ СЛІД',absorb_effect:'ЕФЕКТ ПОГЛИНАННЯ',profile_frame:'РАМКА ПРОФІЛЮ'}[item.item_type]||'КОСМЕТИКА')+' · ×'+Math.max(1,Number(item.quantity)||1)+'</small></div><button type="button" data-workshop-equip="'+escapeHtml(item.item_id)+'" '+(equipped?'disabled':'')+'>'+(equipped?'АКТИВНО ✓':'ОБРАТИ')+'</button></div>';}).join(''):'<p class="muted">Косметичних предметів ще немає. Відкрий магазин стилів, щоб переглянути доступні образи.</p>';
+ const ownedHtml=owned.map(item=>{const product=names.get(String(item.item_id))||{},equipped=!!item.equipped;return '<div class="hero-cosmetic-item"><div class="hero-cosmetic-icon">'+({skin:'◉',trail:'〰',absorb_effect:'✧',profile_frame:'▣'}[item.item_type]||'✦')+'</div><div><b>'+escapeHtml(product.name||item.item_id)+'</b><small>'+({skin:'МОДЕЛЬ ПІЛОТА',trail:'КОСМІЧНИЙ СЛІД',absorb_effect:'ЕФЕКТ ПОГЛИНАННЯ',profile_frame:'РАМКА ПРОФІЛЮ'}[item.item_type]||'КОСМЕТИКА')+' · ×'+Math.max(1,Number(item.quantity)||1)+'</small></div><button type="button" data-workshop-equip="'+escapeHtml(item.item_id)+'" '+(equipped?'disabled':'')+'>'+(equipped?'АКТИВНО ✓':'ОБРАТИ')+'</button></div>';}).join('');
+ const available=(Array.isArray(catalog)?catalog:[]).filter(item=>kinds.includes(String(item.type))&&!ownedIds.has(String(item.id)));
+ const availableHtml=available.map(item=>'<div class="hero-cosmetic-item"><div class="hero-cosmetic-icon">'+({skin:'◉',trail:'〰',absorb_effect:'✧',profile_frame:'▣'}[item.type]||'✦')+'</div><div><b>'+escapeHtml(item.name||item.id)+'</b><small>'+escapeHtml(item.description||'Косметичний стиль')+' · '+Math.max(0,Number(item.price)||0)+' ЗОЛОТА</small></div><button type="button" data-workshop-buy="'+escapeHtml(item.id)+'">ВІДКРИТИ</button></div>').join('');
+ root.innerHTML=(ownedHtml||'<p class="muted">Поки немає екіпірованої косметики.</p>')+(availableHtml?'<div class="hero-cosmetic-subhead">ДОСТУПНІ ОБРАЗИ</div>'+availableHtml:'');
  root.querySelectorAll('[data-workshop-equip]').forEach(button=>button.addEventListener('click',()=>equipItem(button.dataset.workshopEquip)));
+ root.querySelectorAll('[data-workshop-buy]').forEach(button=>button.addEventListener('click',()=>purchaseItem(button.dataset.workshopBuy)));
 }
 function renderHeroThemeChoices(){
  const root=$('#heroThemeChoices');if(!root||root.dataset.ready)return;root.dataset.ready='1';

@@ -108,7 +108,7 @@ test("ASTERION preloads and decodes local artwork before opening the menu; tutor
 
 test("ASTERION batches visible arena pellets by color before Canvas drawing", () => {
   assert.match(html, /visiblePelletBatches=\[\]/);
-  assert.match(html, /pelletBatchBuckets=new Map\\(\\)/);
+  assert.match(html, /pelletBatchBuckets=new Map\(\)/);
   assert.match(html, /for\(const batch of visiblePelletBatches\)/);
 });
 
@@ -1097,9 +1097,9 @@ test("render frame cap follows the live graphics-quality setting", () => {
 
 test("pellet visibility is cached between frames and invalidated by server updates or camera movement", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /visiblePelletsCache=\\[\\],visiblePelletBatches=\\[\\],pelletBatchBuckets=new Map\\(\\),pelletCullDirty=true/);
+  assert.match(source, /visiblePelletsCache=\[\],visiblePelletBatches=\[\],pelletBatchBuckets=new Map\(\),pelletCullDirty=true/);
   assert.match(source, /pelletCullDirty=true;visiblePelletsCache=\[\]/);
-  assert.match(source, /pelletCullDirty=true;visiblePelletsCache=\\[\\];visiblePelletBatches=\\[\\];bots=\\[\\]/);
+  assert.match(source, /pelletCullDirty=true;visiblePelletsCache=\[\];visiblePelletBatches=\[\];bots=\[\]/);
   assert.match(source, /cameraShift=Math\.hypot\(cam\.x-pelletCullCamX,cam\.y-pelletCullCamY\)>60/);
   assert.match(source, /pelletCullDirty\|\|cameraShift\|\|cullNow-lastPelletCullAt>=180/);
   assert.match(source, /pelletBatchBuckets=new Map\(\)/);

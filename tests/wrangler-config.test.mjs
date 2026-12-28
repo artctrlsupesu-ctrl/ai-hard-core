@@ -18,3 +18,7 @@ test("Wrangler TOML and JSONC keep the GameRoom binding and SQLite lifecycle con
   });
   assert.equal(Object.prototype.hasOwnProperty.call(jsonc, "migrations"), false);
 });
+
+test("Worker explicitly handles the /play launch path before static asset fallback", () => {
+  assert.deepEqual(jsonc.assets.run_worker_first, ["/play", "/play/*"]);
+});

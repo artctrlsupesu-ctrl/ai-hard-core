@@ -33,7 +33,7 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
     if(type==="poison")statuses.poison={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
     if(type==="fire")statuses.burn={until:now+config.durationMs,nextTick:now+config.tickMs,damage:config.tickDamage};
     if(type==="frost")statuses.chill={until:now+config.durationMs,slow:config.slowMultiplier};
-    if(type==="warp")statuses.warp={until:now+config.windupMs,damage:config.damage,slow:config.slowMultiplier,started:now};
+    if(type==="warp")statuses.warp={until:now+config.windupMs,damage:config.damage,slow:config.slowMultiplier,started:now,startX:Number(target.x)||0,startY:Number(target.y)||0};
     target.combat_statuses=statuses;
   }
   cooldowns[type]=now+config.cooldownMs;attacker.combat_cooldowns=cooldowns;
@@ -51,6 +51,9 @@ export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
     }
   }
   for(const key of ["chill","warp"]){const effect=statuses[key];if(!effect)continue;
+    if(key==="warp"&&Math.hypot((Number(player.x)||0)-(Number(effect.startX)||0),(Number(player.y)||0)-(Number(effect.startY)||0))>42){
+      delete statuses.warp;changed=true;events.push({type:"warp_escape"});continue;
+    }
     if(now>=Number(effect.until)){
       if(key==="warp"){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
         if(cell){const loss=Math.min(Number(cell.mass)*Number(effect.damage||0),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}

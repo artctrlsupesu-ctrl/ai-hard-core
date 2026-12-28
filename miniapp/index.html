@@ -1778,8 +1778,8 @@ function drawGame(){
  if(!multiplayer)for(const b of bots){if(isArenaPointVisible(b.x,b.y,b.r))cell(b.x,b.y,b.r,b.color,b.name);}
  for(const v of viruses){if(isArenaPointVisible(v.x,v.y,v.r))drawVirus(v.x,v.y,v.r);}
  drawArenaCoins(renderNow);drawArenaBoosters(renderNow);drawArenaClanResources(renderNow);drawArenaEventWorld();drawCosmeticTrails();drawAbsorbBursts();
- for(const p of remotePlayers){drawPlayerCells(p,false);drawHeroAbilityEffects(p);}
- drawPlayerCells(player,true);drawHeroAbilityEffects(player);ctx.restore();drawArenaEventDarkness(w,h,scale);drawActiveBoosterHud(w,renderNow);
+ for(const p of remotePlayers){drawPlayerCells(p,false);drawAvatarModelEffects(p);drawHeroAbilityEffects(p);}
+ drawPlayerCells(player,true);drawAvatarModelEffects(player);drawHeroAbilityEffects(player);ctx.restore();drawArenaEventDarkness(w,h,scale);drawActiveBoosterHud(w,renderNow);
 }
 function drawArenaCoins(now){
  const sprite=isMobileGame?arenaItemSpriteCache.get('coin'):null;
@@ -1898,6 +1898,21 @@ function drawPlayerCells(p,isSelf){
   const c=cells[i],x=c.renderX??c.x,y=c.renderY??c.y,r=c._asterionRenderRadius;
   if(isArenaPointVisible(x,y,r))cell(x,y,r,c.color||p.color,i===primaryIndex?label:'');
  }
+}
+function drawAvatarModelEffects(p){
+ if(!p||!ctx)return;
+ const skin=String(p.equipped_skin||'');
+ if(!['skin_azure','skin_nebula','skin_solar'].includes(skin))return;
+ const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.x,y:p.y,mass:p.mass}];
+ const primary=cells.reduce((largest,cell)=>!largest||Number(cell.mass)>Number(largest.mass)?cell:largest,null);
+ if(!primary)return;
+ const x=primary.renderX??primary.x,y=primary.renderY??primary.y,r=clientCellRadius(Number(primary.mass)||Number(p.mass)||10);
+ if(!isArenaPointVisible(x,y,r+16))return;
+ ctx.save();ctx.globalAlpha=.72;ctx.lineWidth=2;ctx.shadowBlur=0;
+ if(skin==='skin_azure'){ctx.strokeStyle='#76eaff';ctx.setLineDash([3,5]);ctx.beginPath();ctx.arc(x,y,r+6,0,Math.PI*2);ctx.stroke();}
+ else if(skin==='skin_nebula'){ctx.strokeStyle='#c59aff';ctx.setLineDash([2,4]);ctx.beginPath();ctx.arc(x,y,r+6,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=.4;ctx.beginPath();ctx.arc(x,y,r+11,0,Math.PI*2);ctx.stroke();}
+ else{ctx.strokeStyle='#ffd477';ctx.setLineDash([2,3]);ctx.beginPath();ctx.arc(x,y,r+7,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=.45;ctx.beginPath();ctx.arc(x,y,r+12,0,Math.PI*2);ctx.stroke();}
+ ctx.restore();
 }
 function drawHeroAbilityEffects(p){
  if(!p||!ctx)return;

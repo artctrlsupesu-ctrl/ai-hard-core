@@ -1,5 +1,6 @@
 import { ensureNewPlayerEconomy, getKyivDateKey } from "./game-economy.js";
 import { getHero, getHeroAbilityTuning, getHeroModifiers, applyChronomancerCycle, armCatastropheResonance, getPassiveImpulseSpeed, HERO_DEFAULT, HEROES } from "./game-heroes.js";
+import { applyCombatAttack, tickCombatStatuses, COMBAT_CONFIG } from "./game-combat.js";
 import { CLAN_CONFIG, getClanLevelPerks } from "./game-clans.js";
 import { applyArenaEvent, createArenaEvent, getNextArenaEventAt } from "./game-events.js";
 import { calculateRoundReward, normalizeRoundParticipant, rankRoundParticipants } from "./game-rounds.js";
@@ -520,7 +521,7 @@ const CLIENT_PLAYER_FIELDS = [
   "equipped_skin", "hero_id", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
-  "equipped_trail", "clan_id", "clan_tag"
+  "equipped_trail", "clan_id", "clan_tag", "combat_statuses", "combat_cooldowns"
 ];
 
 function toClientPlayerSnapshot(player) {
@@ -1338,6 +1339,8 @@ export class GameRoom {
       if (player.eliminated === true) {
         // Eliminated pilots remain in the room until they choose to respawn or leave.
       } else {
+        const combatTick = tickCombatStatuses(player, deltaSeconds, now);
+        if (combatTick.changed || combatTick.events.length) syncPlayerTotals(player);
         const movementInput = {
           dx: player.input_dx,
           dy: player.input_dy,
@@ -1346,12 +1349,17 @@ export class GameRoom {
         };
         const avatarMovementConfig = AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] || GAMEPLAY_CONFIG;
         const movementConfig = HERO_MOVEMENT_CONFIGS[(AVATAR_MOVEMENT_CONFIGS[player.equipped_skin] ? player.equipped_skin : "default") + ":" + (player.hero_id || HERO_DEFAULT)] || avatarMovementConfig;
+        const chill = player.combat_statuses?.chill, warp = player.combat_statuses?.warp;
+        const combatSlow = Math.max(.3, Math.min(1,
+          Number(chill?.until) > now ? Number(chill.slow) || 1 : 1,
+          Number(warp?.until) > now ? Number(warp.slow) || 1 : 1));
+        const tunedMovementConfig = combatSlow < 1 ? { ...movementConfig, baseSpeed: movementConfig.baseSpeed * combatSlow } : movementConfig;
         const dashActive = updateBoostEnergy(player, movementInput, deltaSeconds, now, movementConfig);
         movePlayerCells(player, {
           ...movementInput,
           boost: dashActive,
           speed_boost: Number(player.speed_boost_until) > now
-        }, deltaSeconds, now, this.world, movementConfig);
+        }, deltaSeconds, now, this.world, tunedMovementConfig);
         mergePlayerCells(player, now);
         activePlayers.push(player);
       }
@@ -3206,6 +3214,26 @@ export class GameRoom {
         players: this.getPlayers(),
         ability_events: [{ player_id: player.id, ability }]
       });
+      this.startSimulationLoop();
+      return;
+    }
+
+    if (data.type === "combat_attack") {
+      const attack = String(data.attack || "");
+      if (!COMBAT_CONFIG[attack]) return;
+      const aimX = magnitude > 0.001 ? dx / magnitude : Number(player.input_dx) || 1;
+      const aimY = magnitude > 0.001 ? dy / magnitude : Number(player.input_dy) || 0;
+      const events = [];
+      for (const targetSocket of this.ctx.getWebSockets()) {
+        let target;
+        try { target = targetSocket.deserializeAttachment(); } catch { continue; }
+        if (!target || target.id === player.id || target.eliminated === true || target.leaving === true) continue;
+        const event = applyCombatAttack(player, target, attack, now, { x: aimX, y: aimY });
+        if (event) { events.push(event); targetSocket.serializeAttachment(target); }
+      }
+      if (!events.length) return;
+      socket.serializeAttachment(player);
+      this.broadcast({ type: "state", server_time: now, players: this.getPlayers(), combat_events: events });
       this.startSimulationLoop();
       return;
     }

@@ -1426,7 +1426,8 @@ test("hero ability and six booster HUD buttons have single, live activation hand
  for(let slot=0;slot<6;slot++)assert.match(html,new RegExp('data-equipped-booster-slot="'+slot+'"'));
  assert.match(source,/document\.querySelectorAll\('\[data-hero-ability\]'\)\.forEach\(button=>button\.addEventListener\('click'/);
  assert.match(source,/roomSocket\.send\(JSON\.stringify\(\{type:'ability',ability:id/);
- assert.match(source,/async function activateBooster\(itemId\).*?API_BASE\+'\\/game\\/activate'/s);
+ assert.ok(source.includes("async function activateBooster(itemId){const id=String(itemId||'')"));
+ assert.ok(source.includes("API_BASE+'/game/activate'"));
  assert.match(source,/button\.disabled=!id\|\|count<1\|\|!gameOn/);
 });
 

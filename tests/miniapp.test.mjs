@@ -1280,7 +1280,7 @@ test("clan lobby exposes server-authoritative resource mining controls", () => {
 
 test("arena animation loop keeps scheduling frames and recovers from renderer exceptions",()=>{
   assert.match(html,/function renderFrame\(now\)\{/);
-  assert.match(html,/function loop\(now\)\{[\s\S]*?raf=requestAnimationFrame\(loop\);[\s\S]*?try\{renderFrame\(now\)\}catch\(error\)/);
+  assert.match(html,/function loop\(now\)\{[\s\S]*?raf=requestAnimationFrame\(loop\);[\s\S]*?try\{renderFrame\(now\);?\}catch\(error\)/);
   assert.match(html,/ASTERION arena frame recovered after an error/);
   assert.match(html,/Keep a lightweight fallback scene alive/);
 });

@@ -229,7 +229,7 @@ test("VOID is a static HTML mini app and does not require a Vite build", () => {
 
 test("VOID exposes separate split and eject actions and renders authoritative cells", () => {
   assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>⫶<\/span><small>РОЗДІЛ<\/small>/);
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу та телепортуватися"><span>⤴<\/span><small>ВИКИД<\/small>/);
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>⤴<\/span><small>ВИКИД<\/small>/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /type:'split'/);
   assert.match(source, /type:'eject'/);
@@ -1282,18 +1282,20 @@ test("touch movement draws a lightweight Asterion energy trail instead of a visi
 });
 
 
-test("ASTERION separates four universal hero abilities from the six-slot item inventory", () => {
+test("ASTERION separates four unique hero abilities from exactly three selected booster slots", () => {
   for (const ability of ["dash", "shield", "impulse", "absorb"]) {
     assert.match(html, new RegExp('data-hero-ability="' + ability + '"'));
   }
-  assert.match(html, /class="hero-abilities" aria-label="Чотири універсальні здібності"/);
-  assert.match(html, /class="ability-arc" aria-label="Інвентар предметів"/);
+  assert.match(html, /class="hero-abilities" aria-label="Чотири унікальні здібності героя"/);
+  assert.match(html, /class="ability-arc" aria-label="Три вибрані бустери"/);
   assert.match(html, /const HERO_ABILITY_COOLDOWNS=/);
   assert.match(html, /function activateHeroAbility\(id\)/);
   assert.match(html, /type:'ability',ability:id/);
   assert.match(html, /function updateHeroAbilityButtons\(\)/);
-  assert.match(html, /ІНВЕНТАР/);
-  assert.match(html, /asterion-moba-hud/);
+  assert.match(html, /BATTLE ITEMS · 03/);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.match(html, /asterion-hero-loadout-v2/);
+  assert.match(html, /HERO_SKILL_UI/);
 });
 
 
@@ -1316,7 +1318,7 @@ test("desktop keyboard shortcuts activate the four hero abilities without replac
 
 
 test("mass eject performs a short authoritative blink and mass recoil has its own action button", () => {
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу та телепортуватися"/);
+  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"/);
   assert.match(html, /id="massRecoilBtn" aria-label="Віддача маси"/);
   assert.match(html, /function massRecoil\(\)/);
   assert.match(html, /type:'mass_recoil',dx,dy/);

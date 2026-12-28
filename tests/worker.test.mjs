@@ -36,7 +36,7 @@ test("Worker exports the existing GameRoom Durable Object class", () => {
 test("ASTERION release notices hide engineering commit titles and provide a one-tap update button URL", () => {
   const notice = workerModule.createAsterionReleaseNotice(
     "v1.2.1",
-    "https://ai-hard-core.artctrlsupesu.workers.dev/play",
+    "https://void-agario.pages.dev/",
     [
       "Fix reduced-motion assertion in illustrated UI test",
       "Додали 12 тематичних стилів оформлення.",
@@ -52,7 +52,7 @@ test("ASTERION release notices hide engineering commit titles and provide a one-
   assert.match(notice.message, /Версія: v1\.2\.1/);
   assert.doesNotMatch(notice.message, /Fix reduced-motion|assertion|regression suite|workflow|commit/i);
   assert.match(notice.updateUrl, /[?&]update=v1\.2\.1/);
-  const fallback = workerModule.createAsterionReleaseNotice("v1.2.2", "https://ai-hard-core.artctrlsupesu.workers.dev/play", ["Fix test assertion"]);
+  const fallback = workerModule.createAsterionReleaseNotice("v1.2.2", "https://void-agario.pages.dev/", ["Fix test assertion"]);
   assert.ok(fallback.changes.length >= 2);
   assert.match(fallback.updateUrl, /update=v1\.2\.2/);
 });
@@ -149,27 +149,10 @@ test("guest and Telegram room-ticket routes reject arbitrary room allocation", a
   assert.equal(telegram.status, 404);
 });
 
-test("GET /play serves the ASTERION Mini App from Worker static assets", async () => {
-  let requestedPath = "";
-  const response = await worker.fetch(
-    new Request("https://worker.test/play"),
-    {
-      ASSETS: {
-        async fetch(request) {
-          requestedPath = new URL(request.url).pathname;
-          return new Response("<!doctype html><title>ASTERION</title>", {
-            status: 200,
-            headers: { "Content-Type": "text/html; charset=utf-8" }
-          });
-        }
-      }
-    }
-  );
-
-  assert.equal(response.status, 200);
-  assert.equal(requestedPath, "/index.html");
-  assert.match(response.headers.get("Cache-Control") || "", /no-store/);
-  assert.match(await response.text(), /ASTERION/);
+test("GET /play redirects to the canonical Cloudflare Pages Mini App", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/play"), {});
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get("Location"), "https://void-agario.pages.dev/");
 });
 
 test("GET / returns the Worker identity and online status", async () => {
@@ -190,7 +173,7 @@ test("Telegram chat preflight allows the Mini App origin and requested headers",
     new Request("https://worker.test/telegram/chat", {
       method: "OPTIONS",
       headers: {
-        Origin: "https://ai-hard-core.artctrlsupesu.workers.dev/play",
+        Origin: "https://void-agario.pages.dev/",
         "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "content-type,x-telegram-init-data"
       }
@@ -1865,7 +1848,7 @@ test("Telegram webhook setup uses the existing bot token alias and a derived sec
     const menu = JSON.parse(calls[2].options.body).menu_button;
     assert.equal(menu.type, "web_app");
     assert.equal(menu.text, "ГРАТИ В ASTERION");
-    assert.equal(menu.web_app.url, "https://ai-hard-core.artctrlsupesu.workers.dev/play");
+    assert.equal(menu.web_app.url, "https://void-agario.pages.dev/");
     assert.match(calls[3].url, /setWebhook$/);
     const payload = JSON.parse(calls[3].options.body);
     assert.equal(payload.url, "https://worker.test/telegram/webhook");
@@ -1947,7 +1930,7 @@ test("Telegram bot answers /start through the Bot API", async () => {
     assert.match(payload.text, /Вітаю в ASTERION/);
     assert.match(payload.text, /\/play/);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
-      "https://ai-hard-core.artctrlsupesu.workers.dev/play");
+      "https://void-agario.pages.dev/");
     assert.equal(body.launch_button, true);
   } finally {
     globalThis.fetch = originalFetch;
@@ -1997,12 +1980,12 @@ test("Telegram Play command opens the VOID Mini App instead of invoking Imperato
     const body = await response.json();
     assert.equal(body.ok, true);
     assert.equal(body.command, "play");
-    assert.equal(body.mini_app_url, "https://ai-hard-core.artctrlsupesu.workers.dev/play");
+    assert.equal(body.mini_app_url, "https://void-agario.pages.dev/");
     assert.match(request.url, /\/sendMessage$/);
     const payload = JSON.parse(request.options.body);
     assert.equal(payload.chat_id, 42);
     assert.equal(payload.reply_markup.inline_keyboard[0][0].web_app.url,
-      "https://ai-hard-core.artctrlsupesu.workers.dev/play");
+      "https://void-agario.pages.dev/");
   } finally {
     globalThis.fetch = originalFetch;
   }

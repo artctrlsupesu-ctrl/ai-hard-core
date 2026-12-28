@@ -1551,13 +1551,17 @@ const HERO_SKILL_UI={
  catastrophe:{accent:'#ff765f',dash:['МЕТЕОРИТНИЙ РИВОК','☄'],shield:['МАГМОВА БРОНЯ','♨'],impulse:['ВИВЕРЖЕННЯ','🌋'],absorb:['ПЛАЗМОВЕ ЯДРО','✹']},
  chronomancer:{accent:'#bd9aff',dash:['ЧАСОВИЙ ЗСУВ','⌛'],shield:['СТАЗИСНИЙ КУПОЛ','◌'],impulse:['ЧАСОВА ХВИЛЯ','❄'],absorb:['ПЕТЛЯ МАСИ','⟳']}
 };
+const HERO_ATTRIBUTE_UI={colossus:{core:90,flow:35,synapse:65},lightning:{core:45,flow:95,synapse:70},devourer:{core:80,flow:75,synapse:40},catastrophe:{core:75,flow:80,synapse:45},chronomancer:{core:50,flow:75,synapse:95}};
 function updateMassResonanceHud(p=player){
  if(!p)return;
  const mass=Math.max(0,Number(p.mass)||0),tier=Number.isFinite(Number(p.mass_tier))?Number(p.mass_tier):(mass<100?0:mass<500?1:mass<2000?2:3);
  const names=['ПОТІК','БАЛАНС','ЯДРО','СИНГУЛЯРНІСТЬ'],colors=['#62eaff','#78baff','#ffc36b','#ff6c87'],color=p.mass_color||colors[tier]||colors[0];
  const massNode=$('#mass');if(massNode)massNode.textContent=Math.round(mass).toLocaleString('uk-UA');
  const label=$('#massResonanceHud');if(label){label.textContent=p.mass_resonance||names[tier]||names[0];label.style.color=color;}
- const effects=$('#massAttributeEffectHud');if(effects){effects.textContent=tier===0?'FLOW +6% · SYNAPSE −4%':tier===1?'ТРИ АТРИБУТИ ЗБАЛАНСОВАНІ':tier===2?'CORE −7% ШКОДИ · FLOW −4%':'CORE −14% ШКОДИ · FLOW −10% · CD +6%';effects.style.color=color;}
+ const attributes=HERO_ATTRIBUTE_UI[String(p.hero_id||'colossus')]||HERO_ATTRIBUTE_UI.colossus;
+ const baseFlow=tier===0?1.06:tier===1?1:tier===2?.96:.9,baseCore=tier===0?1.04:tier===1?1:tier===2?.93:.86,baseSynapse=tier===0?.96:tier===1?1:tier===2?1.02:1.06;
+ const flowPct=Math.round((baseFlow+(attributes.flow-60)*.0004-1)*100),corePct=Math.round((1-(baseCore-(attributes.core-60)*.0004))*100),synapsePct=Math.round((1-(baseSynapse-(attributes.synapse-60)*.0004))*100),signed=value=>(value>0?'+':'')+value;
+ const effects=$('#massAttributeEffectHud');if(effects){effects.textContent='FLOW '+signed(flowPct)+'% · CORE '+signed(corePct)+'% · SYN '+signed(synapsePct)+'%';effects.style.color=color;}
  const box=$('#massHudBox');if(box)box.style.setProperty('--mass-accent',color);
 }
 function updateHeroAbilityButtons(){

@@ -1783,16 +1783,19 @@ export class GameRoom {
         x: 100 + Math.random() * Math.max(1, this.world.width - 200),
         y: 100 + Math.random() * Math.max(1, this.world.height - 200)
       });
-      const first = randomPoint();
-      const second = randomPoint();
-      const third = randomPoint();
+      const points = [randomPoint(), randomPoint(), randomPoint()];
+      const amounts = [1, 2, 5];
+      const delays = [60_000, 150_000, 240_000];
       this.arenaCoins = {
         round_id: roundId,
-        items: [
-          { id: "coin-" + roundId + "-1", ...first, amount: 1, r: 15, spawn_at: roundId + 60_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
-          { id: "coin-" + roundId + "-2", ...second, amount: 2, r: 15, spawn_at: roundId + 150_000 + Math.floor(Math.random() * 30_000), collected_at: 0 },
-          { id: "coin-" + roundId + "-3", ...third, amount: 5, r: 17, spawn_at: roundId + 240_000 + Math.floor(Math.random() * 30_000), collected_at: 0 }
-        ]
+        items: points.map((point, index) => ({
+          id: "coin-" + roundId + "-" + (index + 1),
+          ...point,
+          amount: amounts[index],
+          r: index === 2 ? 17 : 15,
+          spawn_at: roundId + delays[index] + Math.floor(Math.random() * 30_000),
+          collected_at: 0
+        }))
       };
       await this.ctx.storage.put("arena_coins", this.arenaCoins);
     }

@@ -674,7 +674,7 @@ test("Asterion culls off-screen pellets, viruses, bots and player cells before C
 
 test("Asterion low graphics quality reduces canvas pixel ratio and expensive effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /cap=mobile\?\(quality==='low'\?\.78:quality==='high'\?1:0\.9\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
+  assert.match(source, /cap=mobile\?\(quality==='low'\?\.82:quality==='high'\?1:0\.95\):\(quality==='low'\?1:quality==='medium'\?1\.25:1\.5\)/);
   assert.match(source, /const pelletBudget=isMobileGame\?\(quality==='low'\?150:quality==='high'\?300:240\):Infinity/);
   assert.match(source, /const spikes=isMobileGame\?12:18/);
   assert.doesNotMatch(source, /gridStep=quality===/);

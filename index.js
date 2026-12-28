@@ -8,7 +8,7 @@ import { CLAN_CONFIG, claimClanBooster, claimFromClanTreasury, createPlayerClan,
 export { GameRoom } from "./game-room.js";
 
 const MODEL = "@cf/zai-org/glm-4.7-flash";
-const ASTERION_MINI_APP_URL = "https://ai-hard-core.artctrlsupesu.workers.dev/play";
+const ASTERION_MINI_APP_URL = "https://void-agario.pages.dev/";
 
 // Older D1 rows may contain UI labels such as "Workers AI" instead of a
 // Workers AI model ID. Never pass display labels to env.Imperator.run().
@@ -3433,22 +3433,10 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
-    // Serve the ASTERION Mini App from the same Worker hostname as its API.
-    // This avoids a separate Pages hostname/DNS dependency for Telegram launch.
+    // Keep the Worker as the authoritative API while Cloudflare Pages serves
+    // the Mini App's canonical static release. /play remains a stable redirect.
     if ((path === "/play" || path === "/play/") && method === "GET") {
-      if (!env.ASSETS) return error("Mini App static assets are not configured.", 503);
-      const assetUrl = new URL(request.url);
-      // Fetch the explicit asset path rather than the "/" directory alias.
-      // This avoids serving a stale root alias after an asset-only release.
-      assetUrl.pathname = "/index.html";
-      const assetResponse = await env.ASSETS.fetch(new Request(assetUrl, request));
-      const headers = new Headers(assetResponse.headers);
-      headers.set("Cache-Control", "no-store, max-age=0");
-      return new Response(assetResponse.body, {
-        status: assetResponse.status,
-        statusText: assetResponse.statusText,
-        headers
-      });
+      return Response.redirect(ASTERION_MINI_APP_URL, 302);
     }
 
     // Serve Mini App files requested by the HTML document (audio engine,

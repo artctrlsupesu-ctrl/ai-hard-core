@@ -438,7 +438,7 @@ test("touch devices never reuse stale mouse aim and game canvas is opaque", () =
   assert.match(source, /if\(!mouseAimEnabled&&e\.pointerType!=='mouse'\)return/);
   assert.match(source, /mouseAimEnabled\?mouse\.x:0/);
   assert.match(source, /mouseAimEnabled\?mouse\.y:0/);
-  assert.match(source, /function drawArenaBackdrop\(w,h\)/);
+  assert.match(source, /function drawArenaBackdrop\(w,h(?:,target=ctx)?\)/);
   assert.doesNotMatch(source, /rgba\(5,13,29,\.7\)/);
 });
 

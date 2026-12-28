@@ -362,30 +362,32 @@ test("ASTERION settings open as a category list and preserve existing control ID
   assert.match(html, /settingsRoot\.querySelectorAll\('\[data-settings-panel\]'\)\.forEach\(panel=>panel\.hidden=true\)/);
 });
 
-test("v1.8.4 exposes compact physical, arcane, elemental and warp combat controls",()=>{
-  for(const attack of ["physical","arcane","signature","warp"])assert.ok(html.includes('data-combat-attack="'+attack+'"'));
-  assert.ok(html.includes("function heroSignatureAttack()"));
-  assert.ok(html.includes("function activateCombatAttack(requested)"));
-  assert.ok(html.includes("statusColor"));
+test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,4);
+  assert.ok(html.includes("const HERO_SKILL_UI="));
+  for(const hero of ["colossus","lightning","devourer","catastrophe","chronomancer"])assert.ok(html.includes(hero+":{accent:"));
+  assert.ok(html.includes("function activateHeroAbility(id)"));
+  assert.ok(html.includes("#game .combat-actions{display:none!important}"));
+  assert.ok(html.includes("massColor=p.mass_color"));
 });
-test("v1.0.017 HUD editor retains all MOBA ability slots",()=>{
+test("v2 HUD editor keeps exactly three configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));
-  assert.ok(html.includes("document.querySelectorAll('#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-ability]')"));
-  for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.ok(html.includes(id));
-  assert.equal((html.match(/data-ability="/g)||[]).length,6);
+  assert.ok(html.includes("#joystick,#splitBtn,#ejectBtn,#boostBtn,[data-equipped-booster-slot]"));
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.ok(html.includes("function renderBoosterLoadout(items=[],catalog=[],active={})"));
+  assert.ok(html.includes("function boosterLoadoutStorageKey()"));
+  assert.ok(html.includes("data-loadout-slot"));
 });
 
-test("v1.2.1 theme system preserves MOBA controls and all twelve visual themes", () => {
+test("v2 loadout keeps three selectable owned boosters and all twelve visual themes", () => {
   assert.match(html, /Release v1\.8\.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp/);
-  for(const id of ["abilityImpulseBtn","abilityMagnetBtn","abilityEjectBtn","abilityMassBtn","abilityShieldBtn","abilityAbsorbBtn"])assert.match(html,new RegExp(`id="${id}"`));
-  assert.match(html,/data-ability="boost_5m,warp_drive"/);
-  assert.match(html,/data-ability="pellet_magnet,singularity_magnet"/);
-  assert.match(html,/function syncAbilitySlots\(items=\[\],active=\{\}\)/);
-  assert.match(html,/activeUntil/);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.match(html,/function renderBoosterLoadout\(items=\[\],catalog=\[\],active=\{\}\)/);
+  assert.match(html,/function updateBoosterHudButtons/);
+  assert.match(html,/boosterLoadoutStorageKey/);
   assert.match(html,/button\.classList\.toggle\('is-active',left>0\)/);
-  assert.match(html,/asterion-six-booster-slots/);
-  assert.match(html,/split\(','\)/);
-  assert.match(html, /function syncAbilitySlots/);
+  assert.match(html,/id="boosterLoadout"/);
+  assert.match(html, /function spawnDynamicJoystick/);
   assert.match(html, /function spawnDynamicJoystick/);
   assert.match(html, /id="asterion-complete-theme-system"/);
   for (const selector of [
@@ -877,18 +879,18 @@ test("v1.2.0 shop keeps two currencies while crafting uses owned boosters",()=>{
  assert.ok(!html.includes("ASTERION · v1.0.012"));
 });
 
-test("Dota-inspired HUD separates PC command groups and keeps touch joystick dynamic on mobile",()=>{
-  assert.ok(html.includes('id="asterion-dota-hud-v1"'));
-  assert.ok(html.includes('@media(hover:hover) and (pointer:fine) and (min-width:900px)'));
-  assert.ok(html.includes('#game .gamebuttons .combat-actions{grid-column:1;'));
-  assert.ok(html.includes('#game .gamebuttons .hero-abilities{grid-column:2;'));
-  assert.ok(html.includes('#game .gamebuttons .ability-arc{grid-column:3;'));
-  assert.ok(html.includes('#game .gamebuttons .mass-action-circle{grid-column:4;'));
-  assert.ok(html.includes('grid-template-columns:minmax(150px,.9fr) minmax(190px,1.1fr)'));
+test("Dota-style HUD has four hero skills, exactly three booster slots and mobile-safe groups",()=>{
+  assert.ok(html.includes('id="asterion-hero-loadout-v2"'));
+  assert.ok(html.includes('#game .gamebuttons{'));
+  assert.ok(html.includes('grid-template-columns:minmax(0,1fr) 220px'));
+  assert.ok(html.includes('BATTLE ITEMS · 03'));
+  assert.ok(html.includes('#game .hero-ability .skill-glyph'));
+  assert.ok(html.includes('#game .booster-slot'));
   assert.ok(html.includes('@media(max-width:899px)'));
-  assert.ok(html.includes('#game .gamebuttons{width:min(72vw,360px)!important'));
-  assert.ok(html.includes('asterion-six-booster-slots'));
-  assert.ok(html.includes('#game .gamebuttons #boostBtn'));
+  assert.ok(html.includes('#game .gamebuttons{left:auto!important;right:8px!important'));
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,4);
+  assert.equal((html.match(/data-equipped-booster-slot="/g)||[]).length,3);
+  assert.ok(html.includes('#game .mass-resonance-box'));
   const source=scriptBlocks.map(([, ,block])=>block).join("\\n");
   assert.ok(source.includes("function spawnDynamicJoystick"));
   assert.ok(!source.includes("orientation:portrait"));
@@ -1261,7 +1263,7 @@ test("mobile combat controls use a thumb-friendly booster grid and distinct spli
   assert.match(html,/<style id="asterion-mobile-combat-controls">/);
   assert.match(html,/grid-template-columns:repeat\(4,46px\)/);
   assert.match(html,/grid-template-rows:repeat\(2,46px\)/);
-  assert.match(html,/#game \.gamebuttons #boostBtn[\s\S]*?width:58px;height:58px/);
+  assert.match(html,/#game #boostBtn[\s\S]*?width:58px!important;height:58px!important/);
   assert.match(html,/#game \.gamebuttons \.mass-action-circle button#splitBtn/);
   assert.match(html,/#game \.gamebuttons \.mass-action-circle button#ejectBtn/);
   assert.match(html,/@media \(max-width:380px\)/);

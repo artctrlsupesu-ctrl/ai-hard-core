@@ -2826,4 +2826,19 @@ body[data-theme="neon"] .menu button,body[data-theme="neon"] .action{background:
  #game .mass-action-circle{width:150px!important}
 }
 </style>
+<style id="asterion-hero-loadout-mobile-v2">
+@media(max-width:899px){
+ #game .gamebuttons{width:min(250px,78vw)!important;right:8px!important;left:auto!important}
+ #game .mass-action-circle{left:8px!important;right:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;width:48px!important;height:144px!important;grid-template-columns:1fr!important;grid-template-rows:repeat(3,44px)!important;gap:6px!important}
+ #game .mass-action-circle button{width:44px!important;height:44px!important;min-width:44px!important;border-radius:13px!important}
+ #game .mass-action-circle button small{font-size:5px!important}
+ #game #boostBtn{left:8px!important;right:auto!important;bottom:calc(166px + env(safe-area-inset-bottom))!important;width:46px!important;height:46px!important}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:899px){
+ #game .gamebuttons{width:min(350px,48vw)!important}
+ #game .mass-action-circle{width:144px!important;height:48px!important;grid-template-columns:repeat(3,44px)!important;grid-template-rows:44px!important;gap:6px!important}
+ #game .mass-action-circle button{width:44px!important;height:44px!important}
+ #game #boostBtn{bottom:calc(68px + env(safe-area-inset-bottom))!important}
+}
+</style>
 </body></html>

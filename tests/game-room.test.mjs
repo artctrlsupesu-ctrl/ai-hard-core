@@ -230,7 +230,7 @@ test("arena target interpolates between mass milestones and accounts for populat
   }));
   assert.ok(normalizeVirusField(legacyCrowd, { width: 900, height: 900 }) > 0);
   assert.ok(legacyCrowd.length <= 4);
-  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), 4 - legacyCrowd.length);
+  assert.equal(replenishViruses(legacyCrowd, { width: 900, height: 900 }), getVirusTargetCount({ width: 900, height: 900 }) - legacyCrowd.length);
   const crowded = Array.from({length:10},(_,index)=>makePlayer("crowd-"+index,100,250,250));
   assert.ok(getArenaTargetSize(crowded)>500);
 });

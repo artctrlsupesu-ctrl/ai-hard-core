@@ -1278,6 +1278,13 @@ test("clan lobby exposes server-authoritative resource mining controls", () => {
   assert.match(html, /раз на 30 хвилин/);
 });
 
+test("arena animation loop keeps scheduling frames and recovers from renderer exceptions",()=>{
+  assert.match(html,/function renderFrame\(now\)\{/);
+  assert.match(html,/function loop\(now\)\{[\s\S]*?raf=requestAnimationFrame\(loop\);[\s\S]*?try\{renderFrame\(now\)\}catch\(error\)/);
+  assert.match(html,/ASTERION arena frame recovered after an error/);
+  assert.match(html,/Keep a lightweight fallback scene alive/);
+});
+
 test("mobile adaptive rendering preserves a minimum canvas clarity floor", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /if\(measuredFps<35\)/);

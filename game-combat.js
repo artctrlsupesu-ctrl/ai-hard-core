@@ -58,7 +58,7 @@ export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
   for(const key of ["poison","burn"]){const effect=statuses[key];if(!effect)continue;
     if(now>=Number(effect.until)){delete statuses[key];changed=true;continue;}
     if(now>=Number(effect.nextTick)){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
-      if(cell){const loss=Math.min(Math.max(0.25,Number(cell.mass)*Number(effect.damage||0)),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:key,loss});}
+      if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now?.78:1);const loss=Math.min(Math.max(0.25,Number(cell.mass)*Number(effect.damage||0)*resilience),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:key,loss});}
       effect.nextTick=now+ (key==="poison"?COMBAT_CONFIG.poison.tickMs:COMBAT_CONFIG.fire.tickMs);changed=true;
     }
   }
@@ -68,7 +68,7 @@ export function tickCombatStatuses(player,deltaSeconds,now=Date.now()) {
     }
     if(now>=Number(effect.until)){
       if(key==="warp"){const cell=Array.isArray(player.cells)?player.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
-        if(cell){const loss=Math.min(Number(cell.mass)*Number(effect.damage||0),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}
+        if(cell){const resilience=getMassResonanceProfile(player.mass).damageMultiplier*(Number(player.mass_guard_until)>now?.78:1);const loss=Math.min(Number(cell.mass)*Number(effect.damage||0)*resilience,Math.max(0,Number(cell.mass)-2));cell.mass-=loss;player.mass=Math.max(2,(Number(player.mass)||2)-loss);events.push({type:"warp_consume",loss});}}
       delete statuses[key];changed=true;
     }else slowMultiplier=Math.min(slowMultiplier,clamp(Number(effect.slow)||1,.3,1));
   }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMEPLAY_CONFIG } from "../game-simulation.js";
-import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
+import { GameRoom, GAME_ROOM_IDS, isAllowedGameRoom, createGameTicket, verifyGameTicket, getEquippedSkinColor, getEquippedCosmetics, createPelletSpatialIndex, createVirusSpatialIndex, createArenaBooster, createArenaClanResource, ARENA_CLAN_RESOURCE_DEFINITIONS, applyArenaBooster, ARENA_BOOSTER_DEFINITIONS, randomPellet, getPelletTargetCount, getPelletRespawnRate, getVirusTargetCount, getVirusMinimumSpacing, normalizeVirusField, normalizePelletField, replenishViruses, getArenaTargetSize, getBotTargetCount, getSpawnPoint, replenishPellets } from "../game-room.js";
 
 function createSocket(player) {
   let attachment = structuredClone(player);
@@ -76,6 +76,30 @@ test("pellet target density scales with the compact arena without growing linear
   assert.equal(getPelletTargetCount({ width: 1250, height: 1250 }), 125);
   assert.equal(getPelletTargetCount({ width: 2250, height: 2250 }), 225);
   assert.ok(getPelletTargetCount({ width: 100000, height: 100000 }) <= 360);
+});
+
+test("legacy stored pellet fields are trimmed to the current target without duplicating or losing all ejected mass", () => {
+  const legacy = Array.from({ length: 160 }, (_, index) => ({
+    id: index + 1, x: (index * 37) % 500, y: (index * 71) % 500, r: 3, mass: 1
+  }));
+  for (let index = 0; index < 20; index++) {
+    legacy.push({ id: 161 + index, x: 20 + index, y: 30 + index, r: 3, mass: 1, kind: "ejected" });
+  }
+  assert.equal(normalizePelletField(legacy, { width: 500, height: 500 }), 130);
+  assert.equal(legacy.length, 50);
+  assert.equal(new Set(legacy.map(pellet => pellet.id)).size, 50);
+  assert.equal(legacy.filter(pellet => pellet.kind === "ejected").length, 10);
+  assert.equal(normalizePelletField(legacy, { width: 500, height: 500 }), 0);
+
+  const ejectedHeavy = Array.from({ length: 45 }, (_, index) => ({
+    id: index + 1, x: index * 4, y: index * 5, r: 3, mass: 1, kind: "ejected"
+  }));
+  ejectedHeavy.push(...Array.from({ length: 10 }, (_, index) => ({
+    id: 46 + index, x: index * 7, y: index * 9, r: 3, mass: 1
+  })));
+  normalizePelletField(ejectedHeavy, { width: 500, height: 500 });
+  assert.equal(ejectedHeavy.length, 50);
+  assert.equal(new Set(ejectedHeavy.map(pellet => pellet.id)).size, 50);
 });
 
 test("only the owner can add the temporary 100-mass test increment", async () => {

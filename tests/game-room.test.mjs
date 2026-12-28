@@ -217,7 +217,7 @@ test("arena target interpolates between mass milestones and accounts for populat
   assert.equal(replenishViruses(distributedViruses, { width: 900, height: 900 }, () => 0.5), 2);
   assert.equal(distributedViruses.length, 2);
   assert.ok(distributedViruses.every(virus => virus.x >= 0 && virus.x <= 900 && virus.y >= 0 && virus.y <= 900));
-  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 3);
+  assert.ok(new Set(distributedViruses.map(virus => Math.floor(virus.x / 150) + ":" + Math.floor(virus.y / 150))).size >= 2);
   const minimumSpacing = getVirusMinimumSpacing({ width: 900, height: 900 }, 4);
   for (let i = 0; i < distributedViruses.length; i++) {
     for (let j = i + 1; j < distributedViruses.length; j++) {

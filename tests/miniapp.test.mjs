@@ -363,12 +363,21 @@ test("ASTERION settings open as a category list and preserve existing control ID
 });
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
+  assert.ok(html.includes("Release v1.9.0: five unique four-skill hero kits, three pre-match boosters and mass resonance attributes"));
   assert.equal((html.match(/data-hero-ability="/g)||[]).length,4);
   assert.ok(html.includes("const HERO_SKILL_UI="));
   for(const hero of ["colossus","lightning","devourer","catastrophe","chronomancer"])assert.ok(html.includes(hero+":{accent:"));
   assert.ok(html.includes("function activateHeroAbility(id)"));
   assert.ok(html.includes("#game .combat-actions{display:none!important}"));
   assert.ok(html.includes("massColor=p.mass_color"));
+});
+test("mass resonance is visible on the arena ball and explains its Flow Core and Synapse tradeoffs",()=>{
+  assert.ok(html.includes('id="massHudBox"'));
+  assert.ok(html.includes('id="massResonanceHud"'));
+  assert.ok(html.includes('id="massAttributeEffectHud"'));
+  assert.ok(html.includes("function updateMassResonanceHud(p=player)"));
+  assert.ok(html.includes("p.mass_color||p.color"));
+  assert.ok(html.includes("CORE −14% ШКОДИ · FLOW −10% · CD +6%"));
 });
 test("v2 HUD editor keeps exactly three configurable booster slots",()=>{
   assert.ok(html.includes("Release v1.8.4: balanced hero combat, physical and arcane attacks, poison, burn, frost and warp"));

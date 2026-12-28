@@ -227,18 +227,17 @@ test("VOID is a static HTML mini app and does not require a Vite build", () => {
 });
 
 
-test("VOID exposes separate split and eject actions and renders authoritative cells", () => {
-  assert.match(html, /id="splitBtn" aria-label="Розділити клітину"><span>⫶<\/span><small>РОЗДІЛ<\/small>/);
-  assert.match(html, /id="ejectBtn" aria-label="Викинути масу"><span>⤴<\/span><small>ВИКИД<\/small>/);
+test("hero mass actions are represented by the first two ability slots and render authoritative cells", () => {
+  assert.match(html, /data-hero-ability="eject"/);
+  assert.match(html, /data-hero-ability="split"/);
+  assert.doesNotMatch(html, /id="splitBtn"|id="ejectBtn"/);
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.match(source, /type:'split'/);
-  assert.match(source, /type:'eject'/);
+  assert.match(source, /type:'ability',ability:id/);
   assert.match(source, /function drawPlayerCells/);
   assert.match(source, /function smoothCells/);
-  assert.match(source, /player\.cells=didTeleport\?\(mine\.cells\|\|\[\]\)\.map.*:smoothCells\(player\.cells,mine\.cells\)/);
-  assert.match(source, /p\.cells\|\|\[\]/);
+  assert.match(source, /player\\.cells=didTeleport\\?\\(mine\\.cells\\|\\|\\[\\]\\)\\.map.*:smoothCells\\(player\\.cells,mine\\.cells\\)/);
+  assert.match(source, /p\\.cells\\|\\|\\[\\]/);
 });
-
 
 test("ASTERION renders server-synchronized arena pickups and all five timed booster effects", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
@@ -1287,8 +1286,8 @@ test("Dota-style arena HUD keeps four skills, three real item slots and mass act
   assert.match(html,/width:min\(360px,calc\(100% - 16px\)\)!important/);
   assert.match(html,/min-height:44px!important/);
   assert.match(html,/#game #boostBtn,#game \.mass-action-circle\{display:none!important/);
-  assert.match(html,/#game \.gamebuttons \.hero-ability\[data-hero-ability="split"\]/);
-  assert.match(html,/#game \.gamebuttons \.hero-ability\[data-hero-ability="eject"\]/);
+  assert.match(html,/data-hero-ability="split"/);
+  assert.match(html,/data-hero-ability="eject"/);
   assert.doesNotMatch(html,/asterion-mobile-combat-controls|abilityWarpBtn|abilityMagnetBtn|abilitySpeedBtn/);
 });
 

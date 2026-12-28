@@ -1,3 +1,4 @@
+import { getMassResonanceProfile } from "./game-heroes.js";
 // ASTERION elemental combat: server-authoritative, capped status effects.
 export const COMBAT_CONFIG = Object.freeze({
   physical:{cooldownMs:4200,range:118,damage:0.035,knockback:210},
@@ -36,7 +37,7 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
   if((nx*aimX/aimLength+ny*aimY/aimLength)<0.05)return null;
   const cell=Array.isArray(target.cells)?target.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
   if(type==="physical"||type==="arcane"){
-    if(cell){const receivedDamage=clamp(Number(targetTuning.receivedDamage)||1,.85,1.12);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
+    if(cell){const massResonance=getMassResonanceProfile(target.mass);const guardActive=Number(target.mass_guard_until)>now;const receivedDamage=clamp((Number(targetTuning.receivedDamage)||1)*massResonance.damageMultiplier*(guardActive?.78:1),.65,1.2);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
   }else{
     const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
     if((type==="poison"&&statuses.burn)||(type==="fire"&&statuses.poison)||

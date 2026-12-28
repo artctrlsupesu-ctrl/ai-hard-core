@@ -90,12 +90,15 @@ test("Every literal jQuery-style ID selector resolves to an HTML element", () =>
   assert.deepEqual(missing, []);
 });
 
-test("ASTERION skips the decorative intro and opens the arena entry immediately; tutorial stays optional", () => {
+test("ASTERION preloads and decodes local artwork before opening the menu; tutorial stays optional", () => {
   assert.match(html, /<section id="loading" class="screen active">/);
-  assert.match(html, /#loading\{display:none!important\}/);
+  assert.match(html, /#loading\\{display:flex!important;position:fixed!important;inset:0!important;z-index:10000!important\\}/);
   assert.match(html, /<section id="game" class="screen">/);
-  const source = scriptBlocks.map(([, , block]) => block).join("\\n");
-  assert.ok(source.includes("setTimeout(()=>{show('home');},0)"));
+  const source = scriptBlocks.map(([, , block]) => block).join("\\\\n");
+  assert.ok(source.includes("async function preloadAsterionAssets()"));
+  assert.ok(source.includes("window.ASTERION_PRELOADED_IMAGES"));
+  assert.ok(source.includes("await preloadAsterionAssets()"));
+  assert.ok(source.includes("show('home')"));
   assert.ok(source.includes("connectMultiplayer(!tg?.initData)"));
   assert.match(html, /class="home-play" data-go="game"/);
   assert.ok(!source.includes("setTimeout(()=>{show('game');if(!readLocal('void_tutorial_seen'))beginTutorial();},2450)"));

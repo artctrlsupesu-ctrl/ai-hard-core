@@ -2109,8 +2109,14 @@ export class GameRoom {
 
   getPlayers() {
     return this.ctx.getWebSockets().map(socket => {
-      try { return socket.deserializeAttachment(); } catch { return null; }
-    }).filter(player => player && player.id && player.removed !== true && player.leaving !== true);
+      try {
+        const player=socket.deserializeAttachment();
+        if(!player||!player.id||player.removed===true||player.leaving===true)return null;
+        const resonance=getMassResonanceProfile(player.mass);
+        player.mass_color=resonance.color;player.mass_resonance=resonance.name;player.mass_tier=resonance.tier;
+        return player;
+      } catch { return null; }
+    }).filter(Boolean);
   }
 
   getAlivePlayers() {
@@ -2499,7 +2505,7 @@ export class GameRoom {
         boost: wantsBoost,
         updated_at: now
       }, botDeltaSeconds, now);
-      const step = Math.min(distance, cellSpeed(bot.mass, boostActive) * botDeltaSeconds);
+      const step = Math.min(distance, cellSpeed(bot.mass, boostActive) * getMassResonanceProfile(bot.mass).flowMultiplier * botDeltaSeconds);
       bot.x = clamp(bot.x + dx / distance * step, 0, this.world.width);
       bot.y = clamp(bot.y + dy / distance * step, 0, this.world.height);
       const botCells = ensurePlayerCells(bot);
@@ -3206,7 +3212,7 @@ export class GameRoom {
         player.shield_until = Math.max(Number(player.shield_until) || 0, now + definition.durationMs);
         if(definition.guardMs)player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+definition.guardMs);
       } else if (ability === "absorb") {
-        const absorbRadiusBonus = Math.max(.8, Math.min(1.65, getHeroModifiers(hero.id).absorbRadius || 1, definition.absorbRadiusMultiplier));
+        const absorbRadiusBonus = Math.max(.8, Math.min(1.65, (Number(getHeroModifiers(hero.id).absorbRadius)||1)*definition.absorbRadiusMultiplier));
         player.absorb_radius_until = Math.max(Number(player.absorb_radius_until) || 0, now + definition.durationMs);
         player.absorb_radius_multiplier = absorbRadiusBonus;
         if(hero.id==="lightning")player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+900);

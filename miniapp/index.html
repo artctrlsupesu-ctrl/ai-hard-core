@@ -1091,7 +1091,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){const active=screens.find(x=>x.classList.contains('active'));if(active&&active.id!=='home'&&active.id!=='loading'){e.preventDefault();if(active.id==='game')stopGame();show('home');}return;}
  if(!gameOn||isTypingTarget(e.target))return;
  const code=e.code;
- if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyE','ShiftLeft','ShiftRight'].includes(code)){e.preventDefault();gameKeys.add(code);}
+ if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'].includes(code)){e.preventDefault();gameKeys.add(code);}
  if(e.repeat)return;
  if(code==='Digit1')activateHeroAbility('eject');
  if(code==='Digit2')activateHeroAbility('split');

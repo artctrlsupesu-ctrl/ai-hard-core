@@ -8,6 +8,13 @@ export const COMBAT_CONFIG = Object.freeze({
   warp:{cooldownMs:18000,range:124,windupMs:1200,damage:0.085,slowMultiplier:0.35}
 });
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+export const HERO_COMBAT_TUNING=Object.freeze({
+  colossus:{physical:1.12,arcane:.88,receivedStatus:.88},
+  lightning:{physical:.94,arcane:1.1,receivedStatus:.96},
+  devourer:{poison:1.16,fire:.92,receivedStatus:1},
+  catastrophe:{physical:1.04,fire:1.16,receivedStatus:.96},
+  chronomancer:{physical:.9,frost:1.16,warp:1.08,receivedStatus:.92}
+});
 export function applyCombatAttack(attacker,target,type,now=Date.now(),direction={x:1,y:0}) {
   const config=COMBAT_CONFIG[type];
   if(!config||!attacker||!target||attacker.id===target.id||target.eliminated===true||Number(target.shield_until)>now)return null;

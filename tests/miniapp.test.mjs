@@ -1119,15 +1119,25 @@ test("cell rendering avoids per-entity Canvas save and restore calls", () => {
 });
 
 
-test("mobile renderer adapts internal resolution when sustained FPS drops", () => {
+test("mobile renderer preserves crisp resolution and recovers after moderate FPS drops", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\n");
   assert.match(source, /let adaptiveRenderScale=1,canvasRenderDpr=0/);
-  assert.match(source, /mobile\?\(quality==='low'\?\.78:\.9\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.08\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.max\(\.68,adaptiveRenderScale-\.04\)/);
-  assert.match(source, /adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
+  assert.match(source, /mobile\?\(quality==='low'\?\.9:quality==='high'\?1\.15:1\)/);
+  assert.match(source, /adaptiveRenderScale=Math\.max\(\.86,adaptiveRenderScale-\.04\)/);
+  assert.match(source, /measuredFps>=38\)adaptiveRenderScale=Math\.min\(1,adaptiveRenderScale\+\.025\)/);
   assert.match(source, /syncGameCanvasResolution\(w,h,dpr\)/);
   assert.match(source, /arenaBackdropCanvas=null/);
+});
+
+test("player cell rendering avoids per-frame fallback arrays and reduce allocations", () => {
+  const source = scriptBlocks.map(([, , block]) => block).join("\n");
+  const start=source.indexOf("function drawPlayerCells(p,isSelf)");
+  const end=source.indexOf("function drawMinimap()",start);
+  assert.ok(start>=0&&end>start);
+  const draw=source.slice(start,end);
+  assert.match(draw,/if\(!Array\.isArray\(cells\)\|\|!cells\.length\)/);
+  assert.match(draw,/for\(let i=0;i<cells\.length;i\+\+\)/);
+  assert.doesNotMatch(draw,/\.reduce\(/);
 });
 
 test("virus geometry is cached instead of rebuilt on every mobile frame", () => {

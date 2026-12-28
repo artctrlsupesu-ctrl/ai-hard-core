@@ -204,6 +204,20 @@ jobs:
             socketA.send(JSON.stringify({ type: 'move', dx: 1, dy: 0, boost: false }));
             socketB.send(JSON.stringify({ type: 'move', dx: 0, dy: 1, boost: false }));
             await Promise.all([movedA, movedB]);
+
+            const onlineResponse = await fetch(base + '/game/online', { cache: 'no-store' });
+            const online = await onlineResponse.json();
+            const activeRoom = Array.isArray(online.rooms)
+              ? online.rooms.find(room => room.room === 'orbit-01')
+              : null;
+            if (!onlineResponse.ok || online.success !== true ||
+                Number(online.online_count) < 2 || Number(activeRoom?.online_count) < 2) {
+              throw new Error('Live online counter did not include both connected real players: ' + JSON.stringify(online));
+            }
+            if (JSON.stringify(online).includes(idA) || JSON.stringify(online).includes(idB) ||
+                Object.prototype.hasOwnProperty.call(online, 'players')) {
+              throw new Error('Public live counter exposed player identities.');
+            }
           } finally {
             for (const socket of [socketA, socketB]) {
               try { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' })); } catch {}
@@ -213,7 +227,7 @@ jobs:
               try { socket.close(1000, 'Smoke test complete'); } catch {}
             }
           }
-          console.log('Worker health, two guest tickets, two-player room visibility, independent authoritative movement: OK');
+          console.log('Worker health, two guest tickets, multiplayer visibility, authoritative movement, private player roster, public online counter privacy: OK');
           NODE
 
       - name: Send a clear player update to Telegram

@@ -1092,6 +1092,10 @@ document.addEventListener('keydown',e=>{
  const code=e.code;
  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyE','ShiftLeft','ShiftRight'].includes(code)){e.preventDefault();gameKeys.add(code);}
  if(e.repeat)return;
+ if(code==='Digit1')activateHeroAbility('dash');
+ if(code==='Digit2')activateHeroAbility('shield');
+ if(code==='Digit3')activateHeroAbility('impulse');
+ if(code==='Digit4')activateHeroAbility('absorb');
  if(code==='Space')splitCells();
  if(code==='KeyE')ejectMass();
  if(code==='KeyQ'&&tutorialMode&&tg?.initData)activateBooster('boost_5m');

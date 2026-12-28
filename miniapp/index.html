@@ -1919,10 +1919,10 @@ function drawHeroAbilityEffects(p){
  if(!p||!ctx)return;
  const now=Date.now(),shield=Number(p.shield_until)>now,absorb=Number(p.absorb_radius_until)>now;
  if(!shield&&!absorb)return;
- const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:[{x:p.x,y:p.y,mass:p.mass}];
+ const cells=Array.isArray(p.cells)&&p.cells.length?p.cells:null,count=cells?cells.length:1;
  ctx.save();ctx.globalAlpha=.72;ctx.lineWidth=2;
- for(const c of cells){
-  const x=c.renderX??c.x,y=c.renderY??c.y,r=clientCellRadius(Number(c.mass)||Number(p.mass)||10);
+ for(let i=0;i<count;i++){
+  const c=cells?cells[i]:p,x=c.renderX??c.x,y=c.renderY??c.y,r=clientCellRadius(Number(c.mass)||Number(p.mass)||10);
   if(!isArenaPointVisible(x,y,r+22))continue;
   if(shield){ctx.strokeStyle='#8beaff';ctx.shadowColor='#55dfff';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,r+7,0,Math.PI*2);ctx.stroke();}
   if(absorb){ctx.strokeStyle='#9bffda';ctx.shadowColor='#62ffcf';ctx.shadowBlur=8;ctx.setLineDash([5,5]);ctx.beginPath();ctx.arc(x,y,r+17,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}

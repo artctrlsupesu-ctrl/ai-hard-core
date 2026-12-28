@@ -70,6 +70,12 @@ test("mass resonance links Flow movement, Core resistance, Synapse cooldown and 
  assert.equal(heavy.name,"ЯДРО");assert.ok(heavy.damageMultiplier<1);assert.ok(heavy.flowMultiplier<1);
  assert.equal(singularity.name,"СИНГУЛЯРНІСТЬ");assert.ok(singularity.damageMultiplier<heavy.damageMultiplier);assert.ok(singularity.flowMultiplier<heavy.flowMultiplier);
  assert.notEqual(light.color,singularity.color);
+ const lightningFlow=getMassResonanceProfile(50,"lightning"),colossusFlow=getMassResonanceProfile(50,"colossus");
+ const colossusCore=getMassResonanceProfile(1000,"colossus"),lightningCore=getMassResonanceProfile(1000,"lightning");
+ const chronoSynapse=getMassResonanceProfile(1000,"chronomancer"),lightningSynapse=getMassResonanceProfile(1000,"lightning");
+ assert.ok(lightningFlow.flowMultiplier>colossusFlow.flowMultiplier,"Flow affinity changes the mass movement bonus");
+ assert.ok(colossusCore.damageMultiplier<lightningCore.damageMultiplier,"Core affinity changes mass resistance");
+ assert.ok(chronoSynapse.cooldownMultiplier<lightningSynapse.cooldownMultiplier,"Synapse affinity changes mass cooldown scaling");
  const low=getHeroAbilityTuning("colossus","dash",{cooldownMs:7000,durationMs:1400},50);
  const high=getHeroAbilityTuning("colossus","dash",{cooldownMs:7000,durationMs:1400},5000);
  assert.ok(low.cooldownMs<high.cooldownMs);

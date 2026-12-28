@@ -722,7 +722,7 @@ test("Asterion low graphics quality reduces canvas pixel ratio and expensive eff
 test("mass eject skill shows a live cost and the arena keeps the server-authoritative projectile path", () => {
   const source = scriptBlocks.map(([, , block]) => block).join("\\n");
   assert.match(source, /const ejectCost=Math\.max\(5,Math\.min\(30,Math\.round\(mass\*\.018\)\)\)/);
-  assert.ok(source.includes("const ultimateCost=Math.min(120,Math.max(4,Math.round(mass*(.035+tier*.002))))"));
+  assert.ok(source.includes("ultimateCost=Math.min(120,Math.max(4,Math.round(mass*(.035+tier*.002))))"));
   assert.match(source, /detail='−'\+ejectCost\+' МАСИ · УДАР '/);
   assert.match(html, /data-hero-ability="eject"/);
 });

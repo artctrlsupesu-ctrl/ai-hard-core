@@ -3223,6 +3223,9 @@ export class GameRoom {
         ? { ...player.mass_action_cooldowns }
         : {};
       const definition = MASS_ACTION_CONFIG.recoil;
+      const heroModifiers = getHeroModifiers(player.hero_id || HERO_DEFAULT);
+      const recoilRadius = definition.radius * Math.max(1, Math.min(1.2, Number(heroModifiers.recoilRadius) || 1));
+      const recoilImpulseSpeed = definition.impulseSpeed * Math.max(1, Math.min(1.25, Number(heroModifiers.impulse) || 1));
       if (Number(cooldowns.recoil) > now) return;
       const cells = ensurePlayerCells(player);
       const primary = cells.reduce((largest, cell) => !largest || cell.mass > largest.mass ? cell : largest, null);
@@ -3235,12 +3238,12 @@ export class GameRoom {
         const offsetX = Number(target.x) - Number(player.x);
         const offsetY = Number(target.y) - Number(player.y);
         const distance = Math.hypot(offsetX, offsetY);
-        if (distance < 1 || distance > definition.radius) continue;
+        if (distance < 1 || distance > recoilRadius) continue;
         const nx = offsetX / distance;
         const ny = offsetY / distance;
         for (const targetCell of ensurePlayerCells(target)) {
-          targetCell.vx = (Number(targetCell.vx) || 0) + nx * definition.impulseSpeed;
-          targetCell.vy = (Number(targetCell.vy) || 0) + ny * definition.impulseSpeed;
+          targetCell.vx = (Number(targetCell.vx) || 0) + nx * recoilImpulseSpeed;
+          targetCell.vy = (Number(targetCell.vy) || 0) + ny * recoilImpulseSpeed;
         }
         targetSocket.serializeAttachment(target);
         affected++;
@@ -3251,12 +3254,12 @@ export class GameRoom {
         const offsetX = Number(target.x) - Number(player.x);
         const offsetY = Number(target.y) - Number(player.y);
         const distance = Math.hypot(offsetX, offsetY);
-        if (distance < 1 || distance > definition.radius) continue;
+        if (distance < 1 || distance > recoilRadius) continue;
         const nx = offsetX / distance;
         const ny = offsetY / distance;
         for (const targetCell of ensurePlayerCells(target)) {
-          targetCell.vx = (Number(targetCell.vx) || 0) + nx * definition.impulseSpeed;
-          targetCell.vy = (Number(targetCell.vy) || 0) + ny * definition.impulseSpeed;
+          targetCell.vx = (Number(targetCell.vx) || 0) + nx * recoilImpulseSpeed;
+          targetCell.vy = (Number(targetCell.vy) || 0) + ny * recoilImpulseSpeed;
         }
         affected++;
       }

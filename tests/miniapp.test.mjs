@@ -364,11 +364,19 @@ test("ASTERION settings open as a category list and preserve existing control ID
 
 test("v2 hero combat HUD exposes four hero-specific skills and hides redundant attack calculator",()=>{
   assert.ok(html.includes("Release v1.9.0: five unique four-skill hero kits, three pre-match boosters and mass resonance attributes"));
-  assert.equal((html.match(/data-hero-ability="/g)||[]).length,4);
+  assert.equal((html.match(/data-hero-ability="/g)||[]).length,3);
+  assert.ok(html.includes('data-hero-passive="true"'));
+  assert.ok(html.includes('data-hero-ability="eject"'));
+  assert.ok(html.includes('data-hero-ability="split"'));
+  assert.ok(html.includes('data-hero-ability="ultimate"'));
+  assert.ok(html.includes("HERO_PASSIVE_UI="));
+  assert.ok(html.includes("asterion-hero-deck-v4"));
   assert.ok(html.includes("const HERO_SKILL_UI="));
   for(const hero of ["colossus","lightning","devourer","catastrophe","chronomancer"])assert.ok(html.includes(hero+":{accent:"));
   assert.ok(html.includes("function activateHeroAbility(id)"));
-  assert.ok(html.includes("#game .combat-actions{display:none!important}"));
+  assert.ok(html.includes("#game .gamebuttons .hero-abilities"));
+  assert.ok(html.includes("#game .gamebuttons .hero-ability.hero-ultimate"));
+  assert.ok(html.includes("#game #boostBtn,#game .mass-action-circle{display:none!important"));
   assert.ok(html.includes("massColor=p.mass_color"));
 });
 test("mass resonance is visible on the arena ball and explains its Flow Core and Synapse tradeoffs",()=>{

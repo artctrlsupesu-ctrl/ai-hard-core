@@ -76,7 +76,15 @@ test("1000-match balance matrix covers five distinct arena configurations", () =
   assert.equal(matrix.totalMatches, 1000);
   assert.equal(matrix.scenarios.length, 5);
   assert.deepEqual(matrix.scenarios.map(scenario => scenario.id), [
-    "baseline", "sparse-food", "dense-food", "crowded-arena", "large-arena"
+    "baseline", "sparse-food", "dense-food", "crowded-arena", "expanded-fixed-food"
+  ]);
+  assert.deepEqual(matrix.scenarios.map(({ id, worldSize, botCount, pelletCount }) =>
+    ({ id, worldSize, botCount, pelletCount })), [
+    { id: "baseline", worldSize: 500, botCount: 8, pelletCount: 50 },
+    { id: "sparse-food", worldSize: 500, botCount: 8, pelletCount: 25 },
+    { id: "dense-food", worldSize: 500, botCount: 8, pelletCount: 75 },
+    { id: "crowded-arena", worldSize: 500, botCount: 16, pelletCount: 50 },
+    { id: "expanded-fixed-food", worldSize: 1200, botCount: 8, pelletCount: 50 }
   ]);
   for (const scenario of matrix.scenarios) {
     assert.equal(scenario.report.matches, 200);

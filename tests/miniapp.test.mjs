@@ -235,7 +235,7 @@ test("VOID exposes separate split and eject actions and renders authoritative ce
   assert.match(source, /type:'eject'/);
   assert.match(source, /function drawPlayerCells/);
   assert.match(source, /function smoothCells/);
-  assert.match(source, /player\.cells=smoothCells/);
+  assert.match(source, /player\.cells=didTeleport\?\(mine\.cells\|\|\[\]\)\.map.*:smoothCells\(player\.cells,mine\.cells\)/);
   assert.match(source, /p\.cells\|\|\[\]/);
 });
 

@@ -3209,7 +3209,7 @@ export class GameRoom {
       } else if (ability === "shield") {
         player.shield_until = Math.max(Number(player.shield_until) || 0, now + definition.durationMs);
         if(definition.guardMs)player.mass_guard_until=Math.max(Number(player.mass_guard_until)||0,now+definition.guardMs);
-        if(hero.id==="lightning")player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+900);
+        if(hero.id==="lightning"){player.speed_boost_until=Math.max(Number(player.speed_boost_until)||0,now+definition.durationMs);player.hero_dash_until=Math.max(Number(player.hero_dash_until)||0,now+definition.durationMs);player.hero_dash_multiplier=1.08;}
         if(hero.id==="devourer"){player.absorb_radius_until=Math.max(Number(player.absorb_radius_until)||0,now+definition.durationMs);player.absorb_radius_multiplier=1.12;}
       } else if (ability === "absorb") {
         const absorbRadiusBonus = Math.max(.8, Math.min(1.65, (Number(getHeroModifiers(hero.id).absorbRadius)||1)*definition.absorbRadiusMultiplier));

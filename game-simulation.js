@@ -239,8 +239,11 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
     const bucketX = Math.floor(a.cell.x / bucketSize);
     const bucketY = Math.floor(a.cell.y / bucketSize);
     const candidates = [];
-    for (let ox = -1; ox <= 1; ox++) {
-      for (let oy = -1; oy <= 1; oy++) {
+    // A cell can grow after each absorption, so expand its search radius from
+    // its current mass rather than assuming the initial maximum remains valid.
+    const bucketRange = Math.max(1, Math.ceil(cellRadius(a.cell.mass) * 1.35 / bucketSize));
+    for (let ox = -bucketRange; ox <= bucketRange; ox++) {
+      for (let oy = -bucketRange; oy <= bucketRange; oy++) {
         const nearby = buckets.get((bucketX + ox) + ":" + (bucketY + oy));
         if (nearby) {
           for (const index of nearby) if (index > i) candidates.push(index);

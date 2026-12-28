@@ -220,8 +220,11 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
 
   // Broad-phase spatial buckets avoid comparing every cell pair in a full room.
   // The largest possible absorption reach is bounded by the radius of total room mass.
-  const totalMass = cells.reduce((sum, entry) => sum + Math.max(0, Number(entry.cell.mass) || 0), 0);
-  const bucketSize = Math.max(128, cellRadius(totalMass));
+  const maxCellMass = cells.reduce((max, entry) => Math.max(max, Math.max(0, Number(entry.cell.mass) || 0)), 0);
+  // Use the largest individual eater radius, not total room mass: total mass
+  // creates oversized buckets and turns crowded rooms back into near O(n²) scans.
+  const bucketSize = Math.max(128, Math.ceil(cellRadius(maxCellMass) * 1.35));
+  const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
   const buckets = new Map();
   const bucketKey = (x, y) => Math.floor(x / bucketSize) + ":" + Math.floor(y / bucketSize);
   for (let index = 0; index < cells.length; index++) {
@@ -249,7 +252,6 @@ export function resolvePlayerAbsorption(players, config = GAMEPLAY_CONFIG) {
       const b = cells[j];
       if (consumed.has(b.cell) || a.player.id === b.player.id) continue;
       const distance = Math.hypot(a.cell.x - b.cell.x, a.cell.y - b.cell.y);
-      const now = Number.isFinite(Number(config.now)) ? Number(config.now) : Date.now();
       const aShielded = Number(a.player.shield_until) > now;
       const bShielded = Number(b.player.shield_until) > now;
       const aReach = cellRadius(a.cell.mass) *

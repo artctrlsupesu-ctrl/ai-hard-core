@@ -1430,7 +1430,7 @@ async function restoreStarsPurchases(){
  catch(error){if(button)button.textContent=error.message.slice(0,50);}
  finally{if(button)button.disabled=false;}
 }
-const BOOSTER_SLOT_COUNT=4;
+const BOOSTER_SLOT_COUNT=3;
 const BOOSTER_SLOT_META={boost_5m:{name:'РОЗГІН',glyph:'⚡'},warp_drive:{name:'ВАРП',glyph:'🌀'},pellet_magnet:{name:'МАГНІТ',glyph:'🧲'},singularity_magnet:{name:'СИНГУЛЯРНІСТЬ',glyph:'✧'},eject_efficiency:{name:'ЕКО-ВИКИД',glyph:'⤴'},double_mass:{name:'МАСА ×2',glyph:'✦'},shield_pulse:{name:'ЩИТ',glyph:'⬡'},absorb_lens:{name:'ЛІНЗА',glyph:'◉'}};
 let equippedBoosterLoadout=[];
 function boosterLoadoutStorageKey(){return 'asterion_booster_loadout_v2_'+String(tg?.initDataUnsafe?.user?.id||'guest');}

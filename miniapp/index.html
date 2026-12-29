@@ -2034,7 +2034,7 @@ function drawPlayerCells(p,isSelf){
    const effects=p.combat_statuses||{},now=Date.now(),massColor=p.mass_color||uniformColor||'#73dfff',statusColor=Number(effects.warp?.until)>now?'#b77aff':Number(effects.burn?.until)>now?'#ff713d':Number(effects.poison?.until)>now?'#8bff63':Number(effects.chill?.until)>now?'#72dfff':null;
    ctx.save();ctx.strokeStyle=massColor;ctx.lineWidth=2+Math.min(2,Number(p.mass_tier)||0);ctx.shadowColor=massColor;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,r+3,0,Math.PI*2);ctx.stroke();ctx.restore();
    if(statusColor){ctx.save();ctx.strokeStyle=statusColor;ctx.lineWidth=4;ctx.shadowColor=statusColor;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(x,y,r+7,0,Math.PI*2);ctx.stroke();ctx.restore();}
-   ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y);
+   ctx.fillStyle='#071322';ctx.font='bold '+Math.max(8,r*.38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';drawHeroBallSkin(x,y,r,p.hero_id);ctx.fillText(label,x,y);
   }
   return;
  }
@@ -2042,8 +2042,19 @@ function drawPlayerCells(p,isSelf){
   const c=cells[i],x=c.renderX??c.x,y=c.renderY??c.y,r=c._asterionRenderRadius;
   if(isArenaPointVisible(x,y,r))cell(x,y,r,p.mass_color||c.color||p.color,i===primaryIndex?label:'');
  }
+ const primary=cells[primaryIndex],px=primary.renderX??primary.x,py=primary.renderY??primary.y,pr=primary._asterionRenderRadius;if(isArenaPointVisible(px,py,pr))drawHeroBallSkin(px,py,pr,p.hero_id);
 }
 const ASTERION_AVATAR_DASH_A=[3,5],ASTERION_AVATAR_DASH_B=[2,4],ASTERION_AVATAR_DASH_C=[2,3],ASTERION_ABILITY_DASH=[5,5],ASTERION_SOLID_DASH=[];
+function drawHeroBallSkin(x,y,r,heroId){
+ const id=String(heroId||'colossus'),palette={colossus:['#ffbd62','#75401f'],lightning:['#76efff','#164e83'],devourer:['#a6ff76','#285a32'],catastrophe:['#ff765f','#6b241f'],chronomancer:['#c6a0ff','#463276']},colors=palette[id]||palette.colossus;
+ ctx.save();ctx.beginPath();ctx.arc(x,y,r*.88,0,Math.PI*2);ctx.clip();ctx.globalAlpha=.22;ctx.fillStyle=colors[1];ctx.beginPath();ctx.arc(x-r*.2,y-r*.28,r*.82,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.92;ctx.strokeStyle=colors[0];ctx.fillStyle=colors[0];ctx.lineWidth=Math.max(1.5,r/15);ctx.lineCap='round';ctx.lineJoin='round';
+ if(id==='colossus'){ctx.beginPath();ctx.moveTo(x-r*.58,y-r*.2);ctx.lineTo(x-r*.2,y-r*.55);ctx.lineTo(x+r*.2,y-r*.55);ctx.lineTo(x+r*.58,y-r*.2);ctx.lineTo(x+r*.48,y+r*.38);ctx.lineTo(x,y+r*.62);ctx.lineTo(x-r*.48,y+r*.38);ctx.closePath();ctx.stroke();ctx.beginPath();ctx.moveTo(x-r*.35,y-r*.05);ctx.lineTo(x,y+r*.38);ctx.lineTo(x+r*.35,y-r*.05);ctx.stroke();}
+ else if(id==='lightning'){ctx.beginPath();ctx.moveTo(x+r*.16,y-r*.68);ctx.lineTo(x-r*.2,y-r*.08);ctx.lineTo(x+r*.12,y-r*.08);ctx.lineTo(x-r*.16,y+r*.62);ctx.lineTo(x+r*.38,y-r*.12);ctx.lineTo(x+r*.06,y-r*.12);ctx.closePath();ctx.stroke();ctx.beginPath();ctx.arc(x,y,r*.7,-.45,.45);ctx.stroke();}
+ else if(id==='devourer'){ctx.beginPath();ctx.arc(x,y,r*.55,-2.3,2.3);ctx.stroke();ctx.beginPath();ctx.arc(x,y,r*.34,.8,5.2);ctx.stroke();for(let k=0;k<3;k++){const a=-.85+k*.85;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.42,y+Math.sin(a)*r*.42);ctx.lineTo(x+Math.cos(a+.25)*r*.72,y+Math.sin(a+.25)*r*.72);ctx.stroke();}}
+ else if(id==='catastrophe'){ctx.beginPath();ctx.moveTo(x-r*.08,y-r*.8);ctx.lineTo(x-r*.2,y-r*.25);ctx.lineTo(x-r*.58,y+r*.02);ctx.lineTo(x-r*.12,y+r*.12);ctx.lineTo(x-r*.28,y+r*.68);ctx.moveTo(x+r*.16,y-r*.55);ctx.lineTo(x+r*.08,y-r*.08);ctx.lineTo(x+r*.52,y+r*.12);ctx.stroke();ctx.beginPath();ctx.arc(x,y,r*.72,.25,2.5);ctx.stroke();}
+ else{ctx.beginPath();ctx.arc(x,y,r*.62,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(x,y,r*.34,0,Math.PI*2);ctx.stroke();for(let k=0;k<8;k++){const a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.68,y+Math.sin(a)*r*.68);ctx.lineTo(x+Math.cos(a)*r*.84,y+Math.sin(a)*r*.84);ctx.stroke();}ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+r*.05,y-r*.4);ctx.moveTo(x,y);ctx.lineTo(x+r*.3,y+r*.08);ctx.stroke();}
+ ctx.restore();
+}
 function drawAvatarModelEffects(p){
  if(!p||!ctx)return;
  const skin=String(p.equipped_skin||'');

@@ -44,7 +44,7 @@ jobs:
         run: |
           npm init -y
           npm install --no-save playwright
-          npx playwright install --with-deps chromium firefox webkit
+          npx playwright install --with-deps chromium
 
       - name: Run responsive browser smoke tests
         run: node tests/miniapp.browser-smoke.mjs

@@ -73,3 +73,12 @@ test("mass resonance and temporary Bastion guard reduce incoming combat damage",
  assert.ok(heavyLoss/3000<lightLoss/50,"high Core resonance mitigates proportional damage");
  assert.ok(guardedLoss<heavyLoss,"Bastion guard further reduces damage");
 });
+
+test("sword is a fast short-range melee strike and directional shield sharply reduces frontal damage",()=>{
+ const sword=pilot("sword",0,0),unguarded=pilot("unguarded",70,0),guarded=pilot("guarded",70,0);
+ assert.ok(applyCombatAttack(sword,unguarded,"sword",1000,{x:1,y:0}));
+ guarded.combat_guard_until=5000;guarded.combat_guard_x=-1;guarded.combat_guard_y=0;
+ assert.ok(applyCombatAttack(sword,guarded,"sword",1000,{x:1,y:0}));
+ assert.ok(guarded.mass>unguarded.mass,"a correctly faced shield blocks most sword damage");
+ assert.equal(applyCombatAttack(sword,pilot("far",140,0),"sword",2100,{x:1,y:0}),null,"sword cannot hit outside melee range");
+});

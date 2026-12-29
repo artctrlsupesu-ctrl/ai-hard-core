@@ -1447,12 +1447,12 @@ test("Telegram match startup loads booster inventory before enabling combat item
 test("arena HUD exposes direct sword attack and directional shield block controls",()=>{
  assert.match(html,/data-combat-attack="sword"/);
  assert.match(html,/data-combat-guard/);
- assert.match(source,/type:'combat_guard'/);
- assert.match(source,/COMBAT_LOCAL_COOLDOWNS=\{sword:900/);
+ assert.match(html,/type:\'combat_guard\'/);
+ assert.match(html,/COMBAT_LOCAL_COOLDOWNS=\{sword:900/);
 });
 
 test("directional shield guard is drawn as a lightweight facing arc",()=>{
- assert.match(source,/guard=Number\(p\.combat_guard_until\)>now/);
- assert.match(source,/Math\.atan2\(Number\(p\.combat_guard_y\)/);
- assert.match(source,/ctx\.arc\(x,y,r\+13,angle-\.72,angle\+\.72\)/);
+ assert.match(html,/guard=Number\(p\.combat_guard_until\)>now/);
+ assert.match(html,/Math\.atan2\(Number\(p\.combat_guard_y\)/);
+ assert.match(html,/ctx\.arc\(x,y,r\+13,angle-\.72,angle\+\.72\)/);
 });

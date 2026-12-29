@@ -1464,7 +1464,7 @@ test("each selectable hero has a distinct lightweight ball emblem in the arena",
  assert.match(html,/function drawHeroBallSkin\(x,y,r,heroId\)/);
  for(const hero of ["colossus","lightning","devourer","catastrophe","chronomancer"])assert.match(html,new RegExp("id==='"+hero+"'"));
  assert.match(html,/drawHeroBallSkin\(x,y,r,p\.hero_id\)/);
- assert.match(html,/drawHeroBallSkin\(px,py,pr,p\.hero_id\)/);
+ assert.match(html,/drawHeroBallSkin\(sx,sy,sr,p\.hero_id\)/);
 });
 
 test("hero attributes and five hero-specific combat, shield and ultimate effects render in the live arena",()=>{

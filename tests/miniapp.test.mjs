@@ -751,6 +751,7 @@ test("camera zoom follows mass without cancelling cell growth",()=>{
  assert.match(source,/function cameraFocusForCells\(cells,fallback\)/);
  assert.match(source,/function cameraZoomForCells\(cells,w,h,fallbackMass=10\)/);
  assert.match(source,/const cameraFocus=cameraFocusForCells\(player\.cells,player\)/);
+ assert.match(source,/else if\(Array\.isArray\(player\.cells\)\)\{const cellAlpha=1-Math\.exp\(-frameSeconds\*18\);for\(const c of player\.cells\)\{c\.renderX\+\=\(c\.x-c\.renderX\)\*cellAlpha;c\.renderY\+\=\(c\.y-c\.renderY\)\*cellAlpha;\}\}/);
  assert.match(source,/const scale=cameraZoomForCells\(player\.cells,w,h,largestCellMass\(player\.cells,player\.mass\)\)/);
 });
 

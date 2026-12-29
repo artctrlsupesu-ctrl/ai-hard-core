@@ -855,6 +855,10 @@ body[data-theme="neon"] .home-play{background:linear-gradient(110deg,#61226f,#29
  </div>
  <div id="matchSetup" class="glass modecard" hidden><div class="tag">ASTERION / STANDARD ARENA</div><h2>ПІДГОТОВКА ГРИ</h2><p class="muted">Обери сектор і спосіб входу. Твій стандартний прогрес зберігається, рейтинговий MMR не змінюється.</p><select id="roomName" class="field"><option value="orbit-01">ОРБІТА · 01</option><option value="nebula-02">ТУМАННІСТЬ · 02</option></select><button class="action" id="multiStart">УВІЙТИ В МУЛЬТИПЛЕЄР</button><button class="back" id="guestStart" type="button">УВІЙТИ ЯК ГІСТЬ · ЦЕЙ ПРИСТРІЙ</button><p class="muted">Гостьовий профіль зберігається локально в цьому браузері.</p><div id="gameStatus" class="tag" style="padding-top:12px">ОБЕРИ КІМНАТУ</div><button class="back" id="modeSelectBack">← ДО ВИБОРУ РЕЖИМУ</button></div>
 </div><canvas id="gameCanvas"></canvas><div id="arenaCountdown" hidden aria-live="assertive">5<small>NEUROFUNK SEQUENCE · READY</small></div><div class="gamehud"><div class="hudbox mass-resonance-box" id="massHudBox" role="status" aria-label="Здоров’я героя: поточна маса"><span>HP · МАСА</span><b id="mass">10</b><small id="massResonanceHud">ПОТІК</small><em id="massAttributeEffectHud">FLOW +6% · SYNAPSE −4%</em></div><div class="hudbox" id="rewardHud">XP 0 · ◈ 0</div><div class="hudbox" id="roomHud">ROOM · --</div><div class="hudbox" id="fps">FPS --</div><div class="hudbox" id="networkHud" hidden>RX PAYLOAD · -- KB/s</div><div id="boostEnergyHud" class="boostmeter" aria-label="Енергія ривка"><div class="boostmeter-head"><span>ЕНЕРГІЯ РИВКА</span><b id="boostEnergyValue">100%</b></div><div class="boostmeter-track"><div id="boostEnergyFill" class="boostmeter-fill"></div></div></div></div><div id="roundClock" class="roundclock">РАУНД 05:00</div><div id="tutorialBattleTip" class="tutorial-battle-tip" hidden>РУХ · WASD / СТРІЛКИ / ДЖОЙСТИК<br>РОЗДІЛ · SPACE &nbsp; ВИКИД · E<br>РИВОК · SHIFT &nbsp; БУСТЕР · Q / ⚡</div><div class="desktop-controls-hint" aria-hidden="true">РУХ · WASD / ↑ ↓ ← → &nbsp; РОЗДІЛ · SPACE &nbsp; ВИКИД · E &nbsp; РИВОК · SHIFT</div><div id="arenaEventBanner" class="arena-event-banner" role="status" aria-live="polite" hidden></div><button class="gameback" id="exitGame">← ПОВЕРНУТИСЯ</button><button id="gameSettingsToggle" class="game-settings-toggle" hidden>⚙ НАЛАШТ.</button><div id="gameSettingsPanel" class="round-end"><div class="glass game-settings-card"><div class="tag">ASTERION / ADMIN CONTROLS</div><h2>НАЛАШТУВАННЯ РАУНДУ</h2><p class="muted">Керування доступне адміністратору під час активного матчу.</p><button id="adminBotsToggle" class="action" hidden>ДОДАТИ AI-БОТІВ</button><button id="gameSettingsClose" class="back">ЗАКРИТИ</button></div></div><div id="roundEnd" class="round-end"><div class="glass modecard"><div class="tag">ROUND COMPLETE</div><h2>РАУНД ЗАВЕРШЕНО</h2><p class="muted">П'ять хвилин минули. Результат і нагороди цього раунду.</p><div id="roundResult" class="itemlist" aria-live="polite"></div><button class="action" id="roundAgain">ДО КІМНАТ</button></div></div><div id="playerEliminated" class="round-end"><div class="glass modecard"><div class="tag">PILOT ELIMINATED</div><h2>ТЕБЕ ПОГЛИНУЛИ</h2><p class="muted">Матч не завершено. Переглянь статистику та виріши, що робити далі.</p><div id="eliminationStats" class="itemlist" aria-live="polite"></div><button class="action" id="eliminatedAgain">ГРАТИ ДАЛІ</button><button class="back" id="eliminatedExit" type="button">ВИЙТИ ДО МЕНЮ</button></div></div><div id="joystick" class="joystick" aria-label="Віртуальний джойстик"><div id="joystickKnob" class="joystick-knob"></div><span class="joystick-label">MOVE</span></div><div class="gamebuttons" aria-label="Бойова панель ASTERION">
+<div class="combat-actions" aria-label="Зброя та захист">
+<button type="button" data-combat-attack="sword" aria-label="Удар мечем"><span>⚔️</span><small>МЕЧ</small></button>
+<button type="button" data-combat-guard aria-label="Підняти щит"><span>🛡️</span><small>БЛОК</small></button>
+</div>
 <div class="hero-abilities" aria-label="Чотири слоти здібностей героя">
 <button type="button" class="hero-ability" data-hero-ability="eject" aria-label="1. Постріл масою"><span class="skill-key">1</span><span class="skill-glyph">✦</span><strong>ЗАРЯД</strong><small>ВИКИД МАСИ</small><i class="skill-cooldown"></i></button>
 <button type="button" class="hero-ability" data-hero-ability="split" aria-label="2. Поділ маси"><span class="skill-key">2</span><span class="skill-glyph">⫶</span><strong>РОЗЛОМ</strong><small>ПОДІЛ НА 2</small><i class="skill-cooldown"></i></button>
@@ -1524,7 +1528,7 @@ function updateHeroAbilityButtons(){
  if(passiveCard){passiveCard.style.setProperty('--skill-accent',heroUI.accent);const title=passiveCard.querySelector('strong'),detail=passiveCard.querySelector('small');if(title)title.textContent=passive[0];if(detail)detail.textContent=passive[1];}
  updateMassResonanceHud(player);updateBoosterHudButtons();
 }
-const COMBAT_LOCAL_COOLDOWNS={physical:4200,arcane:5600,poison:9000,fire:8500,frost:9500,warp:18000};
+const COMBAT_LOCAL_COOLDOWNS={sword:900,physical:4200,arcane:5600,poison:9000,fire:8500,frost:9500,warp:18000};
 const combatLocalReadyAt={};
 function heroSignatureAttack(){
  const id=String(player?.hero_id||'colossus');
@@ -1542,6 +1546,16 @@ function activateCombatAttack(requested){
  setTimeout(()=>{if(button)button.disabled=false;},cooldown);
 }
 document.querySelectorAll('[data-combat-attack]').forEach(button=>button.addEventListener('click',()=>activateCombatAttack(button.dataset.combatAttack)));
+let combatGuardReadyAt=0;
+function activateCombatGuard(){
+ if(!gameOn||!gameReady||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN||combatGuardReadyAt>Date.now())return;
+ combatGuardReadyAt=Date.now()+4200;
+ roomSocket.send(JSON.stringify({type:'combat_guard',dx:Number(lastAim.dx)||0,dy:Number(lastAim.dy)||0}));
+ const button=document.querySelector('[data-combat-guard]');if(button){button.disabled=true;button.classList.add('is-blocking');}
+ setTimeout(()=>{if(button){button.disabled=false;button.classList.remove('is-blocking');}},4200);
+ window.AsterionMusic?.playGameSound('booster');
+}
+document.querySelector('[data-combat-guard]')?.addEventListener('click',activateCombatGuard);
 function activateHeroAbility(id){
  const cooldown=HERO_ABILITY_COOLDOWNS[id];
  if(!cooldown||!gameOn||!gameReady||!multiplayer||roomSocket?.readyState!==WebSocket.OPEN)return;

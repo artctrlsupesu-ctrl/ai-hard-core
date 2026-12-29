@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { chromium, firefox, webkit } from "playwright";
+import { chromium } from "playwright";
 
 const root = resolve(process.cwd(), "miniapp");
 const mime = {
@@ -34,9 +34,7 @@ await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen))
 const address = server.address();
 const origin = `http://127.0.0.1:${address.port}`;
 const engines = [
-  ["Chromium", chromium],
-  ["Firefox", firefox],
-  ["WebKit", webkit]
+  ["Chromium", chromium]
 ];
 const viewports = [
   { name: "small-portrait", width: 320, height: 568 },

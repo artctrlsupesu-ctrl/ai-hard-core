@@ -1466,3 +1466,17 @@ test("each selectable hero has a distinct lightweight ball emblem in the arena",
  assert.match(html,/drawHeroBallSkin\(x,y,r,p\.hero_id\)/);
  assert.match(html,/drawHeroBallSkin\(px,py,pr,p\.hero_id\)/);
 });
+
+test("hero attributes and five hero-specific combat, shield and ultimate effects render in the live arena",()=>{
+ assert.match(html,/const HERO_ATTRIBUTE_UI=\{colossus:\{core:90,flow:35,synapse:65\},lightning:\{core:45,flow:95,synapse:70\},devourer:\{core:80,flow:75,synapse:40\},catastrophe:\{core:75,flow:80,synapse:45\},chronomancer:\{core:50,flow:75,synapse:95\}\}/);
+ assert.match(html,/const power=1\+tier\*\.14\+\(core-60\)\*\.0015/);
+ assert.match(html,/function drawAbsorbBursts\(\)/);
+ assert.match(html,/hero==='chronomancer'/);
+ assert.match(html,/hero==='devourer'/);
+ assert.match(html,/hero==='lightning'/);
+ assert.match(html,/kind==='hero_ultimate'/);
+ assert.match(html,/heroColors=\{colossus:/);
+ assert.match(html,/ctx\.arc\(x,y,r\+13,angle-\.72,angle\+\.72\)/);
+ assert.match(html,/data-combat-guard/);
+ assert.match(html,/data-combat-attack="sword"/);
+});

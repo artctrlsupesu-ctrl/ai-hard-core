@@ -3056,7 +3056,7 @@ export class GameRoom {
       if (raw.length > 1024 || new TextEncoder().encode(raw).byteLength > 1024) return;
       data = JSON.parse(raw);
     } catch { return; }
-    if (!data || !["move", "eject", "mass_recoil", "split", "ability", "combat_attack", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
+    if (!data || !["move", "eject", "mass_recoil", "split", "ability", "combat_guard", "combat_attack", "respawn", "admin_bots", "owner_add_mass", "sync_boosters", "leave"].includes(data.type)) return;
 
     const now = Date.now();
     if (data.type === "leave") {

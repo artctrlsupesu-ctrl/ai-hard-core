@@ -2,6 +2,7 @@ import { getMassResonanceProfile } from "./game-heroes.js";
 // ASTERION elemental combat: server-authoritative, capped status effects.
 export const COMBAT_CONFIG = Object.freeze({
   physical:{cooldownMs:4200,range:118,damage:0.035,knockback:210},
+  sword:{cooldownMs:900,range:104,damage:0.026,knockback:92,guardMultiplier:0.22},
   arcane:{cooldownMs:5600,range:158,damage:0.045,knockback:70},
   poison:{cooldownMs:9000,range:142,durationMs:4200,tickMs:700,tickDamage:0.006},
   fire:{cooldownMs:8500,range:132,durationMs:3000,tickMs:600,tickDamage:0.009},

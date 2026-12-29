@@ -535,7 +535,7 @@ const CLIENT_PLAYER_FIELDS = [
   "equipped_skin", "hero_id", "avatar_speed_multiplier", "avatar_absorb_multiplier", "avatar_boost_regen_multiplier",
   "boost_energy", "boost_active", "speed_boost_until", "pellet_magnet_until",
   "eject_efficiency_until", "double_mass_until", "shield_until", "absorb_radius_until", "ability_cooldowns", "mass_action_cooldowns",
-  "equipped_trail", "clan_id", "clan_tag", "combat_statuses", "combat_cooldowns", "mass_guard_until", "hero_dash_until", "hero_dash_multiplier"
+  "equipped_trail", "clan_id", "clan_tag", "combat_statuses", "combat_cooldowns", "mass_guard_until", "combat_guard_until", "combat_guard_x", "combat_guard_y", "hero_dash_until", "hero_dash_multiplier"
 ];
 
 function toClientPlayerSnapshot(player) {
@@ -3367,6 +3367,24 @@ export class GameRoom {
         players: this.getPlayers(),
         ability_events: [{ player_id: player.id, ability }]
       });
+      this.startSimulationLoop();
+      return;
+    }
+
+    if (data.type === "combat_guard") {
+      const cooldowns = player.combat_cooldowns && typeof player.combat_cooldowns === "object" ? { ...player.combat_cooldowns } : {};
+      if (Number(cooldowns.guard) > now || Number(player.mass) < 8) return;
+      let guardX = magnitude > 0.001 ? dx / magnitude : Number(player.input_dx) || 1;
+      let guardY = magnitude > 0.001 ? dy / magnitude : Number(player.input_dy) || 0;
+      const guardLength = Math.hypot(guardX, guardY) || 1;
+      guardX /= guardLength; guardY /= guardLength;
+      player.combat_guard_x = guardX;
+      player.combat_guard_y = guardY;
+      player.combat_guard_until = now + 1800;
+      cooldowns.guard = now + 4200;
+      player.combat_cooldowns = cooldowns;
+      socket.serializeAttachment(player);
+      this.broadcast({ type: "state", server_time: now, players: this.getPlayers(), combat_events: [{ type: "shield_guard", attacker_id: player.id, target_id: player.id, x: Number(player.x), y: Number(player.y) }] });
       this.startSimulationLoop();
       return;
     }

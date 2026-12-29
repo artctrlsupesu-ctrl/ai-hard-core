@@ -1123,14 +1123,15 @@ test("ASTERION settings keep native vertical scrolling and isolate gameplay touc
   assert.match(html,/if\(document\.body\.classList\.contains\('asterion-menu-active'\)\)\{if\(joystick\.active\)releaseJoystick/);
   assert.match(html,/document\.body\.classList\.contains\('asterion-menu-active'\)\|\|!gameOn/);
 });
-test("ASTERION requests fullscreen on the first user touch and offers one explicit open action after failure",()=>{
-  assert.match(html,/document\.addEventListener\('pointerdown',[\s\S]*?fullscreenGestureAttempted=true;[\s\S]*?requestFullscreenFromGesture\(\)/);
+test("ASTERION requests fullscreen only from an explicit responsive button and preserves ordinary touch input",()=>{
+  assert.doesNotMatch(html,/fullscreenGestureAttempted|document\.addEventListener\('pointerdown',[\s\S]*?requestFullscreenFromGesture\(\)/);
   assert.match(html,/tg\.requestFullscreen\(\)/);
   assert.match(html,/root\.requestFullscreen\(\)/);
   assert.match(html,/fullscreenFailed',[\s\S]*?showFullscreenPrompt\(\)/);
   assert.ok(html.includes('id="asterionFullscreenOpen"'));
-  assert.ok(html.includes("ВІДКРИТИ</button>"));
-  assert.ok(html.includes("querySelector('#asterionFullscreenOpen').addEventListener('click',()=>{if(tg&&"));
+  assert.ok(html.includes("РОЗГОРНУТИ</button>"));
+  assert.ok(html.includes("querySelector('#asterionFullscreenOpen').addEventListener('click',requestFullscreenFromGesture)"));
+  assert.ok(html.includes("querySelector('#asterionFullscreenLater').addEventListener('click',hideFullscreenPrompt)"));
   assert.match(html,/fullscreenChanged',[\s\S]*?hideFullscreenPrompt\(\)/);
 });
 

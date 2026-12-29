@@ -901,44 +901,61 @@ function safeTelegramCall(method,minVersion,...args){if(!tg||typeof tg[method]!=
 function syncTelegramViewport(){const height=Number(tg?.isFullscreen?tg.viewportHeight:(tg?.viewportStableHeight||tg?.viewportHeight)||innerHeight);if(Number.isFinite(height)&&height>0)document.documentElement.style.setProperty('--app-height',Math.max(height,innerHeight&&(!tg||tg.isFullscreen)?innerHeight:0)+'px');}
 function lockTelegramViewport(){if(!tg)return;safeTelegramCall('expand');safeTelegramCall('enableVerticalSwipes','7.7');syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');}
 
-let fullscreenPrompt=null,fullscreenGestureAttempted=false;
+let fullscreenPrompt=null;
 function hideFullscreenPrompt(){fullscreenPrompt?.remove();fullscreenPrompt=null;}
 function showFullscreenPrompt(){
  if(fullscreenPrompt||document.fullscreenElement||tg?.isFullscreen)return;
- fullscreenPrompt=document.createElement('div');fullscreenPrompt.id='asterionFullscreenPrompt';fullscreenPrompt.setAttribute('role','dialog');fullscreenPrompt.setAttribute('aria-modal','true');
- fullscreenPrompt.innerHTML='<div class="fullscreen-prompt-card"><div class="fullscreen-prompt-mark">⛶</div><h2>ВІДКРИТИ НА ВЕСЬ ЕКРАН?</h2><p>Розгорни ASTERION для повноцінної гри без зайвих панелей.</p><button type="button" id="asterionFullscreenOpen">ВІДКРИТИ</button></div>';
+ fullscreenPrompt=document.createElement('div');
+ fullscreenPrompt.id='asterionFullscreenPrompt';
+ fullscreenPrompt.setAttribute('role','dialog');
+ fullscreenPrompt.setAttribute('aria-modal','true');
+ fullscreenPrompt.innerHTML='<div class="fullscreen-prompt-card"><div class="fullscreen-prompt-mark">⛶</div><h2>ВІДКРИТИ НА ВЕСЬ ЕКРАН?</h2><p>Натисни кнопку, щоб розгорнути ASTERION. Гра не перехоплюватиме дотики до появи цього запиту.</p><button type="button" id="asterionFullscreenOpen">РОЗГОРНУТИ</button><button type="button" id="asterionFullscreenLater" style="background:transparent;border-color:#6b7890;color:#c5d2e3">ПІЗНІШЕ</button></div>';
  document.body.append(fullscreenPrompt);
- fullscreenPrompt.querySelector('#asterionFullscreenOpen').addEventListener('click',()=>{if(tg&&!(telegramSupports('8.0')&&typeof tg.requestFullscreen==='function')){safeTelegramCall('expand');hideFullscreenPrompt();return;}requestFullscreenFromGesture();});
+ fullscreenPrompt.querySelector('#asterionFullscreenOpen').addEventListener('click',requestFullscreenFromGesture);
+ fullscreenPrompt.querySelector('#asterionFullscreenLater').addEventListener('click',hideFullscreenPrompt);
 }
 function requestFullscreenFromGesture(){
  if(tg){
-  lockTelegramViewport();
   if(tg.isFullscreen){hideFullscreenPrompt();return true;}
   if(telegramSupports('8.0')&&typeof tg.requestFullscreen==='function'){
    try{
     const result=tg.requestFullscreen();
-    if(result&&typeof result.then==='function')result.then(()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();else showFullscreenPrompt();},()=>showFullscreenPrompt());
-    else if(tg.isFullscreen)hideFullscreenPrompt();else showFullscreenPrompt();
+    if(result&&typeof result.then==='function')result.then(()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();},error=>{console.warn('Telegram fullscreen request failed:',error);safeTelegramCall('expand');showFullscreenPrompt();});
+    else if(tg.isFullscreen)hideFullscreenPrompt();
+    else {safeTelegramCall('expand');showFullscreenPrompt();}
     return true;
-   }catch(error){console.warn('Telegram fullscreen request failed:',error);showFullscreenPrompt();return false;}
+   }catch(error){console.warn('Telegram fullscreen request failed:',error);safeTelegramCall('expand');showFullscreenPrompt();return false;}
   }
-  safeTelegramCall('expand');showFullscreenPrompt();return false;
+  safeTelegramCall('expand');
+  setTimeout(()=>{syncTelegramViewport();if(tg?.isExpanded)hideFullscreenPrompt();else if(fullscreenPrompt){const note=fullscreenPrompt.querySelector('p');if(note)note.textContent='Ця версія Telegram не підтримує повний екран. Онови Telegram або розгорни вікно жестом згори.';}},250);
+  return false;
  }
  if(document.fullscreenElement){hideFullscreenPrompt();return true;}
  const root=document.documentElement;
  if(typeof root.requestFullscreen==='function'){
-  try{const result=root.requestFullscreen();if(result&&typeof result.then==='function')result.then(()=>hideFullscreenPrompt(),()=>showFullscreenPrompt());else if(document.fullscreenElement)hideFullscreenPrompt();else showFullscreenPrompt();return true;}
+  try{const result=root.requestFullscreen();if(result&&typeof result.then==='function')result.then(()=>hideFullscreenPrompt(),error=>{console.warn('Browser fullscreen request failed:',error);showFullscreenPrompt();});else if(document.fullscreenElement)hideFullscreenPrompt();return true;}
   catch(error){console.warn('Browser fullscreen request failed:',error);}
  }
  showFullscreenPrompt();return false;
 }
-document.addEventListener('pointerdown',event=>{
- if(fullscreenGestureAttempted||event.isPrimary===false)return;
- fullscreenGestureAttempted=true;
- requestFullscreenFromGesture();
-},{capture:true,passive:true});
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)hideFullscreenPrompt();});
-function attachTelegram(){tg=window.Telegram?.WebApp||null;if(!tg||telegramAttached)return;telegramAttached=true;lockTelegramViewport();safeTelegramCall('ready');safeTelegramCall('setHeaderColor','6.1','#02040b');safeTelegramCall('setBackgroundColor','6.1','#02040b');lockTelegramViewport();tg.onEvent?.('viewportChanged',()=>{syncTelegramViewport();if(!tg.isExpanded)safeTelegramCall('expand');});tg.onEvent?.('fullscreenChanged',()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();});tg.onEvent?.('fullscreenFailed',()=>{safeTelegramCall('expand');showFullscreenPrompt();});tg.onEvent?.('safeAreaChanged',syncTelegramViewport);tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);revealImperatorForOwner();}
+function attachTelegram(){
+ tg=window.Telegram?.WebApp||null;
+ if(!tg||telegramAttached)return;
+ telegramAttached=true;
+ safeTelegramCall('ready');
+ safeTelegramCall('setHeaderColor','6.1','#02040b');
+ safeTelegramCall('setBackgroundColor','6.1','#02040b');
+ safeTelegramCall('expand');
+ syncTelegramViewport();
+ tg.onEvent?.('viewportChanged',syncTelegramViewport);
+ tg.onEvent?.('fullscreenChanged',()=>{syncTelegramViewport();if(tg?.isFullscreen)hideFullscreenPrompt();});
+ tg.onEvent?.('fullscreenFailed',()=>{safeTelegramCall('expand');showFullscreenPrompt();});
+ tg.onEvent?.('safeAreaChanged',syncTelegramViewport);
+ tg.onEvent?.('contentSafeAreaChanged',syncTelegramViewport);
+ if(!tg.isFullscreen)showFullscreenPrompt();
+ revealImperatorForOwner();
+}
 window.addEventListener('telegram-webapp-ready',attachTelegram);if(tg)attachTelegram();
 async function refreshHomeOnline(){
  const target=$('#homeOnlineCount');

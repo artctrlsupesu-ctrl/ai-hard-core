@@ -78,7 +78,7 @@ test("sword is a fast short-range melee strike and directional shield sharply re
  const sword=pilot("sword",0,0),unguarded=pilot("unguarded",70,0),guarded=pilot("guarded",70,0);
  assert.ok(applyCombatAttack(sword,unguarded,"sword",1000,{x:1,y:0}));
  guarded.combat_guard_until=5000;guarded.combat_guard_x=-1;guarded.combat_guard_y=0;
- assert.ok(applyCombatAttack(sword,guarded,"sword",1000,{x:1,y:0}));
+ const sword2=pilot("sword2",0,0);assert.ok(applyCombatAttack(sword2,guarded,"sword",1000,{x:1,y:0}));
  assert.ok(guarded.mass>unguarded.mass,"a correctly faced shield blocks most sword damage");
- assert.equal(applyCombatAttack(sword,pilot("far",140,0),"sword",2100,{x:1,y:0}),null,"sword cannot hit outside melee range");
+ const sword3=pilot("sword3",0,0);assert.equal(applyCombatAttack(sword3,pilot("far",140,0),"sword",1000,{x:1,y:0}),null,"sword cannot hit outside melee range");
 });

@@ -37,8 +37,8 @@ export function applyCombatAttack(attacker,target,type,now=Date.now(),direction=
   const aimLength=Math.hypot(aimX,aimY)||1;
   if((nx*aimX/aimLength+ny*aimY/aimLength)<0.05)return null;
   const cell=Array.isArray(target.cells)?target.cells.reduce((a,b)=>!a||Number(b.mass)>Number(a.mass)?b:a,null):null;
-  if(type==="physical"||type==="arcane"){
-    if(cell){const massResonance=getMassResonanceProfile(target.mass,target.hero_id);const guardActive=Number(target.mass_guard_until)>now;const receivedDamage=clamp((Number(targetTuning.receivedDamage)||1)*massResonance.damageMultiplier*(guardActive ? .78 : 1),.65,1.2);const loss=Math.min(Math.max(1,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback;c.vy=(Number(c.vy)||0)+ny*config.knockback;}target.mass=Math.max(2,(Number(target.mass)||2)-loss);}
+  if(type==="physical"||type==="arcane"||type==="sword"){
+    if(cell){const massResonance=getMassResonanceProfile(target.mass,target.hero_id);const guardActive=Number(target.mass_guard_until)>now;const facingX=Number(target.combat_guard_x)||0,facingY=Number(target.combat_guard_y)||0,guardLength=Math.hypot(facingX,facingY)||1;const guarding=Number(target.combat_guard_until)>now&&(nx*facingX/guardLength+ny*facingY/guardLength)<-.15;const guardFactor=guarding?(type==="sword"?.16:.42):1;const receivedDamage=clamp((Number(targetTuning.receivedDamage)||1)*massResonance.damageMultiplier*(guardActive?.78:1)*guardFactor,.08,1.2);const loss=Math.min(Math.max(.25,Number(cell.mass)*config.damage*receivedDamage),Math.max(0,Number(cell.mass)-2));cell.mass-=loss;for(const c of target.cells){c.vx=(Number(c.vx)||0)+nx*config.knockback*(guarding?.22:1);c.vy=(Number(c.vy)||0)+ny*config.knockback*(guarding?.22:1);}target.mass=Math.max(2,(Number(target.mass)||2)-loss);if(guarding)target.last_guard_block_at=now;}
   }else{
     const statuses=target.combat_statuses&&typeof target.combat_statuses==="object"?{...target.combat_statuses}:{};
     if((type==="poison"&&statuses.burn)||(type==="fire"&&statuses.poison)||

@@ -1,4 +1,4 @@
-name: Deploy Asterion Mini App Production
+name: Deploy ASTERION Mini App to Cloudflare Production
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: asterion-miniapp-production
+  group: asterion-pages-production
   cancel-in-progress: true
 
 jobs:
@@ -54,5 +54,17 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "46c1e2bf55ab3dfb56ea3e63bb072bc0"
-          command: pages deploy miniapp --project-name void-agario --branch feat/asterion-live-arena
+          command: pages deploy miniapp --project-name void-agario --branch feat/void-space-miniapp
           wranglerVersion: "4"
+
+      - name: Verify the live production client is the current ASTERION build
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          url="https://void-agario.pages.dev/?release=$RELEASE_SHA"
+          curl --silent --show-error --fail --retry 8 --retry-delay 4 "$url" -o /tmp/asterion-production.html
+          grep -q '<title>ASTERION' /tmp/asterion-production.html
+          grep -q 'hero-ability' /tmp/asterion-production.html
+          grep -q 'massAttributeEffectHud' /tmp/asterion-production.html
+          echo "Verified: production serves the current ASTERION combat HUD."

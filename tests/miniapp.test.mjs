@@ -1443,3 +1443,10 @@ test("Telegram match startup loads booster inventory before enabling combat item
  assert.match(source,/finally\{boosterActivationsInFlight\.delete\(id\);updateBoosterHudButtons\(\);\}/);
  assert.match(source,/button\.disabled=left>0\|\|!enoughMass\|\|!gameOn\|\|!gameReady/);
 });
+
+test("arena HUD exposes direct sword attack and directional shield block controls",()=>{
+ assert.match(html,/data-combat-attack="sword"/);
+ assert.match(html,/data-combat-guard/);
+ assert.match(source,/type:'combat_guard'/);
+ assert.match(source,/COMBAT_LOCAL_COOLDOWNS=\{sword:900/);
+});

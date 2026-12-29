@@ -2374,3 +2374,17 @@ test("Catastrophe and Chronomancer ultimates apply their unique status effects",
   room.stopSimulationLoop();
  }
 });
+
+
+test("WebSocket shield guard action is accepted and sets a directional server-authoritative block",async()=>{
+ const now=Date.now(),player=makePlayer("shield-guard-pilot",80,500,500);
+ player.last_input_at=now-1000;
+ const {room,sockets}=createRoom([player],now),socket=sockets[0];
+ await room.processWebSocketMessage(socket,JSON.stringify({type:"combat_guard",dx:1,dy:0}));
+ assert.ok(socket.attachment.combat_guard_until>Date.now(),"guard window is active");
+ assert.equal(socket.attachment.combat_guard_x,1,"guard faces the requested direction");
+ assert.equal(socket.attachment.combat_guard_y,0);
+ assert.ok(socket.attachment.combat_cooldowns.guard>Date.now(),"server enforces guard cooldown");
+ assert.ok(socket.messages.some(message=>message.combat_events?.some(event=>event.type==="shield_guard")),"guard activation is broadcast to the arena");
+ room.stopSimulationLoop();
+});
